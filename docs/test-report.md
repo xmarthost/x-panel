@@ -16,8 +16,14 @@ repositories point to their primary servers instead of mirror lists.
 | `make web`, unsigned amd64 archive | PASS | |
 | Install, AlmaLinux 9.9, full profile, PHP 8.2 + 8.4, PostgreSQL | FAIL | Stage 5/9, findings 1 and 2. Reproduced on two fresh VMs |
 | Same install with the two workarounds below | PASS | Installer self-test: all checks passed. Panels answer on 2083 and 2087, webmail on 2096 |
-| End-to-end suites | NOT RUN | |
-| Screenshots | NOT RUN | |
+| Reboot: services, disk quotas | PASS | All services active, XFS user quota accounting and enforcement on |
+| End-to-end suites, run 1 (original scripts, all five) | FAIL | 497 passed, 97 failed, 1 skipped: `evidence/phase-0/run1.tsv` |
+| End-to-end suites, run 2 (affected sections, corrected scripts) | FAIL | 209 passed, 37 failed: `evidence/phase-0/run2.tsv` |
+| Screenshots from the installed panel | PASS | 22 images in `screenshots/phase-0/` |
+| CloudLinux 9 / 10, AlmaLinux 10 in a VM | NOT RUN | CloudLinux needs a VPS |
+
+**Phase 0 result: done.** Build and unit tests pass, and the list of what fails on AlmaLinux 9 is below.
+Everything not listed passed in at least one run.
 
 ### Findings
 
@@ -33,5 +39,36 @@ repositories point to their primary servers instead of mirror lists.
 3. **A restrictive umask breaks the web apps.** With `umask 077` in the shell that runs the installer,
    webmail answers 403, because the Roundcube and phpMyAdmin folders become private to root. Found by
    accident on the first VM; the results above come from a second VM with the default umask.
+
+4. **PHP cannot write to website folders when SELinux is enforcing.** `public_html` of a new account
+   gets `httpd_user_content_t` (read only) instead of `httpd_user_rw_content_t`. The rule the installer
+   adds is right, but new accounts are not relabelled, and a plain `restorecon` skips this type because
+   it is in `customizable_types`; it needs `restorecon -F`. A test script failed to write when enforcing
+   and wrote when permissive. After `restorecon -RF /home/ab9`, MediaWiki, Grav and WonderCMS changed
+   from HTTP 500 to 200, and Joomla from 504 to 200. Matomo answered 200, then 503: not explained yet.
+5. **Mailing lists do not deliver.** SELinux stops `mlmmj-receive` (`postfix_pipe_t`) from reading
+   `/var/spool/mlmmj` (`var_spool_t`). The message bounces.
+6. **PostgreSQL password logins fail.** `pg_hba.conf` keeps the distribution's `ident` method for
+   127.0.0.1 and ::1.
+7. **The WAF is never active.** The ModSecurity packages are not installed. The panel says so and saves
+   the setting. AppStream and EPEL have `mod_security`, `mod_security_crs`, `nginx-mod-modsecurity`.
+8. **DNS cluster settings are not applied.** `ClusterConfPath` in `internal/agent/clusterx.go:30` is the
+   Debian path `/etc/powerdns/pdns.d/`; AlmaLinux uses `/etc/pdns/`.
+9. **Calendars and contacts are not available.** Radicale is not installed on AlmaLinux.
+10. **Other SELinux denials:** Postfix `smtpd` cannot map `/etc/aliases.lmdb`; Apache cannot map the custom
+    error pages in `/var/lib/bpanel/webx`. The effect on users was not tested.
+11. **The real-time malware scanner falls behind.** After the app installs it had dropped 21,336 files from
+    its queue and kept the agent at about 180 % CPU. Measure again on a VPS; emulation makes it worse.
+
+### Failures that are not panel defects
+
+| Checks | Cause |
+| --- | --- |
+| Relay and ban checks, run 1 | The "outside" address was on `lo`, which is local for Postfix and fail2ban. A client in its own network namespace gets `554 Relay access denied`, and is banned after repeated failures |
+| Plugins, WHMCS, Node.js, dedicated IP, PHP extensions, account limits, account import, run 1 | Test files or Node.js missing, Ubuntu paths, or a check that did not wait. All pass in run 2 |
+| PHP settings, run 2 | The test asked for a version the account does not use. Fixed, all 4 checks pass |
+| AutoSSL, run 2 | The test CA had restarted and lost its accounts. Passed in run 1 |
+| Git clone over HTTPS | BLOCKED by the test network's proxy certificate |
+| Drupal, Nextcloud, MediaWiki, DokuWiki, Mautic, Omeka S: `agent_timeout` | The install passed the 2 minute limit on the emulated CPU. Repeat on a VPS |
 
 Earlier findings (IPv6, AlmaLinux 10, CloudLinux) are in `phase-0-handoff.md`.

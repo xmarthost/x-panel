@@ -1,0 +1,596 @@
+id	status	area	check	detail
+T001	PASS	setup	admin login	 
+T002	PASS	setup	admin step-up reauth	 
+T003	PASS	setup	webhook settings allow_private (local receiver)	 
+T004	PASS	setup	billing webhook created (account.*)	 
+T005	PASS	setup	create hosting account ual9	 
+T006	PASS	setup	user login	 
+T007	PASS	setup	mailbox info@ual9.e2e.test	 
+T008	PASS	setup	ids resolved (domain 1, mailbox 1)	 
+T009	PASS	visitors	nginx wrote the domain access log	/var/log/bpanel/domlogs/ual9.e2e.test.access.log 
+T010	PASS	visitors	domain list	 
+T011	PASS	visitors	stats of ual9.e2e.test	 
+T012	PASS	visitors	real hits counted (>=7 requests, 404 seen, bot seen)	true 
+T013	PASS	visitors	foreign domain refused	 
+T014	PASS	routing	list routing	 
+T015	PASS	routing	set remote	 
+T016	PASS	routing	postfix transport_maps resolves ual9.e2e.test -> smtp: (remote MX)	 
+T017	FAIL	routing	remote mode: mail not delivered locally, handed to smtp (queued/deferred)	 
+T018	PASS	routing	mode persisted = remote	true 
+T019	PASS	routing	invalid mode refused	 
+T020	PASS	routing	back to local	 
+T021	PASS	routing	transport entry removed again	 
+T022	PASS	routing	local delivery works after switching back (swaks -> Maildir)	 
+T023	PASS	boxtrapper	list	 
+T024	PASS	boxtrapper	enable with lists	 
+T025	PASS	boxtrapper	sieve script installed for the mailbox	/home/ual9/mail/ual9.e2e.test/info/sieve/bpanel.sieve 
+T026	PASS	boxtrapper	active link is ~/dovecot.sieve (not a Maildir++ folder name)	sieve/bpanel.sieve 
+T027	PASS	boxtrapper	unknown sender quarantined in BoxTrapper folder	/home/ual9/mail/ual9.e2e.test/info/.BoxTrapper/new/1798029867.M273476P2479.panel.e2e.test,S=675,W=695 /home/ual9/mail/ual9.e2e.test/info/.BoxTrapper/dovecot.index.cache 
+T028	PASS	boxtrapper	whitelisted sender delivered to INBOX	 
+T029	PASS	boxtrapper	disable	 
+T030	PASS	gpg	generate ed25519 key	 
+T031	PASS	gpg	list keys	 
+T032	PASS	gpg	key in the user's real keyring (gpg --list-keys)	 
+T033	PASS	gpg	export armored public key	 
+T034	PASS	gpg	delete key	 
+T035	PASS	gpg	re-import exported key	 
+T036	PASS	gpg	imported key listed	 
+T037	PASS	gpg	garbage import refused	 
+T038	PASS	dav	status	 
+T039	PASS	dav	enable DAV for info@	 
+T040	FAIL	dav	PROPFIND principal via /dav proxy -> 207 (Radicale)	 
+T041	FAIL	dav	MKCOL calendar -> 201	 
+T042	FAIL	dav	PUT event -> 201	 
+T043	FAIL	dav	GET event back	 
+T044	FAIL	dav	wrong password -> 401	 
+T045	PASS	dav	disable DAV	 
+T046	FAIL	dav	after disable -> 401	 
+T047	PASS	ssh	generate ed25519 (authorized)	 
+T048	PASS	ssh	private key returned once	 
+T049	PASS	ssh	authorized_keys contains the key	 
+T050	PASS	ssh	authorized_keys perms 0600 owned by ual9	 
+T051	PASS	ssh	real SSH/SFTP login with the generated key	sftp> pwd Remote working directory: /ual9 
+T052	PASS	ssh	import RSA public key	 
+T053	PASS	ssh	list	 
+T054	PASS	ssh	deauthorize	 
+T055	PASS	ssh	deauthorized key no longer logs in	 
+T056	PASS	ssh	path-traversal name refused	 
+T057	PASS	ssh	delete	 
+T058	PASS	sitepub	templates + domains	 
+T059	PASS	sitepub	publish business template	 
+T060	PASS	sitepub	site serves the published page	 
+T061	PASS	sitepub	index.html owned by the user	 
+T062	PASS	sitepub	no overwrite -> 409 site_exists	 
+T063	PASS	sitepub	unknown template refused	 
+T064	PASS	sitepub	fields are HTML-escaped	 
+T065	PASS	images	thumbnail	 
+T066	PASS	images	thumbnail file is a 120px-wide PNG	/home/ual9/public_html/thumbnails/tn_e2e.png: PNG image data, 120 x 90, 8-bit/color RGB, non-interlaced 
+T067	PASS	images	scale 50%	 
+T068	PASS	images	scaled 320x240 written	 
+T069	PASS	images	convert to JPEG	 
+T070	PASS	images	JPEG written and owned by ual9	 
+T071	PASS	images	path escape refused	 
+T072	FAIL	pg	PostgreSQL server running in the container	inactive 
+T073	PASS	pg	create database ual9_app	 
+T074	PASS	pg	browser info (psql available)	 
+T075	FAIL	pg	DDL + INSERT via real psql	HTTP 400: {"error":"pg_query_failed","message":"psql: error: FATAL:  Ident authentication failed for user \"ual9_app\""} 
+T076	FAIL	pg	SELECT returns rows	 
+T077	FAIL	pg	tables lists widgets	 
+T078	PASS	pg	psql meta-command refused	 
+T079	FAIL	pg	wrong role password -> pg_auth_failed	 
+T080	PASS	pg	statement_timeout enforced (15 s)	 
+T081	PASS	pg	role cannot read pg_authid (not superuser)	 
+T082	PASS	pg	1000-row cap	true 
+T083	PASS	cf	status (NS detection, not linked)	 
+T084	PASS	cf	invalid token refused (verify against API)	 
+T085	PASS	cf	link token (verified)	 
+T086	PASS	cf	token not stored in plain text in the DB	 
+T087	PASS	cf	dry-run lists missing records	 
+T088	PASS	cf	dry-run created nothing	 
+T089	PASS	cf	sync creates the missing records	 
+T090	PASS	cf	mock API received record creations (MX/TXT included)	 
+T091	PASS	cf	unlink	 
+T092	PASS	webx	indexes on for /pub	 
+T093	PASS	webx	directory listing served	 
+T094	PASS	webx	indexes off -> 403	 
+T095	PASS	webx	handler .foo -> text-plain	 
+T096	PASS	webx	.foo served as text/plain	Content-Type: text/plain; charset=UTF-8 
+T097	PASS	webx	non-allowlisted handler refused	 
+T098	PASS	webx	protect /members (alice)	 
+T099	PASS	webx	leech limit 2 IPs	 
+T100	PASS	webx	leech scan disables alice (4 IPs > 2)	 
+T101	PASS	webx	disabled login now refused (401)	 
+T102	PASS	webx	re-enable alice	 
+T103	PASS	webx	re-enabled login works (200)	 
+T104	PASS	mailq	list queue	 
+T105	PASS	mailq	deferred message visible (qid 927F4880785F)	 
+T106	PASS	mailq	?q filter	 
+T107	PASS	mailq	show message	 
+T108	PASS	mailq	hold	 
+T109	PASS	mailq	message is on hold (postqueue shows !)	 
+T110	PASS	mailq	release	 
+T111	PASS	mailq	requeue	 
+T112	PASS	mailq	invalid queue id refused	 
+T113	PASS	mailq	flush	 
+T114	PASS	mailq	delete	 
+T115	PASS	mailq	message gone from the real queue	 
+T116	PASS	trouble	trace local mailbox	 
+T117	PASS	trouble	trace says local/virtual delivery	true 
+T118	PASS	trouble	trace remote address	 
+T119	PASS	trouble	invalid address refused	 
+T120	PASS	ips	list interfaces	 
+T121	FAIL	ips	add 198.51.100.77/32 on tap0	HTTP 400: {"error":"invalid_ip","message":"no interface tap0"} 
+T122	FAIL	ips	address present on the interface	Device "tap0" does not exist. 
+T123	FAIL	ips	persisted (netplan/ifcfg/bpanel unit)	 
+T124	PASS	ips	dev lo refused	 
+T125	FAIL	ips	assign dedicated IP to ual9	HTTP 400: {"error":"ip_not_configured","message":"198.51.100.77 is not configured on this server (IP Functions)"} 
+T126	FAIL	ips	DNS A of ual9.e2e.test now 198.51.100.77 (dig @127.0.0.1)	 
+T127	FAIL	ips	remove while assigned -> ip_in_use	 
+T128	PASS	ips	back to shared IP	 
+T129	PASS	ips	DNS A no longer the dedicated IP	 
+T130	FAIL	ips	remove address	HTTP 403: {"error":"refused","message":"only addresses added by the panel can be removed"} 
+T131	PASS	ips	address gone	Device "tap0" does not exist. 
+T132	PASS	hostname	change to panel2.e2e.test	 
+T133	PASS	hostname	system hostname changed	 
+T134	PASS	hostname	postfix myhostname changed	 
+T135	PASS	hostname	/etc/hosts updated	 
+T136	PASS	hostname	invalid hostname refused	 
+T137	PASS	hostname	restore panel.e2e.test	 
+T138	PASS	tweak	get catalogue	 
+T139	PASS	tweak	disable images tool	 
+T140	PASS	tweak	disabled tool -> 409 feature_disabled	 
+T141	PASS	tweak	re-enable	 
+T142	PASS	tweak	tool works again	 
+T143	PASS	tweak	out-of-range value refused	 
+T144	PASS	tweak	unknown key refused	 
+T145	FAIL	phpext	list PHP  extensions	HTTP 400 (want 200): {"error":"invalid_php_version","field":"version"} 
+T146	FAIL	phpext	install bcmath (apt)	HTTP 400: {"error":"invalid_php_version","field":"version"} 
+T147	FAIL	phpext	php-bcmath installed and loaded	bash: line 1: dpkg: command not found 
+T148	FAIL	phpext	remove bcmath	HTTP 400: {"error":"invalid_php_version","field":"version"} 
+T149	FAIL	phpext	bcmath gone	 
+T150	PASS	phpext	non-allowlisted ext refused	 
+T151	PASS	billing	billing info	 
+T152	PASS	billing	suspend	 
+T153	PASS	billing	unsuspend	 
+T154	PASS	billing	webhook account.created delivered	 
+T155	PASS	billing	webhook account.suspended delivered	 
+T156	PASS	billing	webhook account.unsuspended delivered	 
+T157	PASS	billing	HMAC signatures valid (sha256=HMAC(secret, ts.body))	4 signatures ok for 4 events 
+T158	FAIL	whmcs	php -l server module	Could not open input file: /root/e2e/whmcs/modules/servers/bpanel/bpanel.php 
+T159	FAIL	whmcs	php -l webhook receiver	Could not open input file: /root/e2e/whmcs/webhook-receiver/bpanel_webhook.php 
+T001	PASS	setup	admin login	 
+T002	PASS	setup	create account wal9	 
+T003	PASS	setup	user login	 
+T004	PASS	setup	mailbox box@wal9.e2e.test	 
+T005	PASS	mail	autoresponder set (Sieve vacation)	 
+T006	PASS	mail	sieve active link + compiled	sieve/bpanel.sieve 
+T007	PASS	mail	vacation reply delivered to the sender's mailbox (info@ual9.e2e.test)	 
+T008	PASS	mail	autoresponder removed	 
+T009	PASS	mail	filter: subject contains INVOICE -> Invoices	 
+T010	PASS	mail	filtered mail stored in the Invoices folder	/home/wal9/mail/wal9.e2e.test/box/.Invoices/new/1798030178.M945563P7043.panel.e2e.test,S=662,W=682 /home/wal9/mail/wal9.e2e.test/box/.Invoices/dovecot.index.cache 
+T011	PASS	mail	filter folder traversal refused	 
+T012	PASS	mail	filter deleted	 
+T013	PASS	mail	spam settings	 
+T014	PASS	mail	spam settings set (Rspamd)	 
+T015	PASS	mail	rspamd settings file written + rspamadm configtest	configured task_timeout 8.00 is less than maximum symbols cache timeout 9.00; some symbols can be terminated before checks list of top 12 symbols by execution time: ARC_CHECK(5.00); ARC_SIGNED(5.00); FUZZY_CALLBACK(4.00); DMARC_CHECK(4.00); PHISHING(4.00); SPF_CHECK(4.00); WHITELIST_DMARC(4.00); WHI
+T016	PASS	mail	deny-listed sender rejected/not in INBOX	 
+T017	PASS	lists	create mlmmj list news@wal9.e2e.test	 
+T018	PASS	lists	subscribe info@ual9.e2e.test	 
+T019	PASS	lists	mlmmj subscriber file	 
+T020	FAIL	lists	post to the list reaches the subscriber's mailbox	 
+T021	PASS	lists	unsubscribe	 
+T022	PASS	lists	delete list	 
+T023	PASS	track	track delivery	 
+T024	PASS	track	postfix log entries for box@wal9.e2e.test found	true 
+T025	PASS	track	every entry involves the account's own domain	true 
+T026	PASS	webx	hotlink protection on	 
+T027	PASS	webx	foreign referer blocked (403)	 
+T028	PASS	webx	own referer allowed (200)	 
+T029	PASS	webx	IP blocker deny 127.0.0.7	 
+T030	PASS	webx	blocked IP gets 403, others 200	 
+T031	PASS	webx	invalid CIDR refused	 
+T032	PASS	webx	custom 404 page	 
+T033	PASS	webx	custom 404 served	 
+T034	PASS	webx	MIME type .bpe2e	 
+T035	PASS	webx	served with the custom MIME type	 
+T036	PASS	webx	directory privacy /img	 
+T037	PASS	webx	privacy: 401 without, 200 with credentials	 
+T038	PASS	webx	password hashes never returned	 
+T039	PASS	git	create empty repository	 
+T040	PASS	git	push into the repository as the account	 
+T041	PASS	git	deploy HEAD into public_html/deployed	 
+T042	PASS	git	deployed page served	 
+T043	PASS	git	clone from loopback refused	 
+T044	FAIL	git	clone a public https repository (network)	HTTP 502: {"error":"git_failed","message":"request 5f426d32-153"} 
+T045	PASS	dbx	MariaDB database wal9_app	 
+T046	PASS	dbx	MariaDB user wal9_app	 
+T047	PASS	dbx	grant ALL	 
+T048	PASS	dbx	grant visible in MariaDB	 
+T049	PASS	dbx	admin enables remote MySQL	 
+T050	PASS	dbx	remote MySQL host 192.0.2.0/24	 
+T051	PASS	dbx	MariaDB account wal9_app@192.0.2.% created	wal9_app@127.0.0.1 wal9_app@192.0.2.0/255.255.255.0 wal9_app@::1 wal9_app@localhost 
+T052	PASS	dbx	wildcard % refused	 
+T053	PASS	dbx	process list shows own SLEEP query	 
+T054	PASS	dbx	kill own query	 
+T055	PASS	dbx	query gone from processlist	 
+T056	PASS	dbx	killing a foreign/system thread refused	 
+T057	PASS	dbx	remove remote host	 
+T058	PASS	dbx	remote MariaDB account dropped	 
+T059	PASS	dnsx	zone consistency check	 
+T060	PASS	dnsx	enable DNSSEC (pdnsutil secure-zone)	 
+T061	PASS	dnsx	DS records returned	 
+T062	PASS	dnsx	RRSIG served by PowerDNS (dig +dnssec)	 
+T063	PASS	dnsx	export BIND zone	 
+T064	PASS	dnsx	import preview	 
+T065	PASS	dnsx	import apply (merge)	 
+T066	PASS	dnsx	imported TXT answered by PowerDNS	 
+T067	PASS	dnsx	history recorded	 
+T068	PASS	dnsx	revert the import	 
+T069	PASS	dnsx	TXT gone after revert	 
+T070	PASS	dnsx	disable DNSSEC	 
+T071	PASS	ddns	subdomain home.wal9.e2e.test	 
+T072	PASS	ddns	enable DDNS (token shown once)	 
+T073	PASS	ddns	loopback client address refused (badip)	 
+T074	PASS	ddns	update endpoint answers good/nochg	 
+T075	PASS	ddns	A record follows the reported IP	 
+T076	PASS	ddns	bad token -> badauth	 
+T077	PASS	bw	collect domain logs now	 
+T078	PASS	bw	user bandwidth > 0 bytes for wal9.e2e.test	true 
+T079	PASS	bw	admin bandwidth lists wal9	 
+T080	PASS	tokens	create API token (hosting.read)	 
+T081	PASS	tokens	token reads domains	 
+T082	PASS	tokens	token cannot write (403)	 
+T083	PASS	tokens	token cannot use another permission area (403)	 
+T084	PASS	tokens	revoke	 
+T085	PASS	tokens	revoked token -> 401	 
+T086	PASS	waf	WAF provider status	 
+T087	PASS	waf	user sets WAF block mode	 
+T088	FAIL	waf	SQLi probe blocked by ModSecurity + CRS (403)	 
+T089	PASS	waf	normal request still 200	 
+T090	FAIL	waf	audit log entry for the domain	 
+T091	PASS	waf	audit (DetectionOnly) mode	 
+T092	PASS	waf	audit mode lets the probe through (200)	 
+T093	PASS	waf	admin locks block mode	 
+T094	PASS	waf	user cannot override a locked mode	 
+T095	PASS	shield	Shield engines status	 
+T096	PASS	shield	ClamAV engine detected	true 
+T097	PASS	shield	scan EICAR file	 
+T098	PASS	shield	EICAR detected	true 
+T099	PASS	shield	detection recorded	 
+T100	PASS	shield	user sees own detection	 
+T101	PASS	shield	file quarantined (moved out of the docroot) or reported per policy	 
+T102	PASS	shield	clean file scans clean	 
+T103	PASS	phpini	get PHP  settings	 
+T104	FAIL	phpini	set memory_limit=192M	HTTP 400: {"error":"invalid_php_version","field":"version"} 
+T105	FAIL	phpini	PHP-FPM pool applies it (live request)	 
+T106	PASS	phpini	non-allowlisted directive refused	 
+T107	FAIL	apps	runtimes detected	 
+T108	FAIL	apps	create Node.js app	HTTP 400: {"error":"appx_invalid_runtime","message":"invalid runtime version \"\""} 
+T109	FAIL	apps	start (systemd bpanel-app@ unit)	HTTP 404: {"error":"not_found"} 
+T110	FAIL	apps	unit active	 
+T111	FAIL	apps	app reachable through the domain (/node)	 
+T112	FAIL	apps	journal logs	HTTP 404 (want 200): {"error":"not_found"} 
+T113	FAIL	apps	app runs as the account user	 
+T114	FAIL	apps	stop	HTTP 404: {"error":"not_found"} 
+T115	FAIL	apps	delete	HTTP 404: {"error":"not_found"} 
+T116	PASS	inst	catalogue	 
+T117	PASS	inst	install WP-CLI (sha512 verified)	 
+T118	FAIL	inst	install WordPress into /wp	HTTP 502: {"error":"appx_download_failed","message":"request 7b0a4bc7-216"} 
+T119	FAIL	inst	wp-config.php written, files owned by wal9	stat: cannot statx '/home/wal9/public_html/wp/wp-config.php': No such file or directory 
+T120	PASS	inst	Shield real-time scan flags no WordPress core file	 
+T121	FAIL	inst	WordPress answers over HTTP	 
+T122	FAIL	inst	WordPress Toolkit details	HTTP 404 (want 200): {"error":"not_found"} 
+T123	FAIL	inst	maintenance on	HTTP 404: {"error":"not_found"} 
+T124	FAIL	inst	.maintenance file present	 
+T125	FAIL	inst	maintenance off	HTTP 404: {"error":"not_found"} 
+T126	PASS	tdns	dns lookup own domain	 
+T127	SKIP	tdns	dns lookup NS of the own zone	environment: the container's upstream resolver answers no NS queries
+T128	PASS	tdns	traceroute to loopback refused	 
+T129	PASS	tdns	traceroute to a public IP runs	 
+T130	PASS	contact	change contact email	 
+T131	PASS	contact	persisted	 
+T132	PASS	umgr	User Manager lists mailbox box@wal9.e2e.test	 
+T133	PASS	usage	cgroup v2 support	 
+T134	PASS	usage	user resource usage	 
+T135	PASS	usage	top consumers	 
+T136	PASS	term	enable shell access	 
+T137	PASS	term	terminal status	 
+T138	PASS	term	WebSocket shell session runs as the account (id -un, arithmetic echo)	id -un; echo BPWS-$((6*7)); pwd ]0;wal9@panel:~[?2004h[wal9@panel ~]$ id -un; echo BPWS-$((6*7)); pwd [?2004lwal9 BPWS-42 /home/wal9 ]0;wal9@panel:~[?2004h[wal9@panel ~]$  
+T139	PASS	term	session audited (terminal.open)	 
+T140	PASS	modify	get modify form	 
+T141	PASS	modify	change contact + subdomain override	 
+T142	PASS	modify	persisted	 
+T143	PASS	modify	stale version -> conflict	 
+T144	PASS	resl	create reseller	 
+T145	PASS	resl	reseller login	 
+T146	PASS	resl	reseller creates own package	 
+T147	PASS	resl	Edit Reseller limits/ACL	 
+T148	PASS	resl	package not in allowed_packages refused	 
+T149	PASS	resl	reseller creates 1st customer	 
+T150	PASS	resl	max_accounts=1 enforced	 
+T151	PASS	resl	ACL without suspend: cannot suspend (and not own)	 
+T152	PASS	upd	pending updates probe (apt)	 
+T153	PASS	upd	set policy=security	 
+T154	PASS	upd	policy=security persisted	true 
+T155	PASS	upd	security-only apply runs unattended-upgrade	 
+T156	PASS	upd	invalid policy refused	 
+T157	PASS	mon	OS health (time sync, SMART, failed units…)	 
+T158	PASS	mon	health reports real data (time sync section present)	true 
+T159	PASS	mon	/metrics exposes Prometheus text	 
+T160	PASS	mon	FIM baseline	 
+T161	PASS	mon	FIM check detects a new file in /etc/nginx	 
+T162	PASS	alerts	email channel	 
+T163	PASS	alerts	test notification sent	 
+T164	PASS	alerts	test notification delivered to box@wal9.e2e.test	 
+T165	PASS	alerts	rule override (disk_full threshold 1%)	 
+T166	PASS	alerts	evaluate now	 
+T167	PASS	alerts	incident opened	true 
+T168	PASS	alerts	acknowledge incident	 
+T169	PASS	brute	fail2ban jails listed	 
+T170	FAIL	brute	repeated panel login failures from 192.0.2.66 banned by the bpanel jail	 
+T171	FAIL	brute	ban enforced in nftables	 
+T172	PASS	brute	allowlist IP	 
+T173	PASS	brute	pushed to fail2ban ignoreip (runtime)	 
+T174	PASS	fw	firewall status (nftables)	 
+T175	PASS	fw	add deny rule 203.0.113.0/24:8443	 
+T176	PASS	fw	apply with confirm window	 
+T177	PASS	fw	rule live in nft table inet bpanel	 
+T178	PASS	fw	confirm	 
+T179	PASS	fw	temporary block 203.0.113.77	 
+T180	PASS	fw	temporary block in nftables set	 
+T181	PASS	fw	lockout guard refuses dropping the admin port for everyone	 
+T182	PASS	fw	unconfirmed apply rolled back automatically (rule restored)	 
+T183	PASS	fw	rule removed after confirmed apply	 
+T184	PASS	limits	create limit profile	 
+T185	PASS	limits	assign to wal9	 
+T186	FAIL	limits	systemd slice carries CPUQuota/MemoryMax/TasksMax	 
+T187	FAIL	limits	cgroup files enforce it (memory.max, pids.max)	 
+T188	PASS	limits	mem_high > mem_max refused	 
+T189	PASS	dbset	DB engine settings (PostgreSQL ok)	 
+T190	PASS	dbset	MAX_USER_CONNECTIONS=7	 
+T191	PASS	dbset	MariaDB user limit applied	 
+T192	PASS	cluster	add secondary 192.0.2.53	 
+T193	FAIL	cluster	PowerDNS allow-axfr-ips/also-notify updated	 
+T194	PASS	cluster	AXFR refused from a non-secondary IP	 
+T195	PASS	cluster	status per zone/secondary	 
+T196	PASS	cluster	remove secondary	 
+T197	PASS	xfer	archive listed	 
+T198	PASS	xfer	analyse cpmove (format cpanel)	 
+T199	PASS	xfer	import as a new account (job)	 
+T200	FAIL	xfer	imported site served	 
+T201	FAIL	xfer	imported DNS record served	 
+T202	FAIL	xfer	imported database has the row	-------------- SELECT id FROM olde2e_shop.t --------------  ERROR 1146 (42S02) at line 1: Table 'olde2e_shop.t' doesn't exist 
+T203	FAIL	xfer	imported mailbox keeps its password (IMAP login)	 
+T204	FAIL	plug	trust signing key	HTTP 400: {"error":"plugin_invalid_key","message":"expected a base64 32-byte ed25519 public key"} 
+T205	FAIL	plug	inspect signed plugin	 
+T206	FAIL	plug	install (disabled)	HTTP 400: {"error":"plugin_invalid_archive","message":"not a gzip file"} 
+T207	FAIL	plug	enable	HTTP 404: {"error":"not_found"} 
+T208	FAIL	plug	plugin UI served sandboxed (CSP sandbox)	 
+T209	PASS	plug	unsigned/untrusted archive refused	 
+T210	FAIL	plug	remove	HTTP 404: {"error":"not_found"} 
+T211	PASS	integ	inventory	 
+T212	PASS	integ	installed providers reported with versions (fail2ban, rspamd)	true 
+T213	PASS	integ	ClamAV + YARA engines detected by Shield	true 
+T214	PASS	events	security events feed	true 
+T215	PASS	events	audit trail has v1.1 actions	 
+T216	PASS	secrets	master key file 0600 owned by bpanel (outside /etc for ProtectSystem)	 
+T217	PASS	secrets	no secret value in plain text in the DB (webhook secret)	 
+T218	PASS	secrets	rotate master key	 
+T219	PASS	secrets	sealed secrets still usable after rotation (signed webhook.test delivered)	 
+T001	PASS	c-setup	admin login	 
+T002	PASS	packages	create package core-al9	 
+T003	PASS	packages	edit package (disk 3000 MB)	 
+T004	PASS	accounts	create account cal9 (system user, vhost, zone, PHP-FPM pool)	 
+T005	PASS	accounts	system user + home exist	uid=1005(cal9) gid=1005(cal9) groups=1005(cal9),984(bpanel-users),983(bpanel-sftp) 
+T006	PASS	accounts	site served by nginx	 
+T007	PASS	accounts	zone served by PowerDNS	 
+T008	PASS	c-setup	user login	 
+T009	PASS	domains	addon domain addal9.e2e.test	 
+T010	PASS	domains	addon domain served from its docroot	 
+T011	PASS	domains	addon zone created	 
+T012	PASS	domains	subdomain blog.cal9.e2e.test	 
+T013	PASS	domains	subdomain A record	 
+T014	PASS	domains	subdomain vhost answers	 
+T015	PASS	domains	alias (parked) domain	 
+T016	PASS	domains	alias serves the main site	 
+T017	PASS	redirects	redirect addon -> https://example.org/landing	 
+T018	PASS	redirects	301 with Location	 
+T019	PASS	redirects	redirect removed	 
+T020	PASS	redirects	addon served again	 
+T021	PASS	domains	invalid domain name refused	 
+T022	PASS	files	mkdir	 
+T023	PASS	files	write file	 
+T024	PASS	files	file on disk, owned by the account	 
+T025	PASS	files	read file	 
+T026	PASS	files	copy	 
+T027	PASS	files	rename	 
+T028	PASS	files	chmod 0600	 
+T029	PASS	files	zip	 
+T030	PASS	files	list	 
+T031	PASS	files	upload (multipart)	 
+T032	PASS	files	download	 
+T033	PASS	files	path traversal refused	 
+T034	PASS	files	symlink escape refused	 
+T035	PASS	files	delete	 
+T036	PASS	disk	disk usage (dirs, databases, mail)	 
+T037	PASS	zone	get zone	 
+T038	PASS	zone	add TXT record	 
+T039	PASS	zone	record served (dig)	 
+T040	PASS	zone	add A record	 
+T041	PASS	zone	A record served	 
+T042	PASS	zone	delete record	 
+T043	PASS	zone	record gone	 
+T044	PASS	zone	foreign zone refused	 
+T045	PASS	email	create mailbox user1@cal9.e2e.test	 
+T046	PASS	email	IMAP login (Dovecot, TLS)	 
+T047	PASS	email	wrong password refused	 
+T048	PASS	email	authenticated submission (587 STARTTLS) delivers	 
+T049	FAIL	email	unauthenticated relay from outside refused (554 Relay access denied)	 
+T050	PASS	email	DKIM signature on outgoing mail	 
+T051	PASS	forwarders	forwarder sales@ -> user2@	 
+T052	PASS	forwarders	forwarded mail delivered	 
+T053	PASS	catchall	default address (catch-all) -> user1@	 
+T054	PASS	catchall	unknown recipient caught	 
+T055	PASS	deliverability	SPF/DKIM/DMARC status	 
+T056	PASS	deliverability	SPF, DKIM, DMARC records published	 
+T057	PASS	email-disk	mailbox usage reported	 
+T058	PASS	webmail	webmail URL	 
+T059	PASS	webmail	Roundcube answers	 
+T060	PASS	ftp	create FTP account	 
+T061	PASS	ftp	upload over FTPS (Pure-FTPd, explicit TLS)	 
+T062	PASS	ftp	uploaded file owned by the account	 
+T063	PASS	ftp	FTP chroot: / is the account dir	 
+T064	PASS	ftp	wrong password refused	 
+T065	PASS	mysql	database wizard (db + user + grant)	 
+T066	PASS	mysql	database exists in MariaDB with the grant	 
+T067	PASS	phpmyadmin	single-sign-on URL	 
+T068	PASS	phpmyadmin	phpMyAdmin opens logged in (SSO, proxied on 2083)	 
+T069	PASS	backups	run backup now (restic)	 
+T070	PASS	backups	snapshot listed	 
+T071	PASS	restore	restore one file	 
+T072	PASS	restore	file restored with its content	 
+T073	PASS	ssl	SSL/TLS status per domain	 
+T074	PASS	ssl	AutoSSL issues a certificate (ACME HTTP-01 against Pebble)	 
+T075	PASS	ssl	HTTPS vhost serves the issued certificate	 
+T076	PASS	ssl	site answers over HTTPS	 
+T077	PASS	ssl	legacy TLS 1.1 refused	 
+T078	PASS	ssl	status shows the certificate and its expiry	 
+T079	PASS	logs	raw access log contains the request	 
+T080	PASS	logs	error log readable	 
+T081	PASS	logs	foreign domain refused	 
+T082	PASS	php	installed PHP versions	 
+T083	PASS	php	PHP runs through the account's FPM pool	 
+T084	PASS	php	FPM worker runs as the account user	 
+T085	PASS	php	set domain PHP version	 
+T086	PASS	php	unknown PHP version refused	 
+T087	PASS	cron	add cron job	 
+T088	PASS	cron	installed in the account's crontab	 
+T089	PASS	cron	invalid schedule refused	 
+T090	PASS	cron	delete cron job	 
+T091	PASS	cron	removed from crontab	 
+T092	PASS	password	change own password	 
+T093	PASS	password	login with the new password	 
+T094	PASS	2fa	TOTP setup (secret + otpauth URL)	 
+T095	PASS	2fa	enable TOTP	 
+T096	PASS	2fa	login without a code is refused	 
+T097	PASS	2fa	login with the TOTP code	 
+T098	PASS	2fa	disable TOTP	 
+T099	PASS	sessions	list own sessions	 
+T100	PASS	prefs	set language TR + dark theme	 
+T101	PASS	prefs	persisted (auth/me)	 
+T102	PASS	prefs	unknown language refused	 
+T103	PASS	server-info	server information	 
+T104	PASS	basic-setup	server settings	 
+T105	PASS	basic-setup	update settings (contact e-mail, nameservers)	 
+T106	PASS	basic-setup	settings persisted	 
+T107	PASS	audit	audit trail records the account's actions	 
+T108	PASS	accounts	list/search accounts	 
+T109	PASS	services	service status	 
+T110	PASS	services	restart a service (pure-ftpd)	 
+T111	PASS	services	service active again	active 
+T112	PASS	services	critical unit cannot be stopped	 
+T113	PASS	suspend	mail login works before suspend (control)	 
+T114	PASS	suspend	suspend account	 
+T115	PASS	suspend	site shows the suspended page	 
+T116	PASS	suspend	suspended user cannot log in	 
+T117	PASS	suspend	mail login (IMAP) refused while suspended	 
+T118	PASS	suspend	SMTP AUTH refused while suspended	 
+T119	PASS	suspend	unsuspend	 
+T120	PASS	suspend	site back	 
+T121	PASS	suspend	mail login works again after unsuspend	 
+T122	PASS	accounts	admin sets the account password	 
+T123	PASS	accounts	user logs in with it	 
+T124	PASS	accounts	change package	 
+T125	PASS	accounts	admin login-as (one-time link)	 
+T126	PASS	terminate	terminate account	 
+T127	PASS	terminate	system user, home, vhost, zone, mailboxes and databases removed	 
+T128	PASS	packages	delete unused package	 
+T129	PASS	api-docs	OpenAPI document served (v1.2.1, the installed build)	 
+T001	PASS	x-setup	admin login	 
+T002	PASS	x-setup	create account xal9	 
+T003	PASS	x-setup	user login	 
+T004	PASS	ruby	Ruby runtime detected	{   "runtime": "ruby",   "version": "3.0.7",   "path": "/usr/bin/ruby" } 
+T005	PASS	ruby	create Ruby app (runtime ruby 3.0.7)	 
+T006	PASS	ruby	start (systemd bpanel-app@ unit)	 
+T007	PASS	ruby	unit carries GEM_HOME/RACK_ENV (Ruby environment)	 
+T008	PASS	ruby	app reachable through the domain (/ruby)	 
+T009	PASS	ruby	app runs as the account user	 
+T010	PASS	ruby	stop	 
+T011	PASS	ruby	process gone after stop	 
+T012	PASS	ruby	delete	 
+T013	PASS	tdns	dns lookup NS of the own zone (resolver = own PowerDNS)	 
+T014	PASS	x-setup	terminate xal9	 
+T001	PASS	apps-setup	admin login	 
+T002	PASS	apps-setup	package with 40 databases	 
+T003	PASS	apps-setup	create account aal9	 
+T004	PASS	apps-setup	user login	 
+T005	PASS	apps	catalogue lists 16 installable apps	true 
+T006	FAIL	apps	wordpress: install via API (download, verify pinned checksum, extract)	HTTP 502 (want 200): {"error":"appx_download_failed","message":"request d48ef809-450"} 
+T007	FAIL	apps	wordpress null: files owned by aal9, no symlinks (3s)	 
+T008	FAIL	apps	wordpress: served by nginx/PHP-FPM (000 https://aal9.e2e.test/wordpress/)	 
+T009	PASS	apps	joomla: install via API (download, verify pinned checksum, extract)	 
+T010	PASS	apps	joomla 6.1.4: files owned by aal9, no symlinks (94s)	 
+T011	PASS	apps	joomla: database aal9_joomoua8 reachable as aal9_joomoua8 with the shown password	 
+T012	FAIL	apps	joomla: served by nginx/PHP-FPM (000 https://aal9.e2e.test/joomla/)	 
+T013	FAIL	apps	drupal: install via API (download, verify pinned checksum, extract)	HTTP 502 (want 200): {"error":"appx_download_failed","message":"request ce5c7b95-452"} 
+T014	FAIL	apps	drupal null: files owned by aal9, no symlinks (4s)	 
+T015	FAIL	apps	drupal: served by nginx/PHP-FPM (000 https://aal9.e2e.test/drupal/)	 
+T016	FAIL	apps	nextcloud: install via API (download, verify pinned checksum, extract)	HTTP 502 (want 200): {"error":"appx_download_failed","message":"request 3e8009a-453"} 
+T017	FAIL	apps	nextcloud null: files owned by aal9, no symlinks (3s)	 
+T018	FAIL	apps	nextcloud: served by nginx/PHP-FPM (000 https://aal9.e2e.test/nextcloud/)	 
+T019	PASS	apps	matomo: install via API (download, verify pinned checksum, extract)	 
+T020	PASS	apps	matomo 5.14.1: files owned by aal9, no symlinks (84s)	 
+T021	PASS	apps	matomo: database aal9_matovhwv reachable as aal9_matovhwv with the shown password	 
+T022	FAIL	apps	matomo: served by nginx/PHP-FPM (000 https://aal9.e2e.test/matomo/)	 
+T023	FAIL	apps	phpbb: install via API (download, verify pinned checksum, extract)	HTTP 502 (want 200): {"error":"appx_download_failed","message":"request 99bf664e-455"} 
+T024	FAIL	apps	phpbb null: files owned by aal9, no symlinks (4s)	 
+T025	FAIL	apps	phpbb: served by nginx/PHP-FPM (000 https://aal9.e2e.test/phpbb/)	 
+T026	FAIL	apps	mediawiki: install via API (download, verify pinned checksum, extract)	HTTP 502 (want 200): {"error":"appx_download_failed","message":"request b2b8dcb1-456"} 
+T027	FAIL	apps	mediawiki null: files owned by aal9, no symlinks (3s)	 
+T028	FAIL	apps	mediawiki: served by nginx/PHP-FPM (000 https://aal9.e2e.test/mediawiki/)	 
+T029	PASS	apps	dokuwiki: install via API (download, verify pinned checksum, extract)	 
+T030	PASS	apps	dokuwiki 2026-07-14c: files owned by aal9, no symlinks (36s)	 
+T031	FAIL	apps	dokuwiki: served by nginx/PHP-FPM (000 https://aal9.e2e.test/dokuwiki/)	 
+T032	PASS	apps	grav: install via API (download, verify pinned checksum, extract)	 
+T033	PASS	apps	grav 2.2.6: files owned by aal9, no symlinks (54s)	 
+T034	FAIL	apps	grav: served by nginx/PHP-FPM (000 https://aal9.e2e.test/grav/)	 
+T035	PASS	apps	backdrop: install via API (download, verify pinned checksum, extract)	 
+T036	PASS	apps	backdrop 1.35.1: files owned by aal9, no symlinks (36s)	 
+T037	PASS	apps	backdrop: database aal9_backsyrx reachable as aal9_backsyrx with the shown password	 
+T038	FAIL	apps	backdrop: served by nginx/PHP-FPM (000 https://aal9.e2e.test/backdrop/)	 
+T039	PASS	apps	wondercms: install via API (download, verify pinned checksum, extract)	 
+T040	PASS	apps	wondercms 3.6.0: files owned by aal9, no symlinks (3s)	 
+T041	FAIL	apps	wondercms: served by nginx/PHP-FPM (000 https://aal9.e2e.test/wondercms/)	 
+T042	PASS	apps	mybb: install via API (download, verify pinned checksum, extract)	 
+T043	PASS	apps	mybb 1.8.41: files owned by aal9, no symlinks (8s)	 
+T044	PASS	apps	mybb: database aal9_mybb3jvj reachable as aal9_mybb3jvj with the shown password	 
+T045	FAIL	apps	mybb: served by nginx/PHP-FPM (000 https://aal9.e2e.test/mybb/)	 
+T046	PASS	apps	opencart: install via API (download, verify pinned checksum, extract)	 
+T047	PASS	apps	opencart 4.1.0.4: files owned by aal9, no symlinks (40s)	 
+T048	PASS	apps	opencart: database aal9_openbtfa reachable as aal9_openbtfa with the shown password	 
+T049	FAIL	apps	opencart: served by nginx/PHP-FPM (000 https://aal9.e2e.test/opencart/)	 
+T050	PASS	apps	mautic: sub-directory install refused (root-only app)	 
+T051	PASS	apps	mautic: addon domain mautic-aal9.e2e.test	 
+T052	FAIL	apps	mautic: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request 6ce8fb05-466"} 
+T053	FAIL	apps	mautic null: files owned by aal9, no symlinks (144s)	 
+T054	FAIL	apps	mautic: served by nginx/PHP-FPM (000 https://mautic-aal9.e2e.test/)	 
+T055	FAIL	apps	omekas: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request b247949e-467"} 
+T056	FAIL	apps	omekas null: files owned by aal9, no symlinks (124s)	 
+T057	FAIL	apps	omekas: served by nginx/PHP-FPM (000 https://aal9.e2e.test/omekas/)	 
+T058	PASS	apps	fossbilling: sub-directory install refused (root-only app)	 
+T059	PASS	apps	fossbilling: addon domain fossbilling-aal9.e2e.test	 
+T060	PASS	apps	fossbilling: install via API (download, verify pinned checksum, extract)	 
+T061	PASS	apps	fossbilling 0.8.8: files owned by aal9, no symlinks (148s)	 
+T062	PASS	apps	fossbilling: database aal9_fosst5i2 reachable as aal9_fosst5i2 with the shown password	 
+T063	FAIL	apps	fossbilling: served by nginx/PHP-FPM (000 https://fossbilling-aal9.e2e.test/)	 
+T064	FAIL	apps	installs list has every app	 
+T065	PASS	apps	second install into a used directory refused	 
+T066	PASS	primary	addon domain shop-aal9.e2e.test	 
+T067	PASS	primary	Modify Account offers the addon domain	true 
+T068	PASS	primary	change primary domain to shop-aal9.e2e.test	 
+T069	PASS	primary	a non-addon name is refused (422 primary_domain_not_addon)	 
+T070	PASS	primary	account lists shop-aal9.e2e.test as primary domain	true 
+T071	PASS	primary	domain kinds swapped (new main, old addon)	true 
+T072	FAIL	primary	old primary still serves its sites (000)	 
+T073	FAIL	primary	new primary serves its document root (000)	 
+T074	PASS	primary	swap back to aal9.e2e.test	 

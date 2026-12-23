@@ -197,7 +197,8 @@ s_shield() {
 }
 
 s_phpini() {
-  local v=$PHPV
+  # the version the account really uses: other installed versions are refused
+  api user2 GET /api/v1/user/php-ini /api/v1/user/php-ini; local v; v=$(jqb .version)
   api user2 GET /api/v1/user/php-ini "/api/v1/user/php-ini?version=$v"; check phpini "get PHP $v settings" code_is 200
   api user2 PUT /api/v1/user/php-ini /api/v1/user/php-ini "{\"version\":\"$v\",\"settings\":{\"memory_limit\":\"192M\",\"max_execution_time\":\"45\"}}"; check phpini "set memory_limit=192M" code_2xx; sleep 3
   echo '<?php echo ini_get("memory_limit"),"|",ini_get("max_execution_time");' > $WP/ini.php; chown $W:$W $WP/ini.php

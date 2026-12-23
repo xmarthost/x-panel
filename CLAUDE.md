@@ -3,7 +3,7 @@
 A web hosting control panel based on BPanel 1.2.1 (Apache-2.0, Go + SvelteKit).
 The unmodified import is tagged `upstream-bpanel-1.2.1`.
 
-**Current phase: 0 (baseline), not finished.** Plan: `docs/PLAN.md`. Status: `docs/phase-0-handoff.md`.
+**Current phase: 1 (base).** Phase 0 is done. Plan: `docs/PLAN.md`. Results and the list of defects to fix: `docs/test-report.md`.
 
 **Product name: xPanel** (owner decision, 2026-12-23). `docs/PLAN.md` still says Smart Panel; read `smartpanel` in its
 paths and commands as `xpanel`. The rename of the code is phase 1 work.

@@ -1,0 +1,247 @@
+id	status	area	check	detail
+T001	PASS	setup	admin login	 
+T002	PASS	setup	admin step-up reauth	 
+T003	PASS	setup	webhook settings allow_private (local receiver)	 
+T004	PASS	setup	billing webhook created (account.*)	 
+T005	PASS	setup	create hosting account ub9	 
+T006	PASS	setup	user login	 
+T007	PASS	setup	mailbox info@ub9.e2e.test	 
+T008	PASS	setup	ids resolved (domain 11, mailbox 4)	 
+T009	PASS	pg	PostgreSQL server running in the container	inactive active 
+T010	PASS	pg	create database ub9_app	 
+T011	PASS	pg	browser info (psql available)	 
+T012	FAIL	pg	DDL + INSERT via real psql	HTTP 400: {"error":"pg_query_failed","message":"psql: error: FATAL:  Ident authentication failed for user \"ub9_app\""} 
+T013	FAIL	pg	SELECT returns rows	 
+T014	FAIL	pg	tables lists widgets	 
+T015	PASS	pg	psql meta-command refused	 
+T016	FAIL	pg	wrong role password -> pg_auth_failed	 
+T017	PASS	pg	statement_timeout enforced (15 s)	 
+T018	PASS	pg	role cannot read pg_authid (not superuser)	 
+T019	PASS	pg	1000-row cap	true 
+T020	PASS	ips	list interfaces	 
+T021	PASS	ips	add 198.51.100.77/32 on eth0	 
+T022	PASS	ips	address present on the interface	 
+T023	PASS	ips	persisted (netplan/ifcfg/bpanel unit)	 
+T024	PASS	ips	dev lo refused	 
+T025	PASS	ips	assign dedicated IP to ub9	 
+T026	PASS	ips	DNS A of ub9.e2e.test now 198.51.100.77 (dig @127.0.0.1)	 
+T027	PASS	ips	remove while assigned -> ip_in_use	 
+T028	PASS	ips	back to shared IP	 
+T029	PASS	ips	DNS A no longer the dedicated IP	 
+T030	PASS	ips	remove address	 
+T031	PASS	ips	address gone	 
+T032	PASS	phpext	list PHP 8.4 extensions	 
+T033	PASS	phpext	install bcmath	 
+T034	PASS	phpext	php8.4-bcmath installed and loaded	 
+T035	PASS	phpext	remove bcmath	 
+T036	PASS	phpext	bcmath gone	 
+T037	PASS	phpext	non-allowlisted ext refused	 
+T038	PASS	whmcs	php -l server module	No syntax errors detected in /root/e2e/whmcs/modules/servers/bpanel/bpanel.php 
+T039	PASS	whmcs	php -l webhook receiver	No syntax errors detected in /root/e2e/whmcs/webhook-receiver/bpanel_webhook.php 
+T001	PASS	setup	admin login	 
+T002	PASS	setup	create account wb9	 
+T003	PASS	setup	user login	 
+T004	PASS	setup	mailbox box@wb9.e2e.test	 
+T005	PASS	mail	autoresponder set (Sieve vacation)	 
+T006	PASS	mail	sieve active link + compiled	sieve/bpanel.sieve 
+T007	PASS	mail	vacation reply delivered to the sender's mailbox (info@ub9.e2e.test)	 
+T008	PASS	mail	autoresponder removed	 
+T009	PASS	mail	filter: subject contains INVOICE -> Invoices	 
+T010	PASS	mail	filtered mail stored in the Invoices folder	/home/wb9/mail/wb9.e2e.test/box/.Invoices/new/1798034711.M468207P7017.panel.e2e.test,S=658,W=678 /home/wb9/mail/wb9.e2e.test/box/.Invoices/dovecot.index.cache 
+T011	PASS	mail	filter folder traversal refused	 
+T012	PASS	mail	filter deleted	 
+T013	PASS	mail	spam settings	 
+T014	PASS	mail	spam settings set (Rspamd)	 
+T015	PASS	mail	rspamd settings file written + rspamadm configtest	configured task_timeout 8.00 is less than maximum symbols cache timeout 9.00; some symbols can be terminated before checks list of top 12 symbols by execution time: ARC_CHECK(5.00); ARC_SIGNED(5.00); FUZZY_CALLBACK(4.00); DMARC_CHECK(4.00); PHISHING(4.00); SPF_CHECK(4.00); WHITELIST_DMARC(4.00); WHI
+T016	PASS	mail	deny-listed sender rejected/not in INBOX	 
+T017	PASS	lists	create mlmmj list news@wb9.e2e.test	 
+T018	PASS	lists	subscribe info@ub9.e2e.test	 
+T019	PASS	lists	mlmmj subscriber file	 
+T020	FAIL	lists	post to the list reaches the subscriber's mailbox	 
+T021	PASS	lists	unsubscribe	 
+T022	PASS	lists	delete list	 
+T023	PASS	git	create empty repository	 
+T024	PASS	git	push into the repository as the account	 
+T025	PASS	git	deploy HEAD into public_html/deployed	 
+T026	PASS	git	deployed page served	 
+T027	PASS	git	clone from loopback refused	 
+T028	FAIL	git	clone a public https repository (network)	HTTP 502: {"error":"git_failed","message":"request bb44174a-62"} 
+T029	PASS	waf	WAF provider status	 
+T030	PASS	waf	user sets WAF block mode	 
+T031	FAIL	waf	SQLi probe blocked by ModSecurity + CRS (403)	 
+T032	PASS	waf	normal request still 200	 
+T033	FAIL	waf	audit log entry for the domain	 
+T034	PASS	waf	audit (DetectionOnly) mode	 
+T035	PASS	waf	audit mode lets the probe through (200)	 
+T036	PASS	waf	admin locks block mode	 
+T037	PASS	waf	user cannot override a locked mode	 
+T038	FAIL	phpini	get PHP 8.4 settings	HTTP 400 (want 200): {"error":"invalid_php_version","field":"version"} 
+T039	FAIL	phpini	set memory_limit=192M	HTTP 400: {"error":"invalid_php_version","field":"version"} 
+T040	FAIL	phpini	PHP-FPM pool applies it (live request)	 
+T041	PASS	phpini	non-allowlisted directive refused	 
+T042	PASS	apps	runtimes detected	 
+T043	PASS	apps	create Node.js app	 
+T044	PASS	apps	start (systemd bpanel-app@ unit)	 
+T045	PASS	apps	unit active	 
+T046	PASS	apps	app reachable through the domain (/node)	 
+T047	PASS	apps	journal logs	 
+T048	PASS	apps	app runs as the account user	 
+T049	PASS	apps	stop	 
+T050	PASS	apps	delete	 
+T051	PASS	inst	catalogue	 
+T052	PASS	inst	install WP-CLI (sha512 verified)	 
+T053	PASS	inst	install WordPress into /wp	 
+T054	PASS	inst	wp-config.php written, files owned by wb9	 
+T055	PASS	inst	Shield real-time scan flags no WordPress core file	 
+T056	PASS	inst	WordPress answers over HTTP	 
+T057	PASS	inst	WordPress Toolkit details	 
+T058	PASS	inst	maintenance on	 
+T059	PASS	inst	.maintenance file present	 
+T060	PASS	inst	maintenance off	 
+T061	PASS	brute	fail2ban jails listed	 
+T062	PASS	brute	repeated panel login failures from 203.0.113.50 banned by the bpanel jail	 
+T063	PASS	brute	ban enforced in nftables	 
+T064	PASS	brute	allowlist IP	 
+T065	PASS	brute	pushed to fail2ban ignoreip (runtime)	 
+T066	PASS	limits	create limit profile	 
+T067	PASS	limits	assign to wb9	 
+T068	PASS	limits	systemd slice carries CPUQuota/MemoryMax/TasksMax	CPUQuotaPerSecUSec=500ms MemoryMax=268435456 TasksMax=64 
+T069	PASS	limits	cgroup files enforce it (memory.max, pids.max)	 
+T070	PASS	limits	mem_high > mem_max refused	 
+T071	PASS	cluster	add secondary 192.0.2.53	 
+T072	FAIL	cluster	PowerDNS allow-axfr-ips/also-notify updated	 
+T073	PASS	cluster	AXFR refused from a non-secondary IP	 
+T074	PASS	cluster	status per zone/secondary	 
+T075	PASS	cluster	remove secondary	 
+T076	PASS	xfer	archive listed	 
+T077	PASS	xfer	analyse cpmove (format cpanel)	 
+T078	PASS	xfer	import as a new account (job)	 
+T079	PASS	xfer	imported site served	 
+T080	PASS	xfer	imported DNS record served	 
+T081	PASS	xfer	imported database has the row	 
+T082	PASS	xfer	imported mailbox keeps its password (IMAP login)	 
+T083	PASS	plug	trust signing key	 
+T084	PASS	plug	inspect signed plugin	 
+T085	PASS	plug	install (disabled)	 
+T086	PASS	plug	enable	 
+T087	PASS	plug	plugin UI served sandboxed (CSP sandbox)	 
+T088	PASS	plug	unsigned/untrusted archive refused	 
+T089	PASS	plug	remove	 
+T001	PASS	c-setup	admin login	 
+T002	PASS	packages	create package core-b9	 
+T003	PASS	packages	edit package (disk 3000 MB)	 
+T004	PASS	accounts	create account cb9 (system user, vhost, zone, PHP-FPM pool)	 
+T005	PASS	accounts	system user + home exist	uid=1009(cb9) gid=1009(cb9) groups=1009(cb9),984(bpanel-users),983(bpanel-sftp) 
+T006	PASS	accounts	site served by nginx	 
+T007	PASS	accounts	zone served by PowerDNS	 
+T008	PASS	c-setup	user login	 
+T009	PASS	domains	addon domain addb9.e2e.test	 
+T010	PASS	domains	addon domain served from its docroot	 
+T011	PASS	domains	addon zone created	 
+T012	PASS	domains	subdomain blog.cb9.e2e.test	 
+T013	PASS	domains	subdomain A record	 
+T014	PASS	domains	subdomain vhost answers	 
+T015	PASS	domains	alias (parked) domain	 
+T016	PASS	domains	alias serves the main site	 
+T017	PASS	redirects	redirect addon -> https://example.org/landing	 
+T018	PASS	redirects	301 with Location	 
+T019	PASS	redirects	redirect removed	 
+T020	PASS	redirects	addon served again	 
+T021	PASS	domains	invalid domain name refused	 
+T022	PASS	email	create mailbox user1@cb9.e2e.test	 
+T023	PASS	email	IMAP login (Dovecot, TLS)	 
+T024	PASS	email	wrong password refused	 
+T025	PASS	email	authenticated submission (587 STARTTLS) delivers	 
+T026	PASS	email	unauthenticated relay from outside refused (554 Relay access denied)	 
+T027	PASS	email	DKIM signature on outgoing mail	 
+T028	PASS	forwarders	forwarder sales@ -> user2@	 
+T029	PASS	forwarders	forwarded mail delivered	 
+T030	PASS	catchall	default address (catch-all) -> user1@	 
+T031	PASS	catchall	unknown recipient caught	 
+T032	PASS	deliverability	SPF/DKIM/DMARC status	 
+T033	PASS	deliverability	SPF, DKIM, DMARC records published	 
+T034	PASS	email-disk	mailbox usage reported	 
+T035	PASS	webmail	webmail URL	 
+T036	PASS	webmail	Roundcube answers	 
+T037	PASS	ssl	SSL/TLS status per domain	 
+T038	FAIL	ssl	AutoSSL issues a certificate (ACME HTTP-01 against Pebble)	502 {"error":"acme_failed","message":"request 2c2072a4-155"} 
+T039	FAIL	ssl	HTTPS vhost serves the issued certificate	Could not find certificate from <stdin> 
+T040	FAIL	ssl	site answers over HTTPS	 
+T041	PASS	ssl	legacy TLS 1.1 refused	 
+T042	PASS	ssl	status shows the certificate and its expiry	 
+T001	PASS	apps-setup	admin login	 
+T002	PASS	apps-setup	package with 40 databases	 
+T003	PASS	apps-setup	create account ab9	 
+T004	PASS	apps-setup	user login	 
+T005	PASS	apps	catalogue lists 16 installable apps	true 
+T006	PASS	apps	wordpress: install via API (download, verify pinned checksum, extract)	 
+T007	PASS	apps	wordpress 7.1.3: files owned by ab9, no symlinks (58s)	 
+T008	PASS	apps	wordpress: wp-config.php written (0600) with the database	 
+T009	PASS	apps	wordpress: served by nginx/PHP-FPM (200 http://ab9.e2e.test/wordpress/wp-admin/install.php)	 
+T010	PASS	apps	joomla: install via API (download, verify pinned checksum, extract)	 
+T011	PASS	apps	joomla 6.1.4: files owned by ab9, no symlinks (98s)	 
+T012	PASS	apps	joomla: database ab9_joomodbs reachable as ab9_joomodbs with the shown password	 
+T013	FAIL	apps	joomla: served by nginx/PHP-FPM (504 http://ab9.e2e.test/joomla/installation/index.php)	 
+T014	FAIL	apps	drupal: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request adcd79d1-165"} 
+T015	FAIL	apps	drupal null: files owned by ab9, no symlinks (125s)	 
+T016	FAIL	apps	drupal: served by nginx/PHP-FPM (403 http://ab9.e2e.test/drupal/)	 
+T017	FAIL	apps	nextcloud: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request 44110cc0-166"} 
+T018	FAIL	apps	nextcloud null: files owned by ab9, no symlinks (124s)	 
+T019	FAIL	apps	nextcloud: served by nginx/PHP-FPM (404 http://ab9.e2e.test/nextcloud/)	 
+T020	PASS	apps	matomo: install via API (download, verify pinned checksum, extract)	 
+T021	PASS	apps	matomo 5.14.1: files owned by ab9, no symlinks (66s)	 
+T022	PASS	apps	matomo: database ab9_matosasd reachable as ab9_matosasd with the shown password	 
+T023	FAIL	apps	matomo: served by nginx/PHP-FPM (500 http://ab9.e2e.test/matomo/)	 
+T024	PASS	apps	phpbb: install via API (download, verify pinned checksum, extract)	 
+T025	PASS	apps	phpbb 3.3.19: files owned by ab9, no symlinks (33s)	 
+T026	PASS	apps	phpbb: database ab9_phpb0d8a reachable as ab9_phpb0d8a with the shown password	 
+T027	PASS	apps	phpbb: served by nginx/PHP-FPM (200 http://ab9.e2e.test/phpbb/install/app.php)	 
+T028	FAIL	apps	mediawiki: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request 50eabc4f-169"} 
+T029	PASS	apps	mediawiki null: files owned by ab9, no symlinks (124s)	 
+T030	FAIL	apps	mediawiki: served by nginx/PHP-FPM (500 http://ab9.e2e.test/mediawiki/)	 
+T031	FAIL	apps	dokuwiki: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request d8ab74e8-170"} 
+T032	FAIL	apps	dokuwiki null: files owned by ab9, no symlinks (123s)	 
+T033	FAIL	apps	dokuwiki: served by nginx/PHP-FPM (404 http://ab9.e2e.test/dokuwiki/)	 
+T034	PASS	apps	grav: install via API (download, verify pinned checksum, extract)	 
+T035	PASS	apps	grav 2.2.6: files owned by ab9, no symlinks (87s)	 
+T036	FAIL	apps	grav: served by nginx/PHP-FPM (500 http://ab9.e2e.test/grav/)	 
+T037	PASS	apps	backdrop: install via API (download, verify pinned checksum, extract)	 
+T038	PASS	apps	backdrop 1.35.1: files owned by ab9, no symlinks (40s)	 
+T039	PASS	apps	backdrop: database ab9_backk671 reachable as ab9_backk671 with the shown password	 
+T040	PASS	apps	backdrop: served by nginx/PHP-FPM (200 http://ab9.e2e.test/backdrop/core/install.php)	 
+T041	PASS	apps	wondercms: install via API (download, verify pinned checksum, extract)	 
+T042	PASS	apps	wondercms 3.6.0: files owned by ab9, no symlinks (3s)	 
+T043	FAIL	apps	wondercms: served by nginx/PHP-FPM (500 http://ab9.e2e.test/wondercms/)	 
+T044	PASS	apps	mybb: install via API (download, verify pinned checksum, extract)	 
+T045	PASS	apps	mybb 1.8.41: files owned by ab9, no symlinks (7s)	 
+T046	PASS	apps	mybb: database ab9_mybbktci reachable as ab9_mybbktci with the shown password	 
+T047	PASS	apps	mybb: served by nginx/PHP-FPM (200 http://ab9.e2e.test/mybb/install/index.php)	 
+T048	PASS	apps	opencart: install via API (download, verify pinned checksum, extract)	 
+T049	PASS	apps	opencart 4.1.0.4: files owned by ab9, no symlinks (37s)	 
+T050	PASS	apps	opencart: database ab9_open6o2e reachable as ab9_open6o2e with the shown password	 
+T051	PASS	apps	opencart: served by nginx/PHP-FPM (200 http://ab9.e2e.test/opencart/install/index.php)	 
+T052	PASS	apps	mautic: sub-directory install refused (root-only app)	 
+T053	PASS	apps	mautic: addon domain mautic-ab9.e2e.test	 
+T054	FAIL	apps	mautic: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request 3fe4f055-179"} 
+T055	FAIL	apps	mautic null: files owned by ab9, no symlinks (145s)	 
+T056	FAIL	apps	mautic: served by nginx/PHP-FPM (403 http://mautic-ab9.e2e.test/)	 
+T057	FAIL	apps	omekas: install via API (download, verify pinned checksum, extract)	HTTP 504 (want 200): {"error":"agent_timeout","message":"request cc203c50-180"} 
+T058	FAIL	apps	omekas null: files owned by ab9, no symlinks (124s)	 
+T059	FAIL	apps	omekas: served by nginx/PHP-FPM (500 http://ab9.e2e.test/omekas/)	 
+T060	PASS	apps	fossbilling: sub-directory install refused (root-only app)	 
+T061	PASS	apps	fossbilling: addon domain fossbilling-ab9.e2e.test	 
+T062	PASS	apps	fossbilling: install via API (download, verify pinned checksum, extract)	 
+T063	PASS	apps	fossbilling 0.8.8: files owned by ab9, no symlinks (91s)	 
+T064	PASS	apps	fossbilling: database ab9_fossfya2 reachable as ab9_fossfya2 with the shown password	 
+T065	PASS	apps	fossbilling: served by nginx/PHP-FPM (200 http://fossbilling-ab9.e2e.test/install/install.php)	 
+T066	FAIL	apps	installs list has every app	 
+T067	PASS	apps	second install into a used directory refused	 
+T068	PASS	primary	addon domain shop-ab9.e2e.test	 
+T069	PASS	primary	Modify Account offers the addon domain	true 
+T070	PASS	primary	change primary domain to shop-ab9.e2e.test	 
+T071	PASS	primary	a non-addon name is refused (422 primary_domain_not_addon)	 
+T072	PASS	primary	account lists shop-ab9.e2e.test as primary domain	true 
+T073	PASS	primary	domain kinds swapped (new main, old addon)	true 
+T074	PASS	primary	old primary still serves its sites (200)	 
+T075	PASS	primary	new primary serves its document root (200)	 
+T076	PASS	primary	swap back to ab9.e2e.test	 
