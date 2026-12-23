@@ -1,6 +1,11 @@
 BOZKURT PANEL (BPANEL)
 Copyright 2026 Cuma Bozkurt
 
+Smart Panel is a modified version of BPanel 1.2.1
+(https://github.com/cumabozkurt/bpanel, commit
+54d8c3c79b8aec0a45b6f08f8480660e3062a97d). Changes are recorded in this
+repository's git history after the tag upstream-bpanel-1.2.1.
+
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This product includes third-party software. Each component is the
