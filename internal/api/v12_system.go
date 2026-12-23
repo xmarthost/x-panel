@@ -47,6 +47,8 @@ func (s *Server) mountV12System(r chi.Router) {
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/processes", "server", "Process Manager: running processes", nil, agentGet[rpc.ProcListResult](s, rpc.MProcList))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/processes/kill", "server", "Process Manager: end one process, or all of an account (pid 0)", rpc.ProcKillParams{},
 		agentDo[rpc.ProcKillParams, rpc.ProcKillResult](s, rpc.MProcKill, "server.process_kill", func(p rpc.ProcKillParams) string { return p.User + " " + strconv.Itoa(p.PID) }))
+	s.opPerm(r, rbac.RootAccess, "POST", "/admin/processes/trace", "server", "Process Manager: system calls of one process for a few seconds", rpc.ProcKillParams{},
+		agentDo[rpc.ProcKillParams, rpc.ProcTraceResult](s, rpc.MProcTrace, "server.process_trace", func(p rpc.ProcKillParams) string { return p.User + " " + strconv.Itoa(p.PID) }))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/disks", "server", "Current disk usage and disk activity", nil, agentGet[rpc.DiskInfoResult](s, rpc.MDiskInfo))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/apache-status", "server", "Apache Status: workers and requests", nil, agentGet[rpc.ApacheStatusResult](s, rpc.MApacheStatus))
 

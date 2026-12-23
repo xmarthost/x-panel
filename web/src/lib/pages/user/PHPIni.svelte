@@ -1,55 +1,50 @@
 <script>
+	// MultiPHP INI Editor: the home directory (settings of the whole account, per PHP version) or one document root (.user.ini).
 	import { Settings2 } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
-
-	// v0.4 usagex: allowlisted PHP settings of the own FPM pool, per version.
+	import IniEditor from '$lib/components/IniEditor.svelte';
+	let places = $state([]);
+	let where = $state('');
+	let mode = $state('basic');
 	let data = $state(null);
-	let form = $state({});
-	let version = $state('');
 	let busy = $state(false);
-	const sizeKeys = ['memory_limit', 'upload_max_filesize', 'post_max_size'];
-
-	async function load(v) {
-		try {
-			data = await api.get('/user/php-ini' + (v ? '?version=' + encodeURIComponent(v) : ''));
-			version = data.version;
-			form = Object.fromEntries(data.keys.map((k) => [k, data.settings[k] ?? '']));
-		} catch (e) { showErr(e); }
-	}
-	async function save(e) {
-		e.preventDefault();
+	let place = $derived(places.find((p) => p.id === where));
+	let homes = $derived(places.filter((p) => p.id.startsWith('home:')).length);
+	api.get('/user/php-ini/locations').then((r) => (places = r.locations)).catch(showErr);
+	const url = () => (where.startsWith('dom:') ? '/user/php-ini/domain/' + where.slice(4) : '/user/php-ini?version=' + where.slice(5));
+	async function load() { data = null; if (!where) return; const w = where; try { const r = await api.get(url()); if (w === where) data = r; } catch (e) { showErr(e); } }
+	async function save(body) {
 		busy = true;
 		try {
-			await api.put('/user/php-ini', { version, settings: form });
+			if (where.startsWith('dom:')) await api.put(url(), body);
+			else await api.put('/user/php-ini', { version: where.slice(5), settings: body.settings });
 			ok('usagex.php_saved');
-			load(version);
-		} catch (err) { showErr(err); }
+			await load();
+		} catch (e) { showErr(e); }
 		busy = false;
 	}
-	load();
 </script>
 
-<PageHead title={$t('usagex.php_title')} desc={$t('usagex.php_desc')} icon={Settings2} />
-{#if data}
-	<form class="card pad" onsubmit={save}>
-		<label class="field"><span>{$t('usagex.php_version')}</span>
-			<select bind:value={version} onchange={() => load(version)}>{#each data.versions as v}<option value={v}>PHP {v}</option>{/each}</select></label>
-		{#each data.keys as k}
-			<label class="field"><span><code>{k}</code></span>
-				{#if k === 'display_errors'}
-					<select bind:value={form[k]}><option value="">{$t('usagex.php_default', { v: data.effective[k] })}</option><option value="On">On</option><option value="Off">Off</option></select>
-				{:else}
-					<input bind:value={form[k]} maxlength="64" placeholder={data.effective[k]} spellcheck="false" />
-				{/if}
-				{#if k === 'memory_limit'}<small class="muted">{$t('usagex.php_mem_cap', { mb: data.memory_cap_mb })}</small>{/if}
-				{#if sizeKeys.includes(k) && k !== 'memory_limit'}<small class="muted">{$t('usagex.php_size_help')}</small>{/if}
-				{#if k === 'date.timezone'}<small class="muted">{$t('usagex.php_tz_help')}</small>{/if}
-			</label>
-		{/each}
-		<p class="small muted">{$t('usagex.php_help')}</p>
-		<button class="btn primary" disabled={busy}>{$t('common.save')}</button>
-	</form>
-{/if}
+<PageHead title={$t('tools.php_ini')} />
+<div class="alert info">{$t('ini.note')}</div>
+<div class="tabs" role="tablist">{#each ['basic', 'editor'] as m}<button class="btn ghost" role="tab" aria-selected={mode === m} onclick={() => { mode = m; load(); }}>{$t('ini.mode_' + m)}</button>{/each}</div>
+<h2>{$t(mode === 'basic' ? 'ini.basic_title' : 'ini.editor_title')}</h2>
+<p class="small muted"><label for="where">{$t('ini.where_help')}</label></p>
+<select id="where" bind:value={where} onchange={load} class="where">
+	<option value="">{$t('ini.choose')}</option>
+	{#each places as p}<option value={p.id}>{p.name || $t('ini.home') + (homes > 1 ? ' (PHP ' + p.version + ')' : '')}</option>{/each}
+</select>
+{#if place}<div class="path"><span><b>{$t('ini.path')}</b> {place.path}</span><span><b>{$t('php.version')}</b> PHP {place.version}</span></div>{/if}
+{#if data}{#key data}<IniEditor {mode} keys={data.keys} settings={data.settings} effective={data.effective} content={where.startsWith('dom:') ? (data.content ?? '') : null} cap={data.memory_cap_mb} {save} {busy} />{/key}
+{:else if !where}<div class="alert info">{$t('ini.choose_first')}</div>{/if}
+
+<style>
+	h2 { margin: 4px 0 6px; }
+	.where { max-width: 420px; }
+	.path { display: flex; flex-wrap: wrap; gap: 8px 60px; background: var(--card-2); border: 1px solid var(--border); padding: 8px 20px; margin: 12px 0; font-size: 13px; }
+	.path b { margin-right: 6px; }
+	.alert { margin: 12px 0; }
+</style>

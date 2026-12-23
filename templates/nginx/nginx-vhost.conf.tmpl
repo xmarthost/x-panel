@@ -22,7 +22,7 @@
 {{- end}}
 
     location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
-    location ~ /\.(ht|git|svn|env) { deny all; }
+    location ~ /\.(ht|git|svn|env|user\.ini) { deny all; }
 {{- if .Suspended}}
     location / { root /usr/share/xpanel/suspended; try_files /index.html =503; }
 {{- else if .Redirect}}

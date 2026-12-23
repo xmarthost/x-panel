@@ -62,13 +62,19 @@ func TestProcKillOwnership(t *testing.T) {
 	var killed []int
 	swap(t, &killPID, func(pid int, _ syscall.Signal) error { killed = append(killed, pid); return nil })
 	a := &Agent{}
-	for _, p := range []rpc.ProcKillParams{{PID: 500, User: "root"}, {PID: 500, User: "mysql"}, {PID: 500, User: "alice"}, {PID: 1, User: "alice"}, {PID: 600, User: "nobodyhere"}} {
+	for _, p := range []rpc.ProcKillParams{{PID: 0, User: "root"}, {PID: 1, User: "root"}, {PID: os.Getpid(), User: "root"}, {PID: 500, User: "mysql"}, {PID: 500, User: "alice"}, {PID: 1, User: "alice"}, {PID: 600, User: "nobodyhere"}} {
 		if _, err := a.procKill(context.Background(), p); err == nil {
 			t.Fatalf("killed %+v", p)
 		}
 	}
 	if _, err := a.procKill(context.Background(), rpc.ProcKillParams{PID: 600, User: "alice"}); err != nil || len(killed) != 1 || killed[0] != 600 {
 		t.Fatalf("alice's own process: %v %v", err, killed)
+	}
+	if _, err := a.procKill(context.Background(), rpc.ProcKillParams{PID: 500, User: "root"}); err != nil || len(killed) != 2 {
+		t.Fatalf("a single process of root: %v %v", err, killed)
+	}
+	if _, err := a.procTrace(context.Background(), rpc.ProcKillParams{PID: 500, User: "alice"}); err == nil {
+		t.Fatal("traced a process of another user")
 	}
 }
 

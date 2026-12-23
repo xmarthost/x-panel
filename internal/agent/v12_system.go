@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -46,7 +47,8 @@ func init() {
 		rpc.MApacheStatus:  "server (read-only status from loopback)",
 		rpc.MPkgInstall:    "server (distribution packages by validated name)",
 		rpc.MPkgRebuildDB:  "server (rpm --rebuilddb)",
-		rpc.MProcKill:      "server (refuses root and system processes; ownership is checked per process)",
+		rpc.MProcKill:      "server (administrator only; the owner is checked per process, never PID 1 or the agent)",
+		rpc.MProcTrace:     "server (administrator only; the owner is checked, strace for a few seconds)",
 	} {
 		gateExempt[m] = why
 	}
@@ -56,7 +58,7 @@ func (a *Agent) v12SystemRoutes() map[string]handler {
 	return map[string]handler{
 		rpc.MTimeGet: bind(a.timeGet), rpc.MTimeSet: bind(a.timeSet),
 		rpc.MResolverGet: bind(a.resolverGet), rpc.MResolverSet: bind(a.resolverSet),
-		rpc.MReboot: bind(a.reboot), rpc.MProcList: bind(a.procList), rpc.MProcKill: bind(a.procKill),
+		rpc.MReboot: bind(a.reboot), rpc.MProcList: bind(a.procList), rpc.MProcKill: bind(a.procKill), rpc.MProcTrace: bind(a.procTrace),
 		rpc.MDiskInfo: bind(a.diskInfo), rpc.MHostTweaksGet: bind(a.hostTweaksGet), rpc.MHostTweaksSet: bind(a.hostTweaksSet),
 		rpc.MRootKeysGet: bind(a.rootKeysGet), rpc.MRootKeysSet: bind(a.rootKeysSet),
 		rpc.MWheelGet: bind(a.wheelGet), rpc.MWheelSet: bind(a.wheelSet), rpc.MApacheStatus: bind(a.apacheStatus),
@@ -285,31 +287,64 @@ var procUID = func(pid int) (int, error) {
 
 var killPID = func(pid int, sig syscall.Signal) error { return syscall.Kill(pid, sig) }
 
-// procKill ends processes of ordinary users only: root's and the services'
-// own processes are managed by the Service Manager.
-func (a *Agent) procKill(ctx context.Context, p rpc.ProcKillParams) (rpc.ProcKillResult, error) {
-	if validate.Username(p.User) != nil {
-		return rpc.ProcKillResult{}, errf("bad_params", "invalid user")
-	}
+// ownProc checks that the process still belongs to the user the administrator
+// saw next to it (PIDs are used again).
+func ownProc(p rpc.ProcKillParams) error {
 	e, err := lookupUser(p.User)
 	if err != nil {
-		return rpc.ProcKillResult{}, errf("not_found", "no such user")
+		return errf("not_found", "no such user")
 	}
-	if e.uid < 1000 || e.uid == 65534 {
-		return rpc.ProcKillResult{}, errf("refused", "processes of system users are not ended here")
+	uid, err := procUID(p.PID)
+	if err != nil {
+		return errf("not_found", "the process has already ended")
 	}
-	if p.PID > 0 {
-		uid, err := procUID(p.PID)
-		if err != nil {
-			return rpc.ProcKillResult{}, errf("not_found", "the process has already ended")
-		}
-		if p.PID < 2 || uid != e.uid {
-			return rpc.ProcKillResult{}, errf("refused", "the process does not belong to this user")
+	if p.PID < 2 || p.PID == os.Getpid() || uid != e.uid {
+		return errf("refused", "the process does not belong to this user")
+	}
+	return nil
+}
+
+// procTrace shows the system calls of a process for five seconds.
+func (a *Agent) procTrace(ctx context.Context, p rpc.ProcKillParams) (rpc.ProcTraceResult, error) {
+	if err := ownProc(p); err != nil {
+		return rpc.ProcTraceResult{}, err
+	}
+	bin, err := exec.LookPath("strace")
+	if err != nil {
+		return rpc.ProcTraceResult{}, errf("strace_missing", "strace is not installed")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, "-f", "-tt", "-s", "120", "-p", strconv.Itoa(p.PID))
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGINT) } // detaches cleanly; the process keeps running
+	cmd.WaitDelay = 2 * time.Second
+	out := &capWriter{}
+	cmd.Stdout, cmd.Stderr = out, out
+	err = cmd.Run()
+	if err != nil && ctx.Err() == nil && out.b.Len() == 0 {
+		return rpc.ProcTraceResult{}, errf("action_failed", "the process could not be traced")
+	}
+	_, gone := procUID(p.PID)
+	return rpc.ProcTraceResult{Output: strings.ToValidUTF8(out.b.String(), "?"), Ended: gone != nil}, nil
+}
+
+// procKill ends one process, or every process of a user except root.
+func (a *Agent) procKill(ctx context.Context, p rpc.ProcKillParams) (rpc.ProcKillResult, error) {
+	if p.PID != 0 {
+		if err := ownProc(p); err != nil {
+			return rpc.ProcKillResult{}, err
 		}
 		if err := killPID(p.PID, syscall.SIGKILL); err != nil {
 			return rpc.ProcKillResult{}, errf("action_failed", "the process could not be ended")
 		}
 		return rpc.ProcKillResult{Killed: 1}, nil
+	}
+	e, err := lookupUser(p.User)
+	if err != nil {
+		return rpc.ProcKillResult{}, errf("not_found", "no such user")
+	}
+	if e.uid == 0 {
+		return rpc.ProcKillResult{}, errf("refused", "this would stop the whole server")
 	}
 	ents, err := os.ReadDir("/proc")
 	if err != nil {

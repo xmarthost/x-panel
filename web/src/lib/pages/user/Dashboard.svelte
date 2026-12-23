@@ -31,7 +31,7 @@
 			{@const open = !collapsed.includes(g.id)}
 			<section class="card group">
 				<button class="card-head gh" aria-expanded={open} onclick={() => toggle(g.id)}>
-					<ToolIcon icon={g.icon} size={24} />
+					<ToolIcon icon={g.icon} id={"g:" + g.id} size={26} />
 					<h2 class="grow">{$t('groups.' + g.id)}</h2>
 					{#if open}<ChevronUp size={18} />{:else}<ChevronDown size={18} />{/if}
 				</button>
@@ -39,7 +39,7 @@
 					<div class="tools">
 						{#each g.tools as tool}
 							<button class="tool" onclick={() => openTool(tool)}>
-								<ToolIcon icon={tool.icon} size={32} />
+								<ToolIcon icon={tool.icon} id={tool.id} size={34} />
 								<span>{$t('tools.' + tool.id)}</span>
 							</button>
 						{/each}

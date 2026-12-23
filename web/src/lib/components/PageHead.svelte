@@ -5,7 +5,7 @@
 	import { pageTitle, meta } from '$lib/stores.js';
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n/index.js';
-	import { adminToolAt } from '$lib/tools.js';
+	import { adminToolAt, userToolAt } from '$lib/tools.js';
 	import { bare } from '$lib/nav.js';
 	// crumbs (G10): { label, items: [{ href?, text }] } — WHM-style "Home › Group › Tool"
 	let { title, desc = '', icon = null, back = null, backLabel = '', actions, crumbs: given = null, crumbsBelow = true } = $props();
@@ -15,6 +15,7 @@
 		const at = adminToolAt(bare(page.url.pathname), page.url.search.replace(/^\?/, ''));
 		return at && { label: $t('shell.breadcrumbs'), items: [{ href: '/', text: $t('nav.home') }, { text: $t('groups.' + at.group) }] };
 	});
+	let toolId = $derived(($meta?.realm === 'admin' ? adminToolAt : userToolAt)(bare(page.url.pathname), page.url.search.replace(/^\?/, ''))?.tool ?? '');
 	// publish the heading for document.title (R2-UX-24); cleared when the page goes away
 	$effect(() => {
 		const v = title;
@@ -33,7 +34,7 @@
 	{#if crumbs?.items?.length && !crumbsBelow}{@render trail()}
 	{:else if back}<a class="back" href={u(back)}><ChevronLeft size={14} /> {backLabel}</a>{/if}
 	<div class="row head">
-		{#if icon}<span class="ic"><ToolIcon {icon} size={38} /></span>{/if}
+		{#if icon && $meta?.realm === 'admin'}<span class="ic"><ToolIcon {icon} id={toolId} size={38} /></span>{/if}
 		<div class="grow">
 			<h1>{title}</h1>
 			{#if desc}<p class="muted">{desc}</p>{/if}

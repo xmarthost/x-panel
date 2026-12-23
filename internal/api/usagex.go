@@ -33,6 +33,7 @@ import (
 func (s *Server) mountUsagexUser(r chi.Router) {
 	const tg = "usage"
 	s.op(r, "GET", "/user/php-ini", tg, "Own PHP settings for one version (?version=)", nil, s.h(s.getPHPIni))
+	s.mountV12PHP(r)
 	s.op(r, "PUT", "/user/php-ini", tg, "Change own PHP settings (validated by php-fpm -t, rolled back on failure)", PHPIniReq{}, s.h(s.putPHPIni))
 	s.op(r, "GET", "/user/bandwidth", tg, "Own bandwidth per domain for a month (?month=YYYY-MM)", nil, s.h(s.userBandwidth))
 	s.op(r, "GET", "/user/waf", tg, "WAF (ModSecurity) mode of own domains", nil, s.h(s.userWAFList))
@@ -41,6 +42,7 @@ func (s *Server) mountUsagexUser(r chi.Router) {
 
 func (s *Server) mountUsagexAdmin(r chi.Router) {
 	const tg = "usage"
+	s.mountV12PHPAdmin(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/bandwidth", tg, "Bandwidth per account and domain for a month (?month=YYYY-MM; resellers see own accounts)", nil, s.h(s.adminBandwidth))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/bandwidth/collect", tg, "Parse new domain-log lines now", nil, s.h(s.bandwidthCollectNow))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/waf/{domain}", tg, "Set (and optionally lock) the WAF mode of a managed account's domain", AdminWAFReq{}, s.h(s.adminAccountWAFPut))
@@ -58,10 +60,11 @@ type PHPIniReq struct {
 }
 
 // phpIniKeys is the user-editable allowlist, in display order.
-var phpIniKeys = []string{"memory_limit", "upload_max_filesize", "post_max_size", "max_execution_time", "max_input_vars", "display_errors", "date.timezone"}
+var phpIniKeys = []string{"display_errors", "log_errors", "max_execution_time", "max_input_time", "max_input_vars", "memory_limit", "post_max_size", "session.gc_maxlifetime", "upload_max_filesize", "zlib.output_compression", "date.timezone"}
 
 var phpIniDefaults = map[string]string{"memory_limit": "256M", "upload_max_filesize": "64M", "post_max_size": "64M",
-	"max_execution_time": "120", "max_input_vars": "1000", "display_errors": "Off", "date.timezone": "UTC"}
+	"max_execution_time": "120", "max_input_vars": "1000", "display_errors": "Off", "date.timezone": "UTC",
+	"log_errors": "On", "max_input_time": "60", "session.gc_maxlifetime": "1440", "zlib.output_compression": "Off"}
 
 var tzNameRe = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}$`)
 
@@ -135,7 +138,19 @@ func ValidatePHPIni(in map[string]string, capMB int64) (map[string]string, error
 				return nil, badField("php_ini_invalid", k)
 			}
 			v = strconv.Itoa(n)
-		case "display_errors":
+		case "max_input_time":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < -1 || n > 3600 {
+				return nil, badField("php_ini_invalid", k)
+			}
+			v = strconv.Itoa(n)
+		case "session.gc_maxlifetime":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 60 || n > 31536000 {
+				return nil, badField("php_ini_invalid", k)
+			}
+			v = strconv.Itoa(n)
+		case "display_errors", "log_errors", "zlib.output_compression":
 			switch strings.ToLower(v) {
 			case "on", "1", "true":
 				v = "On"
@@ -171,7 +186,7 @@ func ValidatePHPIni(in map[string]string, capMB int64) (map[string]string, error
 
 func (s *Server) phpIniOf(ctx context.Context, uid int64, version string) map[string]string {
 	out := map[string]string{}
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT key, value FROM php_ini_settings WHERE user_id=? AND version=?`, uid, version)
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT key, value FROM php_ini_settings WHERE user_id=? AND version=? AND key NOT LIKE 'fpm.%'`, uid, version)
 	if err != nil {
 		return out
 	}
@@ -195,7 +210,11 @@ func (s *Server) phpPoolSpec(ctx context.Context, u *store.User, version string,
 		maxChildren = 5
 	}
 	p := rpc.PHPPool{User: u.Username, Version: version, MaxChildren: maxChildren, MemoryLimit: mem, UploadMax: "64M", MaxExecution: 120}
-	set := s.phpIniOf(ctx, u.ID, version)
+	set := s.serverINI(version)
+	for k, v := range s.phpIniOf(ctx, u.ID, version) {
+		set[k] = v
+	}
+	s.fpmLimits(ctx, u.ID, version, &p)
 	if v, ok := set["memory_limit"]; ok {
 		if mb, ok2 := phpSizeMB(v); ok2 && mb <= memCapMB(pkg) {
 			p.MemoryLimit = v
@@ -209,7 +228,7 @@ func (s *Server) phpPoolSpec(ctx context.Context, u *store.User, version string,
 			p.MaxExecution = n
 		}
 	}
-	for _, k := range []string{"post_max_size", "max_input_vars", "display_errors", "date.timezone"} {
+	for _, k := range []string{"post_max_size", "max_input_vars", "display_errors", "date.timezone", "log_errors", "max_input_time", "session.gc_maxlifetime", "zlib.output_compression"} {
 		if v, ok := set[k]; ok {
 			if p.INI == nil {
 				p.INI = map[string]string{}
@@ -257,7 +276,13 @@ func (s *Server) getPHPIni(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, badField("invalid_php_version", "version")
 	}
 	pkg := s.packageOf(r.Context(), u)
-	spec := s.phpPoolSpec(r.Context(), u, v, pkg)
+	return map[string]any{"version": v, "versions": versions, "keys": phpIniKeys, "settings": s.phpIniOf(r.Context(), u.ID, v),
+		"effective": s.phpEffective(r.Context(), u, v, pkg), "memory_cap_mb": memCapMB(pkg)}, nil
+}
+
+// phpEffective is what the account gets for every setting it left empty or set.
+func (s *Server) phpEffective(ctx context.Context, u *store.User, v string, pkg store.Package) map[string]string {
+	spec := s.phpPoolSpec(ctx, u, v, pkg)
 	eff := map[string]string{"memory_limit": spec.MemoryLimit, "upload_max_filesize": spec.UploadMax,
 		"max_execution_time": strconv.Itoa(spec.MaxExecution), "post_max_size": spec.UploadMax}
 	for k, d := range phpIniDefaults {
@@ -268,8 +293,7 @@ func (s *Server) getPHPIni(w http.ResponseWriter, r *http.Request) (any, error) 
 	for k, val := range spec.INI {
 		eff[k] = val
 	}
-	return map[string]any{"version": v, "versions": versions, "keys": phpIniKeys, "settings": s.phpIniOf(r.Context(), u.ID, v),
-		"effective": eff, "memory_cap_mb": memCapMB(pkg)}, nil
+	return eff
 }
 
 func contains(xs []string, x string) bool {
@@ -302,7 +326,7 @@ func (s *Server) putPHPIni(w http.ResponseWriter, r *http.Request) (any, error) 
 			return err
 		}
 		defer tx.Rollback()
-		if _, err := tx.ExecContext(ctx, `DELETE FROM php_ini_settings WHERE user_id=? AND version=?`, u.ID, in.Version); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM php_ini_settings WHERE user_id=? AND version=? AND key NOT LIKE 'fpm.%'`, u.ID, in.Version); err != nil {
 			return err
 		}
 		now := time.Now().Unix()

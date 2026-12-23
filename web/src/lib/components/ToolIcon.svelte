@@ -1,15 +1,23 @@
 <script>
-	// Line icon with a turquoise accent disc behind it (our own "duotone" style).
-	let { icon: Icon, size = 30 } = $props();
+	// Our own drawing for a tool or group (glyphs.js); anything else shows the given line icon.
+	import { DRAW, MARK, ICONS } from '$lib/glyphs.js';
+	let { icon: Icon = null, id = '', size = 30 } = $props();
+	let g = $derived(ICONS[id]);
 </script>
 
-<span class="ti" style="--s:{size}px">
-	<span class="disc"></span>
-	<Icon size={size * 0.72} strokeWidth={1.6} />
-</span>
+{#if g}
+	<svg class="xi" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
+		<path class:cut={g[1]} d={DRAW[g[0]]} />
+		{#if g[1]}<path class="mark" transform="translate(25.5 25.5)" d={MARK[g[1]]} />{/if}
+	</svg>
+{:else if Icon}
+	<span class="ti" style="--s:{size}px"><Icon size={size * 0.8} strokeWidth={1.3} /></span>
+{/if}
 
 <style>
-	.ti { position: relative; display: inline-grid; place-items: center; width: var(--s); height: var(--s); color: var(--text); flex: none; }
-	.ti :global(svg) { position: relative; }
-	.disc { position: absolute; width: 58%; height: 58%; right: -6%; bottom: -4%; border-radius: 50%; background: var(--accent); opacity: 0.28; }
+	.xi { flex: none; overflow: visible; }
+	.xi path { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+	.xi .cut { clip-path: path(evenodd, 'M-2 -2H42V42H-2zM23.500 23.500H42V42H23.500z'); }
+	.xi .mark { stroke: #ef6820; stroke-width: 1.3; }
+	.ti { display: inline-grid; place-items: center; width: var(--s); height: var(--s); color: var(--text); flex: none; }
 </style>

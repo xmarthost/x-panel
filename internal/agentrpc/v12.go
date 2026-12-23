@@ -15,6 +15,7 @@ const (
 	MReboot        = "system.reboot"        // server: restart the machine
 	MProcList      = "system.proc.list"     // server: running processes
 	MProcKill      = "system.proc.kill"     // server: end one process, or all of a hosting account
+	MProcTrace     = "system.proc.trace"    // server: system calls of one process for a few seconds
 	MDiskInfo      = "system.disk.info"     // server: file systems and disk activity
 	MHostTweaksGet = "system.tweaks.get"    // server: security switches of the host
 	MHostTweaksSet = "system.tweaks.set"    // server: change one of them
@@ -90,8 +91,13 @@ type ProcListResult struct {
 	Processes []Proc `json:"processes"`
 }
 
+type ProcTraceResult struct {
+	Output string `json:"output"`
+	Ended  bool   `json:"ended"` // the process ended meanwhile
+}
+
 // ProcKillParams names one process (PID and the user it must belong to), or
-// with PID 0 every process of the hosting account User.
+// with PID 0 every process of User (never root).
 type ProcKillParams struct {
 	PID  int    `json:"pid"`
 	User string `json:"user"`

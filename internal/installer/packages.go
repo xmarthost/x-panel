@@ -346,7 +346,7 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 	var p []string
 	if l.Family == distro.Debian {
 		p = []string{"nginx", "mariadb-server", "mariadb-client", "quota", "acl", "rsync", "cron", "nftables", "fail2ban", "python3-systemd",
-			"unzip", "zip", "bzip2", "logrotate", "openssl", "sqlite3", "openssh-server"}
+			"unzip", "zip", "bzip2", "logrotate", "openssl", "sqlite3", "openssh-server", "strace"}
 		if profile != "minimal" {
 			p = append(p, "apache2", "pdns-server", "pdns-backend-sqlite3", "pure-ftpd", "php"+l.DefaultPHP+"-sqlite3")
 		}
@@ -358,7 +358,7 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 		// it pulls fail2ban-firewalld, whose firewallcmd ban actions fail
 		// once firewalld is replaced by the panel's nftables table.
 		p = []string{"nginx", "mariadb-server", "mariadb", "quota", "acl", "rsync", "cronie", "nftables", "fail2ban-server", "fail2ban-systemd",
-			"unzip", "zip", "bzip2", "logrotate", "openssl", "sqlite", "policycoreutils-python-utils", "openssh-server"}
+			"unzip", "zip", "bzip2", "logrotate", "openssl", "sqlite", "policycoreutils-python-utils", "openssh-server", "strace"}
 		if profile != "minimal" {
 			p = append(p, "httpd", "pdns", "pdns-backend-sqlite", "pure-ftpd", "php-pdo")
 		}

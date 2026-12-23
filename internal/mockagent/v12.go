@@ -13,7 +13,7 @@ import (
 
 // V12Methods are the v1.2 server functions handled by mockV12.
 var V12Methods = []string{rpc.MRootVerify, rpc.MRootPassword, rpc.MTermRootOpen, rpc.MTimeGet, rpc.MTimeSet, rpc.MResolverGet, rpc.MResolverSet,
-	rpc.MReboot, rpc.MProcList, rpc.MProcKill, rpc.MDiskInfo, rpc.MHostTweaksGet, rpc.MHostTweaksSet, rpc.MRootKeysGet, rpc.MRootKeysSet,
+	rpc.MReboot, rpc.MProcList, rpc.MProcKill, rpc.MProcTrace, rpc.MDiskInfo, rpc.MHostTweaksGet, rpc.MHostTweaksSet, rpc.MRootKeysGet, rpc.MRootKeysSet,
 	rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
 
 var v12 = struct {
@@ -60,6 +60,8 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 			{PID: 812, User: "mysql", Nice: "0", CPU: 3.2, Mem: 11.4, Elapsed: 86400, Command: "/usr/libexec/mariadbd --basedir=/usr"},
 			{PID: 20311, User: "demo", Nice: "0", CPU: 1.1, Mem: 0.9, Elapsed: 42, Command: "php-fpm: pool demo"},
 			{PID: 1, User: "root", Nice: "0", CPU: 0, Mem: 0.1, Elapsed: 86500, Command: "/usr/lib/systemd/systemd --switched-root --system"}}}, nil
+	case rpc.MProcTrace:
+		return rpc.ProcTraceResult{Output: "mock agent: no process is traced\n"}, nil
 	case rpc.MProcKill:
 		return rpc.ProcKillResult{Killed: 1}, nil
 	case rpc.MDiskInfo:

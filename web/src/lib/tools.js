@@ -15,92 +15,91 @@ export const userGroups = [
 	{ id: 'email', icon: Mail, tools: [
 		{ id: 'email_accounts', icon: Mail, to: '/email/accounts', kw: 'mailbox imap pop', feature: 'mail' },
 		{ id: 'forwarders', icon: Forward, to: '/email/forwarders', kw: 'alias redirect', feature: 'mail' },
-		{ id: 'default_address', icon: AtSign, to: '/email/forwarders?catchall=1', kw: 'catch-all catchall', feature: 'mail' },
-		{ id: 'webmail', icon: Inbox, action: 'webmail', kw: 'roundcube', feature: 'webmail' },
-		{ id: 'deliverability', icon: ShieldCheck, to: '/email/deliverability', kw: 'spf dkim dmarc', feature: 'mail' },
-		{ id: 'email_disk_usage', icon: PieChart, to: '/email/accounts?sort=-usage', kw: 'quota', feature: 'mail' },
+		{ id: 'email_routing', icon: Route, to: '/email/routing', kw: 'mx local remote backup routing yönlendirme', feature: 'email_routing' },
 		{ id: 'autoresponders', icon: Reply, to: '/email/autoresponders', kw: 'vacation out of office sieve', feature: 'mail' },
-		{ id: 'email_filters', icon: Filter, to: '/email/filters', kw: 'sieve rules folder', feature: 'mail' },
-		{ id: 'spam_filters', icon: ShieldAlert, to: '/email/spam', kw: 'rspamd junk whitelist blacklist', feature: 'mail' },
+		{ id: 'default_address', icon: AtSign, to: '/email/forwarders?catchall=1', kw: 'catch-all catchall', feature: 'mail' },
 		{ id: 'mailing_lists', icon: Users, to: '/email/lists', kw: 'mlmmj list newsletter subscribers', feature: 'mail' },
 		{ id: 'track_delivery', icon: Truck, to: '/email/track', kw: 'mail log bounce postfix', feature: 'mail' },
-		{ id: 'email_routing', icon: Route, to: '/email/routing', kw: 'mx local remote backup routing yönlendirme', feature: 'email_routing' },
-		{ id: 'boxtrapper', icon: ShieldQuestion, to: '/email/boxtrapper', kw: 'whitelist quarantine challenge karantina beyaz liste', feature: 'boxtrapper' },
+		{ id: 'email_filters', icon: Filter, to: '/email/filters', kw: 'sieve rules folder', feature: 'mail' },
+		{ id: 'deliverability', icon: ShieldCheck, to: '/email/deliverability', kw: 'spf dkim dmarc', feature: 'mail' },
+		{ id: 'spam_filters', icon: ShieldAlert, to: '/email/spam', kw: 'rspamd junk whitelist blacklist', feature: 'mail' },
 		{ id: 'encryption', icon: KeySquare, to: '/email/encryption', kw: 'gpg gnupg pgp encryption şifreleme anahtar', feature: 'encryption' },
-		{ id: 'calendars', icon: CalendarDays, to: '/calendars', kw: 'caldav carddav calendar contacts radicale takvim kişiler', feature: 'calendars' }
+		{ id: 'boxtrapper', icon: ShieldQuestion, to: '/email/boxtrapper', kw: 'whitelist quarantine challenge karantina beyaz liste', feature: 'boxtrapper' },
+		{ id: 'calendars', icon: CalendarDays, to: '/calendars', kw: 'caldav carddav calendar contacts radicale takvim kişiler', feature: 'calendars' },
+		{ id: 'email_disk_usage', icon: PieChart, to: '/email/accounts?sort=-usage', kw: 'quota', feature: 'mail' },
+		{ id: 'webmail', icon: Inbox, action: 'webmail', kw: 'roundcube', feature: 'webmail' }
 	] },
 	{ id: 'files', icon: FolderOpen, tools: [
-		{ id: 'file_manager', icon: FolderOpen, to: '/files', kw: 'upload edit zip chmod' },
+		{ id: 'file_manager', icon: FolderOpen, to: '/files', kw: 'upload edit zip chmod trash', tab: true },
+		{ id: 'images', icon: Image, to: '/images', kw: 'thumbnail scale convert resize görsel küçük resim', feature: 'images' },
+		{ id: 'directory_privacy', icon: Lock, to: '/web/privacy', kw: 'password protect htpasswd basic auth parola koruma' },
 		{ id: 'disk_usage', icon: PieChart, to: '/disk', kw: 'space quota' },
-		{ id: 'resource_usage', icon: Gauge, to: '/usage', kw: 'cpu memory ram io processes limits kaynak' },
 		{ id: 'ftp_accounts', icon: Server, to: '/ftp', kw: 'sftp', feature: 'ftp' },
 		{ id: 'backups', icon: Archive, to: '/backups', kw: 'restic snapshot' },
-		{ id: 'file_restore', icon: History, to: '/backups', kw: 'restore' },
-		{ id: 'directory_privacy', icon: Lock, to: '/web/privacy', kw: 'password protect htpasswd basic auth parola koruma' },
 		{ id: 'git', icon: GitBranch, to: '/git', kw: 'git version control repository clone deploy depo sürüm' },
-		{ id: 'images', icon: Image, to: '/images', kw: 'thumbnail scale convert resize görsel küçük resim', feature: 'images' },
-		{ id: 'directory_indexes', icon: FolderTree, to: '/web/indexes', kw: 'autoindex listing indexes dizin listeleme' },
-		{ id: 'leech_protection', icon: ShieldAlert, to: '/web/leech', kw: 'password sharing leech sızma paylaşım', feature: 'leech_protection' }
+		{ id: 'file_restore', icon: History, to: '/backups', kw: 'restore' }
 	] },
 	{ id: 'databases', icon: Database, tools: [
+		{ id: 'phpmyadmin', icon: Table2, action: 'phpmyadmin', kw: 'sql' },
 		{ id: 'mysql_databases', icon: Database, to: '/databases', kw: 'mariadb mysql user' },
 		{ id: 'db_wizard', icon: Wand2, to: '/databases?wizard=1', kw: 'wizard' },
-		{ id: 'phpmyadmin', icon: Table2, action: 'phpmyadmin', kw: 'sql' },
 		{ id: 'remote_mysql', icon: Network, to: '/databases/remote', kw: 'remote mysql mariadb host ip uzak' },
 		{ id: 'postgresql', icon: Database, to: '/postgresql', kw: 'postgres pgsql psql' },
 		{ id: 'pg_browser', icon: Table2, to: '/postgresql/browser', kw: 'phppgadmin pgadmin sql query sorgu', feature: 'pg_browser' },
 		{ id: 'db_processes', icon: Activity, to: '/databases/processes', kw: 'processlist slow query kill sorgu' }
 	] },
 	{ id: 'domains', icon: Globe, tools: [
+		{ id: 'wordpress', icon: LayoutGrid, to: '/wordpress', kw: 'wp blog cms maintenance wp-cli bakım' },
+		{ id: 'site_publisher', icon: LayoutTemplate, to: '/site-publisher', kw: 'template website builder site şablon', feature: 'site_publisher' },
 		{ id: 'domains', icon: Globe, to: '/domains', kw: 'addon' },
 		{ id: 'subdomains', icon: Waypoints, to: '/domains?kind=sub', kw: 'sub' },
 		{ id: 'aliases', icon: Link2, to: '/domains?kind=alias', kw: 'parked park' },
 		{ id: 'redirects', icon: ArrowRightLeft, to: '/domains?redirects=1', kw: '301' },
 		{ id: 'zone_editor', icon: Network, to: '/dns', kw: 'dns record mx txt cname', feature: 'dns' },
-		{ id: 'dns_tools', icon: Network, to: '/dnsx', kw: 'dnssec ds import export bind zone file history revert check', feature: 'dns' },
 		{ id: 'dynamic_dns', icon: RefreshCw, to: '/ddns', kw: 'ddns dynamic dns dyndns home ip dinamik' },
-		{ id: 'site_publisher', icon: LayoutTemplate, to: '/site-publisher', kw: 'template website builder site şablon', feature: 'site_publisher' },
+		{ id: 'dns_tools', icon: Network, to: '/dnsx', kw: 'dnssec ds import export bind zone file history revert check', feature: 'dns' },
 		{ id: 'cloudflare', icon: Cloud, to: '/cloudflare', kw: 'cloudflare cdn proxy dns', feature: 'cloudflare' }
 	] },
 	{ id: 'metrics', icon: BarChart3, tools: [
-		{ id: 'errors', icon: FileWarning, to: '/logs/error', kw: 'error log' },
-		{ id: 'raw_access', icon: FileText, to: '/logs/access', kw: 'access log visitors' },
 		{ id: 'visitors', icon: Users, to: '/stats/visitors', kw: 'visits awstats webalizer analytics ziyaretçi istatistik', feature: 'visitors' },
+		{ id: 'errors', icon: FileWarning, to: '/logs/error', kw: 'error log' },
 		{ id: 'bandwidth', icon: Activity, to: '/bandwidth', kw: 'traffic transfer trafik bant genişliği' },
+		{ id: 'raw_access', icon: FileText, to: '/logs/access', kw: 'access log visitors' },
 		{ id: 'resource_usage', icon: Gauge, to: '/usage', kw: 'cpu memory io kaynak kullanımı' }
 	] },
 	{ id: 'security', icon: Shield, tools: [
-		{ id: 'ssl_status', icon: ShieldCheck, to: '/ssl', kw: 'autossl lets encrypt https certificate' },
-		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp' },
 		{ id: 'ssh_access', icon: KeyRound, to: '/ftp', kw: 'sftp ssh' },
 		{ id: 'ssh_keys', icon: KeyRound, to: '/ssh-keys', kw: 'ssh key authorized_keys ed25519 rsa anahtar', feature: 'ssh_keys' },
 		{ id: 'ip_blocker', icon: Ban, to: '/web/ip-blocker', kw: 'deny block ip cidr engelle' },
-		{ id: 'hotlink', icon: Image, to: '/web/hotlink', kw: 'referer referrer bandwidth images' },
+		{ id: 'ssl_status', icon: ShieldCheck, to: '/ssl', kw: 'autossl lets encrypt https certificate' },
 		{ id: 'api_tokens', icon: Webhook, to: '/api-tokens', kw: 'api token bearer anahtar' },
+		{ id: 'hotlink', icon: Image, to: '/web/hotlink', kw: 'referer referrer bandwidth images' },
+		{ id: 'leech_protection', icon: ShieldAlert, to: '/web/leech', kw: 'password sharing leech sızma paylaşım', feature: 'leech_protection' },
 		{ id: 'modsecurity', icon: ShieldAlert, to: '/modsecurity', kw: 'waf crs owasp güvenlik duvarı' },
-		{ id: 'malware_scans', icon: ShieldCheck, to: '/malware-scans', kw: 'malware virus shield antivirus quarantine zararlı tarama' }
+		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp' }
 	] },
 	{ id: 'software', icon: Boxes, tools: [
 		{ id: 'multiphp', icon: Code2, to: '/php', kw: 'php version' },
 		{ id: 'php_ini', icon: Settings2, to: '/php-ini', kw: 'php.ini memory_limit upload timezone' },
-		{ id: 'wordpress', icon: LayoutGrid, to: '/wordpress', kw: 'wp blog cms maintenance wp-cli bakım' },
 		{ id: 'app_installer', icon: Puzzle, to: '/installer', kw: 'softaculous joomla drupal nextcloud install kurulum uygulama' },
 		{ id: 'nodejs', icon: Layers, to: '/apps', kw: 'node npm python pip wsgi ruby rack rails gem bundler application manager uygulama yöneticisi' }
 	] },
 	{ id: 'advanced', icon: Settings2, tools: [
-		{ id: 'cron_jobs', icon: Clock, to: '/cron', kw: 'schedule' },
 		{ id: 'terminal', icon: Terminal, to: '/terminal', kw: 'shell ssh console bash konsol' },
+		{ id: 'cron_jobs', icon: Clock, to: '/cron', kw: 'schedule' },
 		{ id: 'track_dns', icon: Search, to: '/track-dns', kw: 'dig nslookup traceroute lookup dns izle' },
+		{ id: 'directory_indexes', icon: FolderTree, to: '/web/indexes', kw: 'autoindex listing indexes dizin listeleme' },
 		{ id: 'error_pages', icon: FileWarning, to: '/web/error-pages', kw: '404 500 errordocument hata sayfası' },
+		{ id: 'apache_handlers', icon: Cog, to: '/web/handlers', kw: 'handler addhandler ssi shtml işleyici' },
 		{ id: 'mime_types', icon: FileText, to: '/web/mime', kw: 'content-type addtype' },
-		{ id: 'apache_handlers', icon: Cog, to: '/web/handlers', kw: 'handler addhandler ssi shtml işleyici' }
+		{ id: 'malware_scans', icon: ShieldCheck, to: '/malware-scans', kw: 'malware virus shield antivirus quarantine zararlı tarama' }
 	] },
 	{ id: 'preferences', icon: UserCog, tools: [
 		{ id: 'password_security', icon: KeyRound, to: '/security', kw: 'password' },
 		{ id: 'change_language', icon: Languages, to: '/preferences', kw: 'language dil' },
-		{ id: 'theme', icon: Palette, to: '/preferences', kw: 'dark mode' },
 		{ id: 'contact_info', icon: Contact, to: '/contact-email', kw: 'email' },
-		{ id: 'user_manager', icon: Users, to: '/user-manager', kw: 'sub-users subaccounts email ftp alt kullanıcı' }
+		{ id: 'user_manager', icon: Users, to: '/user-manager', kw: 'sub-users subaccounts email ftp alt kullanıcı' },
+		{ id: 'theme', icon: Palette, to: '/preferences', kw: 'dark mode' }
 	] }
 ];
 
@@ -229,7 +228,7 @@ export const adminGroups = [
 	] },
 	{ id: 'software_group', icon: Boxes, adminOnly: true, tools: [
 		{ id: 'distro_packages', icon: Package, to: '/distro-packages', kw: 'dnf yum rpm install', adminOnly: true },
-		{ id: 'php_ini_editor', icon: Settings2, to: '/for/ini', kw: 'php.ini memory_limit' },
+		{ id: 'php_ini_editor', icon: Settings2, to: '/php-ini-editor', kw: 'php.ini memory_limit' },
 		{ id: 'php_versions', icon: Code2, to: '/php', kw: 'multiphp fpm' },
 		{ id: 'rebuild_rpmdb', icon: Database, to: '/distro-packages?rebuild=1', kw: 'rpm rebuilddb', adminOnly: true },
 		{ id: 'php_extensions', icon: Puzzle, to: '/php-extensions', kw: 'easyapache extension module pecl intl imagick eklenti' }
@@ -282,9 +281,11 @@ export function allTools(realm, role = 'admin', features) {
 }
 
 /** Group and tool of an admin path, for the breadcrumb of the page. */
-export function adminToolAt(path, search = '') {
+export const adminToolAt = (path, search) => toolAt(adminGroups, path, search);
+export const userToolAt = (path, search) => toolAt(userGroups, path, search);
+function toolAt(groups, path, search = '') {
 	let hit = null;
-	for (const g of adminGroups) for (const x of g.tools) {
+	for (const g of groups) for (const x of g.tools) {
 		if (!x.to) continue;
 		const [p, q = ''] = x.to.split('?');
 		if (p !== path) continue;

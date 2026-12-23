@@ -100,8 +100,8 @@
 			{#each favs as f, i (f.id)}
 				<div class="favwrap">
 					<button class="card fav" onclick={() => openTool(f)} disabled={editFavs}>
-						<ToolIcon icon={f.icon} size={34} />
-						<div><b>{$t('tools.' + f.id)}</b><p class="muted small">{$t('tooldesc.' + f.id)}</p></div>
+						<ToolIcon icon={f.icon} id={f.id} size={34} />
+						<div><b>{$t('tools.' + f.id)}</b>{#if $t('tooldesc.' + f.id) !== 'tooldesc.' + f.id}<p class="muted small">{$t('tooldesc.' + f.id)}</p>{/if}</div>
 					</button>
 					{#if editFavs}
 						<div class="favctl">
@@ -147,14 +147,14 @@
 		{@const isOpen = open.includes(g.id)}
 		<section class="card">
 			<button class="card-head ah" aria-expanded={isOpen} onclick={() => toggle(g.id)}>
-				<ToolIcon icon={g.icon} size={24} /><h2 class="grow">{$t('groups.' + g.id)}</h2>
+				<ToolIcon icon={g.icon} id={"g:" + g.id} size={26} /><h2 class="grow">{$t('groups.' + g.id)}</h2>
 				{#if isOpen}<ChevronDown size={18} />{:else}<ChevronRight size={18} />{/if}
 			</button>
 			{#if isOpen}
 				<div class="tools">
 					{#each g.tools as tool}
 						<div class="toolrow">
-							<button class="tool" onclick={() => openTool(tool)}><ToolIcon icon={tool.icon} size={28} /><span>{$t('tools.' + tool.id)}</span></button>
+							<button class="tool" onclick={() => openTool(tool)}><ToolIcon icon={tool.icon} id={tool.id} size={32} /><span>{$t('tools.' + tool.id)}</span></button>
 							<button class="star" class:on={favIds.includes(tool.id)} aria-pressed={favIds.includes(tool.id)} onclick={() => toggleFav(tool.id)}
 								aria-label={favIds.includes(tool.id) ? $t('adash.remove_favorite', { name: $t('tools.' + tool.id) }) : $t('adash.add_favorite_named', { name: $t('tools.' + tool.id) })}><Star size={14} /></button>
 						</div>

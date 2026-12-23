@@ -205,6 +205,8 @@ type PHPPool struct {
 	User         string            `json:"user"`
 	Version      string            `json:"version"`
 	MaxChildren  int               `json:"max_children"`
+	IdleTimeout  int               `json:"idle_timeout,omitempty"` // seconds, 0 = 20
+	MaxRequests  int               `json:"max_requests,omitempty"` // 0 = 500
 	MemoryLimit  string            `json:"memory_limit"`
 	UploadMax    string            `json:"upload_max"`
 	MaxExecution int               `json:"max_execution"`
@@ -455,7 +457,7 @@ type DiskUsage struct {
 // so the kernel enforces permissions on top of path confinement.
 type FileOp struct {
 	User    string   `json:"user"`
-	Op      string   `json:"op"` // list|read|write|mkdir|touch|delete|rename|copy|chmod|zip|unzip|upload|download|write_chunk|read_chunk
+	Op      string   `json:"op"` // list|search|trash|restore|empty_trash|read|write|mkdir|touch|delete|rename|copy|chmod|zip|unzip|upload|download|write_chunk|read_chunk
 	Path    string   `json:"path"`
 	Paths   []string `json:"paths,omitempty"`
 	Dest    string   `json:"dest,omitempty"`

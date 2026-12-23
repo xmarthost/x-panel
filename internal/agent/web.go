@@ -333,7 +333,7 @@ type poolData struct {
 }
 
 var iniKeyOK = func(k string) bool {
-	allowed := map[string]bool{"display_errors": true, "max_input_time": true, "max_input_vars": true,
+	allowed := map[string]bool{"display_errors": true, "log_errors": true, "max_input_time": true, "max_input_vars": true,
 		"date.timezone": true, "short_open_tag": true, "output_buffering": true, "allow_url_fopen": true,
 		"session.gc_maxlifetime": true, "error_reporting": true, "zlib.output_compression": true,
 		"post_max_size": true} // v0.4 usagex: post_max_size (php_ini page; later line overrides the template default)
@@ -357,6 +357,12 @@ func (a *Agent) phpPoolApply(ctx context.Context, p rpc.PHPPool) (rpc.Empty, err
 	}
 	if p.MaxChildren <= 0 || p.MaxChildren > 200 {
 		p.MaxChildren = 10
+	}
+	if p.IdleTimeout < 0 || p.IdleTimeout > 3600 {
+		p.IdleTimeout = 0
+	}
+	if p.MaxRequests < 0 || p.MaxRequests > 100000 {
+		p.MaxRequests = 0
 	}
 	if !sizeOK(p.MemoryLimit) {
 		p.MemoryLimit = "256M"

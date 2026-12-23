@@ -38,7 +38,7 @@
 		admin: [
 			['/', () => import('./pages/admin/Dashboard.svelte')], ['/accounts', () => import('./pages/admin/Accounts.svelte')],
 			['/accounts/new', () => import('./pages/admin/CreateAccount.svelte')], ['/packages', () => import('./pages/admin/Packages.svelte')], ['/limits', () => import('./pages/admin/Isolation.svelte')], ['/shield', () => import('./pages/admin/Shield.svelte')], ['/firewall', () => import('./pages/admin/Firewall.svelte')], ['/brute-force', () => import('./pages/admin/BruteForce.svelte')], ['/bandwidth', () => import('./pages/admin/Bandwidth.svelte')],
-			['/services', () => import('./pages/admin/Services.svelte')], ['/integrations', () => import('./pages/admin/Integrations.svelte')], ['/php', () => import('./pages/admin/PHP.svelte')],
+			['/services', () => import('./pages/admin/Services.svelte')], ['/integrations', () => import('./pages/admin/Integrations.svelte')], ['/php', () => import('./pages/admin/PHP.svelte')], ['/php-ini-editor', () => import('./pages/admin/PHPIni.svelte')],
 			['/server', () => import('./pages/admin/ServerInfo.svelte')], ['/audit', () => import('./pages/admin/Audit.svelte')], ['/webhooks', () => import('./pages/admin/Webhooks.svelte')], ['/events', () => import('./pages/admin/Events.svelte')], ['/backups', () => import('./pages/admin/Backups.svelte')], ['/db-settings', () => import('./pages/admin/DBSettings.svelte')], ['/dns-cluster', () => import('./pages/admin/DnsCluster.svelte')], ['/plugins', () => import('./pages/admin/Plugins.svelte')], ['/servers', () => import('./pages/admin/Servers.svelte')], ['/transfer', () => import('./pages/admin/TransferTool.svelte')],
 			['/settings', () => import('./pages/admin/Settings.svelte')], ['/modify-account', () => import('./pages/admin/ModifyAccount.svelte')], ['/edit-reseller', () => import('./pages/admin/EditReseller.svelte')], ['/update-prefs', () => import('./pages/admin/UpdatePrefs.svelte')], ['/monitoring', () => import('./pages/admin/Monitoring.svelte')], ['/alerts', () => import('./pages/admin/Alerts.svelte')],
 			['/mail-queue', () => import('./pages/admin/MailQueue.svelte')], ['/mail-troubleshooter', () => import('./pages/admin/MailTroubleshooter.svelte')], ['/ips', () => import('./pages/admin/IPFunctions.svelte')], ['/hostname', () => import('./pages/admin/Hostname.svelte')], ['/tweak-settings', () => import('./pages/admin/TweakSettings.svelte')], ['/php-extensions', () => import('./pages/admin/PHPExtensions.svelte')], ['/billing', () => import('./pages/admin/Billing.svelte')], // v1.1
@@ -102,6 +102,7 @@
 	});
 
 	// After a client-side navigation, move focus to the new page (screen readers announce it).
+	let standalone = $derived(realm === 'user' && path === '/files'); // the File Manager has a window of its own
 	let lastKey = '';
 	$effect(() => {
 		const k = viewKey;
@@ -141,6 +142,9 @@
 {:else if isLogin || !$session}
 	<Login {realm} />
 {:else}
+	{#if standalone}
+		{#if comp && compFor === resolved}{@const C = comp}<main id="main-content" tabindex="-1"><C params={resolved.params} {realm} /></main>{/if}
+	{:else}
 	<Shell {realm} {sys}>
 		{#key viewKey}
 			{#if comp && compFor === resolved}
@@ -151,6 +155,7 @@
 			{/if}
 		{/key}
 	</Shell>
+	{/if}
 	<CommandPalette {realm} />
 {/if}
 {#if $session}<Reauth />{/if}

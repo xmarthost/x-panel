@@ -232,7 +232,7 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 		w("# directory indexes")
 		w(`location ^~ "%s" {`, x.Path)
 		w("    autoindex %s;", x.Mode)
-		w(`    location ~ /\.(ht|git|svn|env) { deny all; }`)
+		w(`    location ~ /\.(ht|git|svn|env|user\.ini) { deny all; }`)
 		if r.Mode == "nginx" {
 			w("    try_files $uri $uri/ =404;")
 			r.phpBlock(w)
@@ -249,7 +249,7 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 		if m, ok := idx[d.Path]; ok {
 			w("    autoindex %s;", m)
 		}
-		w(`    location ~ /\.(ht|git|svn|env) { deny all; }`)
+		w(`    location ~ /\.(ht|git|svn|env|user\.ini) { deny all; }`)
 		if r.Mode == "nginx" {
 			w("    try_files $uri $uri/ =404;")
 			r.phpBlock(w)

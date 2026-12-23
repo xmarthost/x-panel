@@ -79,7 +79,7 @@
 				{#each items as it, i}
 					<li id={'pal-' + i} role="option" aria-selected={i === sel}>
 						<button tabindex="-1" class:sel={i === sel} onmouseenter={() => (sel = i)} onclick={() => go(it)}>
-							<ToolIcon icon={it.icon} size={22} />
+							<ToolIcon icon={it.icon} id={it.id} size={22} />
 							<span class="grow">{it.label}</span>
 							<span class="muted small sub">{it.sub}</span>
 							{#if i === sel}<CornerDownLeft size={14} aria-hidden="true" />{/if}
