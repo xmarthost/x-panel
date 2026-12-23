@@ -131,11 +131,6 @@ func nginxStock() string {
 	return b.String()
 }
 
-func (in *Installer) nginxHTTP2On(ctx context.Context) bool {
-	out, _ := in.shOut(ctx, nil, "nginx", "-v")
-	return NginxHTTP2On(out)
-}
-
 func (in *Installer) cfgNginx(ctx context.Context) error {
 	if in.L.Family == distro.Debian {
 		if err := in.disable("/etc/nginx/sites-enabled/default"); err != nil {
@@ -493,13 +488,15 @@ func (in *Installer) cfgDovecot(ctx context.Context) error {
 	if err := os.MkdirAll(filepath.Dir(passwd), 0o750); err != nil {
 		return err
 	}
-	if _, err := os.Stat(passwd); os.IsNotExist(err) {
-		if err := os.WriteFile(passwd, []byte(""), 0o640); err != nil {
+	for _, f := range []string{passwd, dd + "/xpanel/webmail"} { // mailboxes; sign-ins of the webmail page
+		if _, err := os.Stat(f); os.IsNotExist(err) {
+			if err := os.WriteFile(f, nil, 0o640); err != nil {
+				return err
+			}
+		}
+		if err := in.sh(ctx, "chown", "root:dovecot", f); err != nil {
 			return err
 		}
-	}
-	if err := in.sh(ctx, "chown", "root:dovecot", passwd); err != nil {
-		return err
 	}
 	// System (PAM) logins are not mail accounts.
 	if b, err := os.ReadFile(dd + "/conf.d/10-auth.conf"); err == nil {

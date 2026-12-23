@@ -244,16 +244,11 @@ func (in *Installer) uninstallPMA(ctx context.Context) {
 	if _, err := os.Stat(conf); err != nil {
 		return
 	}
-	full := false
-	if _, err := os.Stat(rcDir + "/index.php"); err == nil {
-		full = true
-	}
-	s := AppsNginx(AppsNginxOpts{Socket: in.appsSocket(), PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey,
-		Webmail: full, HTTP2On: in.nginxHTTP2On(ctx)})
-	if i := strings.Index(s, "\n# Webmail"); i >= 0 {
-		s = "# Managed by xPanel (panel removed; webmail kept)\n" + s[i:]
-	} else {
-		s = "# Managed by xPanel (panel removed)\n"
+	s := "# Managed by xPanel (panel removed)\n"
+	if rc, err := os.ReadFile(rcDir + "/config/config.inc.php"); err == nil {
+		s = WebmailNginx(AppsNginxOpts{Socket: in.appsSocket(), RCDir: rcDir, Cert: panelCert, Key: panelKey})
+		// without the panel people sign in to Roundcube itself
+		_ = os.WriteFile(rcDir+"/config/config.inc.php", []byte(strings.Replace(string(rc), "'xpanel_signon', ", "", 1)), 0o640)
 	}
 	old, _ := os.ReadFile(conf)
 	if err := os.WriteFile(conf, []byte(s), 0o644); err != nil {

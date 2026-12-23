@@ -247,6 +247,26 @@ func (a *Agent) listApply(ctx context.Context, p rpc.ListReq) (rpc.ListStatus, e
 	}
 	addr := p.Name + "@" + strings.ToLower(p.Domain)
 	switch p.Action {
+	case "info", "set":
+		if _, err := os.Stat(filepath.Join(dir, "control", "listaddress")); err != nil {
+			return res, errf("not_found", "%s", addr)
+		}
+		if p.Action == "set" {
+			if err := validate.Email(p.Owner); err != nil {
+				return res, errf("invalid_email", "owner")
+			}
+			if err := writeListControl(dir, p); err != nil {
+				return res, err
+			}
+		}
+		_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, err error) error {
+			if err == nil && d.Type().IsRegular() {
+				if st, err := d.Info(); err == nil {
+					res.Bytes += st.Size()
+				}
+			}
+			return nil
+		})
 	case "create":
 		if err := validate.Email(p.Owner); err != nil {
 			return res, errf("invalid_email", "owner")
@@ -270,6 +290,10 @@ func (a *Agent) listApply(ctx context.Context, p rpc.ListReq) (rpc.ListStatus, e
 				_ = os.RemoveAll(dir)
 				return res, errf("mlist_failed", "write control")
 			}
+		}
+		if err := writeListControl(dir, p); err != nil {
+			_ = os.RemoveAll(dir)
+			return res, err
 		}
 		if uid, gid := mlmmjIDs(); uid >= 0 {
 			_ = filepath.Walk(dir, func(p string, _ os.FileInfo, err error) error {
@@ -316,6 +340,27 @@ func (a *Agent) listApply(ctx context.Context, p rpc.ListReq) (rpc.ListStatus, e
 	}
 	res.Status = "ok"
 	return res, nil
+}
+
+// writeListControl sets the owner and who may join and write.
+func writeListControl(dir string, p rpc.ListReq) error {
+	uid, gid := mlmmjIDs()
+	c := filepath.Join(dir, "control")
+	if err := writeAtomic(filepath.Join(c, "owner"), []byte(p.Owner+"\n"), 0o640, uid, gid); err != nil {
+		return errf("mlist_failed", "write control")
+	}
+	for _, f := range []string{"closedlistsub", "subonlypost"} {
+		var err error
+		if p.Private {
+			err = writeAtomic(filepath.Join(c, f), nil, 0o640, uid, gid)
+		} else if err = os.Remove(filepath.Join(c, f)); os.IsNotExist(err) {
+			err = nil
+		}
+		if err != nil {
+			return errf("mlist_failed", "write control")
+		}
+	}
+	return nil
 }
 
 func (a *Agent) listSubs(ctx context.Context, p rpc.ListSubsReq) (rpc.ListStatus, error) {

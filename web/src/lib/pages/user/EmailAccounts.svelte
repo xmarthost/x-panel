@@ -5,7 +5,7 @@
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr, showWarnings, ok, ask, qs } from '$lib/util.js';
 	import { openTool } from '$lib/actions.js';
-	import { u } from '$lib/nav.js';
+	import { u, goto } from '$lib/nav.js';
 	import { TableState } from '$lib/table.svelte.js';
 	import { matches } from '$lib/search.js';
 	import { EMAIL_LOCAL_PATTERN, emailLocalProblem } from '$lib/validate.js';
@@ -15,7 +15,6 @@
 	import ListBar from '$lib/components/ListBar.svelte';
 	import SideHelp from '$lib/components/SideHelp.svelte';
 	import PasswordBox from '$lib/components/PasswordBox.svelte';
-	import Modal from '$lib/components/Modal.svelte';
 
 	let data = $state(null);
 	let mode = $state(qs('new') === '1' ? 'create' : 'list'); // list | create | manage
@@ -24,7 +23,6 @@
 	let busy = $state(false);
 	let stay = $state(false);
 	let help = $state(false);
-	let device = $state(null);
 	let search = $state('');
 	let filter = $state('all');
 	let picked = $state([]);
@@ -160,7 +158,7 @@
 		<div>
 			<form class="pnl" onsubmit={update}>{@render head($t('eml.manage_title'))}<div>
 				<div class="lbl first">{$t('eml.email_account')}</div><p>{cur.email}</p>
-				<button type="button" class="linkbtn" onclick={() => openTool({ action: 'webmail' })}><ExternalLink size={13} /> {$t('email.check_email')}</button>
+				<button type="button" class="linkbtn" onclick={() => openTool({ action: 'webmail', email: cur.email })}><ExternalLink size={13} /> {$t('email.check_email')}</button>
 				<h3>{$t('eml.security')}</h3><PasswordBox id="mpw2" label={$t('eml.new_password')} required={false} bind:value={f.password} />
 				<h3>{$t('eml.storage_h')}</h3>
 				<div class="lbl first">{$t('eml.current_usage')}</div><div>{$fmt.bytes(cur.used_bytes)} / {isUnlimited(cur.quota_mb) ? '∞' : $fmt.bytes(cur.quota_mb * MB) + ' / ' + Math.round(pct(cur)) + '%'}</div>
@@ -175,7 +173,7 @@
 			<section class="pnl del"><h2>{$t('eml.delete_title')}</h2><div><p>{$t('eml.delete_text')}</p><button class="btn line" disabled={busy} onclick={() => drop([cur])}><Trash2 size={13} /> {$t('eml.delete_title')}</button></div></section>
 		</div>
 		<SideHelp links={[{ to: '/email/accounts?sort=-usage', text: $t('eml.free_storage'), icon: HardDrive }, { to: '/email/filters', text: $t('eml.go_filters'), icon: Filter }, { to: '/email/autoresponders', text: $t('eml.go_auto'), icon: Reply }]} help={[[$t('eml.q_hold'), $t('eml.sending_help')], [$t('eml.q_quota'), $t('eml.storage_help')], [$t('eml.q_plus'), $t('eml.plus_help')]]}>
-			{#snippet after()}<section><h2>{$t('eml.configure')}</h2><ul><li><button class="linkbtn" onclick={() => (device = cur)}><Smartphone size={13} /> {$t('email.connect_devices')}</button></li><li><a href={u('/calendars')}><CalendarDays size={13} /> {$t('eml.go_cal')}</a></li></ul></section>{/snippet}
+			{#snippet after()}<section><h2>{$t('eml.configure')}</h2><ul><li><button class="linkbtn" onclick={() => goto('/email/device/' + (cur.id || 0))}><Smartphone size={13} /> {$t('email.connect_devices')}</button></li><li><a href={u('/calendars')}><CalendarDays size={13} /> {$t('eml.go_cal')}</a></li></ul></section>{/snippet}
 		</SideHelp>
 	</div>
 {:else}
@@ -195,26 +193,13 @@
 					<td>{a.email}{#if a.system} <span class="tagb sy">{$t('eml.system')}</span>{/if}</td>
 					<td>{#if stopped(a)}<CircleSlash size={14} color="#c9302c" />{:else}<Check size={14} color="#3c8d40" />{/if} {#if a.system}{$t('eml.unrestricted')}{:else}<button class="linkbtn" onclick={() => manage(a)}>{$t(stopped(a) ? 'eml.is_restricted' : 'eml.unrestricted')}</button>{/if}</td>
 					<td>{$fmt.bytes(a.used_bytes)} / {isUnlimited(a.quota_mb) ? '∞' : $fmt.bytes(a.quota_mb * MB) + ' / ' + Math.round(pct(a)) + '%'}{#if !isUnlimited(a.quota_mb)}<div class="mt w" class:full={pct(a) >= 90}><i style="width:{Math.min(100, pct(a))}%"></i></div>{/if}</td>
-					<td><div class="acts"><button class="btn line" onclick={() => openTool({ action: 'webmail' })} aria-label={$t('email.check_email_named', { email: a.email })}><ExternalLink size={13} /> {$t('email.check_email')}</button><button class="btn line" onclick={() => manage(a)} aria-label={$t('dlv.manage') + ': ' + a.email}><Wrench size={13} /> {$t('dlv.manage')}</button><button class="btn line" onclick={() => (device = a)} aria-label={$t('email.connect_devices') + ': ' + a.email}>{$t('email.connect_devices')}</button></div></td>
+					<td><div class="acts"><button class="btn line" onclick={() => openTool({ action: 'webmail', email: a.email })} aria-label={$t('email.check_email_named', { email: a.email })}><ExternalLink size={13} /> {$t('email.check_email')}</button><button class="btn line" onclick={() => manage(a)} aria-label={$t('dlv.manage') + ': ' + a.email}><Wrench size={13} /> {$t('dlv.manage')}</button><button class="btn line" onclick={() => goto('/email/device/' + (a.id || 0))} aria-label={$t('email.connect_devices') + ': ' + a.email}>{$t('email.connect_devices')}</button></div></td>
 				</tr>
 				{#if open[a.id]}<tr class="more"><td></td><td colspan="4"><dl>{#if a.system}<div><dt>{$t('eml.system_what')}</dt><dd>{$t('eml.system_text')}</dd></div>{:else}{#each rows(a) as [k, v]}<div><dt>{k}</dt><dd>{$t('eml.' + v)}</dd></div>{/each}<div><dt>{$t('eml.plus')}</dt><dd>{$t(a.plus_folders ? 'eml.plus_on' : 'eml.plus_off')}</dd></div><div><dt>{$t('eml.created_on')}</dt><dd>{$fmt.date(a.created_at)}</dd></div>{/if}</dl></td></tr>{/if}
 			{:else}<tr><td colspan="5" class="empty">{#if data}<MailWarning size={15} /> {$t(boxes.length ? 'common.none' : 'email.none')}{:else}<Loader2 size={15} class="spin" />{/if}</td></tr>{/each}
 		</tbody>
 	</table></div>
 {/if}
-
-<Modal open={!!device} title={$t('email.client_settings')} width={600} onclose={() => (device = null)}>
-	{#if device}
-		{@const host = 'mail.' + (device.email.split('@')[1] ?? data.domains[0])}
-		<table class="lt dv"><tbody>
-			<tr><th scope="row">{$t('email.username')}</th><td>{device.email}</td></tr>
-			<tr><th scope="row">{$t('common.password')}</th><td>{$t('eml.use_password')}</td></tr>
-			<tr><th scope="row">{$t('email.incoming')}</th><td>{host}<br />IMAP 993 · POP3 995 (SSL/TLS)</td></tr>
-			<tr><th scope="row">{$t('email.outgoing')}</th><td>{host}<br />SMTP 465 (SSL/TLS) · 587 (STARTTLS)</td></tr>
-		</tbody></table><p>{$t('email.auth_required')}</p>
-	{/if}
-</Modal>
-
 <style>
 	.lead { font-size: 14px; }
 	.top { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; }

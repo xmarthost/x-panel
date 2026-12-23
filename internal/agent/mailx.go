@@ -40,10 +40,12 @@ var (
 	lookPathFn      = have // tests
 )
 
+var rspamdLog = "/var/log/rspamd/rspamd.log"
+
 const managedMark = "# Managed by xPanel"
 
 func init() {
-	for _, m := range []string{rpc.MMailSieveApply, rpc.MMailSpamApply, rpc.MMailLogSearch} {
+	for _, m := range []string{rpc.MMailSieveApply, rpc.MMailSpamApply, rpc.MMailLogSearch, rpc.MMailSieveTest, rpc.MWebmailLogin, rpc.MMailboxVerify} {
 		accountField[m] = struct {
 			key      string
 			optional bool
@@ -54,8 +56,11 @@ func init() {
 func (a *Agent) mailxRoutes() map[string]handler {
 	return map[string]handler{
 		rpc.MMailSieveApply: bind(a.mailSieveApply),
+		rpc.MMailSieveTest:  bind(a.mailSieveTest),
 		rpc.MMailSpamApply:  bind(a.mailSpamApply),
 		rpc.MMailLogSearch:  bind(a.mailLogSearch),
+		rpc.MWebmailLogin:   bind(a.webmailLogin),
+		rpc.MMailboxVerify:  bind(a.mailboxVerify),
 	}
 }
 
@@ -92,13 +97,16 @@ func (a *Agent) mailSieveApply(ctx context.Context, p rpc.MailSieveReq) (rpc.Mai
 		return res, err
 	}
 	addr := local + "@" + domain
-	script, err := mailx.GenerateFull(addr, p.Vacation, p.Rules, p.BoxTrapper, p.PlusFolders)
+	script, err := mailx.Script{Mailbox: addr, User: p.User, Vacation: p.Vacation, Filters: p.Filters, BoxTrapper: p.BoxTrapper, Plus: p.PlusFolders}.Generate()
 	if err != nil {
 		return res, mailxErr(err)
 	}
 	defer a.lock("mail")()
 	if !a.hasMailbox(addr) {
 		return res, errf("not_found", "%s", addr)
+	}
+	if err := a.filterPipes(e, p.Filters); err != nil {
+		return res, err
 	}
 	root, err := openHome(e)
 	if err != nil {
@@ -166,6 +174,69 @@ func (a *Agent) mailSieveApply(ctx context.Context, p rpc.MailSieveReq) (rpc.Mai
 		return res, errf("sieve_compile_failed", "%s", strings.TrimSpace(lastLines(out, 3)))
 	}
 	return rpc.MailxStatus{Status: "active"}, nil
+}
+
+// filterPipes writes the forward file of every program the filters use.
+func (a *Agent) filterPipes(e passwdEntry, list []mailx.Filter) error {
+	for _, f := range list {
+		for _, x := range f.Actions {
+			if x.Do != "pipe" {
+				continue
+			}
+			if err := a.syncSystemBox(e); err != nil {
+				return err
+			}
+			name, _, _ := strings.Cut(mailx.PipeAddress(e.name, x.Target), "@")
+			if err := a.pipeFile(e, x.Target, name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// mailSieveTest shows what filters would do with a message.
+func (a *Agent) mailSieveTest(ctx context.Context, p rpc.MailSieveTest) (rpc.MailSieveTestResult, error) {
+	var res rpc.MailSieveTestResult
+	e, err := a.home(p.User)
+	if err != nil {
+		return res, err
+	}
+	if len(p.Message) > 256<<10 {
+		return res, errf("too_long", "message")
+	}
+	script, err := mailx.Script{Mailbox: p.Email, User: p.User, Filters: p.Filters}.Generate()
+	if err != nil {
+		return res, mailxErr(err)
+	}
+	if !lookPathFn("sieve-test") {
+		return res, errf("not_installed", "sieve-test (pigeonhole)")
+	}
+	dir, err := os.MkdirTemp("", "xpanel-sieve-")
+	if err != nil {
+		return res, err
+	}
+	defer os.RemoveAll(dir)
+	msg := strings.ReplaceAll(strings.ReplaceAll(strings.TrimLeft(p.Message, "\r\n"), "\r\n", "\n"), "\n", "\r\n")
+	for n, c := range map[string]string{"t.sieve": script, "m.eml": msg + "\r\n"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte(c), 0o600); err != nil {
+			return res, err
+		}
+		if err := os.Chown(filepath.Join(dir, n), e.uid, e.gid); err != nil {
+			return res, err
+		}
+	}
+	if err := os.Chown(dir, e.uid, e.gid); err != nil {
+		return res, err
+	}
+	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	out, err := runAs(cctx, e, "sieve-test", "-r", p.Email, "-a", p.Email, filepath.Join(dir, "t.sieve"), filepath.Join(dir, "m.eml"))
+	if err != nil {
+		return res, errf("filter_test_failed", "%s", strings.ReplaceAll(lastLines(out, 3), dir, ""))
+	}
+	res.Output = strings.TrimSpace(strings.ReplaceAll(out, dir+"/", ""))
+	return res, nil
 }
 
 func (a *Agent) mailSpamApply(ctx context.Context, p rpc.MailSpamReq) (rpc.MailxStatus, error) {
@@ -316,6 +387,12 @@ func (a *Agent) mailLogSearch(ctx context.Context, p rpc.MailLogReq) (rpc.MailLo
 	}
 	res.Status, res.Scanned = "ok", len(lines)
 	res.Entries = mailx.ParseLog(lines, owned, p.Query, limit)
+	if ls, err := tailLines(rspamdLog, mailLogMaxBytes, mailLogMaxLines); err == nil && len(res.Entries) > 0 {
+		scores := mailx.SpamScores(ls)
+		for i, d := range res.Entries {
+			res.Entries[i].Score = scores[d.QueueID]
+		}
+	}
 	if res.Entries == nil {
 		res.Entries = []mailx.Delivery{}
 	}

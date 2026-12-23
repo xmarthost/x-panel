@@ -25,7 +25,7 @@ import (
 // forward_path points at root-owned files in ForwardDir (installer):
 //
 //	<user>            "/home/<user>/mail/"          the Maildir
-//	<user>+p<hash>    "|/home/<user>/program args"  one file per program
+//	<user>+p<hash>    "|/home/<user>/program args"  one file per program (+f: used by filters)
 //
 // so forwarders reach them as <user>@localhost and <user>+p<hash>@localhost.
 func (a *Agent) forwardDir() string { return filepath.Join(a.postfixDir(), "forward") }
@@ -125,28 +125,35 @@ func (a *Agent) dropSystemBox(user string) {
 
 // forwardFiles lists the user's own file and the ones of its programs.
 func (a *Agent) forwardFiles(user string) []string {
-	l, _ := filepath.Glob(filepath.Join(a.forwardDir(), user+"+p*"))
+	l, _ := filepath.Glob(filepath.Join(a.forwardDir(), user+"+[pf]*"))
 	return append(l, filepath.Join(a.forwardDir(), user))
 }
 
 var interpreters = map[string]string{".php": "/usr/bin/php", ".pl": "/usr/bin/perl", ".py": "/usr/bin/python3", ".sh": "/bin/bash", ".rb": "/usr/bin/ruby"}
 
-// pipeTarget writes the forward file of a program and returns its address.
+// pipeTarget is the address of a program a forwarder uses.
 func (a *Agent) pipeTarget(e passwdEntry, cmd string) (string, error) {
+	sum := sha256.Sum256([]byte(cmd))
+	name := e.name + "+p" + hex.EncodeToString(sum[:5])
+	return name + "@localhost", a.pipeFile(e, cmd, name)
+}
+
+// pipeFile writes the forward file of a program.
+func (a *Agent) pipeFile(e passwdEntry, cmd, name string) error {
 	prog, args, _ := strings.Cut(cmd, " ")
 	root, err := openHome(e)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer root.Close()
 	f, err := root.Open(prog)
 	if err != nil {
-		return "", errf("pipe_program_missing", "%s", prog)
+		return errf("pipe_program_missing", "%s", prog)
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil || !st.Mode().IsRegular() {
-		return "", errf("pipe_program_missing", "%s", prog)
+		return errf("pipe_program_missing", "%s", prog)
 	}
 	line := filepath.Join(e.home, prog)
 	head := make([]byte, 2)
@@ -154,15 +161,13 @@ func (a *Agent) pipeTarget(e passwdEntry, cmd string) (string, error) {
 		if in := interpreters[strings.ToLower(filepath.Ext(prog))]; in != "" {
 			line = in + " " + line
 		} else if st.Mode()&0o100 == 0 {
-			return "", errf("pipe_program_not_executable", "%s", prog)
+			return errf("pipe_program_not_executable", "%s", prog)
 		}
 	}
 	if args != "" {
 		line += " " + args
 	}
-	sum := sha256.Sum256([]byte(cmd))
-	name := e.name + "+p" + hex.EncodeToString(sum[:5])
-	return name + "@localhost", a.writeForward(name, "\"|"+line+"\"\n")
+	return a.writeForward(name, "\"|"+line+"\"\n")
 }
 
 // sweepPipes removes the files of programs no forwarder uses any more.
@@ -172,7 +177,7 @@ func (a *Agent) sweepPipes(user string) {
 		return
 	}
 	for _, f := range a.forwardFiles(user) {
-		if n := filepath.Base(f); n != user && !strings.Contains(string(b), n+"@localhost") {
+		if n := filepath.Base(f); strings.HasPrefix(n, user+"+p") && !strings.Contains(string(b), n+"@localhost") {
 			_ = os.Remove(f)
 		}
 	}

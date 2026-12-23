@@ -9,10 +9,12 @@
 	import { match } from './router.js';
 	import { api } from './api.js';
 	import { installValidationMessages } from './a11y.js';
+	import WebmailShell from './components/WebmailShell.svelte';
 	import Shell from './components/Shell.svelte';
 	import Toasts from './components/Toasts.svelte';
 	import CommandPalette from './components/CommandPalette.svelte';
 	import Login from './pages/Login.svelte';
+	import LoadFailed from './pages/LoadFailed.svelte';
 	import NotFound from './pages/NotFound.svelte';
 	import AdminOnly from './pages/AdminOnly.svelte';
 	import { pageTitle } from './stores.js';
@@ -27,12 +29,12 @@
 		user: [
 			['/', () => import('./pages/user/Dashboard.svelte')], ['/domains', () => import('./pages/user/Domains.svelte')],
 			['/dns', () => import('./pages/user/ZoneList.svelte')], ['/dns/:domain', () => import('./pages/user/ZoneEditor.svelte')],
-			['/email/accounts', () => import('./pages/user/EmailAccounts.svelte')], ['/email/forwarders', () => import('./pages/user/Forwarders.svelte')], ['/email/default', () => import('./pages/user/DefaultAddress.svelte')], ['/email/autoresponders', () => import('./pages/user/Autoresponders.svelte')], ['/email/filters', () => import('./pages/user/EmailFilters.svelte')], ['/email/spam', () => import('./pages/user/SpamFilters.svelte')], ['/email/track', () => import('./pages/user/TrackDelivery.svelte')], ['/email/lists', () => import('./pages/user/MailingLists.svelte')], ['/dnsx', () => import('./pages/user/DnsTools.svelte')],
+			['/email/accounts', () => import('./pages/user/EmailAccounts.svelte')], ['/email/forwarders', () => import('./pages/user/Forwarders.svelte')], ['/email/default', () => import('./pages/user/DefaultAddress.svelte')], ['/email/autoresponders', () => import('./pages/user/Autoresponders.svelte')], ['/email/filters', () => import('./pages/user/EmailFilters.svelte')], ['/email/filters/global', () => import('./pages/user/EmailFilters.svelte')], ['/email/spam', () => import('./pages/user/SpamFilters.svelte')], ['/email/track', () => import('./pages/user/TrackDelivery.svelte')], ['/email/lists', () => import('./pages/user/MailingLists.svelte')], ['/dnsx', () => import('./pages/user/DnsTools.svelte')],
 			['/email/deliverability', () => import('./pages/user/Deliverability.svelte')], ['/databases', () => import('./pages/user/Databases.svelte')], ['/databases/remote', () => import('./pages/user/RemoteMySQL.svelte')], ['/databases/processes', () => import('./pages/user/DBProcesses.svelte')], ['/postgresql', () => import('./pages/user/PostgreSQL.svelte')],
 			['/files', () => import('./pages/user/FileManager.svelte')], ['/files/upload', () => import('./pages/user/Upload.svelte')], ['/ftp', () => import('./pages/user/FTP.svelte')], ['/cron', () => import('./pages/user/Cron.svelte')],
 			['/ssl', () => import('./pages/user/SSL.svelte')], ['/php', () => import('./pages/user/PHP.svelte')], ['/disk', () => import('./pages/user/Disk.svelte')], ['/usage', () => import('./pages/user/Usage.svelte')], ['/bandwidth', () => import('./pages/user/Bandwidth.svelte')], ['/php-ini', () => import('./pages/user/PHPIni.svelte')], ['/api-tokens', () => import('./pages/user/ApiTokens.svelte')], ['/modsecurity', () => import('./pages/user/ModSecurity.svelte')], ['/malware-scans', () => import('./pages/user/MalwareScans.svelte')], ['/web/:section', () => import('./pages/user/WebExtras.svelte')], ['/git', () => import('./pages/user/Git.svelte')], ['/git/:id', () => import('./pages/user/GitRepo.svelte')], ['/terminal', () => import('./pages/user/Terminal.svelte')], ['/track-dns', () => import('./pages/user/TrackDNS.svelte')], ['/ddns', () => import('./pages/user/DynamicDNS.svelte')], ['/apps', () => import('./pages/user/Apps.svelte')], ['/installer', () => import('./pages/user/Installer.svelte')], ['/wordpress', () => import('./pages/user/WordPress.svelte')],
 			['/logs/:kind', () => import('./pages/user/Logs.svelte')], ['/backups', () => import('./pages/user/Backups.svelte')], ['/contact-email', () => import('./pages/user/ContactEmail.svelte')], ['/user-manager', () => import('./pages/user/UserManager.svelte')],
-			['/stats/visitors', () => import('./pages/user/Visitors.svelte')], ['/email/routing', () => import('./pages/user/EmailRouting.svelte')], ['/email/boxtrapper', () => import('./pages/user/BoxTrapper.svelte')], ['/email/encryption', () => import('./pages/user/Encryption.svelte')], ['/calendars', () => import('./pages/user/Calendars.svelte')], ['/ssh-keys', () => import('./pages/user/SSHKeys.svelte')], ['/site-publisher', () => import('./pages/user/SitePublisher.svelte')], ['/images', () => import('./pages/user/Images.svelte')], ['/postgresql/browser', () => import('./pages/user/PgBrowser.svelte')], ['/cloudflare', () => import('./pages/user/Cloudflare.svelte')], // v1.1
+			['/stats/visitors', () => import('./pages/user/Visitors.svelte')], ['/email/device/:id', () => import('./pages/user/Device.svelte')], ['/email/routing', () => import('./pages/user/EmailRouting.svelte')], ['/email/boxtrapper', () => import('./pages/user/BoxTrapper.svelte')], ['/email/encryption', () => import('./pages/user/Encryption.svelte')], ['/calendars', () => import('./pages/user/Calendars.svelte')], ['/ssh-keys', () => import('./pages/user/SSHKeys.svelte')], ['/site-publisher', () => import('./pages/user/SitePublisher.svelte')], ['/images', () => import('./pages/user/Images.svelte')], ['/postgresql/browser', () => import('./pages/user/PgBrowser.svelte')], ['/cloudflare', () => import('./pages/user/Cloudflare.svelte')], // v1.1
 			['/security', P.Security], ['/preferences', P.Preferences]
 		],
 		admin: [
@@ -47,6 +49,11 @@
 			['/security', P.Security], ['/preferences', P.Preferences]
 		]
 	};
+	routes.webmail = [
+		['/', () => import('./pages/webmail/Home.svelte')], ['/client', () => import('./pages/user/Device.svelte')],
+		['/password', () => import('./pages/webmail/Settings.svelte')], ['/contact', () => import('./pages/webmail/Settings.svelte')],
+		...routes.user.filter(([p]) => ['/email/forwarders', '/email/autoresponders', '/email/filters', '/email/track', '/email/boxtrapper'].includes(p))
+	];
 	const loaded = new Map(); // loader -> component, so a revisit renders without waiting
 
 	let ready = $state(false);
@@ -75,7 +82,13 @@
 		const r = resolved;
 		if (r.comp) { comp = r.comp; compFor = r; return; }
 		if (loaded.has(r.load)) { comp = loaded.get(r.load); compFor = r; return; }
-		r.load().then((m) => { loaded.set(r.load, m.default); if (resolved === r) { comp = m.default; compFor = r; } }).catch(() => { comp = NotFound; compFor = r; });
+		r.load().then((m) => { loaded.set(r.load, m.default); if (resolved === r) { comp = m.default; compFor = r; } }).catch(() => {
+			// After an update of the panel an open tab asks for files that are gone: load the new
+			// panel once. A second failure within a minute is shown.
+			const last = Number(sessionStorage.getItem('xp_reload') || 0);
+			if (Date.now() - last > 60000) { sessionStorage.setItem('xp_reload', String(Date.now())); location.reload(); return; }
+			if (resolved === r) { comp = LoadFailed; compFor = r; }
+		});
 	});
 
 	onMount(async () => {
@@ -145,7 +158,8 @@
 	{#if standalone}
 		{#if comp && compFor === resolved}{@const C = comp}<main id="main-content" tabindex="-1"><C params={resolved.params} {realm} /></main>{/if}
 	{:else}
-	<Shell {realm} {sys}>
+	{@const Frame = realm === 'webmail' ? WebmailShell : Shell}
+	<Frame {realm} {sys}>
 		{#key viewKey}
 			{#if comp && compFor === resolved}
 				{@const C = comp}
@@ -154,9 +168,9 @@
 				<p class="muted loading" aria-busy="true">{$t('common.loading')}</p>
 			{/if}
 		{/key}
-	</Shell>
+	</Frame>
 	{/if}
-	<CommandPalette {realm} />
+	{#if realm !== 'webmail'}<CommandPalette {realm} />{/if}
 {/if}
 {#if $session}<Reauth />{/if}
 <Toasts />

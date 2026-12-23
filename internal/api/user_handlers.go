@@ -212,6 +212,8 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "POST", "/user/backups/restore", "backup", "Restore files, a directory or a database from a snapshot", RestoreReq{}, s.h(s.restoreBackup))
 		s.mountBackupVerifyUser(r) // v0.4 backup_verify.go
 		s.op(r, "GET", "/user/webmail", "email", "Webmail URL", nil, s.h(s.webmailURL))
+		s.op(r, "POST", "/user/webmail", "email", "One-time address of the webmail page of an own mailbox", WebmailOpenReq{}, s.h(s.openWebmail))
+		s.mountDevice(r)
 	})
 }
 
@@ -999,8 +1001,8 @@ func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, err
 	}
 	s.audit(r, "email.create", email, "", true)
 	warnings := []Warning{}
-	if in.PlusFolders {
-		if _, err := s.setPlusFolders(r, store.Mailbox{ID: id, UserID: u.ID, Email: email}, true); err != nil {
+	if in.PlusFolders || s.count(`SELECT COUNT(*) FROM mail_filter_sets WHERE user_id=? AND mailbox_id IS NULL`, u.ID) > 0 {
+		if _, err := s.setPlusFolders(r, store.Mailbox{ID: id, UserID: u.ID, Email: email}, in.PlusFolders); err != nil {
 			warnings = append(warnings, warn(WarnPlusFoldersFailed, "mail", agentCode(err)))
 		}
 	}
@@ -1041,7 +1043,7 @@ func (s *Server) mailQuota(pkg store.Package, q int64) (int64, error) {
 }
 
 func (s *Server) ownMailbox(r *http.Request) (store.Mailbox, error) {
-	m, err := store.One[store.Mailbox](r.Context(), s.Store.DB, `SELECT * FROM mailboxes WHERE id=? AND user_id=?`, idParam(r, "id"), userOf(r).ID)
+	m, err := store.One[store.Mailbox](r.Context(), s.Store.DB, `SELECT * FROM mailboxes WHERE id=? AND user_id=? AND (?='' OR email=?)`, idParam(r, "id"), userOf(r).ID, webBox(r.Context()), webBox(r.Context()))
 	if err != nil {
 		return m, notFound()
 	}
@@ -1063,6 +1065,7 @@ func (s *Server) mailboxPassword(w http.ResponseWriter, r *http.Request) (any, e
 	if err := s.agentCall(r, rpc.MMailboxPassword, rpc.Mailbox{User: userOf(r).Username, Email: m.Email, Password: in.Password}, nil); err != nil {
 		return nil, err
 	}
+	s.endBoxSessions(m.Email, "")
 	s.audit(r, "email.password", m.Email, "", true)
 	return nil, nil
 }
@@ -1109,12 +1112,13 @@ func (s *Server) deleteMailbox(w http.ResponseWriter, r *http.Request) (any, err
 			s.Log.Warn("email.delete: forwarder resync", "err", err)
 		}
 	}
+	s.endBoxSessions(m.Email, "")
 	s.audit(r, "email.delete", m.Email, "", true)
 	return nil, nil
 }
 
 func (s *Server) listForwarders(w http.ResponseWriter, r *http.Request) (any, error) {
-	return store.Select[store.Forwarder](r.Context(), s.Store.DB, `SELECT * FROM forwarders WHERE user_id=? ORDER BY source, destination`, userOf(r).ID)
+	return store.Select[store.Forwarder](r.Context(), s.Store.DB, `SELECT * FROM forwarders WHERE user_id=? AND (?='' OR source=?) ORDER BY source, destination`, userOf(r).ID, webBox(r.Context()), webBox(r.Context()))
 }
 
 // syncForward pushes the full destination list of one source address to
@@ -1171,6 +1175,9 @@ func (s *Server) createForwarder(w http.ResponseWriter, r *http.Request) (any, e
 	if err != nil {
 		return nil, mailxBad(err)
 	}
+	if box := webBox(r.Context()); box != "" && (src != box || to.Kind != "address") {
+		return nil, forbidden()
+	}
 	if to.Kind == "domain" && !strings.HasPrefix(src, "@") {
 		return nil, badField("invalid_email", "destination")
 	}
@@ -1215,7 +1222,7 @@ func (s *Server) createForwarder(w http.ResponseWriter, r *http.Request) (any, e
 }
 
 func (s *Server) deleteForwarder(w http.ResponseWriter, r *http.Request) (any, error) {
-	f, err := store.One[store.Forwarder](r.Context(), s.Store.DB, `SELECT * FROM forwarders WHERE id=? AND user_id=?`, idParam(r, "id"), userOf(r).ID)
+	f, err := store.One[store.Forwarder](r.Context(), s.Store.DB, `SELECT * FROM forwarders WHERE id=? AND user_id=? AND (?='' OR source=?)`, idParam(r, "id"), userOf(r).ID, webBox(r.Context()), webBox(r.Context()))
 	if err != nil {
 		return nil, notFound()
 	}
@@ -1621,8 +1628,11 @@ func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, err
 	return map[string]string{"url": "/3rdparty/phpMyAdmin/xpanel-signon.php?token=" + tok}, nil
 }
 
-// pmaTokenExchange is called by the signon PHP script over loopback only.
-func (s *Server) pmaTokenExchange(w http.ResponseWriter, r *http.Request) {
+func (s *Server) pmaTokenExchange(w http.ResponseWriter, r *http.Request) { s.tokenExchange(w, r, "") }
+
+// tokenExchange is called by the signon PHP scripts over loopback only. prefix
+// separates the tokens of the webmail from those of phpMyAdmin.
+func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request, prefix string) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil || !net.ParseIP(host).IsLoopback() || r.Header.Get("X-Forwarded-For") != "" {
 		writeJSON(w, 403, apiError{Code: "forbidden"})
@@ -1631,7 +1641,7 @@ func (s *Server) pmaTokenExchange(w http.ResponseWriter, r *http.Request) {
 	tok := chi.URLParam(r, "token")
 	h := auth.SHA256Hex(tok)
 	var user, pw string
-	if err := s.Store.DB.QueryRow(`SELECT db_user, password FROM pma_tokens WHERE hash=? AND expires_at>?`, h, time.Now().Unix()).Scan(&user, &pw); err != nil {
+	if err := s.Store.DB.QueryRow(`SELECT db_user, password FROM pma_tokens WHERE hash=? AND expires_at>?`, h, time.Now().Unix()).Scan(&user, &pw); err != nil || strings.HasPrefix(user, webmailTokenPrefix) != (prefix != "") {
 		writeJSON(w, 404, apiError{Code: "invalid_token"})
 		return
 	}
@@ -1649,7 +1659,7 @@ func (s *Server) pmaTokenExchange(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, apiError{Code: "invalid_token"})
 		return
 	}
-	writeJSON(w, 200, map[string]string{"user": user, "password": clear})
+	writeJSON(w, 200, map[string]string{"user": strings.TrimPrefix(user, prefix), "password": clear})
 }
 
 // ---- files -----------------------------------------------------------------------------

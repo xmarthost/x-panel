@@ -52,3 +52,8 @@ export async function logout() {
 	session.set(null);
 	setCSRF('');
 }
+
+/** The mailbox of a webmail session (GET /webmail). */
+export const webbox = writable(null);
+export async function loadWebbox() { const b = await api.get('/webmail'); webbox.set(b); return b; }
+export async function openInbox() { location.href = (await api.post('/webmail/inbox')).url; }

@@ -25,24 +25,15 @@ import (
 var mailxMu sync.Mutex // serialises Sieve/spam syncs (DB state -> agent)
 
 type AutoresponderReq struct {
-	Subject      string `json:"subject"`
-	Body         string `json:"body"`
-	Start        string `json:"start"`
-	End          string `json:"end"`
-	IntervalDays int    `json:"interval_days"`
-	From         string `json:"from"`
-	Enabled      *bool  `json:"enabled"`
-}
-
-type FilterReq struct {
-	MailboxID int64  `json:"mailbox_id"`
-	Name      string `json:"name"`
-	Field     string `json:"field"`
-	Header    string `json:"header"`
-	Op        string `json:"op"`
-	Value     string `json:"value"`
-	Action    string `json:"action"`
-	Target    string `json:"target"`
+	Subject       string `json:"subject"`
+	Body          string `json:"body"`
+	Start         string `json:"start"`
+	End           string `json:"end"`
+	IntervalHours *int   `json:"interval_hours"`          // 0 = answer every message
+	IntervalDays  int    `json:"interval_days,omitempty"` // older form
+	HTML          bool   `json:"html,omitempty"`
+	From          string `json:"from"` // an own address or a name
+	Enabled       *bool  `json:"enabled"`
 }
 
 type SpamReq struct {
@@ -55,14 +46,22 @@ type SpamReq struct {
 }
 
 func (s *Server) mountMailx(r chi.Router) {
+	s.op(r, "GET", "/user/email/spam", "email", "Spam filter settings of the own account (Rspamd)", nil, s.h(s.getSpam))
+	s.op(r, "PUT", "/user/email/spam", "email", "Change the spam filter settings of the own account", SpamReq{}, s.h(s.putSpam))
+	s.mountMailTools(r)
+}
+
+// mountMailTools are the tools that also work for a single mailbox (webmail.go).
+func (s *Server) mountMailTools(r chi.Router) {
 	s.op(r, "GET", "/user/email/autoresponders", "email", "List autoresponders (Sieve vacation) of the own mailboxes", nil, s.h(s.listAutoresponders))
 	s.op(r, "PUT", "/user/email/autoresponders/{id}", "email", "Set the autoresponder of one own mailbox (id = mailbox id)", AutoresponderReq{}, s.h(s.putAutoresponder))
 	s.op(r, "DELETE", "/user/email/autoresponders/{id}", "email", "Remove the autoresponder of one own mailbox", nil, s.h(s.deleteAutoresponder))
 	s.op(r, "GET", "/user/email/filters", "email", "List email filters of the own mailboxes", nil, s.h(s.listMailFilters))
-	s.op(r, "POST", "/user/email/filters", "email", "Add an email filter (compiled to Sieve)", FilterReq{}, s.h(s.createMailFilter))
+	s.op(r, "POST", "/user/email/filters", "email", "Add an email filter; mailbox_id 0 = for all mailboxes of the account", FilterReq{}, s.h(s.saveMailFilter))
+	s.op(r, "PUT", "/user/email/filters/{id}", "email", "Change an email filter", FilterReq{}, s.h(s.saveMailFilter))
+	s.op(r, "POST", "/user/email/filters/order", "email", "Set the order in which the filters of a mailbox run", FilterOrderReq{}, s.h(s.orderMailFilters))
+	s.op(r, "POST", "/user/email/filters/test", "email", "Show what the filters would do with a message", FilterTestReq{}, s.h(s.testMailFilters))
 	s.op(r, "DELETE", "/user/email/filters/{id}", "email", "Delete an email filter", nil, s.h(s.deleteMailFilter))
-	s.op(r, "GET", "/user/email/spam", "email", "Spam filter settings of the own account (Rspamd)", nil, s.h(s.getSpam))
-	s.op(r, "PUT", "/user/email/spam", "email", "Change the spam filter settings of the own account", SpamReq{}, s.h(s.putSpam))
 	s.op(r, "GET", "/user/email/track", "email", "Track delivery: Postfix log entries of the own mail domains (?q=&limit=)", nil, s.h(s.trackDelivery))
 }
 
@@ -80,7 +79,7 @@ type mxBox struct {
 }
 
 func (s *Server) ownBoxes(ctx context.Context, uid int64) ([]mxBox, error) {
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT id, email FROM mailboxes WHERE user_id=? ORDER BY email`, uid)
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT id, email FROM mailboxes WHERE user_id=? AND (?='' OR email=?) ORDER BY email`, uid, webBox(ctx), webBox(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +96,7 @@ func (s *Server) ownBoxes(ctx context.Context, uid int64) ([]mxBox, error) {
 }
 
 func (s *Server) ownBox(r *http.Request, id int64) (store.Mailbox, error) {
-	m, err := store.One[store.Mailbox](r.Context(), s.Store.DB, `SELECT * FROM mailboxes WHERE id=? AND user_id=?`, id, userOf(r).ID)
+	m, err := store.One[store.Mailbox](r.Context(), s.Store.DB, `SELECT * FROM mailboxes WHERE id=? AND user_id=? AND (?='' OR email=?)`, id, userOf(r).ID, webBox(r.Context()), webBox(r.Context()))
 	if err != nil {
 		return m, notFound()
 	}
@@ -107,44 +106,27 @@ func (s *Server) ownBox(r *http.Request, id int64) (store.Mailbox, error) {
 func (s *Server) boxVacation(ctx context.Context, boxID int64) (*mailx.Vacation, bool, error) {
 	var v mailx.Vacation
 	var en int
-	err := s.Store.DB.QueryRowContext(ctx, `SELECT subject, body, start_date, end_date, interval_days, from_addr, enabled FROM mail_autoresponders WHERE mailbox_id=?`, boxID).
-		Scan(&v.Subject, &v.Body, &v.Start, &v.End, &v.Days, &v.From, &en)
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT subject, body, html, start_date, end_date, interval_hours, from_addr, enabled FROM mail_autoresponders WHERE mailbox_id=?`, boxID).
+		Scan(&v.Subject, &v.Body, &v.HTML, &v.Start, &v.End, &v.Hours, &v.From, &en)
 	if err == sql.ErrNoRows {
 		return nil, false, nil
 	}
 	return &v, en == 1, err
 }
 
-func (s *Server) boxRules(ctx context.Context, boxID int64) ([]mailx.Rule, error) {
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT name, field, header, op, value, action, target FROM mail_filters WHERE mailbox_id=? ORDER BY id`, boxID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []mailx.Rule{}
-	for rows.Next() {
-		var x mailx.Rule
-		if err := rows.Scan(&x.Name, &x.Field, &x.Header, &x.Op, &x.Value, &x.Action, &x.Target); err != nil {
-			return nil, err
-		}
-		out = append(out, x)
-	}
-	return out, rows.Err()
-}
-
 // applySieve pushes the desired script state of a mailbox to the agent and
 // records the result. It is called before the DB change is committed.
-func (s *Server) applySieve(r *http.Request, m store.Mailbox, vac *mailx.Vacation, rules []mailx.Rule) (rpc.MailxStatus, error) {
-	return s.applySieveBT(r, m, vac, rules, s.boxTrapperOf(r.Context(), m.ID)) // v1.1: BoxTrapper rides along
+func (s *Server) applySieve(r *http.Request, m store.Mailbox, vac *mailx.Vacation, filters []mailx.Filter) (rpc.MailxStatus, error) {
+	return s.applySieveBT(r, m, vac, filters, s.boxTrapperOf(r.Context(), m.ID)) // v1.1: BoxTrapper rides along
 }
 
 // applySieveBT is applySieve with an explicit BoxTrapper state (nil = none).
-func (s *Server) applySieveBT(r *http.Request, m store.Mailbox, vac *mailx.Vacation, rules []mailx.Rule, bt *mailx.BoxTrapper) (rpc.MailxStatus, error) {
-	if _, err := mailx.GenerateFull(m.Email, vac, rules, bt, m.PlusFolders); err != nil {
+func (s *Server) applySieveBT(r *http.Request, m store.Mailbox, vac *mailx.Vacation, filters []mailx.Filter, bt *mailx.BoxTrapper) (rpc.MailxStatus, error) {
+	if _, err := (mailx.Script{Mailbox: m.Email, User: userOf(r).Username, Vacation: vac, Filters: filters, BoxTrapper: bt, Plus: m.PlusFolders}).Generate(); err != nil {
 		return rpc.MailxStatus{}, mailxBad(err)
 	}
 	var st rpc.MailxStatus
-	if err := s.agentCall(r, rpc.MMailSieveApply, rpc.MailSieveReq{User: userOf(r).Username, Email: m.Email, Vacation: vac, Rules: rules, BoxTrapper: bt, PlusFolders: m.PlusFolders}, &st); err != nil {
+	if err := s.agentCall(r, rpc.MMailSieveApply, rpc.MailSieveReq{User: userOf(r).Username, Email: m.Email, Vacation: vac, Filters: filters, BoxTrapper: bt, PlusFolders: m.PlusFolders}, &st); err != nil {
 		return st, err
 	}
 	_, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_sieve_status(mailbox_id,status,reason,updated_at) VALUES(?,?,?,?)
@@ -172,24 +154,25 @@ func (s *Server) sieveStatus(ctx context.Context, uid int64) map[int64]rpc.Mailx
 // ---- autoresponders --------------------------------------------------------------
 
 type autoresponderRow struct {
-	MailboxID    int64  `json:"mailbox_id"`
-	Email        string `json:"email"`
-	Subject      string `json:"subject"`
-	Body         string `json:"body"`
-	Start        string `json:"start"`
-	End          string `json:"end"`
-	IntervalDays int    `json:"interval_days"`
-	From         string `json:"from"`
-	Enabled      bool   `json:"enabled"`
-	Status       string `json:"status"`
-	Reason       string `json:"reason,omitempty"`
+	MailboxID     int64  `json:"mailbox_id"`
+	Email         string `json:"email"`
+	Subject       string `json:"subject"`
+	Body          string `json:"body"`
+	Start         string `json:"start"`
+	End           string `json:"end"`
+	IntervalHours int    `json:"interval_hours"`
+	HTML          bool   `json:"html"`
+	From          string `json:"from"`
+	Enabled       bool   `json:"enabled"`
+	Status        string `json:"status"`
+	Reason        string `json:"reason,omitempty"`
 }
 
 func (s *Server) listAutoresponders(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
 	st := s.sieveStatus(r.Context(), u.ID) // before the next query: the DB has one connection
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT a.mailbox_id, m.email, a.subject, a.body, a.start_date, a.end_date, a.interval_days, a.from_addr, a.enabled
-		FROM mail_autoresponders a JOIN mailboxes m ON m.id=a.mailbox_id WHERE m.user_id=? ORDER BY m.email`, u.ID)
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT a.mailbox_id, m.email, a.subject, a.body, a.start_date, a.end_date, a.interval_hours, a.html, a.from_addr, a.enabled
+		FROM mail_autoresponders a JOIN mailboxes m ON m.id=a.mailbox_id WHERE m.user_id=? AND (?='' OR m.email=?) ORDER BY m.email`, u.ID, webBox(r.Context()), webBox(r.Context()))
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +181,7 @@ func (s *Server) listAutoresponders(w http.ResponseWriter, r *http.Request) (any
 	for rows.Next() {
 		var a autoresponderRow
 		var en int
-		if err := rows.Scan(&a.MailboxID, &a.Email, &a.Subject, &a.Body, &a.Start, &a.End, &a.IntervalDays, &a.From, &en); err != nil {
+		if err := rows.Scan(&a.MailboxID, &a.Email, &a.Subject, &a.Body, &a.Start, &a.End, &a.IntervalHours, &a.HTML, &a.From, &en); err != nil {
 			return nil, err
 		}
 		a.Enabled = en == 1
@@ -222,19 +205,25 @@ func (s *Server) putAutoresponder(w http.ResponseWriter, r *http.Request) (any, 
 		return nil, err
 	}
 	enabled := in.Enabled == nil || *in.Enabled
-	v, err := mailx.Vacation{Subject: in.Subject, Body: in.Body, Start: in.Start, End: in.End, Days: in.IntervalDays, From: in.From}.Normalize()
+	hours := in.IntervalDays * 24
+	if in.IntervalHours != nil {
+		hours = *in.IntervalHours
+	} else if hours == 0 {
+		return nil, badField("invalid_autoresponder_interval", "interval_hours")
+	}
+	v, err := mailx.Vacation{Subject: in.Subject, Body: in.Body, HTML: in.HTML, Start: in.Start, End: in.End, Hours: hours, From: in.From}.Normalize()
 	if err != nil {
 		return nil, mailxBad(err)
 	}
-	if v.From != "" && v.From != m.Email {
+	if strings.Contains(v.From, "@") && v.From != m.Email {
 		// the reply sender must be one of the account's own addresses
-		if s.count(`SELECT COUNT(*) FROM mailboxes WHERE email=? AND user_id=?`, v.From, userOf(r).ID) == 0 {
+		if webBox(r.Context()) != "" || s.count(`SELECT COUNT(*) FROM mailboxes WHERE email=? AND user_id=?`, v.From, userOf(r).ID) == 0 {
 			return nil, badField("autoresponder_from_not_owned", "from")
 		}
 	}
 	mailxMu.Lock()
 	defer mailxMu.Unlock()
-	rules, err := s.boxRules(r.Context(), m.ID)
+	filters, err := s.boxFilters(r.Context(), m)
 	if err != nil {
 		return nil, err
 	}
@@ -242,14 +231,14 @@ func (s *Server) putAutoresponder(w http.ResponseWriter, r *http.Request) (any, 
 	if enabled {
 		vac = &v
 	}
-	st, err := s.applySieve(r, m, vac, rules)
+	st, err := s.applySieve(r, m, vac, filters)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_autoresponders(mailbox_id,user_id,subject,body,start_date,end_date,interval_days,from_addr,enabled,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(mailbox_id) DO UPDATE SET subject=excluded.subject, body=excluded.body, start_date=excluded.start_date,
-		end_date=excluded.end_date, interval_days=excluded.interval_days, from_addr=excluded.from_addr, enabled=excluded.enabled, updated_at=excluded.updated_at`,
-		m.ID, userOf(r).ID, v.Subject, v.Body, v.Start, v.End, v.Days, v.From, boolInt(enabled), s.Now().Unix()); err != nil {
+	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_autoresponders(mailbox_id,user_id,subject,body,start_date,end_date,interval_hours,html,from_addr,enabled,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(mailbox_id) DO UPDATE SET subject=excluded.subject, body=excluded.body, start_date=excluded.start_date,
+		end_date=excluded.end_date, interval_hours=excluded.interval_hours, html=excluded.html, from_addr=excluded.from_addr, enabled=excluded.enabled, updated_at=excluded.updated_at`,
+		m.ID, userOf(r).ID, v.Subject, v.Body, v.Start, v.End, v.Hours, boolInt(v.HTML), v.From, boolInt(enabled), s.Now().Unix()); err != nil {
 		return nil, err
 	}
 	s.audit(r, "email.autoresponder", m.Email, map[bool]string{true: "on", false: "off"}[enabled], true)
@@ -270,11 +259,11 @@ func (s *Server) deleteAutoresponder(w http.ResponseWriter, r *http.Request) (an
 	}
 	mailxMu.Lock()
 	defer mailxMu.Unlock()
-	rules, err := s.boxRules(r.Context(), m.ID)
+	filters, err := s.boxFilters(r.Context(), m)
 	if err != nil {
 		return nil, err
 	}
-	st, err := s.applySieve(r, m, nil, rules)
+	st, err := s.applySieve(r, m, nil, filters)
 	if err != nil {
 		return nil, err
 	}
@@ -282,135 +271,6 @@ func (s *Server) deleteAutoresponder(w http.ResponseWriter, r *http.Request) (an
 		return nil, err
 	}
 	s.audit(r, "email.autoresponder", m.Email, "delete", true)
-	return st, nil
-}
-
-// ---- filters ---------------------------------------------------------------------
-
-type filterRow struct {
-	ID        int64  `json:"id"`
-	MailboxID int64  `json:"mailbox_id"`
-	Email     string `json:"email"`
-	mailx.Rule
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
-}
-
-func (s *Server) listMailFilters(w http.ResponseWriter, r *http.Request) (any, error) {
-	u := userOf(r)
-	st := s.sieveStatus(r.Context(), u.ID) // before the next query: the DB has one connection
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT f.id, f.mailbox_id, m.email, f.name, f.field, f.header, f.op, f.value, f.action, f.target
-		FROM mail_filters f JOIN mailboxes m ON m.id=f.mailbox_id WHERE m.user_id=? ORDER BY m.email, f.id`, u.ID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	list := []filterRow{}
-	for rows.Next() {
-		var f filterRow
-		if err := rows.Scan(&f.ID, &f.MailboxID, &f.Email, &f.Name, &f.Field, &f.Header, &f.Op, &f.Value, &f.Action, &f.Target); err != nil {
-			return nil, err
-		}
-		f.Status, f.Reason = st[f.MailboxID].Status, st[f.MailboxID].Reason
-		list = append(list, f)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	boxes, err := s.ownBoxes(r.Context(), u.ID)
-	return map[string]any{"filters": list, "mailboxes": boxes, "max_per_mailbox": mailx.MaxRules}, err
-}
-
-func (s *Server) createMailFilter(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in FilterReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	m, err := s.ownBox(r, in.MailboxID)
-	if err != nil {
-		return nil, err
-	}
-	rule, err := mailx.Rule{Name: in.Name, Field: in.Field, Header: in.Header, Op: in.Op, Value: in.Value, Action: in.Action, Target: in.Target}.Normalize()
-	if err != nil {
-		return nil, mailxBad(err)
-	}
-	if rule.Action == "redirect" && rule.Target == m.Email {
-		return nil, badField("forwarder_loop", "target")
-	}
-	mailxMu.Lock()
-	defer mailxMu.Unlock()
-	rules, err := s.boxRules(r.Context(), m.ID)
-	if err != nil {
-		return nil, err
-	}
-	if len(rules) >= mailx.MaxRules {
-		return nil, limitReached("mail_filters")
-	}
-	vac, en, err := s.boxVacation(r.Context(), m.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !en {
-		vac = nil
-	}
-	st, err := s.applySieve(r, m, vac, append(rules, rule))
-	if err != nil {
-		return nil, err
-	}
-	res, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_filters(user_id,mailbox_id,name,field,header,op,value,action,target,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-		userOf(r).ID, m.ID, rule.Name, rule.Field, rule.Header, rule.Op, rule.Value, rule.Action, rule.Target, s.Now().Unix())
-	if err != nil {
-		return nil, err
-	}
-	id, _ := res.LastInsertId()
-	s.audit(r, "email.filter", m.Email, rule.Name, true)
-	return map[string]any{"id": id, "status": st.Status, "reason": st.Reason}, nil
-}
-
-func (s *Server) deleteMailFilter(w http.ResponseWriter, r *http.Request) (any, error) {
-	var boxID int64
-	var name string
-	if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT mailbox_id, name FROM mail_filters WHERE id=? AND user_id=?`, idParam(r, "id"), userOf(r).ID).Scan(&boxID, &name); err != nil {
-		return nil, notFound()
-	}
-	m, err := s.ownBox(r, boxID)
-	if err != nil {
-		return nil, err
-	}
-	mailxMu.Lock()
-	defer mailxMu.Unlock()
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT id, name, field, header, op, value, action, target FROM mail_filters WHERE mailbox_id=? ORDER BY id`, m.ID)
-	if err != nil {
-		return nil, err
-	}
-	var keep []mailx.Rule
-	for rows.Next() {
-		var id int64
-		var x mailx.Rule
-		if err := rows.Scan(&id, &x.Name, &x.Field, &x.Header, &x.Op, &x.Value, &x.Action, &x.Target); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if id != idParam(r, "id") {
-			keep = append(keep, x)
-		}
-	}
-	rows.Close()
-	vac, en, err := s.boxVacation(r.Context(), m.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !en {
-		vac = nil
-	}
-	st, err := s.applySieve(r, m, vac, keep)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM mail_filters WHERE id=? AND user_id=?`, idParam(r, "id"), userOf(r).ID); err != nil {
-		return nil, err
-	}
-	s.audit(r, "email.filter", m.Email, "delete "+name, true)
 	return st, nil
 }
 
@@ -528,7 +388,11 @@ func (s *Server) trackDelivery(w http.ResponseWriter, r *http.Request) (any, err
 		own[d] = true
 	}
 	kept := []mailx.Delivery{}
+	box := webBox(r.Context())
 	for _, d := range res.Entries {
+		if box != "" && !strings.EqualFold(d.To, box) && !strings.EqualFold(d.From, box) {
+			continue
+		}
 		if own[mxDomain(d.To)] || own[mxDomain(d.From)] {
 			kept = append(kept, d)
 		}

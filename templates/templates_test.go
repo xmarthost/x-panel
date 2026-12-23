@@ -6,6 +6,7 @@ import (
 )
 
 type vh struct {
+	PanelPort                                           int
 	TemplateVersion                                     int
 	User, Domain, DocRoot, PHPSocket, CertFile, KeyFile string
 	Redirect, Mode                                      string
@@ -19,7 +20,7 @@ type vh struct {
 
 // SEC-1 defence in depth: the templates themselves refuse unsafe values.
 func TestTemplatesRefuseUnsafeValues(t *testing.T) {
-	base := vh{TemplateVersion: Version, User: "u", Domain: "d.test", DocRoot: "/home/u/public_html", PHPSocket: "/run/php/x.sock",
+	base := vh{PanelPort: 2083, TemplateVersion: Version, User: "u", Domain: "d.test", DocRoot: "/home/u/public_html", PHPSocket: "/run/php/x.sock",
 		CertFile: "/c", KeyFile: "/k", Mode: "nginx", Names: []string{"d.test"}}
 	if _, err := Render("nginx-vhost.conf.tmpl", base); err != nil {
 		t.Fatal(err)
@@ -101,7 +102,7 @@ func TestPoolPrivateTmp(t *testing.T) {
 
 // v0.4 netsec C: the WAF include renders only when the agent sets it.
 func TestWAFIncludeConditional(t *testing.T) {
-	base := vh{TemplateVersion: Version, User: "u", Domain: "d.test", DocRoot: "/home/u/public_html", PHPSocket: "/run/php/x.sock",
+	base := vh{PanelPort: 2083, TemplateVersion: Version, User: "u", Domain: "d.test", DocRoot: "/home/u/public_html", PHPSocket: "/run/php/x.sock",
 		CertFile: "/c", KeyFile: "/k", Mode: "nginx", Names: []string{"d.test"}}
 	// mode off or module missing → agent leaves the fields empty → no directive
 	n, _ := Render("nginx-vhost.conf.tmpl", base)

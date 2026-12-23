@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"sort"
@@ -142,10 +141,9 @@ func render(o installer.Options, id, out string) error {
 		o.Hostname = "panel.example.com"
 	}
 	stock, _ := os.ReadFile("/etc/nginx/nginx.conf")
-	nv, _ := exec.Command("nginx", "-v").CombinedOutput()
 	aliases, _ := os.ReadFile("/etc/aliases")
 	files := installer.Render(l, installer.RenderOpts{Profile: o.Profile, Hostname: o.Hostname, Email: o.Email,
-		NginxStock: string(stock), NginxHTTP2: installer.NginxHTTP2On(string(nv)), AliasesOrig: string(aliases)})
+		NginxStock: string(stock), AliasesOrig: string(aliases)})
 	paths := make([]string, 0, len(files))
 	for p := range files {
 		paths = append(paths, p)

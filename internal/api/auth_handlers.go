@@ -28,6 +28,9 @@ func (s *Server) userByName(ctx context.Context, name string) (store.User, error
 	return store.One[store.User](ctx, s.Store.DB, userSelect+` WHERE u.username=?`, name)
 }
 
+// dummyHash matches no password; checking it takes as long as a real one.
+const dummyHash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g"
+
 type LoginReq struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -193,7 +196,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 		w.Header().Set("Retry-After", "10")
 		return nil, &apiError{Status: 429, Code: "rate_limited"}
 	}
-	if len(in.Username) > 64 || len(in.Password) > 1024 {
+	if len(in.Username) > 254 || len(in.Username) > 64 && realmOf(r) != RealmWebmail || len(in.Password) > 1024 {
 		return nil, &apiError{Status: 401, Code: "invalid_credentials"}
 	}
 	byIP, byUserIP, byUser, err := s.recentFailures(ip, in.Username)
@@ -206,10 +209,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, &apiError{Status: 429, Code: "too_many_attempts"}
 	}
 	softDelay(byUser)
+	if realmOf(r) == RealmWebmail {
+		return s.webmailLogin(w, r, in, ip)
+	}
 	u, err := s.userByName(r.Context(), in.Username)
 	hash := u.PasswordHash
 	if err != nil {
-		hash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g" // equalise timing
+		hash = dummyHash // equalise timing
 	}
 	var ok bool
 	var herr error
@@ -264,6 +270,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.User, impersonator int64) (any, error) {
+	return s.startBoxSession(w, r, u, impersonator, "")
+}
+
+// startBoxSession: box is the only mailbox the session is for (webmail).
+func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *store.User, impersonator int64, box string) (any, error) {
+	if (realmOf(r) == RealmWebmail) != (box != "") {
+		return nil, &apiError{Status: 401, Code: "invalid_token"}
+	}
 	tok := auth.RandomToken(32)
 	csrf := auth.RandomToken(16)
 	urlTok, err := newURLToken()
@@ -272,12 +286,12 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.U
 	}
 	now := time.Now().Unix()
 	realm := realmOf(r)
-	_, err = s.Store.DB.Exec(`INSERT INTO sessions(id_hash,user_id,impersonator_id,realm,csrf,ip,user_agent,created_at,expires_at,last_seen,url_token) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+12*3600, now, urlTok)
+	_, err = s.Store.DB.Exec(`INSERT INTO sessions(id_hash,user_id,impersonator_id,realm,csrf,ip,user_agent,created_at,expires_at,last_seen,url_token,mailbox) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+12*3600, now, urlTok, box)
 	if err != nil {
 		return nil, err
 	}
-	if impersonator == 0 {
+	if impersonator == 0 && box == "" {
 		if _, err := s.Store.DB.Exec(`UPDATE users SET last_login_at=?, last_login_ip=? WHERE id=?`, now, s.clientIP(r), u.ID); err != nil {
 			s.Log.Warn("last login update", "err", err)
 		}
@@ -285,7 +299,11 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.U
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: "/", HttpOnly: true,
 		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: 12 * 3600})
 	ctx := context.WithValue(r.Context(), kUser, u)
-	s.audit(r.WithContext(ctx), "auth.login", u.Username, "", true)
+	who := u.Username
+	if box != "" {
+		who = box
+	}
+	s.audit(r.WithContext(ctx), "auth.login", who, "", true)
 	return map[string]any{"ok": true, "csrf": csrf, "session_path": sessPrefix + urlTok}, nil
 }
 
@@ -298,9 +316,9 @@ func (s *Server) loginOnce(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, &apiError{Status: 429, Code: "rate_limited"}
 	}
 	var uid, imp int64
-	var realm string
+	var realm, box string
 	h := auth.SHA256Hex(in.Token)
-	err := s.Store.DB.QueryRow(`SELECT user_id, realm, impersonator_id FROM once_tokens WHERE hash=? AND used=0 AND expires_at>?`, h, time.Now().Unix()).Scan(&uid, &realm, &imp)
+	err := s.Store.DB.QueryRow(`SELECT user_id, realm, impersonator_id, mailbox FROM once_tokens WHERE hash=? AND used=0 AND expires_at>?`, h, time.Now().Unix()).Scan(&uid, &realm, &imp, &box)
 	if err != nil || realm != realmOf(r) {
 		return nil, &apiError{Status: 401, Code: "invalid_token"}
 	}
@@ -315,7 +333,7 @@ func (s *Server) loginOnce(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	return s.startSession(w, r, &u, imp)
+	return s.startBoxSession(w, r, &u, imp, box)
 }
 
 // CreateOnceToken makes a single-use login link token (used by the installer/CLI and "log in as").
@@ -333,6 +351,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 		s.audit(r, "auth.logout", "", "", true)
 	}
+	if realmOf(r) == RealmWebmail {
+		s.roundcubeSignOut(w)
+	}
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realmOf(r)), Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode})
 	return nil, nil
 }
@@ -341,6 +362,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
 	if u == nil {
 		return nil, &apiError{Status: 401, Code: "unauthenticated"}
+	}
+	if realmOf(r) == RealmWebmail {
+		return s.webmailMe(r), nil
 	}
 	ss := sessionOf(r)
 	out := map[string]any{"user": u, "csrf": ss.CSRF, "realm": realmOf(r), "default_lang": s.Store.Get("default_lang", "en"),

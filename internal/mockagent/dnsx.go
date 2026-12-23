@@ -91,6 +91,10 @@ func (m *Mock) mockDnsx(method string, params any) (any, error) {
 				return nil, &rpc.Error{Code: "not_found"}
 			}
 			delete(st.lists, addr)
+		case "info", "set":
+			if st.lists[addr] == nil {
+				return nil, &rpc.Error{Code: "not_found"}
+			}
 		default:
 			return nil, &rpc.Error{Code: "invalid_action"}
 		}

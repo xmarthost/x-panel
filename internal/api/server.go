@@ -4,7 +4,7 @@
 //	user panel  : HTTPS 2083 (HTTP 2082 redirects)
 //	admin panel : HTTPS 2087 (HTTP 2086 redirects)
 //
-// Webmail (Roundcube) is served by nginx on HTTPS 2096 (HTTP 2095 redirects).
+// Webmail on 2096 (webmail.go; HTTP 2095 redirects) passes Roundcube on.
 package api
 
 import (
@@ -31,6 +31,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -48,30 +49,32 @@ const (
 
 // Config is read from /etc/xpanel/api.json.
 type Config struct {
-	DBPath         string        `json:"db_path"`
-	AgentSocket    string        `json:"agent_socket"`
-	Bind           string        `json:"bind"` // address to bind, "" = all
-	UserPort       int           `json:"user_port"`
-	UserHTTPPort   int           `json:"user_http_port"`
-	AdminPort      int           `json:"admin_port"`
-	AdminHTTPPort  int           `json:"admin_http_port"`
-	WebmailPort    int           `json:"webmail_port"`
-	TLSCert        string        `json:"tls_cert"`
-	TLSKey         string        `json:"tls_key"`
-	PlainHTTP      bool          `json:"plain_http"` // development only
-	Hostname       string        `json:"hostname"`
-	ServerIP       string        `json:"server_ip"`
-	PMAUpstream    string        `json:"pma_upstream"`           // internal nginx serving phpMyAdmin
-	DavUpstream    string        `json:"dav_upstream,omitempty"` // v1.1 Radicale (default http://127.0.0.1:5232)
-	Dev            bool          `json:"dev"`
-	TrustedProxies []string      `json:"trusted_proxies"`
-	SecretKeyFile  string        `json:"secret_key_file"` // v0.4 secret store master key ("" = /etc/xpanel/secret.key)
-	Secrets        SecretsConfig `json:"secrets"`         // v0.4 baox: provider switch (secrets_provider.go)
+	DBPath            string        `json:"db_path"`
+	AgentSocket       string        `json:"agent_socket"`
+	Bind              string        `json:"bind"` // address to bind, "" = all
+	UserPort          int           `json:"user_port"`
+	UserHTTPPort      int           `json:"user_http_port"`
+	AdminPort         int           `json:"admin_port"`
+	AdminHTTPPort     int           `json:"admin_http_port"`
+	WebmailPort       int           `json:"webmail_port"`
+	WebmailHTTPPort   int           `json:"webmail_http_port"`
+	RoundcubeUpstream string        `json:"roundcube_upstream"`
+	TLSCert           string        `json:"tls_cert"`
+	TLSKey            string        `json:"tls_key"`
+	PlainHTTP         bool          `json:"plain_http"` // development only
+	Hostname          string        `json:"hostname"`
+	ServerIP          string        `json:"server_ip"`
+	PMAUpstream       string        `json:"pma_upstream"`           // internal nginx serving phpMyAdmin
+	DavUpstream       string        `json:"dav_upstream,omitempty"` // v1.1 Radicale (default http://127.0.0.1:5232)
+	Dev               bool          `json:"dev"`
+	TrustedProxies    []string      `json:"trusted_proxies"`
+	SecretKeyFile     string        `json:"secret_key_file"` // v0.4 secret store master key ("" = /etc/xpanel/secret.key)
+	Secrets           SecretsConfig `json:"secrets"`         // v0.4 baox: provider switch (secrets_provider.go)
 }
 
 func DefaultConfig() Config {
 	return Config{DBPath: "/var/lib/xpanel/db/xpanel.db", AgentSocket: "/run/xpanel/agent.sock", UserPort: 2083, UserHTTPPort: 2082,
-		AdminPort: 2087, AdminHTTPPort: 2086, WebmailPort: 2096, TLSCert: "/etc/xpanel/ssl/panel/fullchain.pem",
+		AdminPort: 2087, AdminHTTPPort: 2086, WebmailPort: 2096, WebmailHTTPPort: 2095, RoundcubeUpstream: "http://127.0.0.1:2091", TLSCert: "/etc/xpanel/ssl/panel/fullchain.pem",
 		TLSKey: "/etc/xpanel/ssl/panel/privkey.pem", PMAUpstream: "http://127.0.0.1:2090"}
 }
 
@@ -199,7 +202,7 @@ func agentStatus(code string) int {
 	case "quota_exceeded", "disk_full":
 		return http.StatusInsufficientStorage
 	case "is_directory", "not_a_directory", "binary_file", "not_regular_file", "bad_upload", "bad_upload_offset", "bad_offset",
-		"bad_zip", "bad_zip_entry", "copy_into_self", "unknown_op", "bad_params", "reserved_username", "db_prefix_required",
+		"pipe_program_missing", "pipe_program_not_executable", "filter_test_failed", "mailbox_login_off", "bad_zip", "bad_zip_entry", "copy_into_self", "unknown_op", "bad_params", "reserved_username", "db_prefix_required",
 		"php_not_installed", "unknown_php_version", "snapshot_kind_mismatch",
 		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed":
 		return http.StatusUnprocessableEntity
@@ -463,9 +466,9 @@ func (s *Server) loadSession(next http.Handler) http.Handler {
 		if err == nil && c.Value != "" {
 			ss, err := store.One[store.Session](r.Context(), s.Store.R, `SELECT * FROM sessions WHERE id_hash=?`, auth.SHA256Hex(c.Value))
 			now := time.Now().Unix()
-			if err == nil && ss.Realm == realm && ss.ExpiresAt > now && now-ss.LastSeen < 2*3600 && tokenMatches(r, &ss) {
+			if err == nil && ss.Realm == realm && ss.ExpiresAt > now && now-ss.LastSeen < 2*3600 && tokenMatches(r, &ss) && (ss.Mailbox != "") == (realm == RealmWebmail) {
 				u, uerr := s.userByID(r.Context(), ss.UserID)
-				if uerr == nil && (u.Status == "active" || ss.ImpersonatorID != 0) {
+				if uerr == nil && (u.Status == "active" || ss.ImpersonatorID != 0 && realm != RealmWebmail) {
 					if now-ss.LastSeen > 60 {
 						if _, err := s.Store.DB.Exec(`UPDATE sessions SET last_seen=? WHERE id_hash=?`, now, ss.IDHash); err != nil {
 							s.Log.Warn("session touch", "err", err)
@@ -541,7 +544,8 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			}
 		} else if r.ContentLength != 0 {
 			ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			if ct != "application/json" {
+			// Outlook posts XML; it changes nothing (webmail.go)
+			if ct != "application/json" && r.URL.Path != "/internal/mail-autodiscover" {
 				writeJSON(w, 415, apiError{Code: "unsupported_media_type"})
 				return
 			}
@@ -578,6 +582,13 @@ func (s *Server) Handler(realm string) http.Handler {
 		s.authRoutes(api)
 		api.Group(func(p chi.Router) {
 			p.Use(s.requireAuth)
+			if realm == RealmWebmail { // one mailbox, nothing of the account
+				p.Group(func(m chi.Router) {
+					m.Use(s.refuseWhileRelocating)
+					s.webmailRoutes(m)
+				})
+				return
+			}
 			s.accountRoutes(p)
 			s.mountSecCommon(p) // v0.4 sec_found.go
 			if realm == RealmUser {
@@ -612,11 +623,16 @@ func (s *Server) Handler(realm string) http.Handler {
 	})
 	if realm == RealmUser {
 		r.Get("/internal/pma-token/{token}", s.pmaTokenExchange)
+		r.Get("/internal/webmail-token/{token}", s.webmailTokenExchange)
+		s.mountAutoconfig(r)
 		s.mountDevxPublic(r) // v0.4 devx.go: /ddns/update (token auth)
 		s.mountMsrvPublic(r) // v0.4 msrv.go: /msrv/join (one-time token)
 		r.Handle("/3rdparty/phpMyAdmin/*", s.pmaProxy())
 	}
-	if realm != RealmUser {
+	if realm == RealmWebmail {
+		r.Handle("/3rdparty/roundcube/*", s.roundcubeProxy())
+	}
+	if realm == RealmAdmin {
 		r.Get("/metrics", s.obsxMetrics) // v0.4 obsx.go (admin token or loopback)
 	}
 	r.Get("/openapi.json", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.OpenAPI()) })
@@ -699,6 +715,22 @@ func redirectHandler(hostname string, port int) http.Handler {
 	})
 }
 
+// listenWait gives another service time to let go of the port (up to 20 s):
+// nginx held 2095 and 2096 before the panel served the webmail.
+func listenWait(ctx context.Context, addr string) (net.Listener, error) {
+	for i := 0; ; i++ {
+		ln, err := net.Listen("tcp", addr)
+		if err == nil || i >= 40 || !errors.Is(err, syscall.EADDRINUSE) {
+			return ln, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, http.ErrServerClosed
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
 // Run starts all listeners and blocks until ctx is done.
 func (s *Server) Run(ctx context.Context) error {
 	var tlsCfg *tls.Config
@@ -718,7 +750,14 @@ func (s *Server) Run(ctx context.Context) error {
 		{s.Cfg.UserPort, s.Handler(RealmUser), true},
 		{s.Cfg.AdminPort, s.Handler(RealmAdmin), true},
 	}
+	web := s.featureOn("webmail") && s.featureOn("mail")
+	if web {
+		ls = append(ls, lis{s.Cfg.WebmailPort, s.Handler(RealmWebmail), true})
+	}
 	if !s.Cfg.PlainHTTP {
+		if web {
+			ls = append(ls, lis{s.Cfg.WebmailHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.WebmailPort), false})
+		}
 		ls = append(ls, lis{s.Cfg.UserHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.UserPort), false},
 			lis{s.Cfg.AdminHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.AdminPort), false})
 	}
@@ -740,11 +779,11 @@ func (s *Server) Run(ctx context.Context) error {
 		}
 		go func() {
 			s.Log.Info("listening", "addr", srv.Addr, "tls", useTLS)
-			var err error
-			if useTLS {
-				err = srv.ListenAndServeTLS("", "")
-			} else {
-				err = srv.ListenAndServe()
+			ln, err := listenWait(ctx, srv.Addr)
+			if err == nil && useTLS {
+				err = srv.ServeTLS(ln, "", "")
+			} else if err == nil {
+				err = srv.Serve(ln)
 			}
 			if err != nil && !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
@@ -786,6 +825,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 	defer t.Stop()
 	lastSSL := time.Time{}
 	s.migrateBackupSecrets(ctx) // v0.4 backup_secrets.go: one-time, idempotent
+	s.refreshVhosts(ctx)
 	for {
 		select {
 		case <-ctx.Done():

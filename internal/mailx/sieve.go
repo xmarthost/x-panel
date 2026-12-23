@@ -9,10 +9,12 @@
 package mailx
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"net/mail"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -26,37 +28,24 @@ func (e *Error) Error() string { return e.Code + ": " + e.Field }
 func bad(code, field string) error { return &Error{Code: code, Field: field} }
 
 // Vacation is one mailbox autoresponder (Sieve "vacation", RFC 5230).
+// Subject and Body know the tags %subject%, %from% and %email%.
 type Vacation struct {
 	Subject string `json:"subject"`
 	Body    string `json:"body"`
-	Start   string `json:"start,omitempty"` // YYYY-MM-DD, inclusive; empty = now
-	End     string `json:"end,omitempty"`   // YYYY-MM-DD, inclusive; empty = open-ended
-	Days    int    `json:"interval_days"`   // 1..30: one reply per sender per N days
-	From    string `json:"from,omitempty"`  // reply sender; empty = the mailbox
-}
-
-// Rule is one simple mail filter: <field> <op> <value> -> <action> [target].
-type Rule struct {
-	Name   string `json:"name"`
-	Field  string `json:"field"`            // from | to | subject | header
-	Header string `json:"header,omitempty"` // header name when Field == header
-	Op     string `json:"op"`               // contains | is | begins
-	Value  string `json:"value"`
-	Action string `json:"action"`           // move | discard | redirect
-	Target string `json:"target,omitempty"` // folder (move) or address (redirect)
+	HTML    bool   `json:"html,omitempty"`
+	Start   string `json:"start,omitempty"` // YYYY-MM-DD (server time) or YYYY-MM-DDTHH:MMZ, inclusive; empty = now
+	End     string `json:"end,omitempty"`   // the same, inclusive; empty = open-ended
+	Hours   int    `json:"interval_hours"`  // 0..720: one reply per sender in N hours, 0 = always
+	From    string `json:"from,omitempty"`  // the reply's sender: an own address or a name; empty = the mailbox
 }
 
 const (
-	MaxRules       = 50
-	MaxSubjectLen  = 200
-	MaxBodyLen     = 8000
-	MaxValueLen    = 200
-	MaxFolderLen   = 100
-	MaxRuleNameLen = 80
+	MaxSubjectLen = 200
+	MaxBodyLen    = 8000
 )
 
 var (
-	reDate   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	reDate   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}Z)?$`)
 	reHeader = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,62}$`)
 	reFolder = regexp.MustCompile(`^[\p{L}\p{N} _.\-/]+$`)
 	reEmail  = regexp.MustCompile(`^[a-z0-9!#$%&'*+/=?^_{|}~.-]{1,64}@[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
@@ -83,15 +72,17 @@ func IsDomain(s string) bool { return len(s) <= 253 && reDomain.MatchString(s) }
 func (v Vacation) Normalize() (Vacation, error) {
 	v.Subject = strings.TrimSpace(v.Subject)
 	v.Body = strings.ReplaceAll(strings.ReplaceAll(v.Body, "\r\n", "\n"), "\r", "\n")
-	v.From = strings.ToLower(strings.TrimSpace(v.From))
+	if v.From = strings.TrimSpace(v.From); strings.Contains(v.From, "@") {
+		v.From = strings.ToLower(v.From)
+	}
 	switch {
 	case v.Subject == "" || utf8.RuneCountInString(v.Subject) > MaxSubjectLen || hasCtl(v.Subject) || !utf8.ValidString(v.Subject):
 		return v, bad("invalid_autoresponder_subject", "subject")
 	case strings.TrimSpace(v.Body) == "" || len(v.Body) > MaxBodyLen || !utf8.ValidString(v.Body) || strings.ContainsAny(strings.ReplaceAll(v.Body, "\n", ""), "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x7f"):
 		return v, bad("invalid_autoresponder_body", "body")
-	case v.Days < 1 || v.Days > 30:
-		return v, bad("invalid_autoresponder_interval", "interval_days")
-	case v.From != "" && !IsEmail(v.From):
+	case v.Hours < 0 || v.Hours > 720:
+		return v, bad("invalid_autoresponder_interval", "interval_hours")
+	case strings.Contains(v.From, "@") && !IsEmail(v.From), len(v.From) > 254, hasCtl(v.From), !utf8.ValidString(v.From):
 		return v, bad("invalid_email", "from")
 	}
 	var st, en time.Time
@@ -103,7 +94,10 @@ func (v Vacation) Normalize() (Vacation, error) {
 		if f.s == "" {
 			continue
 		}
-		t, err := time.Parse("2006-01-02", f.s)
+		t, err := time.Parse("2006-01-02T15:04Z", f.s)
+		if len(f.s) == 10 {
+			t, err = time.Parse("2006-01-02", f.s)
+		}
 		if !reDate.MatchString(f.s) || err != nil {
 			return v, bad("invalid_autoresponder_dates", f.field)
 		}
@@ -113,52 +107,6 @@ func (v Vacation) Normalize() (Vacation, error) {
 		return v, bad("invalid_autoresponder_dates", "end")
 	}
 	return v, nil
-}
-
-// Normalize trims and validates a rule; it returns a copy.
-func (r Rule) Normalize() (Rule, error) {
-	r.Name = strings.TrimSpace(r.Name)
-	r.Field = strings.ToLower(strings.TrimSpace(r.Field))
-	r.Header = strings.TrimSpace(r.Header)
-	r.Op = strings.ToLower(strings.TrimSpace(r.Op))
-	r.Action = strings.ToLower(strings.TrimSpace(r.Action))
-	r.Target = strings.TrimSpace(r.Target)
-	if r.Name == "" || utf8.RuneCountInString(r.Name) > MaxRuleNameLen || hasCtl(r.Name) || !utf8.ValidString(r.Name) {
-		return r, bad("invalid_filter_name", "name")
-	}
-	switch r.Field {
-	case "from", "to", "subject":
-		r.Header = ""
-	case "header":
-		if !reHeader.MatchString(r.Header) {
-			return r, bad("invalid_filter_header", "header")
-		}
-	default:
-		return r, bad("invalid_filter_field", "field")
-	}
-	if r.Op != "contains" && r.Op != "is" && r.Op != "begins" {
-		return r, bad("invalid_filter_op", "op")
-	}
-	if r.Value == "" || utf8.RuneCountInString(r.Value) > MaxValueLen || hasCtl(r.Value) || !utf8.ValidString(r.Value) {
-		return r, bad("invalid_filter_value", "value")
-	}
-	switch r.Action {
-	case "discard":
-		r.Target = ""
-	case "move":
-		if r.Target == "" || utf8.RuneCountInString(r.Target) > MaxFolderLen || !reFolder.MatchString(r.Target) ||
-			strings.HasPrefix(r.Target, "/") || strings.HasSuffix(r.Target, "/") || strings.Contains(r.Target, "..") || strings.Contains(r.Target, "//") {
-			return r, bad("invalid_filter_folder", "target")
-		}
-	case "redirect":
-		r.Target = strings.ToLower(r.Target)
-		if !IsEmail(r.Target) {
-			return r, bad("invalid_email", "target")
-		}
-	default:
-		return r, bad("invalid_filter_action", "action")
-	}
-	return r, nil
 }
 
 // Quote renders s as a Sieve quoted-string (RFC 5228 §2.4.2): only '"' and
@@ -251,41 +199,46 @@ func (bt BoxTrapper) Normalize() (BoxTrapper, error) {
 func splitSenders(list []string) (addrs, domains []string) {
 	for _, x := range list {
 		if strings.HasPrefix(x, "@") {
-			domains = append(domains, Quote(x[1:]))
+			domains = append(domains, qv(x[1:]))
 		} else {
-			addrs = append(addrs, Quote(x))
+			addrs = append(addrs, qv(x))
 		}
 	}
 	return
 }
 
-// Generate builds the managed Sieve script of one mailbox. vac may be nil;
-// rules may be empty. It returns "" when there is nothing to do.
-func Generate(mailbox string, vac *Vacation, rules []Rule) (string, error) {
-	return GenerateFull(mailbox, vac, rules, nil, false)
+// Script is everything the managed Sieve script of one mailbox does.
+type Script struct {
+	Mailbox    string
+	User       string // the account, for programs mail is piped to
+	Vacation   *Vacation
+	Filters    []Filter // the account's global ones first
+	BoxTrapper *BoxTrapper
+	Plus       bool // folders for plus addressing (name+folder@domain)
 }
 
-// GenerateFull is Generate plus an optional BoxTrapper section, which runs
-// first (a quarantined message gets no autoresponse and no filter action), and
-// folders for plus addressing (name+folder@domain), which run last.
-func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper, plus bool) (string, error) {
+// Generate builds the script; "" when there is nothing to do. BoxTrapper runs
+// first (a quarantined message gets no autoresponse and no filter), then the
+// filters, the autoresponder and the plus folders.
+func (sc Script) Generate() (string, error) {
+	mailbox, bt, plus := sc.Mailbox, sc.BoxTrapper, sc.Plus
 	if !IsEmail(mailbox) {
 		return "", bad("invalid_email", "email")
 	}
-	if len(rules) > MaxRules {
+	if len(sc.Filters) > MaxFilters {
 		return "", bad("too_many_filters", "rules")
 	}
 	var nv *Vacation
-	if vac != nil {
-		v, err := vac.Normalize()
+	if sc.Vacation != nil {
+		v, err := sc.Vacation.Normalize()
 		if err != nil {
 			return "", err
 		}
 		nv = &v
 	}
-	nr := make([]Rule, 0, len(rules))
-	for _, r := range rules {
-		x, err := r.Normalize()
+	nr := make([]Filter, 0, len(sc.Filters))
+	for _, f := range sc.Filters {
+		x, err := f.Normalize()
 		if err != nil {
 			return "", err
 		}
@@ -302,7 +255,7 @@ func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper, p
 	if nv == nil && len(nr) == 0 && nbt == nil && !plus {
 		return "", nil
 	}
-	req := map[string]bool{}
+	req := map[string]bool{"variables": true}
 	var body strings.Builder
 	if nbt != nil {
 		own := mailbox[strings.LastIndex(mailbox, "@")+1:]
@@ -324,72 +277,79 @@ func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper, p
 			t = append(t, "address :is :all \"from\" ["+strings.Join(a, ", ")+"]")
 		}
 		req["fileinto"], req["mailbox"] = true, true
-		fmt.Fprintf(&body, "if not anyof(%s) {\n  fileinto :create %s;\n  stop;\n}\n", strings.Join(t, ", "), Quote(strings.ReplaceAll(nbt.Folder, "/", ".")))
+		fmt.Fprintf(&body, "if not anyof(%s) {\n  fileinto :create %s;\n  stop;\n}\n", strings.Join(t, ", "), qv(strings.ReplaceAll(nbt.Folder, "/", ".")))
+	}
+	for i, f := range nr {
+		body.WriteString(f.sieve(i+1, sc.User, req))
 	}
 	if nv != nil {
-		req["vacation"] = true
-		conds := []string{`not header :contains ["X-Spam", "X-Spam-Flag"] ["Yes", "YES", "yes"]`}
-		if nv.Start != "" {
-			req["date"], req["relational"] = true, true
-			conds = append(conds, `currentdate :value "ge" "date" `+Quote(nv.Start))
-		}
-		if nv.End != "" {
-			req["date"], req["relational"] = true, true
-			conds = append(conds, `currentdate :value "le" "date" `+Quote(nv.End))
-		}
-		from := ""
-		if nv.From != "" {
-			from = " :from " + Quote(nv.From)
-		}
-		body.WriteString("# autoresponder\n")
-		fmt.Fprintf(&body, "if allof(%s) {\n  vacation :days %s :addresses [%s]%s :subject %s\n    %s;\n}\n",
-			strings.Join(conds, ",\n         "), strconv.Itoa(nv.Days), Quote(mailbox), from, Quote(nv.Subject), Quote(nv.Body))
-	}
-	for i, r := range nr {
-		match := map[string]string{"contains": ":contains", "is": ":is", "begins": ":matches"}[r.Op]
-		val := r.Value
-		if r.Op == "begins" {
-			// :matches treats * and ? as wildcards: escape them, then append *
-			val = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `?`, `\?`).Replace(val) + "*"
-		}
-		var test string
-		switch r.Field {
-		case "from", "to":
-			test = fmt.Sprintf("address %s :all %s %s", match, Quote(r.Field), Quote(val))
-			if r.Field == "to" {
-				test = fmt.Sprintf("address %s :all [\"to\", \"cc\"] %s", match, Quote(val))
-			}
-		case "subject":
-			test = fmt.Sprintf("header %s \"subject\" %s", match, Quote(val))
-		default:
-			test = fmt.Sprintf("header %s %s %s", match, Quote(r.Header), Quote(val))
-		}
-		var act string
-		switch r.Action {
-		case "move":
-			req["fileinto"], req["mailbox"] = true, true
-			act = "fileinto :create " + Quote(strings.ReplaceAll(r.Target, "/", ".")) + ";"
-		case "discard":
-			act = "discard;"
-		case "redirect":
-			act = "redirect " + Quote(r.Target) + ";"
-		}
-		fmt.Fprintf(&body, "# filter %d: %s\nif %s {\n  %s\n  stop;\n}\n", i+1, comment(r.Name), test, act)
+		body.WriteString(nv.sieve(mailbox, req))
 	}
 	if plus {
 		// the sender chooses the name: only plain, short ones become a folder
 		req["envelope"], req["fileinto"], req["mailbox"], req["regex"], req["subaddress"], req["variables"] = true, true, true, true, true, true
-		body.WriteString("# plus addressing\nif envelope :detail :regex \"to\" \"^([A-Za-z0-9_-]{1,40})$\" {\n  fileinto :create \"${1}\";\n  stop;\n}\n")
+		body.WriteString("# plus addressing\nif allof(string :is \"${fin}${done}\" \"\", envelope :detail :regex \"to\" \"^([A-Za-z0-9_-]{1,40})$\") {\n  fileinto :create \"${1}\";\n  stop;\n}\n")
 	}
 	var b strings.Builder
 	b.WriteString("# Managed by xPanel (autoresponder + filters for " + comment(mailbox) + ").\n# Changes made here are overwritten.\n")
 	var names []string
-	for _, n := range []string{"date", "envelope", "fileinto", "mailbox", "regex", "relational", "subaddress", "vacation", "variables"} {
+	for _, n := range []string{"body", "comparator-i;ascii-numeric", "date", "envelope", "fileinto", "mailbox", "regex", "reject", "relational", "subaddress", "vacation",
+		"vacation-seconds", "variables"} {
 		if req[n] {
 			names = append(names, Quote(n))
 		}
 	}
-	b.WriteString("require [" + strings.Join(names, ", ") + "];\n\n")
+	b.WriteString("require [" + strings.Join(names, ", ") + "];\n\nset \"dl\" \"$\";\n")
 	b.WriteString(body.String())
 	return b.String(), nil
+}
+
+// sieve renders the autoresponder.
+func (v Vacation) sieve(mailbox string, req map[string]bool) string {
+	req["vacation"], req["vacation-seconds"] = true, true
+	conds := []string{`string :is "${lost}" ""`, `not header :contains ["X-Spam", "X-Spam-Flag"] ["Yes", "YES", "yes"]`}
+	for _, x := range [][2]string{{"ge", v.Start}, {"le", v.End}} {
+		if x[1] == "" {
+			continue
+		}
+		req["date"], req["relational"] = true, true
+		if len(x[1]) == 10 {
+			conds = append(conds, `currentdate :value "`+x[0]+`" "date" `+Quote(x[1]))
+		} else { // compared as text: 2026-01-31T10:00:59Z is before 2026-01-31T10:01
+			conds = append(conds, `currentdate :zone "+0000" :value "`+x[0]+`" "iso8601" `+Quote(strings.TrimSuffix(x[1], "Z")))
+		}
+	}
+	var b strings.Builder
+	b.WriteString("# autoresponder\n")
+	tags := strings.NewReplacer("%subject%", "${subj}", "%from%", "${name}", "%email%", "${mail}")
+	text := func(s string) string {
+		return Quote(tags.Replace(strings.ReplaceAll(s, "${", "${dl}{")))
+	}
+	if all := v.Subject + v.Body; strings.Contains(all, "%") {
+		req["envelope"], req["regex"] = true, true
+		b.WriteString("if header :matches \"subject\" \"*\" { set \"subj\" \"${1}\"; }\n" +
+			"if envelope :matches \"from\" \"*\" { set \"mail\" \"${1}\"; }\n" +
+			"if address :matches \"from\" \"*\" { set \"mail\" \"${1}\"; }\n" +
+			"set \"name\" \"${mail}\";\n" +
+			"if header :regex \"from\" \"^[ \\\"]*([^\\\"<@]*[^\\\"<@ ])[ \\\"]*<\" { set \"name\" \"${1}\"; }\n")
+	}
+	from := ""
+	if v.From != "" {
+		a := v.From
+		if !strings.Contains(a, "@") {
+			a = (&mail.Address{Name: a, Address: mailbox}).String()
+		}
+		from = " :from " + qv(a)
+	}
+	body, mime := text(v.Body), ""
+	if v.HTML {
+		mime = " :mime"
+		body = text("MIME-Version: 1.0\nContent-Type: text/html; charset=utf-8\n\n" + v.Body)
+	}
+	// the tags change the text from sender to sender: a fixed handle keeps the
+	// interval, a new text starts it again
+	sum := sha256.Sum256([]byte(v.Subject + "\x00" + v.Body + "\x00" + v.From))
+	fmt.Fprintf(&b, "if allof(%s) {\n  vacation :seconds %d :handle %s :addresses [%s]%s :subject %s%s\n    %s;\n}\n",
+		strings.Join(conds, ",\n         "), v.Hours*3600, Quote(hex.EncodeToString(sum[:8])), qv(mailbox), from, text(v.Subject), mime, body)
+	return b.String()
 }

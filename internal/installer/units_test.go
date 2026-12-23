@@ -135,30 +135,13 @@ func TestNginxBaseDoesNotDuplicateStockDirectives(t *testing.T) {
 	}
 }
 
-func TestNginxHTTP2(t *testing.T) {
-	for out, want := range map[string]bool{
-		"nginx version: nginx/1.24.0":                 false, // Ubuntu 24.04
-		"nginx version: nginx/1.25.0":                 false,
-		"nginx version: nginx/1.25.1":                 true,
-		"nginx version: nginx/1.26.3":                 true, // Debian 13, AlmaLinux 9 module
-		"nginx version: nginx/2.0.0 (Ubuntu)":         true,
-		"garbage":                                     false,
-		"nginx version: nginx/1.26.2\nbuilt with ...": true,
-	} {
-		if got := NginxHTTP2On(out); got != want {
-			t.Errorf("%q: got %v want %v", out, got, want)
-		}
-	}
-	on := AppsNginx(AppsNginxOpts{Socket: "/run/s", PMADir: "/p", RCDir: "/r", Cert: "/c", Key: "/k", Webmail: true, HTTP2On: true})
-	if strings.Contains(on, "ssl http2") || !strings.Contains(on, "http2 on;") {
-		t.Errorf("nginx >= 1.25.1 must use `http2 on;`:\n%s", on)
-	}
-	off := AppsNginx(AppsNginxOpts{Socket: "/run/s", PMADir: "/p", RCDir: "/r", Cert: "/c", Key: "/k", Webmail: true})
-	if strings.Contains(off, "http2 on;") || !strings.Contains(off, "listen 2096 ssl http2;") {
-		t.Errorf("nginx 1.24 must use `listen ... ssl http2`:\n%s", off)
+func TestAppsNginx(t *testing.T) {
+	on := AppsNginx(AppsNginxOpts{Socket: "/run/s", PMADir: "/p", RCDir: "/r", Webmail: true})
+	if !strings.Contains(on, "listen 127.0.0.1:2091;") || strings.Contains(on, "listen 2096") {
+		t.Errorf("Roundcube must only listen on loopback:\n%s", on)
 	}
 	min := AppsNginx(AppsNginxOpts{Socket: "/run/s", PMADir: "/p"})
-	if strings.Contains(min, "2096") {
+	if strings.Contains(min, "2091") {
 		t.Error("webmail server rendered without the full profile")
 	}
 	// the deny rule must win over the PHP location (nginx uses the first matching regex)

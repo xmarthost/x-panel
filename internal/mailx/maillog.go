@@ -4,6 +4,7 @@ package mailx
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -18,6 +19,9 @@ type Delivery struct {
 	DSN     string `json:"dsn,omitempty"`
 	Delay   string `json:"delay,omitempty"`
 	Detail  string `json:"detail,omitempty"`
+	Size    int64  `json:"size,omitempty"`
+	Score   string `json:"score,omitempty"`   // from the spam filter's log
+	SentAt  string `json:"sent_at,omitempty"` // when the server took the message
 }
 
 const MaxDetail = 240
@@ -86,7 +90,8 @@ func domainOf(addr string) string {
 // The newest limit entries are returned, newest first.
 func ParseLog(lines []string, owned map[string]bool, query string, limit int) []Delivery {
 	query = strings.ToLower(query)
-	from := map[string]string{}
+	from, sent := map[string]string{}, map[string]Delivery{} // sent: taken over, not delivered yet
+	keep := map[string]Delivery{}
 	var out []Delivery
 	for _, ln := range lines {
 		m := reLine.FindStringSubmatch(ln)
@@ -105,10 +110,19 @@ func ParseLog(lines []string, owned map[string]bool, query string, limit int) []
 			d = Delivery{Time: ts, QueueID: qid, From: f["from"], To: f["to"], Status: "rejected", Detail: trunc(detail)}
 		case strings.HasPrefix(msg, "from=<") && !strings.Contains(msg, "status="):
 			from[qid] = f["from"]
+			if _, ok := keep[qid]; !ok {
+				n, _ := strconv.ParseInt(strings.TrimSuffix(between(msg, "size=", " "), ","), 10, 64)
+				keep[qid] = Delivery{Time: ts, SentAt: ts, QueueID: qid, From: f["from"], Status: "active", Size: n}
+				sent[qid] = keep[qid]
+			}
+			continue
+		case msg == "removed":
+			delete(sent, qid)
 			continue
 		case f["to"] != "" && f["status"] != "":
 			d = Delivery{Time: ts, QueueID: qid, From: from[qid], To: f["to"], Status: f["status"], Relay: f["relay"],
-				DSN: f["dsn"], Delay: f["delay"], Detail: trunc(f["detail"])}
+				DSN: f["dsn"], Delay: f["delay"], Detail: trunc(f["detail"]), Size: keep[qid].Size, SentAt: keep[qid].SentAt}
+			delete(sent, qid)
 		default:
 			continue
 		}
@@ -121,11 +135,39 @@ func ParseLog(lines []string, owned map[string]bool, query string, limit int) []
 		}
 		out = append(out, d)
 	}
+	for _, d := range sent { // the log does not say to whom
+		if owned[domainOf(d.From)] && (query == "" || strings.Contains(strings.ToLower(d.From), query)) {
+			out = append(out, d)
+		}
+	}
 	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
 		out[i], out[j] = out[j], out[i]
 	}
 	if limit > 0 && len(out) > limit {
 		out = out[:limit]
+	}
+	return out
+}
+
+// between cuts the text after a up to b (or the end).
+func between(s, a, b string) string {
+	_, s, _ = strings.Cut(s, a)
+	s, _, _ = strings.Cut(s, b)
+	return s
+}
+
+// SpamScores reads "qid -> score/limit" from the lines of Rspamd's log.
+func SpamScores(lines []string) map[string]string {
+	out := map[string]string{}
+	for _, l := range lines {
+		if !strings.Contains(l, "rspamd_task_write_log") {
+			continue
+		}
+		q := between(l, "qid: <", ">")
+		sc := between(between(l, "(default: ", "/"), "[", "]")
+		if _, err := strconv.ParseFloat(sc, 64); err == nil && q != "" {
+			out[q] = sc
+		}
 	}
 	return out
 }

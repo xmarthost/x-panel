@@ -316,12 +316,17 @@ func (a *Agent) mailDomainDisable(ctx context.Context, p rpc.MailDomain) (rpc.Em
 // fixDovecotPerms runs after every edit of the Dovecot passwd-file: it
 // restores the group and then makes the edit visible to Dovecot at once.
 func (a *Agent) fixDovecotPerms() {
+	a.ownDovecotFile(a.dovecotPasswd())
+	dovecotSettle(a.dovecotPasswd())
+	a.pruneWebmail()
+}
+
+func (a *Agent) ownDovecotFile(path string) {
 	if g, err := groupID("dovecot"); err == nil {
-		if err := os.Chown(a.dovecotPasswd(), 0, g); err != nil {
+		if err := os.Chown(path, 0, g); err != nil {
 			a.Log.Warn("dovecot passwd owner", "err", err)
 		}
 	}
-	dovecotSettle(a.dovecotPasswd())
 }
 
 // dovecotSettle closes a staleness window of Dovecot's passwd-file driver.

@@ -98,13 +98,15 @@ func skeleton(t *testing.T, s string) string {
 // command structure of the script must equal the one produced for benign
 // values (i.e. no Sieve injection).
 func FuzzGenerate(f *testing.F) {
-	f.Add("Away", "I am away.\nBack soon", "spam", "rule 1", "Junk", "subject", "contains", "move", "")
+	f.Add("Away", "I am away.\nBack soon", "spam", "rule 1", "Junk", "subject", "contains", "folder", "")
 	f.Add(`"; discard; "`, "x\r\n.\r\nredirect \"a@b.cc\";", `\"`, "#\n", "a/b", "header", "is", "redirect", "X-Spam")
 	f.Fuzz(func(t *testing.T, subj, body, value, name, target, field, op, action, header string) {
 		mk := func(subj, body, value, name, target string) (string, error) {
-			vac := &Vacation{Subject: subj, Body: body, Days: 7}
-			rule := Rule{Name: name, Field: field, Header: header, Op: op, Value: value, Action: action, Target: target}
-			return Generate("user@example.test", vac, []Rule{rule})
+			vac := &Vacation{Subject: subj, Body: body, Hours: 7}
+			if field == "header" {
+				field += ":" + header
+			}
+			return gen("user@example.test", vac, []Filter{one(name, field, op, value, action, target)})
 		}
 		got, err := mk(subj, body, value, name, target)
 		if err != nil {
@@ -113,6 +115,9 @@ func FuzzGenerate(f *testing.F) {
 		benTarget := "Folder"
 		if action == "redirect" {
 			benTarget = "a@example.test"
+		}
+		if action == "pipe" {
+			benTarget = "a.php"
 		}
 		if action == "discard" {
 			benTarget = target

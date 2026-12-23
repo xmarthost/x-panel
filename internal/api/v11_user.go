@@ -54,8 +54,7 @@ func (s *Server) mountV11User(r chi.Router) {
 	s.op(r, "GET", "/user/stats/visitors", "stats", "Visitor statistics (Awstats/Visitors style) of one own domain (?domain=); without it, the list of domains", nil, s.h(s.visitorStats))
 	s.op(r, "GET", "/user/email/routing", "email", "Email routing (local / remote / backup MX / automatic) of the own mail domains", nil, s.h(s.emailRoutingList))
 	s.op(r, "PUT", "/user/email/routing/{domain}", "email", "Set the email routing of one own mail domain", EmailRoutingReq{}, s.h(s.emailRoutingSet))
-	s.op(r, "GET", "/user/email/boxtrapper", "email", "BoxTrapper (sender whitelist quarantine) of the own mailboxes", nil, s.h(s.boxTrapperList))
-	s.op(r, "PUT", "/user/email/boxtrapper/{id}", "email", "Configure BoxTrapper of one own mailbox (id = mailbox id)", BoxTrapperReq{}, s.h(s.boxTrapperPut))
+	s.mountBoxTrapper(r)
 	s.op(r, "GET", "/user/gpg", "email", "GnuPG keys of the own keyring (email encryption)", nil, s.h(s.gpgList))
 	s.op(r, "POST", "/user/gpg/generate", "email", "Generate a GnuPG key pair", rpc.GPGGenerateParams{}, s.h(s.gpgGenerate))
 	s.op(r, "POST", "/user/gpg/import", "email", "Import an ASCII-armored GnuPG key", GPGImportReq{}, s.h(s.gpgImport))
@@ -198,6 +197,11 @@ func (s *Server) emailRoutingSet(w http.ResponseWriter, r *http.Request) (any, e
 	return map[string]any{"domain": d, "mode": in.Mode, "effective": eff, "status": res.Status, "reason": res.Reason}, nil
 }
 
+func (s *Server) mountBoxTrapper(r chi.Router) {
+	s.op(r, "GET", "/user/email/boxtrapper", "email", "BoxTrapper (sender whitelist quarantine) of the own mailboxes", nil, s.h(s.boxTrapperList))
+	s.op(r, "PUT", "/user/email/boxtrapper/{id}", "email", "Configure BoxTrapper of one own mailbox (id = mailbox id)", BoxTrapperReq{}, s.h(s.boxTrapperPut))
+}
+
 // ---- BoxTrapper ----------------------------------------------------------------------
 
 func (s *Server) boxTrapperOf(ctx context.Context, boxID int64) *mailx.BoxTrapper {
@@ -250,11 +254,11 @@ func (s *Server) boxTrapperPut(w http.ResponseWriter, r *http.Request) (any, err
 	if !en {
 		vac = nil
 	}
-	rules, err := s.boxRules(r.Context(), m.ID)
+	filters, err := s.boxFilters(r.Context(), m)
 	if err != nil {
 		return nil, err
 	}
-	st, err := s.applySieveBT(r, m, vac, rules, &bt)
+	st, err := s.applySieveBT(r, m, vac, filters, &bt)
 	if err != nil {
 		s.audit(r, "email.boxtrapper", m.Email, nsAgentCode(err), false)
 		return nil, err

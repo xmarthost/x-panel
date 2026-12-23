@@ -22,6 +22,18 @@
 {{- end}}
 
     location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
+{{- if .PanelPort}}
+    # mail programs ask the domain's website for the mail server settings
+    location = /.well-known/autoconfig/mail/config-v1.1.xml {
+        proxy_pass https://127.0.0.1:{{.PanelPort}}/internal/mail-autoconfig;
+        proxy_set_header X-Mail-Domain $host;
+    }
+    location ~* ^/autodiscover/autodiscover\.xml$ {
+        rewrite ^ /internal/mail-autodiscover break;
+        proxy_pass https://127.0.0.1:{{.PanelPort}};
+        proxy_set_header X-Mail-Domain $host;
+    }
+{{- end}}
     location ~ /\.(ht|git|svn|env|user\.ini) { deny all; }
 {{- if .Suspended}}
     location / { root /usr/share/xpanel/suspended; try_files /index.html =503; }

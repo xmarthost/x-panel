@@ -24,11 +24,12 @@ type DNSSECStatus struct {
 }
 
 type ListReq struct {
-	User   string `json:"user"`
-	Domain string `json:"domain"`
-	Name   string `json:"name"`
-	Owner  string `json:"owner,omitempty"` // list owner address (create)
-	Action string `json:"action"`          // create | delete
+	User    string `json:"user"`
+	Domain  string `json:"domain"`
+	Name    string `json:"name"`
+	Owner   string `json:"owner,omitempty"`   // list owner address (create)
+	Action  string `json:"action"`            // create | delete
+	Private bool   `json:"private,omitempty"` // only the owner adds members and only members may write
 }
 
 type ListSubsReq struct {
@@ -44,4 +45,5 @@ type ListStatus struct {
 	Status      string   `json:"status"`
 	Reason      string   `json:"reason,omitempty"`
 	Subscribers []string `json:"subscribers"`
+	Bytes       int64    `json:"bytes,omitempty"` // space the list uses (action "info")
 }

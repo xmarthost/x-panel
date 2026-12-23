@@ -119,6 +119,9 @@ type Mailbox struct {
 	StopLogin   bool   `db:"stop_login" json:"stop_login"`
 	OutMode     string `db:"out_mode" json:"out_mode"`
 	PlusFolders bool   `db:"plus_folders" json:"plus_folders"`
+	// chosen in the webmail by the user of the mailbox
+	OpenInbox bool   `db:"open_inbox" json:"open_inbox"`
+	Contact   string `db:"contact" json:"contact"`
 }
 
 type Forwarder struct {
@@ -162,6 +165,7 @@ type Session struct {
 	ExpiresAt      int64  `db:"expires_at"`
 	LastSeen       int64  `db:"last_seen"`
 	ReauthAt       int64  `db:"reauth_at"` // v0.4 step-up auth
+	Mailbox        string `db:"mailbox"`   // webmail: the one address this session is for
 	URLToken       string `db:"url_token"` // v1.2: security token in the address
 }
 

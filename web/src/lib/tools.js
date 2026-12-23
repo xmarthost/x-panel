@@ -1,7 +1,7 @@
 // Tool registry: drives the user tool grid, the admin menu, search and the
 // command palette. Names come from i18n keys tools.<id>. Every tool is a
 // working feature: there is no "coming soon" state.
-import {
+import { ListFilter,
 	Mail, Forward, AtSign, Reply, ShieldCheck, Inbox, Filter, ShieldAlert, Users, HardDrive, FolderOpen,
 	PieChart, Server, Archive, History, Lock, GitBranch, Database, Wand2, Table2, Globe, Link2, Waypoints,
 	Network, ArrowRightLeft, FileWarning, FileText, BarChart3, Gauge, KeyRound, Smartphone, Ban, Image,
@@ -20,6 +20,7 @@ export const userGroups = [
 		{ id: 'default_address', icon: AtSign, to: '/email/default', kw: 'catch-all catchall', feature: 'mail' },
 		{ id: 'mailing_lists', icon: Users, to: '/email/lists', kw: 'mlmmj list newsletter subscribers', feature: 'mail' },
 		{ id: 'track_delivery', icon: Truck, to: '/email/track', kw: 'mail log bounce postfix', feature: 'mail' },
+		{ id: 'global_filters', icon: ListFilter, to: '/email/filters/global', kw: 'sieve rules all account', feature: 'mail' },
 		{ id: 'email_filters', icon: Filter, to: '/email/filters', kw: 'sieve rules folder', feature: 'mail' },
 		{ id: 'deliverability', icon: ShieldCheck, to: '/email/deliverability', kw: 'spf dkim dmarc', feature: 'mail' },
 		{ id: 'spam_filters', icon: ShieldAlert, to: '/email/spam', kw: 'rspamd junk whitelist blacklist', feature: 'mail' },
@@ -310,3 +311,11 @@ export function isAdminOnlyTool(id) {
 	for (const g of adminGroups) for (const x of g.tools) if (x.id === id) return !!(g.adminOnly || x.adminOnly);
 	return false;
 }
+
+// The tools of the webmail page; "system" ones also work for the account's own mailbox.
+export const webmailGroups = [
+	{ id: 'inbox', tools: [{ id: 'autoresponders', icon: Reply, to: '/email/autoresponders' }, { id: 'email_filters', icon: Filter, to: '/email/filters' }, { id: 'forwarders', icon: Forward, to: '/email/forwarders' }] },
+	{ id: 'settings', tools: [{ id: 'wm_password', icon: KeyRound, to: '/password' }, { id: 'wm_contact', icon: Contact, to: '/contact' }] },
+	{ id: 'spam', tools: [{ id: 'boxtrapper', icon: ShieldQuestion, to: '/email/boxtrapper' }] },
+	{ id: 'other', tools: [{ id: 'wm_client', icon: Smartphone, to: '/client', system: true }, { id: 'track_delivery', icon: Truck, to: '/email/track', system: true }] }
+];

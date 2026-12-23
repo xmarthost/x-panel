@@ -81,7 +81,7 @@ export const MARK = {
 
 // tool id (or "g:" + group id) -> drawing+mark
 const T = `
-email_accounts person+letter|forwarders forward+letter|email_routing branch+letter|autoresponders reply|default_address at|mailing_lists list+letter|track_delivery pin+letter|email_filters funnel|deliverability mailbox|spam_filters funnel+warn|encryption lockbox|boxtrapper trap|calendars calendar+person|email_disk_usage disk+pie|webmail inbox+letter
+email_accounts person+letter|forwarders forward+letter|email_routing branch+letter|autoresponders reply|default_address at|mailing_lists list+letter|track_delivery pin+letter|global_filters globe+funnel|email_filters funnel|deliverability mailbox|spam_filters funnel+warn|encryption lockbox|boxtrapper trap|wm_password lockbox|wm_contact person|wm_client app|calendars calendar+person|email_disk_usage disk+pie|webmail inbox+letter
 file_manager folder+pencil|images picture|directory_privacy eye+folder|disk_usage disk+pie|ftp_accounts person+ftp|backups clock|git git|file_restore clock+folder
 phpmyadmin table+wand|mysql_databases database+gear|db_wizard database+wand|remote_mysql database+globe|postgresql database+star|pg_browser table+eye|db_processes database+pulse
 wordpress layout+wand|site_publisher layout+pencil|domains globe|subdomains globe+plus|aliases link|redirects swap+globe|zone_editor globe+pencil|dynamic_dns cycle+globe|dns_tools globe+gear|cloudflare cloud+globe

@@ -14,7 +14,9 @@ import (
 
 // Version 2: quoted paths, the "safe" guard on every interpolation,
 // nginx disable_symlinks and no Apache "AllowOverride All" (SEC-1, SEC-4).
-const Version = 2
+//
+// Version 3: mail programs find their settings through the website.
+const Version = 3
 
 //go:embed nginx apache php-fpm suspended
 var FS embed.FS

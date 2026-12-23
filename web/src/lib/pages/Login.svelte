@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { ShieldCheck, Loader2, UserRound, Lock, CircleAlert } from '@lucide/svelte';
 	import { api, setCSRF } from '$lib/api.js';
-	import { loadSession, meta } from '$lib/stores.js';
+	import { loadSession, meta, loadWebbox, openInbox } from '$lib/stores.js';
 	import { t, te, languages, locale, setLocale } from '$lib/i18n/index.js';
 	import Logo from '$lib/components/Logo.svelte';
 	import { digitsOnly } from '$lib/a11y.js';
@@ -25,7 +25,7 @@
 		const p = $meta?.ports;
 		if (!p || typeof location === 'undefined') return '';
 		const port = realm === 'admin' ? p.user : p.admin;
-		return port ? `${location.protocol}//${location.hostname}:${port}/login` : '';
+		return port && realm !== 'webmail' ? `${location.protocol}//${location.hostname}:${port}/login` : '';
 	});
 
 	// Reset Password (/login/reset) and choosing a password with a mailed link (/login/set/<token>)
@@ -34,6 +34,7 @@
 	let view = $derived(token ? 'set' : path === '/login/reset' && realm !== 'admin' ? 'reset' : 'login');
 	let link = $state(null); // { name, mailbox } of the link
 	let done = $state(false);
+	let once = false; // opened from the user panel: always the webmail page
 	$effect(() => {
 		if (!token) return;
 		link = null; done = false; error = null;
@@ -55,13 +56,14 @@
 		setCSRF(res.csrf);
 		setSessionBase(res.session_path);
 		await loadSession();
+		if (realm === 'webmail' && (await loadWebbox().catch(() => null))?.open_inbox && !once) { try { return await openInbox(); } catch { /* the page itself still opens */ } }
 		enter(page.url.searchParams.get('next'));
 	}
 
 	onMount(async () => {
 		const m = bare(page.url.pathname).match(/^\/login\/once\/([a-f0-9]+)$/);
 		if (m) {
-			busy = true;
+			busy = once = true;
 			try { await finish(await api.post('/auth/once', { token: m[1] })); }
 			catch (e) { error = e; busy = false; toLogin(); }
 		}
@@ -84,7 +86,7 @@
 
 <div class="wrap" class:admin={realm === 'admin'}>
 	<main>
-		<div class="logo"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={44} light={realm === 'admin'} /></div>
+		<div class="logo">{#if realm === 'webmail'}<b class="wmn">Webmail</b>{:else}<Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={44} light={realm === 'admin'} />{/if}</div>
 		{#if view === 'reset'}
 			<form onsubmit={reset} aria-label={$t('login.reset')}>
 				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}</div></div>{/if}
@@ -92,7 +94,7 @@
 				{:else}
 					<p class="say">{$t('login.reset_text')}</p>
 					<label for="reset-user">{$t('login.username')}</label>
-					<div class="inp"><UserRound size={16} fill="currentColor" /><input id="reset-user" bind:value={username} placeholder={$t('login.username_ph')} autocomplete="username" required maxlength="64" autocapitalize="off" spellcheck="false" use:focusNow /></div>
+					<div class="inp"><UserRound size={16} fill="currentColor" /><input id="reset-user" bind:value={username} placeholder={$t(realm === 'webmail' ? 'wm.login_ph' : 'login.username_ph')} autocomplete="username" required maxlength="254" autocapitalize="off" spellcheck="false" use:focusNow /></div>
 					<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.reset')}</button>
 				{/if}
 			</form>
@@ -113,8 +115,8 @@
 			{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}
 				{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>{/if}
 			{#if !needTotp}
-				<label for="login-user">{$t('login.username')}</label>
-				<div class="inp"><UserRound size={16} fill="currentColor" /><input id="login-user" bind:value={username} placeholder={$t('login.username_ph')} autocomplete="username" required autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} use:focusNow /></div>
+				<label for="login-user">{$t(realm === 'webmail' ? 'aut.email' : 'login.username')}</label>
+				<div class="inp"><UserRound size={16} fill="currentColor" /><input id="login-user" bind:value={username} placeholder={$t(realm === 'webmail' ? 'wm.login_ph' : 'login.username_ph')} autocomplete="username" required autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} use:focusNow /></div>
 				<label for="login-pw">{$t('login.password')}</label>
 				<div class="inp"><Lock size={16} /><input id="login-pw" type="password" bind:value={password} placeholder={$t('login.password_ph')} autocomplete="current-password" required /></div>
 			{:else}
@@ -135,6 +137,7 @@
 	.wrap { --fg: #2d3a4a; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 134px 16px 40px; background: #efefef; color: var(--fg); font-size: 13px; }
 	.wrap.admin { --fg: #fff; background: #2d3a4a; }
 	main { width: 100%; max-width: 286px; }
+	.wmn { font-size: 40px; font-style: italic; }
 	.logo { display: flex; justify-content: center; margin-bottom: 36px; }
 	.wrap:not(.admin) .logo { --text: #2d3a4a; }
 	label { display: block; font-weight: 600; margin: 0 0 7px 4px; letter-spacing: 0.02em; }

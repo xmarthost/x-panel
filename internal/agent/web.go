@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -35,6 +36,19 @@ type vhostData struct {
 	// AppXInclude / AppXRootPort: application proxy locations; "" / 0 render nothing (appx.go).
 	AppXInclude  string
 	AppXRootPort int
+	// PanelPort serves the mail settings for mail programs; 0 renders nothing.
+	PanelPort int
+}
+
+// panelPort is the port of the user panel, from the API's configuration.
+func panelPort() int {
+	c := struct {
+		Port int `json:"user_port"`
+	}{2083}
+	if b, err := os.ReadFile(APIConfigPath); err == nil {
+		_ = json.Unmarshal(b, &c)
+	}
+	return c.Port
 }
 
 func (a *Agent) certPaths(domain string) (string, string) {
@@ -90,7 +104,7 @@ func (a *Agent) renderVhost(p rpc.Vhost, home string) (nginx, apache, wxNginx, w
 		return
 	}
 	d := vhostData{Vhost: p, TemplateVersion: templates.Version, DocRoot: filepath.Join(home, p.DocRoot),
-		PHPSocket: a.L.PHPFor(p.PHPVersion).Socket(p.User), HTTP2On: a.http2On()}
+		PHPSocket: a.L.PHPFor(p.PHPVersion).Socket(p.User), HTTP2On: a.http2On(), PanelPort: panelPort()}
 	d.Names = append([]string{p.Domain}, p.Aliases...)
 	d.CertFile, d.KeyFile = a.certPaths(p.Domain)
 	d.WAFInclude, d.ApacheWAFInclude = a.wafIncludesFor(p.Domain)

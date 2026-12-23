@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/xmarthost/x-panel/internal/distro"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/internal/validate"
+	"github.com/xmarthost/x-panel/templates"
 )
 
 func (s *Server) agentCall(r *http.Request, method string, params any, out any) error {
@@ -175,6 +177,49 @@ func (s *Server) applyWebRec(ctx context.Context, u *store.User, rec stepFunc) e
 		}
 	}
 	return nil
+}
+
+// refreshVhosts writes the web server files of every account again when an
+// update brought new templates. It runs once per template version; when one
+// account fails, the next start tries again.
+func (s *Server) refreshVhosts(ctx context.Context) {
+	want := strconv.Itoa(templates.Version)
+	if s.Store.Get("web.template_version", "") == want {
+		return
+	}
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT DISTINCT user_id FROM domains ORDER BY user_id`)
+	if err != nil {
+		s.Log.Warn("refresh vhosts", "err", err)
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	ok := rows.Err() == nil
+	for _, id := range ids {
+		if ctx.Err() != nil {
+			return
+		}
+		u, err := s.userByID(ctx, id)
+		if err == nil {
+			err = s.applyWeb(ctx, &u)
+		}
+		if err != nil {
+			ok = false
+			s.Log.Warn("refresh vhosts", "user", u.Username, "err", err)
+		}
+	}
+	if ok {
+		if err := s.Store.Set("web.template_version", want); err != nil {
+			s.Log.Warn("refresh vhosts", "err", err)
+		}
+		s.Log.Info("web server files written again", "accounts", len(ids), "template", want)
+	}
 }
 
 type CreateAccountReq struct {

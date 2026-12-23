@@ -40,9 +40,10 @@ type RevertReq struct {
 }
 
 type MailingListReq struct {
-	Name   string `json:"name"`
-	Domain string `json:"domain"`
-	Owner  string `json:"owner"`
+	Name    string `json:"name"`
+	Domain  string `json:"domain"`
+	Owner   string `json:"owner"`
+	Private bool   `json:"private,omitempty"` // only the owner adds members, only members may write
 }
 
 type ListSubReq struct {
@@ -60,6 +61,7 @@ func (s *Server) mountDnsx(r chi.Router) {
 	s.op(r, "POST", "/user/dnsx/{domain}/history/{id}/revert", "dns", "Revert one recorded DNS change", RevertReq{}, s.h(s.revertChange))
 	s.op(r, "GET", "/user/lists", "email", "List the own mailing lists (mlmmj)", nil, s.h(s.listMailingLists))
 	s.op(r, "POST", "/user/lists", "email", "Create a mailing list on an own domain", MailingListReq{}, s.h(s.createMailingList))
+	s.op(r, "PUT", "/user/lists/{id}", "email", "Change the owner and the access type of an own mailing list", ListSettingsReq{}, s.h(s.updateMailingList))
 	s.op(r, "DELETE", "/user/lists/{id}", "email", "Delete an own mailing list", nil, s.h(s.deleteMailingList))
 	s.op(r, "GET", "/user/lists/{id}/subscribers", "email", "Subscribers of an own mailing list", nil, s.h(s.listSubscribers))
 	s.op(r, "POST", "/user/lists/{id}/subscribers", "email", "Subscribe an address", ListSubReq{}, s.h(s.addSubscriber))
@@ -411,6 +413,8 @@ type mailingList struct {
 	Name      string `json:"name"`
 	Address   string `json:"address"`
 	Owner     string `json:"owner"`
+	Private   bool   `json:"private"`
+	Bytes     int64  `json:"bytes"`
 	CreatedAt int64  `json:"created_at"`
 }
 
@@ -420,9 +424,9 @@ func (s *Server) ownList(r *http.Request) (mailingList, error) {
 	if err != nil {
 		return l, notFound()
 	}
-	err = s.Store.DB.QueryRowContext(r.Context(), `SELECT l.id, l.domain_id, d.name, l.name, l.address, l.owner, l.created_at
+	err = s.Store.DB.QueryRowContext(r.Context(), `SELECT l.id, l.domain_id, d.name, l.name, l.address, l.owner, l.private, l.created_at
 		FROM mailing_lists l JOIN domains d ON d.id=l.domain_id WHERE l.id=? AND l.user_id=?`, id, userOf(r).ID).
-		Scan(&l.ID, &l.DomainID, &l.Domain, &l.Name, &l.Address, &l.Owner, &l.CreatedAt)
+		Scan(&l.ID, &l.DomainID, &l.Domain, &l.Name, &l.Address, &l.Owner, &l.Private, &l.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return l, notFound()
 	}
@@ -434,7 +438,7 @@ func notInstalled(st rpc.ListStatus) error {
 }
 
 func (s *Server) listMailingLists(w http.ResponseWriter, r *http.Request) (any, error) {
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT l.id, l.domain_id, d.name, l.name, l.address, l.owner, l.created_at
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT l.id, l.domain_id, d.name, l.name, l.address, l.owner, l.private, l.created_at
 		FROM mailing_lists l JOIN domains d ON d.id=l.domain_id WHERE l.user_id=? ORDER BY l.address`, userOf(r).ID)
 	if err != nil {
 		return nil, err
@@ -443,12 +447,24 @@ func (s *Server) listMailingLists(w http.ResponseWriter, r *http.Request) (any, 
 	out := []mailingList{}
 	for rows.Next() {
 		var l mailingList
-		if err := rows.Scan(&l.ID, &l.DomainID, &l.Domain, &l.Name, &l.Address, &l.Owner, &l.CreatedAt); err != nil {
+		if err := rows.Scan(&l.ID, &l.DomainID, &l.Domain, &l.Name, &l.Address, &l.Owner, &l.Private, &l.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, l)
 	}
-	return map[string]any{"lists": out}, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for i, l := range out {
+		var st rpc.ListStatus
+		if err := s.agentCall(r, rpc.MListApply, rpc.ListReq{User: userOf(r).Username, Domain: l.Domain, Name: l.Name, Action: "info"}, &st); err != nil {
+			s.Log.Warn("mailing list size", "list", l.Address, "err", err)
+			continue
+		}
+		out[i].Bytes = st.Bytes
+	}
+	return map[string]any{"lists": out}, nil
 }
 
 func (s *Server) createMailingList(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -483,14 +499,14 @@ func (s *Server) createMailingList(w http.ResponseWriter, r *http.Request) (any,
 		return nil, limitReached("mailing_lists")
 	}
 	var st rpc.ListStatus
-	if err := s.agentCall(r, rpc.MListApply, rpc.ListReq{User: userOf(r).Username, Domain: d.Name, Name: in.Name, Owner: in.Owner, Action: "create"}, &st); err != nil {
+	if err := s.agentCall(r, rpc.MListApply, rpc.ListReq{User: userOf(r).Username, Domain: d.Name, Name: in.Name, Owner: in.Owner, Private: in.Private, Action: "create"}, &st); err != nil {
 		return nil, err
 	}
 	if st.Status == "not_installed" {
 		return nil, notInstalled(st)
 	}
-	res, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mailing_lists(user_id, domain_id, name, address, owner, created_at) VALUES(?,?,?,?,?,?)`,
-		userOf(r).ID, d.ID, in.Name, addr, in.Owner, time.Now().Unix())
+	res, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mailing_lists(user_id, domain_id, name, address, owner, private, created_at) VALUES(?,?,?,?,?,?,?)`,
+		userOf(r).ID, d.ID, in.Name, addr, in.Owner, boolInt(in.Private), time.Now().Unix())
 	if err != nil {
 		uctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
 		defer cancel()
@@ -499,7 +515,39 @@ func (s *Server) createMailingList(w http.ResponseWriter, r *http.Request) (any,
 	}
 	id, _ := res.LastInsertId()
 	s.audit(r, "mlist.create", addr, "", true)
-	return mailingList{ID: id, DomainID: d.ID, Domain: d.Name, Name: in.Name, Address: addr, Owner: in.Owner, CreatedAt: time.Now().Unix()}, nil
+	return mailingList{ID: id, DomainID: d.ID, Domain: d.Name, Name: in.Name, Address: addr, Owner: in.Owner, Private: in.Private, CreatedAt: time.Now().Unix()}, nil
+}
+
+type ListSettingsReq struct {
+	Owner   string `json:"owner"`
+	Private bool   `json:"private"`
+}
+
+func (s *Server) updateMailingList(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in ListSettingsReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	l, err := s.ownList(r)
+	if err != nil {
+		return nil, err
+	}
+	if in.Owner = strings.TrimSpace(in.Owner); len(in.Owner) > 254 || validate.Email(in.Owner) != nil {
+		return nil, badField("invalid_email", "owner")
+	}
+	var st rpc.ListStatus
+	if err := s.agentCall(r, rpc.MListApply, rpc.ListReq{User: userOf(r).Username, Domain: l.Domain, Name: l.Name, Owner: in.Owner, Private: in.Private, Action: "set"}, &st); err != nil {
+		return nil, err
+	}
+	if st.Status == "not_installed" {
+		return nil, notInstalled(st)
+	}
+	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE mailing_lists SET owner=?, private=? WHERE id=?`, in.Owner, boolInt(in.Private), l.ID); err != nil {
+		return nil, err
+	}
+	s.audit(r, "mlist.update", l.Address, "", true)
+	l.Owner, l.Private, l.Bytes = in.Owner, in.Private, st.Bytes
+	return l, nil
 }
 
 func (s *Server) deleteMailingList(w http.ResponseWriter, r *http.Request) (any, error) {

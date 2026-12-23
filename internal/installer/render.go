@@ -49,29 +49,6 @@ func nginxDirectives(conf string) map[string]bool {
 	return out
 }
 
-// NginxVersion parses the output of `nginx -v` ("nginx version: nginx/1.24.0").
-func NginxVersion(out string) (major, minor, patch int, ok bool) {
-	m := regexp.MustCompile(`nginx/(\d+)\.(\d+)\.(\d+)`).FindStringSubmatch(out)
-	if m == nil {
-		return 0, 0, 0, false
-	}
-	a, _ := strconv.Atoi(m[1])
-	b, _ := strconv.Atoi(m[2])
-	c, _ := strconv.Atoi(m[3])
-	return a, b, c, true
-}
-
-// NginxHTTP2On reports whether nginx understands the `http2 on;` directive
-// (1.25.1+). Older builds (Ubuntu 24.04 ships 1.24.0) only know
-// `listen ... ssl http2`, and 1.25.1+ warns that that form is deprecated.
-func NginxHTTP2On(versionOutput string) bool {
-	a, b, c, ok := NginxVersion(versionOutput)
-	if !ok {
-		return false
-	}
-	return a > 1 || (a == 1 && (b > 25 || (b == 25 && c >= 1)))
-}
-
 // NginxBaseOpts are the inputs of the main panel snippet (conf.d/xpanel.conf).
 type NginxBaseOpts struct {
 	Hostname  string
@@ -111,11 +88,10 @@ include /etc/nginx/xpanel-apps.d/*.conf;
 // AppsNginxOpts are the inputs of xpanel-apps.d/apps.conf.
 type AppsNginxOpts struct {
 	Socket, PMADir, RCDir, Cert, Key string
-	Webmail                          bool // full profile: Roundcube on 2095/2096
-	HTTP2On                          bool // nginx >= 1.25.1
+	Webmail                          bool // full profile: Roundcube
 }
 
-// AppsNginx renders the internal phpMyAdmin server and the webmail servers.
+// AppsNginx renders the internal phpMyAdmin and Roundcube servers.
 func AppsNginx(o AppsNginxOpts) string {
 	s := fmt.Sprintf(`# Managed by xPanel — internal phpMyAdmin (proxied by the user panel on 2083)
 server {
@@ -138,39 +114,47 @@ server {
 	if !o.Webmail {
 		return s
 	}
-	listen, h2 := "listen 2096 ssl http2;\n    listen [::]:2096 ssl http2;", ""
-	if o.HTTP2On {
-		listen, h2 = "listen 2096 ssl;\n    listen [::]:2096 ssl;", "\n    http2 on;"
-	}
 	return s + fmt.Sprintf(`
-# Webmail (Roundcube): HTTPS 2096, HTTP 2095 redirects
+# Webmail: the panel serves 2096 and passes Roundcube on to this server
 server {
-    listen 2095;
-    listen [::]:2095;
+    listen 127.0.0.1:2091;
     server_name _;
-    return 301 https://$host:2096$request_uri;
+%s}
+`, roundcubeLocation(o, "$http_x_real_ip"))
 }
+
+// WebmailNginx serves Roundcube itself on 2096: the panel is gone.
+func WebmailNginx(o AppsNginxOpts) string {
+	return fmt.Sprintf(`# Managed by xPanel (panel removed; webmail kept)
 server {
-    %[5]s%[6]s
+    listen 2096 ssl;
+    listen [::]:2096 ssl;
     server_name _;
-    ssl_certificate %[3]s;
-    ssl_certificate_key %[4]s;
+    ssl_certificate %s;
+    ssl_certificate_key %s;
     ssl_protocols TLSv1.2 TLSv1.3;
-    root %[2]s;
-    index index.php;
-    client_max_body_size 64m;
-    add_header Strict-Transport-Security "max-age=31536000" always;
-    location ~ ^/(config|temp|logs|bin|SQL|installer|vendor)/ { deny all; }
-    location ~ /\. { deny all; }
-    location ~ \.php$ {
-        try_files $uri =404;
-        include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
-        fastcgi_param HTTPS on;
-        fastcgi_pass unix:%[1]s;
-    }
+    location = / { return 302 /3rdparty/roundcube/; }
+%s}
+`, o.Cert, o.Key, roundcubeLocation(o, "$remote_addr"))
 }
-`, o.Socket, o.RCDir, o.Cert, o.Key, listen, h2)
+
+func roundcubeLocation(o AppsNginxOpts, client string) string {
+	return fmt.Sprintf(`    client_max_body_size 64m;
+    location ^~ /3rdparty/roundcube/ {
+        alias %[2]s/;
+        index index.php;
+        location ~ ^/3rdparty/roundcube/(config|temp|logs|bin|SQL|installer|vendor)/ { deny all; }
+        location ~ /\. { deny all; }
+        location ~ \.php$ {
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $request_filename;
+            fastcgi_param HTTPS on;
+            fastcgi_param SERVER_PORT 2096;
+            fastcgi_param REMOTE_ADDR %[3]s; # for the login log
+            fastcgi_pass unix:%[1]s;
+        }
+    }
+`, o.Socket, o.RCDir, client)
 }
 
 // --------------------------------------------------------------- apache ----
@@ -488,7 +472,7 @@ func SELinux(full, web bool) SELinuxPlan {
 			{"httpd_user_rw_content_t", "/home/[^/]+/tmp(/.*)?"},
 			{"httpd_user_rw_content_t", "/home/[^/]+/logs(/.*)?"}, // PHP error_log
 		},
-		Ports:   []string{"2090", "8080", "8999"}, // 8999: nginx status for the panel
+		Ports:   []string{"2090", "2091", "8080", "8999"}, // 8999: nginx status for the panel
 		Relabel: []string{"/var/lib/xpanel", "/usr/share/xpanel", "/var/log/xpanel", "/etc/xpanel/ssl", "/home"},
 	}
 	if web {
@@ -516,7 +500,7 @@ func FirewallPorts(sshPorts []string, full, web, panel bool) []string {
 		tcp = append(tcp, "21", "53", "30000-30100")
 	}
 	if full {
-		// 2095/2096 is Roundcube (served by nginx), so it stays open without the panel too
+		// 2095/2096 is the webmail: it stays open without the panel too
 		tcp = append(tcp, "25", "465", "587", "993", "995", "110", "143", "2095", "2096")
 	}
 	return tcp
@@ -573,7 +557,6 @@ type RenderOpts struct {
 	Hostname    string
 	Email       string
 	NginxStock  string // contents of the distribution nginx.conf (+ conf.d)
-	NginxHTTP2  bool   // nginx >= 1.25.1
 	SSHPorts    []string
 	AppsSocket  string
 	AliasesOrig string
@@ -600,7 +583,7 @@ func Render(l *distro.Layout, o RenderOpts) map[string]string {
 	ph := l.PHPFor(l.DefaultPHP)
 	m := map[string]string{
 		"/etc/nginx/conf.d/xpanel.conf":                             NginxBase(NginxBaseOpts{Hostname: o.Hostname, VhostsDir: l.NginxVhosts, Stock: o.NginxStock}),
-		"/etc/nginx/xpanel-apps.d/apps.conf":                        AppsNginx(AppsNginxOpts{Socket: o.AppsSocket, PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey, Webmail: full, HTTP2On: o.NginxHTTP2}),
+		"/etc/nginx/xpanel-apps.d/apps.conf":                        AppsNginx(AppsNginxOpts{Socket: o.AppsSocket, PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey, Webmail: full}),
 		ph.PoolDir + "/xpanel-apps.conf":                            AppsPool(o.AppsSocket),
 		"/etc/systemd/system/" + ph.Unit + ".service.d/xpanel.conf": PHPFPMDropIn,
 		"/etc/systemd/system/xpanel-php.slice":                      UnitPHPSlice,
@@ -684,6 +667,11 @@ passdb {
   driver = passwd-file
   args = scheme=SSHA512 username_format=%%u %[3]s
 }
+# logins the panel gives its webmail; each line is limited to this server
+passdb {
+  driver = passwd-file
+  args = username_format=%%u %[5]s
+}
 userdb {
   driver = passwd-file
   args = username_format=%%u %[3]s
@@ -718,8 +706,11 @@ plugin {
   sieve = file:~/sieve;active=~/dovecot.sieve
   # spam goes to Junk before the mailbox's own rules run
   sieve_before = /etc/dovecot/xpanel-sieve/spam.sieve
+  # autoresponders count in hours, 0 = answer every time
+  sieve_extensions = +vacation-seconds
+  sieve_vacation_min_period = 0
 }
-`, cert, key, passwd, hostname)
+`, cert, key, passwd, hostname, strings.TrimSuffix(passwd, "passwd")+"webmail")
 	}
 	return fmt.Sprintf(`# Managed by xPanel (Dovecot 2.4 syntax)
 protocols = imap pop3 lmtp
@@ -742,6 +733,11 @@ mail_plugins {
 
 passdb passwd-file {
   passwd_file_path = %[3]s
+}
+# logins the panel gives its webmail; each line is limited to this server
+passdb webmail {
+  driver = passwd-file
+  passwd_file_path = %[5]s
 }
 userdb passwd-file {
   passwd_file_path = %[3]s
@@ -786,6 +782,11 @@ protocol imap {
 quota "User quota" {
   driver = maildir
 }
+# autoresponders count in hours, 0 = answer every time
+sieve_extensions {
+  vacation-seconds = yes
+}
+sieve_vacation_min_period = 0
 # spam goes to Junk before the mailbox's own rules run
 sieve_script xpanel_spam {
   type = before
@@ -797,5 +798,5 @@ sieve_script personal {
   path = ~/sieve
   active_path = ~/dovecot.sieve
 }
-`, cert, key, passwd, hostname)
+`, cert, key, passwd, hostname, strings.TrimSuffix(passwd, "passwd")+"webmail")
 }

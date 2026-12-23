@@ -26,7 +26,7 @@ func mockMailx(method string, params any) (any, error) {
 	case rpc.MMailSieveApply:
 		var p rpc.MailSieveReq
 		conv(params, &p)
-		s, err := mailx.GenerateFull(p.Email, p.Vacation, p.Rules, p.BoxTrapper, p.PlusFolders)
+		s, err := mailx.Script{Mailbox: p.Email, User: p.User, Vacation: p.Vacation, Filters: p.Filters, BoxTrapper: p.BoxTrapper, Plus: p.PlusFolders}.Generate()
 		if err != nil {
 			return nil, verr(err)
 		}
@@ -34,6 +34,12 @@ func mockMailx(method string, params any) (any, error) {
 			return rpc.MailxStatus{Status: "inactive"}, nil
 		}
 		return rpc.MailxStatus{Status: "not_installed", Reason: why}, nil
+	case rpc.MWebmailLogin:
+		return nil, &rpc.Error{Code: "not_installed", Message: why}
+	case rpc.MMailboxVerify: // the sandbox has no mail server and keeps no passwords
+		return nil, &rpc.Error{Code: "not_installed", Message: why}
+	case rpc.MMailSieveTest:
+		return nil, &rpc.Error{Code: "not_installed", Message: why}
 	case rpc.MMailSpamApply:
 		var p rpc.MailSpamReq
 		conv(params, &p)

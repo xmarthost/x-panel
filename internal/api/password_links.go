@@ -95,12 +95,19 @@ func (s *Server) requestReset(w http.ResponseWriter, r *http.Request) (any, erro
 		w.Header().Set("Retry-After", "10")
 		return nil, &apiError{Status: 429, Code: "rate_limited"}
 	}
-	if realmOf(r) != "user" {
-		return nil, notFound()
-	}
 	name := strings.ToLower(strings.TrimSpace(in.Username))
-	if name == "" || len(name) > 64 {
+	if name == "" || len(name) > 254 {
 		return nil, badField("invalid_username", "username")
+	}
+	switch realmOf(r) {
+	case RealmUser:
+	case RealmWebmail:
+		if strings.Contains(name, "@") {
+			go s.sendBoxReset(name, ip)
+			return nil, nil
+		}
+	default:
+		return nil, notFound()
 	}
 	go s.sendReset(name, ip) // in the background: the time taken tells nothing either
 	return nil, nil
@@ -197,6 +204,7 @@ func (s *Server) setByPasswordLink(w http.ResponseWriter, r *http.Request) (any,
 		if err := s.Agent.Call(ctx, rpc.MMailboxPassword, rpc.Mailbox{User: u.Username, Email: l.Name, Password: in.Password}, nil); err != nil {
 			return nil, err
 		}
+		s.endBoxSessions(l.Name, "")
 		s.audit(r, "email.password", l.Name, "by link", true)
 		return map[string]any{"name": l.Name, "mailbox": true}, nil
 	}
@@ -300,6 +308,9 @@ func (s *Server) mailboxSettings(w http.ResponseWriter, r *http.Request) (any, e
 		}
 		out["filters"] = st
 	}
+	if n.StopLogin || in.Password != "" {
+		s.endBoxSessions(m.Email, "")
+	}
 	s.audit(r, "email.settings", m.Email, fmt.Sprintf("quota=%d in=%t out=%s login=%t plus=%t", quota, !n.StopIn, n.OutMode, !n.StopLogin, n.PlusFolders), true)
 	return out, nil
 }
@@ -310,19 +321,12 @@ func (s *Server) setPlusFolders(r *http.Request, m store.Mailbox, on bool) (rpc.
 	defer mailxMu.Unlock()
 	ctx := r.Context()
 	var st rpc.MailxStatus
-	rules, err := s.boxRules(ctx, m.ID)
+	filters, err := s.boxFilters(ctx, m)
 	if err != nil {
 		return st, err
-	}
-	vac, enabled, err := s.boxVacation(ctx, m.ID)
-	if err != nil {
-		return st, err
-	}
-	if !enabled {
-		vac = nil
 	}
 	m.PlusFolders = on
-	if st, err = s.applySieve(r, m, vac, rules); err != nil {
+	if st, err = s.reapplySieve(r, m, filters); err != nil {
 		return st, err
 	}
 	_, err = s.Store.DB.ExecContext(ctx, `UPDATE mailboxes SET plus_folders=? WHERE id=?`, boolInt(on), m.ID)
@@ -331,20 +335,7 @@ func (s *Server) setPlusFolders(r *http.Request, m store.Mailbox, on bool) (rpc.
 
 // welcomeMailbox writes how to set up a mail program into the new mailbox.
 func (s *Server) welcomeMailbox(email string) error {
-	host := "mail." + email[strings.LastIndex(email, "@")+1:]
-	return s.panelMail(email, "Your new mailbox "+email, fmt.Sprintf(`Your mailbox %s is ready.
-
-Settings for a mail program or phone:
-
-User name:        %s
-Password:         the password of this mailbox
-Incoming (IMAP):  %s, port 993, SSL/TLS
-Incoming (POP3):  %s, port 995, SSL/TLS
-Outgoing (SMTP):  %s, port 465, SSL/TLS
-IMAP, POP3 and SMTP all need the user name and password.
-
-Webmail: %s
-`, email, email, host, host, host, strings.Replace(s.userPanelURL("/"), ":"+strconv.Itoa(s.Cfg.UserPort), ":"+strconv.Itoa(s.Cfg.WebmailPort), 1)))
+	return s.panelMail(email, "Your new mailbox "+email, "Your mailbox "+email+" is ready.\n\n"+s.mailSettingsText(email)+"\nWebmail: "+s.webmailURLFor("/")+"\n")
 }
 
 func (s *Server) inviteMailbox(ctx context.Context, userID, id int64, email, to string) error {

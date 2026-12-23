@@ -80,8 +80,8 @@ php_admin_value[open_basedir] = %[3]s:%[2]s:/usr/share/php
 `, socket, appsState, appsDir)
 }
 
-// cfgApps installs Roundcube (webmail, HTTPS 2096) and phpMyAdmin (served
-// internally on 127.0.0.1:2090 and reached through the user panel with SSO).
+// cfgApps installs Roundcube (served internally on 127.0.0.1:2091,
+// reached through the webmail on 2096) and phpMyAdmin (127.0.0.1:2090, reached through the user panel with SSO).
 func (in *Installer) cfgApps(ctx context.Context) error {
 	ph := in.L.PHPFor(in.L.DefaultPHP)
 	for _, d := range AppsDirs {
@@ -96,7 +96,7 @@ func (in *Installer) cfgApps(ctx context.Context) error {
 		return err
 	}
 	nginx := AppsNginx(AppsNginxOpts{Socket: in.appsSocket(), PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey,
-		Webmail: in.full(), HTTP2On: in.nginxHTTP2On(ctx)})
+		Webmail: in.full()})
 
 	if err := in.extract(ctx, PMAURL, PMASHA, pmaDir); err != nil {
 		return fmt.Errorf("phpMyAdmin: %w", err)
@@ -173,7 +173,8 @@ $config['smtp_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_n
 $config['support_url'] = '';
 $config['product_name'] = 'xPanel Webmail';
 %[4]s$config['des_key'] = '%[2]s';
-$config['plugins'] = ['archive', 'zipdownload', 'managesieve', 'markasjunk'];
+$config['plugins'] = ['xpanel_signon', 'archive', 'zipdownload', 'managesieve', 'markasjunk'];
+$config['session_path'] = '/3rdparty/roundcube/';
 $config['managesieve_host'] = 'localhost';
 $config['language'] = '%[3]s';
 $config['skin'] = 'elastic';
@@ -186,6 +187,12 @@ $config['log_logins'] = true;
 $config['enable_installer'] = false;
 $config['use_https'] = true;
 `, appsState, des[:24], lang, roundcubeLogos()), 0o640); err != nil {
+			return err
+		}
+		if err := os.MkdirAll(rcDir+"/plugins/xpanel_signon", 0o755); err != nil {
+			return err
+		}
+		if err := in.writeFile(rcDir+"/plugins/xpanel_signon/xpanel_signon.php", strings.Replace(roundcubeSignon, "@@PORT@@", strconv.Itoa(userPort), 1), 0o644); err != nil {
 			return err
 		}
 		if err := in.sh(ctx, "chown", "root:xpanel-apps", rcDir+"/config/config.inc.php"); err != nil {
@@ -268,3 +275,67 @@ func roundcubeLogos() string {
 	return fmt.Sprintf("$config['skin_logo'] = [\n    'login' => '%[1]s',\n    '*' => '%[2]s',\n    '[favicon]' => '%[2]s',\n];\n",
 		uri(brandLogo), uri(brandIcon))
 }
+
+// roundcubeSignon signs in with a one-time token of the panel's webmail page
+// and sends everybody without a session back to that page.
+const roundcubeSignon = `<?php
+// Managed by xPanel: opens the mailbox chosen on the webmail page.
+class xpanel_signon extends rcube_plugin
+{
+    private $login;
+
+    function init()
+    {
+        $this->add_hook('startup', [$this, 'startup']);
+        $this->add_hook('authenticate', [$this, 'authenticate']);
+        $this->add_hook('unauthenticated', [$this, 'home']);
+        $this->add_hook('logout_after', [$this, 'home']);
+    }
+
+    function startup($args)
+    {
+        $t = isset($_GET['_xp']) ? $_GET['_xp'] : '';
+        if (!is_string($t) || !preg_match('/^[a-f0-9]{48}$/', $t)) {
+            if ($args['task'] == 'login' && $_SERVER['REQUEST_METHOD'] == 'GET' && empty($_SESSION['user_id'])) {
+                $this->home($args);
+            }
+            return $args;
+        }
+        if (!empty($_SESSION['user_id']) && empty($_GET['_r'])) { // another mailbox was open
+            rcmail::get_instance()->kill_session();
+            header('Location: ./?_r=1&_xp=' . $t);
+            exit;
+        }
+        $ctx = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false], 'http' => ['timeout' => 5]]);
+        $r = @file_get_contents('https://127.0.0.1:@@PORT@@/internal/webmail-token/' . $t, false, $ctx);
+        $d = json_decode((string) $r, true);
+        if (!is_array($d) || empty($d['user'])) {
+            $this->home($args);
+        }
+        $this->login = $d;
+        $args['task'] = 'login';
+        $args['action'] = 'login';
+        return $args;
+    }
+
+    function authenticate($args)
+    {
+        if ($this->login) {
+            $args['user'] = $this->login['user'];
+            $args['pass'] = $this->login['password'];
+            $args['cookiecheck'] = false;
+            $args['valid'] = true;
+        }
+        return $args;
+    }
+
+    function home($args)
+    {
+        if (rcmail::get_instance()->output && rcmail::get_instance()->output->type == 'js') {
+            return $args; // a background request: the page itself comes here next
+        }
+        header('Location: /');
+        exit;
+    }
+}
+`

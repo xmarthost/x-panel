@@ -658,6 +658,7 @@ func (s *Server) afterRename(ctx context.Context, u *store.User, oldName string)
 		s.Log.Warn("rename: phpMyAdmin rows", "err", err)
 	}
 	s.resyncSpam(ctx, u)
+	s.resyncSieve(ctx, u)
 	if err := s.applyWeb(ctx, u); err != nil {
 		s.Log.Error("rename: web configuration", "user", u.Username, "err", err)
 		warnings = append(warnings, "web_apply")

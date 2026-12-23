@@ -47,21 +47,21 @@ func dropComments(s string) string {
 }
 
 func TestGenerateVacationAndFilters(t *testing.T) {
-	s, err := Generate("info@example.com", &Vacation{Subject: "Away", Body: "Back on Monday.\n.\nBye", Start: "2026-10-01", End: "2026-10-20", Days: 3},
-		[]Rule{{Name: "news", Field: "from", Op: "contains", Value: "news@", Action: "move", Target: "Newsletters/Weekly"},
-			{Name: "junk", Field: "header", Header: "X-Mailer", Op: "begins", Value: "Bulk*", Action: "discard"},
-			{Name: "boss", Field: "subject", Op: "is", Value: "urgent", Action: "redirect", Target: "Me@Other.org"}})
+	s, err := gen("info@example.com", &Vacation{Subject: "Away", Body: "Back on Monday.\n.\nBye", Start: "2026-10-01", End: "2026-10-20", Hours: 72},
+		[]Filter{one("news", "from", "contains", "news@", "folder", "Newsletters/Weekly"),
+			one("junk", "header:X-Mailer", "begins", "Bulk*", "discard", ""),
+			one("boss", "subject", "is", "urgent", "redirect", "Me@Other.org")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`require ["date", "fileinto", "mailbox", "relational", "vacation"];`, `vacation :days 3 :addresses ["info@example.com"] :subject "Away"`,
+	for _, want := range []string{`require ["date", "fileinto", "mailbox", "relational", "vacation", "vacation-seconds", "variables"];`, `vacation :seconds 259200 :handle "`, `:addresses ["info@example.com"] :subject "Away"`,
 		`currentdate :value "ge" "date" "2026-10-01"`, `fileinto :create "Newsletters.Weekly";`, `header :matches "X-Mailer" "Bulk\\**"`,
-		`redirect "me@other.org";`, `address :contains :all "from" "news@"`, "discard;", "stop;"} {
+		`redirect "me@other.org";`, `header :contains "from" "news@"`, "discard;", `set "fin" "1";`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in\n%s", want, s)
 		}
 	}
-	if s2, _ := Generate("info@example.com", nil, nil); s2 != "" {
+	if s2, _ := gen("info@example.com", nil, nil); s2 != "" {
 		t.Fatalf("empty config should give empty script, got %q", s2)
 	}
 }
@@ -70,14 +70,14 @@ func TestSieveInjection(t *testing.T) {
 	evil := []string{"\"; discard; #", "x\"\r\nredirect \"evil@x.com\";", "a\\\"; keep;", "\\", "\"", "}\nif true { discard; }"}
 	for _, e := range evil {
 		// subject/value/name reject control characters outright
-		if _, err := Generate("a@b.com", &Vacation{Subject: e, Body: "x", Days: 1}, nil); strings.ContainsAny(e, "\r\n") && err == nil {
+		if _, err := gen("a@b.com", &Vacation{Subject: e, Body: "x", Hours: 24}, nil); strings.ContainsAny(e, "\r\n") && err == nil {
 			t.Errorf("subject with newline accepted: %q", e)
 		}
-		if _, err := Generate("a@b.com", nil, []Rule{{Name: "n", Field: "subject", Op: "is", Value: e, Action: "discard"}}); strings.ContainsAny(e, "\r\n") && err == nil {
+		if _, err := gen("a@b.com", nil, []Filter{one("n", "subject", "is", e, "discard", "")}); strings.ContainsAny(e, "\r\n") && err == nil {
 			t.Errorf("value with newline accepted: %q", e)
 		}
 		// body may contain newlines: it must still stay inside one string
-		s, err := Generate("a@b.com", &Vacation{Subject: "s", Body: e, Days: 1}, nil)
+		s, err := gen("a@b.com", &Vacation{Subject: "s", Body: e, Hours: 24}, nil)
 		if err != nil {
 			t.Fatalf("body %q: %v", e, err)
 		}
@@ -88,7 +88,7 @@ func TestSieveInjection(t *testing.T) {
 			}
 		}
 		if !strings.Contains(e, "\n") {
-			s, err = Generate("a@b.com", &Vacation{Subject: e, Body: "b", Days: 1}, []Rule{{Name: e, Field: "subject", Op: "contains", Value: e, Action: "discard"}})
+			s, err = gen("a@b.com", &Vacation{Subject: e, Body: "b", Hours: 24}, []Filter{one(e, "subject", "contains", e, "discard", "")})
 			if err != nil {
 				t.Fatalf("%q: %v", e, err)
 			}
@@ -104,26 +104,26 @@ func TestSieveInjection(t *testing.T) {
 		}
 	}
 	// rule names go into comments: a newline there must not be possible
-	if _, err := Generate("a@b.com", nil, []Rule{{Name: "x\ndiscard;", Field: "subject", Op: "is", Value: "v", Action: "discard"}}); err == nil {
+	if _, err := gen("a@b.com", nil, []Filter{one("x\ndiscard;", "subject", "is", "v", "discard", "")}); err == nil {
 		t.Error("name with newline accepted")
 	}
 }
 
 func TestRuleValidation(t *testing.T) {
 	cases := []struct {
-		r    Rule
+		r    Filter
 		code string
 	}{
-		{Rule{Name: "n", Field: "body", Op: "is", Value: "v", Action: "discard"}, "invalid_filter_field"},
-		{Rule{Name: "n", Field: "header", Header: "X Bad", Op: "is", Value: "v", Action: "discard"}, "invalid_filter_header"},
-		{Rule{Name: "n", Field: "header", Header: "X\"", Op: "is", Value: "v", Action: "discard"}, "invalid_filter_header"},
-		{Rule{Name: "n", Field: "from", Op: "regex", Value: "v", Action: "discard"}, "invalid_filter_op"},
-		{Rule{Name: "n", Field: "from", Op: "is", Value: "v", Action: "move", Target: "../etc"}, "invalid_filter_folder"},
-		{Rule{Name: "n", Field: "from", Op: "is", Value: "v", Action: "move", Target: "a\"b"}, "invalid_filter_folder"},
-		{Rule{Name: "n", Field: "from", Op: "is", Value: "v", Action: "move", Target: "/abs"}, "invalid_filter_folder"},
-		{Rule{Name: "n", Field: "from", Op: "is", Value: "v", Action: "redirect", Target: "x\"@y.com"}, "invalid_email"},
-		{Rule{Name: "n", Field: "from", Op: "is", Value: "v", Action: "vacation"}, "invalid_filter_action"},
-		{Rule{Name: "n", Field: "from", Op: "is", Value: "", Action: "discard"}, "invalid_filter_value"},
+		{one("n", "nothing", "is", "v", "discard", ""), "invalid_filter_field"},
+		{one("n", "header:"+"X Bad", "is", "v", "discard", ""), "invalid_filter_header"},
+		{one("n", "header:"+"X\"", "is", "v", "discard", ""), "invalid_filter_header"},
+		{one("n", "from", "regex", "v", "discard", ""), "invalid_filter_op"},
+		{one("n", "from", "is", "v", "folder", "../etc"), "invalid_filter_folder"},
+		{one("n", "from", "is", "v", "folder", "a\"b"), "invalid_filter_folder"},
+		{one("n", "from", "is", "v", "folder", "/abs/"), "invalid_filter_folder"},
+		{one("n", "from", "is", "v", "redirect", "x\"@y.com"), "invalid_email"},
+		{one("n", "from", "is", "v", "vacation", ""), "invalid_filter_action"},
+		{one("n", "from", "is", "", "discard", ""), "invalid_filter_value"},
 	}
 	for _, c := range cases {
 		_, err := c.r.Normalize()
@@ -132,8 +132,8 @@ func TestRuleValidation(t *testing.T) {
 			t.Errorf("%+v: got %v want %s", c.r, err, c.code)
 		}
 	}
-	for _, v := range []Vacation{{Subject: "s", Body: "b", Days: 0}, {Subject: "s", Body: "b", Days: 31}, {Subject: "s", Body: "b", Days: 1, Start: "2026-13-01"},
-		{Subject: "s", Body: "b", Days: 1, Start: "2026-10-10", End: "2026-10-01"}, {Subject: "", Body: "b", Days: 1}, {Subject: "s", Body: " ", Days: 1}} {
+	for _, v := range []Vacation{{Subject: "s", Body: "b", Hours: -1}, {Subject: "s", Body: "b", Hours: 721}, {Subject: "s", Body: "b", Hours: 24, Start: "2026-13-01"},
+		{Subject: "s", Body: "b", Hours: 24, Start: "2026-10-10", End: "2026-10-01"}, {Subject: "", Body: "b", Hours: 24}, {Subject: "s", Body: " ", Hours: 24}} {
 		if _, err := v.Normalize(); err == nil {
 			t.Errorf("accepted %+v", v)
 		}
@@ -236,29 +236,29 @@ func TestParseLogOwnership(t *testing.T) {
 
 func TestBoxTrapperSieve(t *testing.T) {
 	bt := &BoxTrapper{Enabled: true, Whitelist: []string{"Friend@Example.org", "@partner.test", "friend@example.org"}, Blacklist: []string{"spam@bad.test"}}
-	s, err := GenerateFull("me@site.test", nil, nil, bt, false)
+	s, err := Script{Mailbox: "me@site.test", BoxTrapper: bt}.Generate()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`require ["fileinto", "mailbox"];`, `if anyof(address :is :all "from" ["spam@bad.test"]) {`,
+	for _, want := range []string{`require ["fileinto", "mailbox", "variables"];`, `if anyof(address :is :all "from" ["spam@bad.test"]) {`,
 		`address :is :domain "from" ["partner.test", "site.test"]`, `address :is :all "from" ["friend@example.org"]`, `fileinto :create "BoxTrapper";`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}
 	}
-	if s, _ := GenerateFull("me@site.test", nil, nil, &BoxTrapper{Enabled: false}, false); s != "" {
+	if s, _ := (Script{Mailbox: "me@site.test", BoxTrapper: &BoxTrapper{Enabled: false}}).Generate(); s != "" {
 		t.Fatalf("disabled: %q", s)
 	}
 	for _, b := range []BoxTrapper{{Enabled: true, Whitelist: []string{"not an address"}}, {Enabled: true, Folder: "../x"},
 		{Enabled: true, Blacklist: []string{"@\"; discard"}}} {
-		if _, err := GenerateFull("me@site.test", nil, nil, &b, false); err == nil {
+		if _, err := (Script{Mailbox: "me@site.test", BoxTrapper: &b}).Generate(); err == nil {
 			t.Errorf("accepted %+v", b)
 		}
 	}
 }
 
 func TestPlusFolders(t *testing.T) {
-	s, err := GenerateFull("me@site.test", nil, nil, nil, true)
+	s, err := Script{Mailbox: "me@site.test", Plus: true}.Generate()
 	if err != nil || !strings.Contains(s, `require ["envelope", "fileinto", "mailbox", "regex", "subaddress", "variables"]`) || !strings.Contains(s, `fileinto :create "${1}"`) {
 		t.Fatalf("%v\n%s", err, s)
 	}
@@ -278,5 +278,47 @@ func TestDestination(t *testing.T) {
 		if d, err := ParseDestination(in); err == nil {
 			t.Errorf("%q taken as %v", in, d)
 		}
+	}
+}
+
+func gen(box string, v *Vacation, f []Filter) (string, error) {
+	return Script{Mailbox: box, User: "acct", Vacation: v, Filters: f}.Generate()
+}
+
+func one(name, part, op, value, do, target string) Filter {
+	return Filter{Name: name, Rules: []Cond{{Part: part, Op: op, Value: value}}, Actions: []Act{{Do: do, Target: target}, {Do: "stop"}}}
+}
+
+func TestFilterLogic(t *testing.T) {
+	s, err := gen("a@b.com", nil, []Filter{{Name: "x", Rules: []Cond{{Part: "from", Op: "contains", Value: "a"}, {Part: "subject", Op: "not_contains", Value: "${b}"},
+		{Part: "spam_score", Op: "above", Value: "3", Or: true}, {Part: "body", Op: "matches", Value: `\d+$`, Or: true}},
+		Actions: []Act{{Do: "pipe", Target: "in.php x"}, {Do: "fail", Target: "No"}, {Do: "folder", Target: "never"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{`anyof(allof(header :contains "from" "a", not header :contains "subject" "${dl}{b}"),`, `header :contains "x-spam-level" "****"`,
+		`body :text :regex "[0-9]+$"`, `redirect "` + PipeAddress("acct", "in.php x") + `";`, `reject "No";`} {
+		if !strings.Contains(s, w) {
+			t.Errorf("missing %q in\n%s", w, s)
+		}
+	}
+	if strings.Contains(s, "never") {
+		t.Error("an action after the refusal was kept")
+	}
+	for _, c := range []Cond{{Part: "from", Op: "matches", Value: "(a"}, {Part: "spam_score", Op: "contains", Value: "1"}, {Part: "to", Op: "above", Value: "x"}, {Part: "to", Op: "not_", Value: "x"}} {
+		if _, err := (Filter{Name: "x", Rules: []Cond{c}, Actions: []Act{{Do: "stop"}}}).Normalize(); err == nil {
+			t.Errorf("accepted %+v", c)
+		}
+	}
+}
+
+func TestSpamScoresAndProgress(t *testing.T) {
+	got := SpamScores([]string{`2026-12-23 20:51:56 #7326(normal) <6d8774>; task; rspamd_task_write_log: id: <x@y>, qid: <004DD32D14>, ip: 127.0.0.1, from: <a@b.example>, (default: F (no action): [0.40/15.00] [R(0.50){}]), len: 1`})
+	if got["004DD32D14"] != "0.40" {
+		t.Fatalf("%v", got)
+	}
+	l := ParseLog([]string{"Oct 10 12:00:01 h postfix/qmgr[1]: 4XyZab12cd: from=<me@a.test>, size=812, nrcpt=1 (queue active)"}, map[string]bool{"a.test": true}, "", 9)
+	if len(l) != 1 || l[0].Status != "active" || l[0].Size != 812 {
+		t.Fatalf("%+v", l)
 	}
 }
