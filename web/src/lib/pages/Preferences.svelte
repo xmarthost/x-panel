@@ -14,7 +14,7 @@
 		try {
 			await api.put('/account/preferences', { lang, theme });
 			setLocale(lang || $session?.default_lang || $meta?.default_lang || 'en', !!lang);
-			if (!lang) localStorage.removeItem('bp_lang');
+			if (!lang) localStorage.removeItem('xp_lang');
 			applyTheme(theme);
 			await loadSession();
 			ok('prefs.saved');

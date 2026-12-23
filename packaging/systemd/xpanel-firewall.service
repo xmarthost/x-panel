@@ -1,0 +1,17 @@
+[Unit]
+Description=xPanel firewall (nftables table inet xpanel)
+Wants=network-pre.target
+Before=network-pre.target shutdown.target
+After=nftables.service
+Conflicts=shutdown.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/xpanel/nftables.conf
+ExecReload=/usr/sbin/nft -f /etc/xpanel/nftables.conf
+ExecStop=/usr/sbin/nft delete table inet xpanel
+
+[Install]
+WantedBy=multi-user.target

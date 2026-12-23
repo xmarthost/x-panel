@@ -1,10 +1,10 @@
-# BPANEL operations runbook
+# xPanel operations runbook
 
 ## 1. Monitoring
 - **Admin → Monitoring & Health** (`/monitoring`): OS health checks, disks/inodes, file integrity, settings and log retention.
-- **Prometheus:** scrape `/metrics` on the admin port (see `examples/prometheus/bpanel-scrape.yml`). Local scrape needs no
+- **Prometheus:** scrape `/metrics` on the admin port (see `examples/prometheus/xpanel-scrape.yml`). Local scrape needs no
   token while "allow localhost" is on; a remote Prometheus needs an admin API token with `server.read`.
-  Import `examples/grafana/bpanel-dashboard.json` into Grafana (free OSS edition) and pick the Prometheus data source.
+  Import `examples/grafana/xpanel-dashboard.json` into Grafana (free OSS edition) and pick the Prometheus data source.
 - Quick check from the host: `curl -sk https://127.0.0.1:<admin-port>/metrics | head`.
 
 ## 2. Alerts
@@ -25,7 +25,7 @@
 ## 4. Common failures and recovery
 | Symptom | Likely cause | Recovery |
 |---|---|---|
-| `disk_full` incident | logs, backups or a tenant filling `/` or `/home` | `du -xh --max-depth=1 /var /home | sort -h`; rotate/compress logs; lower backup retention; check `bpanel_inode_used_ratio` for inode exhaustion (many small files, e.g. session dirs) |
+| `disk_full` incident | logs, backups or a tenant filling `/` or `/home` | `du -xh --max-depth=1 /var /home | sort -h`; rotate/compress logs; lower backup retention; check `xpanel_inode_used_ratio` for inode exhaustion (many small files, e.g. session dirs) |
 | `cert_expiring` | AutoSSL failing (DNS not pointing, rate limit) | Domains → SSL → retry; check DNS A/AAAA; review agent log for `acme_*` errors |
 | `service_down` | crashed or failed unit | Admin → Services → restart; `journalctl -u <unit> -n 100`; fix config (`nginx -t`, `php-fpm -t`) before restart |
 | `backup_failed` | repository unreachable, wrong credentials, disk full | Backups → run verify; rotate credentials (Admin → Secrets); check free space on target |
@@ -40,7 +40,7 @@
 | Health `smart` failed | failing disk | back up immediately; schedule disk replacement |
 | Health `log_rotation` warning | logrotate timer/cron not running | `systemctl status logrotate.timer`; run `logrotate -d /etc/logrotate.conf` to debug |
 | `/metrics` 403 | no admin token, remote client, or "allow localhost" off | use a bearer admin token; or scrape from 127.0.0.1 |
-| Agent errors in `bpanel_agent_calls_total{result="error"}` | agent down or timeouts | `systemctl status bpanel-agent`; restart; check socket permissions |
+| Agent errors in `xpanel_agent_calls_total{result="error"}` | agent down or timeouts | `systemctl status xpanel-agent`; restart; check socket permissions |
 
 ## 5. Retention
 Monitoring → Settings → *Log retention*: audit log (default 180 d), events (90 d), bandwidth history (400 d),

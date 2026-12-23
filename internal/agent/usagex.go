@@ -23,12 +23,12 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // DomlogDir is where the nginx vhost template writes per-domain access logs.
-var DomlogDir = "/var/log/bpanel/domlogs"
+var DomlogDir = "/var/log/xpanel/domlogs"
 
 // F2BClient is the fail2ban-client binary (looked up on PATH when empty).
 var F2BClient = ""

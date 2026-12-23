@@ -176,7 +176,7 @@ func (e *Engine) VerifyRestore(ctx context.Context, account string, o VerifyOpti
 	if err != nil {
 		return finish("no_manifest", fmt.Errorf("no manifest for snapshot %s", snap.ShortID))
 	}
-	tmp, err := os.MkdirTemp(o.TempDir, "bpanel-verify-")
+	tmp, err := os.MkdirTemp(o.TempDir, "xpanel-verify-")
 	if err != nil {
 		return finish("failed", err)
 	}

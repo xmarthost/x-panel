@@ -16,13 +16,13 @@ export function passwordProblem(s) {
 // --- usernames: validate.Username (reserved list kept in sync by hand; see audit/handoff-ui.md) ---
 export const RESERVED_USERNAMES = new Set(
 	('root bin daemon adm lp sync shutdown halt mail news uucp operator games ftp nobody www wwwdata apache nginx mysql ' +
-		'postfix dovecot pdns redis rspamd bpanel bpadmin admin sshd systemd messagebus syslog test all virtfs vmail clamav ' +
+		'postfix dovecot pdns redis rspamd xpanel xpadmin admin sshd systemd messagebus syslog test all virtfs vmail clamav ' +
 		'postgres named polkitd chrony').split(' ')
 );
 export const USERNAME_RE = /^[a-z][a-z0-9]{1,15}$/;
 export function usernameProblem(s) {
 	if (!USERNAME_RE.test(s)) return 'errors.invalid_username';
-	if (RESERVED_USERNAMES.has(s) || (s.startsWith('bp') && s.length <= 3)) return 'errors.reserved_username';
+	if (RESERVED_USERNAMES.has(s) || (s.startsWith('xp') && s.length <= 3)) return 'errors.reserved_username';
 	return null;
 }
 

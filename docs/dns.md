@@ -20,7 +20,7 @@ Table `dns_changes` (migration 0016). Every rrset change is recorded with actor,
 
 ## Mailing lists (mlmmj, MIT)
 `GET/POST /user/lists`, `DELETE /user/lists/{id}`, `GET/POST/DELETE /user/lists/{id}/subscribers`. DB table `mailing_lists`; the address may not collide with a mailbox; domain must be the caller's own.
-Agent `mlist.apply` (create|delete) / `mlist.subs` (list|add|remove): `mustOwn(mail domain)`, list name `^[a-z0-9][a-z0-9._-]{0,47}$` minus reserved names, path under `/var/spool/mlmmj/<domain>/<list>` (the mlmmj spool layout, control/listaddress, owner, delimiter). The managed transport map `<postfix>/bpanel/bpanel_mlmmj_transport` (`list@domain mlmmj:domain/list`) is regenerated from the spool, `postmap`ed and Postfix reloaded; on postmap/reload failure the previous map is restored and a new list directory removed. Subscribers via `mlmmj-sub/-unsub -L dir -a addr -q -s`, listing via `mlmmj-list -L dir`. Missing mlmmj binaries -> `not_installed` (409 `mlist_not_installed`).
+Agent `mlist.apply` (create|delete) / `mlist.subs` (list|add|remove): `mustOwn(mail domain)`, list name `^[a-z0-9][a-z0-9._-]{0,47}$` minus reserved names, path under `/var/spool/mlmmj/<domain>/<list>` (the mlmmj spool layout, control/listaddress, owner, delimiter). The managed transport map `<postfix>/xpanel/xpanel_mlmmj_transport` (`list@domain mlmmj:domain/list`) is regenerated from the spool, `postmap`ed and Postfix reloaded; on postmap/reload failure the previous map is restored and a new list directory removed. Subscribers via `mlmmj-sub/-unsub -L dir -a addr -q -s`, listing via `mlmmj-list -L dir`. Missing mlmmj binaries -> `not_installed` (409 `mlist_not_installed`).
 **Installer prerequisite (not done here):** master.cf `mlmmj unix - n n - - pipe flags=ORhu user=mlmmj argv=/usr/bin/mlmmj-receive -F -L /var/spool/mlmmj/$nexthop`, `transport_maps` including the managed map, `recipient_delimiter = +`, and the `mlmmj` package/user.
 
 ## Verified / not verified
@@ -29,16 +29,16 @@ Verified by unit tests with fakes: parser (25 malformed cases + round trip), che
 ## DNS cluster (v0.4 clusterx)
 
 Free, PowerDNS-native primary/secondary replication — no paid clustering
-product. BPanel stays the **primary**; secondaries (any RFC-compliant DNS
+product. XPanel stays the **primary**; secondaries (any RFC-compliant DNS
 server: PowerDNS, BIND, Knot, NSD) pull zones by AXFR when notified.
 
 * **Admin → DNS functions → DNS Cluster** (`/admin/dns-cluster`, RBAC `server.read` / `server.write`).
 * Secondary IPs are validated (`clusterx.ValidateSecondaryIP`): unicast only;
   loopback, unspecified, multicast, link-local and broadcast are refused;
   private ranges allowed; max 32.
-* Apply (agent `cluster.apply`): renders `/etc/powerdns/pdns.d/bpanel-cluster.conf`
+* Apply (agent `cluster.apply`): renders `pdns.d/xpanel-cluster.conf (below /etc/powerdns or /etc/pdns)`
   (`primary=yes`, `allow-axfr-ips=…`, `also-notify=…`; PowerDNS ≥ 4.5 names),
-  keeps the previous file (and `writeAtomic`'s `.bpanel-bak`), restarts the pdns
+  keeps the previous file (and `writeAtomic`'s `.xpanel-bak`), restarts the pdns
   unit, polls the pdns HTTP API until healthy (10 × 1 s) and **restores the
   previous file and restarts again** when it does not come back
   (`cluster_reload_failed`). Then every zone (domains of kind main/addon/alias)

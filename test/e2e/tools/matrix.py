@@ -76,7 +76,7 @@ A = [  # cPanel (user)
  ("WordPress Toolkit", "`wordpress`", "WP-CLI, WordPress", ["inst~WP-CLI|WordPress|maintenance"], ""),
  ("Softaculous (App Installer)", "`app_installer`", "checksum-pinned official tarballs", ["inst~catalogue|install"], "free replacement for Softaculous"),
  ("Application Manager (Node.js / Python)", "`nodejs` `/apps`", "Node.js, Python, systemd", ["apps"], ""),
- ("Ruby on Rails / Ruby Gems (Ruby apps)", "`nodejs` `/apps` (runtime ruby)", "Ruby, bundler (distro)", ["ruby"], "Ruby/Rack apps as systemd `bpanel-app@` units with GEM_HOME and BUNDLE_PATH=vendor/bundle (v1.1); a `bundle install` of real gems was not exercised"),
+ ("Ruby on Rails / Ruby Gems (Ruby apps)", "`nodejs` `/apps` (runtime ruby)", "Ruby, bundler (distro)", ["ruby"], "Ruby/Rack apps as systemd `xpanel-app@` units with GEM_HOME and BUNDLE_PATH=vendor/bundle (v1.1); a `bundle install` of real gems was not exercised"),
  ("Cron Jobs", "`cron_jobs`", "cron", ["cron"], ""),
  ("Terminal", "`terminal`", "PTY + WebSocket", ["term"], "runs as the account"),
  ("Track DNS", "`track_dns`", "miekg/dns, traceroute", ["tdns"], ""),
@@ -130,7 +130,7 @@ C = [
  ("Signed plugins", "`/plugins`", "ed25519", ["plug"], ""),
  ("Metrics / alerts / FIM", "`/monitoring`, `/alerts`", "Prometheus text format", ["mon", "alerts"], ""),
  ("RBAC + security events + webhooks", "`/events`, `/webhooks`", "stdlib HMAC", ["events", "tokens", "billing~HMAC"], ""),
- ("Secrets at rest (AES-256-GCM envelope)", "CLI `bpanel secrets`", "stdlib", ["secrets"], "key rotation verified"),
+ ("Secrets at rest (AES-256-GCM envelope)", "CLI `xpanel secrets`", "stdlib", ["secrets"], "key rotation verified"),
 ]
 
 def status(specs):

@@ -24,8 +24,8 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 type testEnv struct {
@@ -41,7 +41,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	home := filepath.Join(base, "home", "tenant")
 	outside := filepath.Join(base, "outside")
 	for _, d := range []string{home, outside, filepath.Join(base, "nginx"), filepath.Join(base, "apache"),
-		filepath.Join(base, "postfix", "bpanel"), filepath.Join(base, "dovecot", "bpanel")} {
+		filepath.Join(base, "postfix", "xpanel"), filepath.Join(base, "dovecot", "xpanel")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		uid, gid, base, uid, gid, home)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(gr, []byte(fmt.Sprintf("root:x:0:\ntenant:x:%d:\nbpanel-users:x:4000:\n", gid)), 0o644); err != nil {
+	if err := os.WriteFile(gr, []byte(fmt.Sprintf("root:x:0:\ntenant:x:%d:\nxpanel-users:x:4000:\n", gid)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	oldP, oldG := passwdFile, groupFile
@@ -82,7 +82,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	a.domlogDir, a.acmeDir, a.resticCache = filepath.Join(base, "domlogs"), filepath.Join(base, "acme"), filepath.Join(base, "restic-cache")
 	// "tenant" is a panel-created account (ownership marker); "opsuser" is
 	// not (R2-WB-1)
-	if err := writeAtomic(a.markerPath("tenant"), []byte("created-by=bpanel\n"), 0o600, -1, -1); err != nil {
+	if err := writeAtomic(a.markerPath("tenant"), []byte("created-by=xpanel\n"), 0o600, -1, -1); err != nil {
 		t.Fatal(err)
 	}
 	return &testEnv{a: a, base: base, home: home, outside: outside}
@@ -245,7 +245,7 @@ func TestAccountCreateRefusesExistingUser(t *testing.T) {
 }
 
 // SEC-5 / CODE-2: terminate/password/suspend/quota need the ownership marker
-// (or v0.1 bpanel-users membership); account.exists reports it.
+// (or v0.1 xpanel-users membership); account.exists reports it.
 func TestManagedAccounts(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
@@ -271,11 +271,11 @@ func TestManagedAccounts(t *testing.T) {
 	if err := os.Remove(e.a.markerPath("tenant")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(groupFile, []byte("bpanel-users:x:4000:other,tenant\n"), 0o644); err != nil {
+	if err := os.WriteFile(groupFile, []byte("xpanel-users:x:4000:other,tenant\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if ex, _ := e.a.accountExists(ctx, rpc.AccountRef{User: "tenant"}); !ex.Managed {
-		t.Fatal("v0.1 bpanel-users membership not recognised")
+		t.Fatal("v0.1 xpanel-users membership not recognised")
 	}
 	if ex, _ := e.a.accountExists(ctx, rpc.AccountRef{User: "nobodyhere"}); ex.Exists {
 		t.Fatal("unknown user reported as existing")
@@ -292,7 +292,7 @@ func TestLayoutHome(t *testing.T) {
 	if err := e.a.layoutHome(ent); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []string{"public_html", "logs", "tmp", "mail", ".bpanel", "etc", "backups"} {
+	for _, d := range []string{"public_html", "logs", "tmp", "mail", ".xpanel", "etc", "backups"} {
 		if st, err := os.Lstat(filepath.Join(e.home, d)); err != nil || !st.IsDir() {
 			t.Errorf("%s missing", d)
 		}

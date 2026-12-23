@@ -9,7 +9,7 @@ import (
 	"net"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // RevokedFn reports whether a certificate serial (lower-case hex) is revoked.
@@ -40,7 +40,7 @@ func verifyLeaf(cs tls.ConnectionState, pool *x509.CertPool, usage x509.ExtKeyUs
 
 // ServerTLSConfig is the agent remote listener's config: TLS 1.3 only,
 // client certificate required, verified against the panel CA only, and the
-// client must be the panel (URI bpanel://panel) with a non-revoked serial.
+// client must be the panel (URI xpanel://panel) with a non-revoked serial.
 func ServerTLSConfig(caPEM, certPEM, keyPEM []byte, revoked RevokedFn) (*tls.Config, error) {
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(caPEM) {

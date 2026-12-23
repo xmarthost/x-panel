@@ -13,7 +13,7 @@ import (
 )
 
 // HeuristicVersion is bumped whenever a rule changes (part of the cache key).
-const HeuristicVersion = "bpanel-heur:2026.10.1"
+const HeuristicVersion = "xpanel-heur:2026.10.1"
 
 // HeurRule is one native detection rule.
 type HeurRule struct {
@@ -151,7 +151,7 @@ func heurRule(id string) HeurRule {
 
 // HeuristicResult turns matched ids into an EngineResult.
 func HeuristicResult(data []byte, name, entry string) EngineResult {
-	res := EngineResult{Engine: "bpanel-heuristic", Version: HeuristicVersion, Verdict: Clean}
+	res := EngineResult{Engine: "xpanel-heuristic", Version: HeuristicVersion, Verdict: Clean}
 	for _, id := range MatchHeuristics(data, name) {
 		r := heurRule(id)
 		res.Verdict = worst(res.Verdict, r.Verdict)
@@ -165,7 +165,7 @@ type Heuristic struct {
 	MaxBytes int64 // bytes read per file (default 16 MiB); the rest is not inspected
 }
 
-func (h *Heuristic) Name() string                            { return "bpanel-heuristic" }
+func (h *Heuristic) Name() string                            { return "xpanel-heuristic" }
 func (h *Heuristic) Kind() string                            { return KindBuiltin }
 func (h *Heuristic) Available(context.Context) bool          { return true }
 func (h *Heuristic) SignatureVersion(context.Context) string { return HeuristicVersion }

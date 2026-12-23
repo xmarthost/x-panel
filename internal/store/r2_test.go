@@ -17,7 +17,7 @@ import (
 
 func openFile(t *testing.T) (*Store, string) {
 	t.Helper()
-	p := filepath.Join(t.TempDir(), "bpanel.db")
+	p := filepath.Join(t.TempDir(), "xpanel.db")
 	s, err := Open(p)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestR2MissingDatabaseGuard(t *testing.T) {
 	if _, err := Open(p); !errors.Is(err, ErrDatabaseMissing) {
 		t.Fatalf("got %v, want ErrDatabaseMissing", err)
 	}
-	t.Setenv("BPANEL_ALLOW_NEW_DB", "1")
+	t.Setenv("XPANEL_ALLOW_NEW_DB", "1")
 	s2, err := Open(p)
 	if err != nil {
 		t.Fatal(err)

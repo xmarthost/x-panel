@@ -39,7 +39,7 @@ export function resolveLang(...candidates) {
 	return FALLBACK;
 }
 
-const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('bp_lang') : null;
+const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('xp_lang') : null;
 export const locale = writable(resolveLang(stored, FALLBACK));
 
 locale.subscribe((l) => {
@@ -52,7 +52,7 @@ locale.subscribe((l) => {
 export function setLocale(code, persist = true) {
 	const l = resolveLang(code);
 	locale.set(l);
-	if (persist && typeof localStorage !== 'undefined') localStorage.setItem('bp_lang', l);
+	if (persist && typeof localStorage !== 'undefined') localStorage.setItem('xp_lang', l);
 }
 
 function format(str, params) {

@@ -27,11 +27,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/cloudflare"
-	"github.com/cumabozkurt/bpanel/internal/imagex"
-	"github.com/cumabozkurt/bpanel/internal/secrets"
-	"github.com/cumabozkurt/bpanel/internal/sitepub"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/cloudflare"
+	"github.com/xmarthost/x-panel/internal/imagex"
+	"github.com/xmarthost/x-panel/internal/secrets"
+	"github.com/xmarthost/x-panel/internal/sitepub"
 )
 
 type SitePublishReq struct {
@@ -252,7 +252,7 @@ func (s *Server) pgRun(ctx context.Context, uid int64, dbID int64, password, sql
 	defer cancel()
 	cmd := exec.CommandContext(cctx, bin, "-X", "-q", "--csv", "-v", "ON_ERROR_STOP=1", "-h", psqlHost, "-U", name, "-d", name, "-f", "-")
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8", "PGPASSWORD=" + password, "PGCONNECT_TIMEOUT=5",
-		"PGOPTIONS=-c statement_timeout=15000", "PGAPPNAME=bpanel-pg-ui", "HOME=" + os.TempDir()}
+		"PGOPTIONS=-c statement_timeout=15000", "PGAPPNAME=xpanel-pg-ui", "HOME=" + os.TempDir()}
 	cmd.Stdin = strings.NewReader(sql)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &limitedBuffer{b: &out, n: 4 << 20}

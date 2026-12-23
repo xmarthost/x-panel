@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/rbac"
 )
 
 // fake agent state for netsec.* (the real agent is tested in internal/agent)
@@ -26,7 +26,7 @@ func fakeNetsec(method string, b []byte) (any, bool, error) {
 	switch method {
 	case rpc.MNetsecFwApply:
 		fakeNsToken = fmt.Sprintf("tok-%d", time.Now().UnixNano())
-		return rpc.NetsecFwApplyResult{Status: "pending", Token: fakeNsToken, Deadline: time.Now().Add(time.Minute), Script: "table inet bpanel {}", SyntaxOK: true}, true, nil
+		return rpc.NetsecFwApplyResult{Status: "pending", Token: fakeNsToken, Deadline: time.Now().Add(time.Minute), Script: "table inet xpanel {}", SyntaxOK: true}, true, nil
 	case rpc.MNetsecFwConfirm:
 		var p rpc.NetsecFwConfirmParams
 		_ = json.Unmarshal(b, &p)

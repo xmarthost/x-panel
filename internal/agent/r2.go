@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // ---- R2-PERF-9: limits for many accounts, one daemon-reload -------------------
@@ -231,7 +231,7 @@ func (a *Agent) restoreUser(ctx context.Context, db string) (string, string, fun
 	if _, err := rand.Read(b); err != nil {
 		return "", "", nil, err
 	}
-	user := "bprst_" + hex.EncodeToString(b)
+	user := "xprst_" + hex.EncodeToString(b)
 	pwb := make([]byte, 24)
 	if _, err := rand.Read(pwb); err != nil {
 		return "", "", nil, err
@@ -268,7 +268,7 @@ func sqlString(s string) string {
 // clientDefaults writes a 0600 option file for the mariadb client so the
 // password never appears in argv or the environment.
 func clientDefaults(user, pw string) (string, func(), error) {
-	f, err := os.CreateTemp("", "bpanel-restore-*.cnf")
+	f, err := os.CreateTemp("", "xpanel-restore-*.cnf")
 	if err != nil {
 		return "", nil, err
 	}

@@ -19,7 +19,7 @@ func TestWriteTextFormat(t *testing.T) {
 	r.ObserveHTTP("GET", "/api/v1/admin/x", 503, 2*time.Second)
 	r.ObserveAgent("system.info", nil)
 	r.ObserveAgent("system.info", errors.New("x"))
-	fams := append(r.Families(), Family{Name: "bpanel_cert_expiry_days", Help: "Days.\nline", Type: "gauge",
+	fams := append(r.Families(), Family{Name: "xpanel_cert_expiry_days", Help: "Days.\nline", Type: "gauge",
 		Samples: []Sample{{L("domain", `a"b\c`), 12.5}}})
 	var b bytes.Buffer
 	if err := WriteText(&b, fams); err != nil {
@@ -27,15 +27,15 @@ func TestWriteTextFormat(t *testing.T) {
 	}
 	out := b.String()
 	for _, want := range []string{
-		"# TYPE bpanel_http_requests_total counter",
-		`bpanel_http_requests_total{method="GET",route="/api/v1/admin/x",code="2xx"} 1`,
-		`bpanel_http_requests_total{method="GET",route="/api/v1/admin/x",code="5xx"} 1`,
-		`bpanel_http_request_duration_seconds_bucket{method="GET",route="/api/v1/admin/x",le="0.05"} 1`,
-		`bpanel_http_request_duration_seconds_bucket{method="GET",route="/api/v1/admin/x",le="+Inf"} 2`,
-		`bpanel_http_request_duration_seconds_count{method="GET",route="/api/v1/admin/x"} 2`,
-		`bpanel_agent_calls_total{method="system.info",result="error"} 1`,
-		`bpanel_cert_expiry_days{domain="a\"b\\c"} 12.5`,
-		`# HELP bpanel_cert_expiry_days Days.\nline`,
+		"# TYPE xpanel_http_requests_total counter",
+		`xpanel_http_requests_total{method="GET",route="/api/v1/admin/x",code="2xx"} 1`,
+		`xpanel_http_requests_total{method="GET",route="/api/v1/admin/x",code="5xx"} 1`,
+		`xpanel_http_request_duration_seconds_bucket{method="GET",route="/api/v1/admin/x",le="0.05"} 1`,
+		`xpanel_http_request_duration_seconds_bucket{method="GET",route="/api/v1/admin/x",le="+Inf"} 2`,
+		`xpanel_http_request_duration_seconds_count{method="GET",route="/api/v1/admin/x"} 2`,
+		`xpanel_agent_calls_total{method="system.info",result="error"} 1`,
+		`xpanel_cert_expiry_days{domain="a\"b\\c"} 12.5`,
+		`# HELP xpanel_cert_expiry_days Days.\nline`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)

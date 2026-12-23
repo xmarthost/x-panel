@@ -15,9 +15,9 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/clusterx"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/clusterx"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 func clusterTestAgent(t *testing.T) (*Agent, string) {
@@ -44,7 +44,7 @@ func TestClusterApplyWritesAndRollsBack(t *testing.T) {
 	ctx := context.Background()
 
 	// pdns absent -> not_installed, nothing written
-	ClusterConfPath = filepath.Join(d, "pdns.d", "bpanel-cluster.conf")
+	ClusterConfPath = filepath.Join(d, "pdns.d", "xpanel-cluster.conf")
 	clusterHave = func(string) bool { return false }
 	res, err := a.clusterApply(ctx, rpc.ClusterApplyReq{Secondaries: []string{"192.0.2.2"}})
 	if err != nil || res.Status != "not_installed" {

@@ -1,4 +1,4 @@
--- BPANEL schema v4 (audit round 2, backend)
+-- XPANEL schema v4 (audit round 2, backend)
 
 -- R2-PERF-10: indexes for the per-account lookups and the package/parent joins
 CREATE INDEX IF NOT EXISTS mailboxes_user ON mailboxes(user_id);

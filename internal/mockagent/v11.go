@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
-// v1.1 methods: deterministic fake state for `bpanel-api --dev` screenshots
+// v1.1 methods: deterministic fake state for `xpanel-api --dev` screenshots
 // and the web UI; nothing here touches the system.
 var v11 = struct {
 	sync.Mutex
@@ -181,7 +181,7 @@ func (m *Mock) mockV11(method string, params any) (any, error) {
 			}
 		}
 		if pub == "" {
-			pub = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + fakeFpr(p.Name)[:43] + " " + p.User + "@bpanel"
+			pub = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + fakeFpr(p.Name)[:43] + " " + p.User + "@xpanel"
 		}
 		k := rpc.SSHKey{Name: p.Name, Type: "ssh-ed25519", Fingerprint: "SHA256:" + fakeFpr(pub)[:43], Authorized: p.Authorize,
 			HasPrivate: method == rpc.MSSHKeyGenerate, PublicKey: pub}

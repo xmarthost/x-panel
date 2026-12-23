@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/agent"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/agent"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 var (
@@ -99,7 +99,7 @@ func TestV04DirsAndUnit(t *testing.T) {
 
 func TestV04Fail2banJails(t *testing.T) {
 	j := Fail2banJail([]string{"22"}, true, true)
-	for _, w := range []string{"[sshd]", "[bpanel]", "[dovecot]", "[postfix-sasl]"} {
+	for _, w := range []string{"[sshd]", "[xpanel]", "[dovecot]", "[postfix-sasl]"} {
 		if !strings.Contains(j, w) {
 			t.Errorf("jail %s missing", w)
 		}
@@ -115,7 +115,7 @@ func TestNodeConfigIdempotent(t *testing.T) {
 	if NodeAgentConfig(c, "").RemoteListen != ":9000" {
 		t.Fatal("re-run overwrote remote_listen")
 	}
-	if !strings.Contains(NodeJoinInstructions(""), "bpanel-agent join --panel") {
+	if !strings.Contains(NodeJoinInstructions(""), "xpanel-agent join --panel") {
 		t.Fatal("join instructions")
 	}
 }
@@ -145,7 +145,7 @@ func TestDoctor(t *testing.T) {
 
 func TestBackupForUpgrade(t *testing.T) {
 	tmp := t.TempDir()
-	dbp := filepath.Join(tmp, "bpanel.db")
+	dbp := filepath.Join(tmp, "xpanel.db")
 	st, err := store.Open(dbp)
 	if err != nil {
 		t.Fatal(err)
@@ -154,14 +154,14 @@ func TestBackupForUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Close()
-	etc := filepath.Join(tmp, "etc", "bpanel")
+	etc := filepath.Join(tmp, "etc", "xpanel")
 	os.MkdirAll(filepath.Join(etc, "ssl"), 0o750)
 	os.WriteFile(filepath.Join(etc, "agent.json"), []byte(`{"profile":"full"}`), 0o600)
 	dir, err := BackupForUpgrade(dbp, etc, filepath.Join(tmp, "bk"), "0.3.0", "0.4.0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", filepath.Join(dir, "bpanel.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dir, "xpanel.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestBackupForUpgrade(t *testing.T) {
 		t.Fatalf("db copy: %v %q", err, v)
 	}
 	db.Close()
-	f, _ := os.Open(filepath.Join(dir, "etc-bpanel.tar.gz"))
+	f, _ := os.Open(filepath.Join(dir, "etc-xpanel.tar.gz"))
 	defer f.Close()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
@@ -188,7 +188,7 @@ func TestBackupForUpgrade(t *testing.T) {
 		}
 		names[h.Name] = true
 	}
-	if !names["bpanel/agent.json"] || !names["bpanel/ssl"] {
+	if !names["xpanel/agent.json"] || !names["xpanel/ssl"] {
 		t.Fatalf("tar: %v", names)
 	}
 	// a second run makes a second, separate backup (never overwrites)

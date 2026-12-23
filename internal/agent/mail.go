@@ -18,26 +18,26 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // Mail layout (Postfix virtual domains -> LMTP -> Dovecot, Rspamd milter signs DKIM):
-//   /etc/postfix/bpanel/vdomains   domain -> OK
-//   /etc/postfix/bpanel/vmailbox   address -> domain/local/
-//   /etc/postfix/bpanel/valias     address -> dest1,dest2  ("@domain" = catch-all)
-//   /etc/dovecot/bpanel/passwd     address:{SSHA512}..:uid:gid::home::userdb_quota_rule=*:storage=NM
-//   /var/lib/rspamd/dkim/<domain>.bpanel.key
+//   /etc/postfix/xpanel/vdomains   domain -> OK
+//   /etc/postfix/xpanel/vmailbox   address -> domain/local/
+//   /etc/postfix/xpanel/valias     address -> dest1,dest2  ("@domain" = catch-all)
+//   /etc/dovecot/xpanel/passwd     address:{SSHA512}..:uid:gid::home::userdb_quota_rule=*:storage=NM
+//   /var/lib/rspamd/dkim/<domain>.xpanel.key
 // Mailboxes are Maildir under /home/<user>/mail/<domain>/<local>/ (same as the classic layout).
 
-const DKIMSelector = "bpanel"
+const DKIMSelector = "xpanel"
 
 // DKIMDir holds the per-domain DKIM keys (a variable for tests).
 var DKIMDir = "/var/lib/rspamd/dkim"
 
-func (a *Agent) postfixDir() string    { return filepath.Join(a.L.PostfixDir, "bpanel") }
-func (a *Agent) dovecotPasswd() string { return filepath.Join(a.L.DovecotDir, "bpanel", "passwd") }
+func (a *Agent) postfixDir() string    { return filepath.Join(a.L.PostfixDir, "xpanel") }
+func (a *Agent) dovecotPasswd() string { return filepath.Join(a.L.DovecotDir, "xpanel", "passwd") }
 
 func (a *Agent) mapType() string {
 	if a.L.Family == distro.RHEL {
@@ -325,7 +325,7 @@ func quotaKV(quotaMB int64, v24 bool) string {
 }
 
 // capabilitiesFile is written by the installer (internal/installer.CapabilitiesFile).
-var capabilitiesFile = "/etc/bpanel/capabilities.json"
+var capabilitiesFile = "/etc/xpanel/capabilities.json"
 
 // dovecotV24 reports whether the installed Dovecot uses the 2.4 settings
 // syntax: agent.json dovecot_syntax, else capabilities.json, else
@@ -398,7 +398,7 @@ func (a *Agent) mailboxCreate(ctx context.Context, p rpc.Mailbox) (rpc.Empty, er
 	if err := mkdirOwned(root, "mail/"+domain, 0o750, e.uid, e.gid, false); err != nil {
 		return rpc.Empty{}, err
 	}
-	// bpanel-home is Dovecot's home (the Maildir root must not be the home:
+	// xpanel-home is Dovecot's home (the Maildir root must not be the home:
 	// Maildir++ mistakes .dovecot.lda-dupes for a folder; see DovecotConf)
 	for _, d := range []string{"", "/cur", "/new", "/tmp", "/" + DovecotHomeDir} {
 		if err := mkdirOwned(root, "mail/"+domain+"/"+local+d, 0o700, e.uid, e.gid, false); err != nil {
@@ -519,7 +519,7 @@ func (a *Agent) dropIdentityAlias(ctx context.Context, addr string) error {
 
 // editReject edits the recipient reject map (":fail:" forwarders). Postfix
 // has no ":fail:" alias target, so such addresses are rejected at RCPT time
-// via check_recipient_access hash:/etc/postfix/bpanel/vreject.
+// via check_recipient_access hash:/etc/postfix/xpanel/vreject.
 func (a *Agent) editReject(ctx context.Context, fn func([][2]string) [][2]string) error {
 	if err := editMap(filepath.Join(a.postfixDir(), "vreject"), " ", 0o644, fn); err != nil {
 		return err

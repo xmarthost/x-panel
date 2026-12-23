@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/agent"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/agent"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // R2-SYS-6 / R2-E2E-1: restic binary and restic cache never share a path,
@@ -61,7 +61,7 @@ func TestUnitsR2(t *testing.T) {
 			t.Errorf("API unit lacks %s", want)
 		}
 	}
-	if !strings.Contains(UnitAgent, "ExecStartPre=-"+LibDir+"/bpanel-installer restic-unlock") {
+	if !strings.Contains(UnitAgent, "ExecStartPre=-"+LibDir+"/xpanel-installer restic-unlock") {
 		t.Error("agent unit lacks the non-fatal restic unlock")
 	}
 }
@@ -175,7 +175,7 @@ func TestFail2banFilterAnchored(t *testing.T) {
 	for _, c := range cases {
 		buf.Reset()
 		log.Warn("auth failure", "realm", "user", "user", c.user, "ip", c.ip, "reason", "bad password")
-		line := "Oct  9 15:00:00 host bpanel-api[1]: " + strings.TrimSpace(buf.String())
+		line := "Oct  9 15:00:00 host xpanel-api[1]: " + strings.TrimSpace(buf.String())
 		m := re.FindStringSubmatch(line)
 		if m == nil || m[re.SubexpIndex("host")] != c.ip {
 			t.Errorf("user %q: matched %v, want ip %s\n%s", c.user, m, c.ip, line)
@@ -196,21 +196,21 @@ func TestProbeSite(t *testing.T) {
 	defer func() { probeSchedule = old }()
 	var n atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != "bptest1.selftest.invalid" {
+		if r.Host != "xptest1.selftest.invalid" {
 			t.Errorf("Host %q", r.Host)
 		}
 		if n.Add(1) < 3 {
 			http.Redirect(w, r, "https://panel.test:2083/", http.StatusFound)
 			return
 		}
-		w.Write([]byte("<h1>bptest1</h1>"))
+		w.Write([]byte("<h1>xptest1</h1>"))
 	}))
 	defer srv.Close()
-	if err := ProbeSite(context.Background(), srv.URL+"/", "bptest1.selftest.invalid", "bptest1"); err != nil {
+	if err := ProbeSite(context.Background(), srv.URL+"/", "xptest1.selftest.invalid", "xptest1"); err != nil {
 		t.Fatal(err)
 	}
 	n.Store(-100)
-	err := ProbeSite(context.Background(), srv.URL+"/", "bptest1.selftest.invalid", "bptest1")
+	err := ProbeSite(context.Background(), srv.URL+"/", "xptest1.selftest.invalid", "xptest1")
 	if err == nil || !strings.Contains(err.Error(), "catch-all") {
 		t.Fatalf("want catch-all error, got %v", err)
 	}

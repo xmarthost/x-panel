@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 func pmaExchange(e *env, tok, remote string, xff string) (int, map[string]string) {
@@ -42,7 +42,7 @@ func TestSEC8PMAPasswordNotStored(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("sso: %d %v", code, m)
 	}
-	tok := strings.TrimPrefix(m["url"].(string), "/3rdparty/phpMyAdmin/bpanel-signon.php?token=")
+	tok := strings.TrimPrefix(m["url"].(string), "/3rdparty/phpMyAdmin/xpanel-signon.php?token=")
 	var created rpc.DBUser
 	cs := e.ag.find(rpc.MDBUserCreate)
 	if len(cs) != 1 {

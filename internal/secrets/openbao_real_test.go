@@ -4,7 +4,7 @@ package secrets
 
 // Real integration test against an OpenBao server in -dev mode with dev TLS.
 //
-//	BPANEL_BAO=/path/to/bao go test -tags openbao -v -run Real ./internal/secrets
+//	XPANEL_BAO=/path/to/bao go test -tags openbao -v -run Real ./internal/secrets
 //
 // Skips when no `bao` binary is found. The test enables AppRole and Transit,
 // writes a least-privilege policy, mints a role_id/secret_id, and runs the
@@ -28,11 +28,11 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 func findBao(t *testing.T) string {
-	for _, p := range []string{os.Getenv("BPANEL_BAO"), "/usr/local/bin/bao", "/usr/bin/bao"} {
+	for _, p := range []string{os.Getenv("XPANEL_BAO"), "/usr/local/bin/bao", "/usr/bin/bao"} {
 		if p == "" {
 			continue
 		}
@@ -41,7 +41,7 @@ func findBao(t *testing.T) string {
 			return p
 		}
 	}
-	t.Skip("bao binary not found (set BPANEL_BAO)")
+	t.Skip("bao binary not found (set XPANEL_BAO)")
 	return ""
 }
 
@@ -54,7 +54,7 @@ func freePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-const rootTok = "bpanel-dev-root"
+const rootTok = "xpanel-dev-root"
 
 func TestOpenBaoReal(t *testing.T) {
 	bin := findBao(t)
@@ -117,22 +117,22 @@ func TestOpenBaoReal(t *testing.T) {
 	}
 	root("POST", "sys/auth/approle", map[string]any{"type": "approle"})
 	root("POST", "sys/mounts/transit", map[string]any{"type": "transit"})
-	root("POST", "transit/keys/bpanel", map[string]any{"derived": true})
+	root("POST", "transit/keys/xpanel", map[string]any{"derived": true})
 	policy := `
-path "secret/data/bpanel/*"     { capabilities = ["create","read","update"] }
-path "secret/metadata/bpanel"   { capabilities = ["list"] }
-path "secret/metadata/bpanel/*" { capabilities = ["read","list","delete"] }
-path "transit/encrypt/bpanel"   { capabilities = ["update"] }
-path "transit/decrypt/bpanel"   { capabilities = ["update"] }
-path "transit/keys/bpanel/rotate" { capabilities = ["update"] }
+path "secret/data/xpanel/*"     { capabilities = ["create","read","update"] }
+path "secret/metadata/xpanel"   { capabilities = ["list"] }
+path "secret/metadata/xpanel/*" { capabilities = ["read","list","delete"] }
+path "transit/encrypt/xpanel"   { capabilities = ["update"] }
+path "transit/decrypt/xpanel"   { capabilities = ["update"] }
+path "transit/keys/xpanel/rotate" { capabilities = ["update"] }
 `
-	root("POST", "sys/policies/acl/bpanel", map[string]any{"policy": policy})
-	root("POST", "auth/approle/role/bpanel", map[string]any{"token_policies": []string{"bpanel"}, "token_ttl": "10m", "token_max_ttl": "1h"})
-	roleID := root("GET", "auth/approle/role/bpanel/role-id", nil)["data"].(map[string]any)["role_id"].(string)
-	secretID := root("POST", "auth/approle/role/bpanel/secret-id", map[string]any{})["data"].(map[string]any)["secret_id"].(string)
+	root("POST", "sys/policies/acl/xpanel", map[string]any{"policy": policy})
+	root("POST", "auth/approle/role/xpanel", map[string]any{"token_policies": []string{"xpanel"}, "token_ttl": "10m", "token_max_ttl": "1h"})
+	roleID := root("GET", "auth/approle/role/xpanel/role-id", nil)["data"].(map[string]any)["role_id"].(string)
+	secretID := root("POST", "auth/approle/role/xpanel/secret-id", map[string]any{})["data"].(map[string]any)["secret_id"].(string)
 
 	cfgPath := filepath.Join(dir, "openbao.json")
-	cb, _ := json.Marshal(OpenBaoConfig{Addr: addr, CACertFile: caFile, RoleID: roleID, SecretID: secretID, TransitKey: "bpanel"})
+	cb, _ := json.Marshal(OpenBaoConfig{Addr: addr, CACertFile: caFile, RoleID: roleID, SecretID: secretID, TransitKey: "xpanel"})
 	os.WriteFile(cfgPath, cb, 0o600)
 	oc, err := LoadOpenBaoConfig(cfgPath)
 	if err != nil {

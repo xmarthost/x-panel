@@ -16,10 +16,10 @@ func TestString(t *testing.T) {
 		`{"password":"` + secret + `","user":"bob"}`,
 		"dsn=mysql://root:" + secret + "@localhost/x",
 		"smtp_password=" + secret + "&x=1",
-		"token bpt_" + secret,
+		"token xpt_" + secret,
 		"-----BEGIN RSA PRIVATE KEY-----\n" + secret + "\n-----END RSA PRIVATE KEY-----",
 		"-----BEGIN OPENSSH PRIVATE KEY-----\n" + secret,
-		"bpsec:v1:k1:" + secret + ":abc",
+		"xpsec:v1:k1:" + secret + ":abc",
 		`{"recovery_code":"` + secret + `"}`,
 	}
 	for _, s := range in {

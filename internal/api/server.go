@@ -17,7 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/cumabozkurt/bpanel/internal/redact"
+	"github.com/xmarthost/x-panel/internal/redact"
 	"io/fs"
 	"log/slog"
 	"mime"
@@ -35,10 +35,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 const (
@@ -46,7 +46,7 @@ const (
 	RealmAdmin = "admin"
 )
 
-// Config is read from /etc/bpanel/api.json.
+// Config is read from /etc/xpanel/api.json.
 type Config struct {
 	DBPath         string        `json:"db_path"`
 	AgentSocket    string        `json:"agent_socket"`
@@ -65,14 +65,14 @@ type Config struct {
 	DavUpstream    string        `json:"dav_upstream,omitempty"` // v1.1 Radicale (default http://127.0.0.1:5232)
 	Dev            bool          `json:"dev"`
 	TrustedProxies []string      `json:"trusted_proxies"`
-	SecretKeyFile  string        `json:"secret_key_file"` // v0.4 secret store master key ("" = /etc/bpanel/secret.key)
+	SecretKeyFile  string        `json:"secret_key_file"` // v0.4 secret store master key ("" = /etc/xpanel/secret.key)
 	Secrets        SecretsConfig `json:"secrets"`         // v0.4 baox: provider switch (secrets_provider.go)
 }
 
 func DefaultConfig() Config {
-	return Config{DBPath: "/var/lib/bpanel/db/bpanel.db", AgentSocket: "/run/bpanel/agent.sock", UserPort: 2083, UserHTTPPort: 2082,
-		AdminPort: 2087, AdminHTTPPort: 2086, WebmailPort: 2096, TLSCert: "/etc/bpanel/ssl/panel/fullchain.pem",
-		TLSKey: "/etc/bpanel/ssl/panel/privkey.pem", PMAUpstream: "http://127.0.0.1:2090"}
+	return Config{DBPath: "/var/lib/xpanel/db/xpanel.db", AgentSocket: "/run/xpanel/agent.sock", UserPort: 2083, UserHTTPPort: 2082,
+		AdminPort: 2087, AdminHTTPPort: 2086, WebmailPort: 2096, TLSCert: "/etc/xpanel/ssl/panel/fullchain.pem",
+		TLSKey: "/etc/xpanel/ssl/panel/privkey.pem", PMAUpstream: "http://127.0.0.1:2090"}
 }
 
 type Server struct {
@@ -452,7 +452,7 @@ func (s *Server) buildCSP() {
 	s.cspCache = "default-src 'self'; script-src 'self'" + hashes + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 }
 
-func (s *Server) cookieName(realm string) string { return "bp_" + realm + "_session" }
+func (s *Server) cookieName(realm string) string { return "xp_" + realm + "_session" }
 
 // loadSession attaches the session/user if a valid cookie is present.
 func (s *Server) loadSession(next http.Handler) http.Handler {

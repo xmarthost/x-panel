@@ -27,7 +27,7 @@ const (
 	MSSHKeyDelete    = "ssh.keys.delete"    // user: delete key files (and authorization)
 	MSysHostname     = "system.hostname"    // server: change the server hostname
 	MNetIPs          = "net.ips"            // server: interfaces and addresses
-	MNetIPAdd        = "net.ip.add"         // server: add an address (persisted by bpanel-ips.service)
+	MNetIPAdd        = "net.ip.add"         // server: add an address (persisted by xpanel-ips.service)
 	MNetIPRemove     = "net.ip.remove"      // server: remove a panel-added address
 	MPHPExtList      = "php.ext.list"       // server: allowlisted extensions of one PHP version
 	MPHPExtSet       = "php.ext.set"        // server: install / remove one extension package

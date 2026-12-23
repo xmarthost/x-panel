@@ -28,9 +28,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/shield"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/shield"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 // ShieldPolicyRow is one shield_policies row.

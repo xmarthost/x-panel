@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/events"
-	"github.com/cumabozkurt/bpanel/internal/jobs"
-	"github.com/cumabozkurt/bpanel/internal/redact"
+	"github.com/xmarthost/x-panel/internal/events"
+	"github.com/xmarthost/x-panel/internal/jobs"
+	"github.com/xmarthost/x-panel/internal/redact"
 )
 
 func secEnv(t *testing.T) (*env, *syncBuf) {
@@ -283,12 +283,12 @@ func TestSecWebhookSignatureAndRetry(t *testing.T) {
 	r, b := got[len(got)-1], bodies[len(bodies)-1]
 	mu.Unlock()
 	mac := hmac.New(sha256.New, []byte(sec))
-	mac.Write([]byte(r.Header.Get("X-BPanel-Timestamp") + "."))
+	mac.Write([]byte(r.Header.Get("X-XPanel-Timestamp") + "."))
 	mac.Write(b)
-	if r.Header.Get("X-BPanel-Signature") != "sha256="+hex.EncodeToString(mac.Sum(nil)) {
+	if r.Header.Get("X-XPanel-Signature") != "sha256="+hex.EncodeToString(mac.Sum(nil)) {
 		t.Fatal("signature does not verify")
 	}
-	if r.Header.Get("X-BPanel-Event") != "webhook.test" || r.Header.Get("X-BPanel-Id") == "" {
+	if r.Header.Get("X-XPanel-Event") != "webhook.test" || r.Header.Get("X-XPanel-Id") == "" {
 		t.Fatal(r.Header)
 	}
 	// the earlier event delivery body carried the event

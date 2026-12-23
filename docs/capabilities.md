@@ -24,7 +24,7 @@ and UI can hide or refuse what is not installed instead of failing with 502
    "installed" (`"1"`) for compatibility with older databases, except that an
    upgrade always writes all of them.
 
-2. **`/etc/bpanel/capabilities.json`** (root:bpanel 0640, readable by the API user):
+2. **`/etc/xpanel/capabilities.json`** (root:xpanel 0640, readable by the API user):
 
    ```json
    {
@@ -46,5 +46,5 @@ and UI can hide or refuse what is not installed instead of failing with 502
   so the UI hides the menu entries.
 - Dovecot 2.4 (`dovecot_syntax=2.4`) ignores `userdb_quota_rule=*:storage=<N>M`
   (verified with `doveadm quota get`: no limit); the agent must write
-  `userdb_quota_storage_size=<N>M` in `/etc/dovecot/bpanel/passwd` instead. The agent can
+  `userdb_quota_storage_size=<N>M` in `/etc/dovecot/xpanel/passwd` instead. The agent can
   also detect it itself with `dovecot --version`.

@@ -69,7 +69,7 @@ func newToken() (string, error) {
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
-	return "bpj_" + base64.RawURLEncoding.EncodeToString(b), nil
+	return "xpj_" + base64.RawURLEncoding.EncodeToString(b), nil
 }
 
 // ValidAddress checks a host:port for the agent remote listener ("" allowed).
@@ -222,7 +222,7 @@ func (s *Store) Enroll(ctx context.Context, ca *CA, token string, csrPEM []byte)
 	if ca == nil {
 		return nil, ErrCAUnusable
 	}
-	if !strings.HasPrefix(token, "bpj_") || len(token) > 128 {
+	if !strings.HasPrefix(token, "xpj_") || len(token) > 128 {
 		return nil, ErrTokenInvalid
 	}
 	now := s.now()

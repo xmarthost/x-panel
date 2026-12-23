@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/xfer"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // xferFakeDir is the fake agent's xfer directory ("" = xfer methods unhandled).
@@ -189,7 +189,7 @@ func TestXferAnalyseImportExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mod.Format != "bpanel" || mod.Account.Username != "carol" || mod.Account.MainDomain != "carol.test" || len(mod.Domains) != 3 ||
+	if mod.Format != "xpanel" || mod.Account.Username != "carol" || mod.Account.MainDomain != "carol.test" || len(mod.Domains) != 3 ||
 		len(mod.Databases) != 1 || len(mod.Mailboxes) != 1 || len(mod.Forwarders) != 1 {
 		t.Fatalf("round trip model: %+v", mod)
 	}

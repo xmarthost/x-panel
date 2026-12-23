@@ -5,7 +5,7 @@ package agentrpc
 import (
 	"encoding/json"
 
-	"github.com/cumabozkurt/bpanel/internal/xfer"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // v0.4 xfer (spec §10): account transfer archives. Archives live only in the

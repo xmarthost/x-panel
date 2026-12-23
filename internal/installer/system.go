@@ -8,8 +8,8 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/sysinfo"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/sysinfo"
 )
 
 func (in *Installer) ensureGroup(ctx context.Context, name string) error {
@@ -46,40 +46,40 @@ type Dir struct {
 	Owner string
 }
 
-// Dirs returns the panel's directories (SYS-3). /var/lib/bpanel is root-owned
+// Dirs returns the panel's directories (SYS-3). /var/lib/xpanel is root-owned
 // and 0751: every service can traverse into the subdirectory meant for it
-// (nginx -> acme, bpanel-apps -> apps, bpanel -> db) but nobody can list it,
+// (nginx -> acme, xpanel-apps -> apps, xpanel -> db) but nobody can list it,
 // and the unprivileged API cannot rename root's directories (acme/ is written
-// by the root agent, so a bpanel-owned parent would let a compromised API
+// by the root agent, so a xpanel-owned parent would let a compromised API
 // swap it for a symlink).
 func Dirs(l *distro.Layout, profile string) []Dir {
 	d := []Dir{
-		{"/etc/bpanel", 0o750, "root:bpanel"},
-		{"/etc/bpanel/ssl", 0o750, "root:bpanel"},
-		{"/etc/bpanel/ssl/panel", 0o750, "root:bpanel"},
-		{"/etc/bpanel/acme", 0o700, "root:root"},
-		{"/etc/bpanel/secrets", 0o700, "root:root"},
+		{"/etc/xpanel", 0o750, "root:xpanel"},
+		{"/etc/xpanel/ssl", 0o750, "root:xpanel"},
+		{"/etc/xpanel/ssl/panel", 0o750, "root:xpanel"},
+		{"/etc/xpanel/acme", 0o700, "root:root"},
+		{"/etc/xpanel/secrets", 0o700, "root:root"},
 		// agent state (handoff-backend I-1, CODE-27): ownership markers of
 		// panel-created accounts, the domain/zone/mail-domain owner registry,
 		// restic repository passwords
-		{"/etc/bpanel/accounts", 0o700, "root:root"},
-		{"/etc/bpanel/owners", 0o700, "root:root"},
-		{"/etc/bpanel/restic", 0o700, "root:root"},
-		{"/var/lib/bpanel", 0o751, "root:bpanel"},
-		{"/var/lib/bpanel/db", 0o700, "bpanel:bpanel"},
-		{"/var/lib/bpanel/apps", 0o750, "bpanel-apps:bpanel-apps"},
-		{"/var/lib/bpanel/acme", 0o755, "root:root"},
-		{"/var/lib/bpanel/acme/.well-known", 0o755, "root:root"},
-		{"/var/lib/bpanel/acme/.well-known/acme-challenge", 0o755, "root:root"},
-		{"/var/lib/bpanel/disabled", 0o700, "root:root"},
+		{"/etc/xpanel/accounts", 0o700, "root:root"},
+		{"/etc/xpanel/owners", 0o700, "root:root"},
+		{"/etc/xpanel/restic", 0o700, "root:root"},
+		{"/var/lib/xpanel", 0o751, "root:xpanel"},
+		{"/var/lib/xpanel/db", 0o700, "xpanel:xpanel"},
+		{"/var/lib/xpanel/apps", 0o750, "xpanel-apps:xpanel-apps"},
+		{"/var/lib/xpanel/acme", 0o755, "root:root"},
+		{"/var/lib/xpanel/acme/.well-known", 0o755, "root:root"},
+		{"/var/lib/xpanel/acme/.well-known/acme-challenge", 0o755, "root:root"},
+		{"/var/lib/xpanel/disabled", 0o700, "root:root"},
 		// root-owned restic restore staging; the agent refuses it unless it is
 		// a real root-owned 0711 directory (SEC-3)
-		{"/var/lib/bpanel/restore", 0o711, "root:root"},
-		{"/var/log/bpanel", 0o750, "root:bpanel"},
-		{"/var/log/bpanel/domlogs", 0o750, "root:bpanel"},
-		{"/var/backups/bpanel", 0o700, "root:root"},
+		{"/var/lib/xpanel/restore", 0o711, "root:root"},
+		{"/var/log/xpanel", 0o750, "root:xpanel"},
+		{"/var/log/xpanel/domlogs", 0o750, "root:xpanel"},
+		{"/var/backups/xpanel", 0o700, "root:root"},
 		{CacheDir, 0o700, "root:root"},
-		{"/usr/share/bpanel", 0o755, "root:root"},
+		{"/usr/share/xpanel", 0o755, "root:root"},
 		// homes are chroot targets for SFTP (ChrootDirectory /home needs a
 		// root-owned /home); 0711 so tenants cannot list other accounts (I-5)
 		{"/home", 0o711, "root:root"},
@@ -89,13 +89,13 @@ func Dirs(l *distro.Layout, profile string) []Dir {
 		d = append(d, Dir{l.ApacheVhosts, 0o755, "root:root"})
 	}
 	if profile == "full" {
-		d = append(d, Dir{l.PostfixDir + "/bpanel", 0o755, "root:root"}, Dir{l.DovecotDir + "/bpanel", 0o750, "root:dovecot"})
+		d = append(d, Dir{l.PostfixDir + "/xpanel", 0o755, "root:root"}, Dir{l.DovecotDir + "/xpanel", 0o750, "root:dovecot"})
 	}
 	return d
 }
 
 func (in *Installer) system(ctx context.Context) error {
-	for _, g := range []string{"bpanel-web", "bpanel-users", "bpanel-sftp"} {
+	for _, g := range []string{"xpanel-web", "xpanel-users", "xpanel-sftp"} {
 		if err := in.ensureGroup(ctx, g); err != nil {
 			return err
 		}
@@ -104,17 +104,17 @@ func (in *Installer) system(ctx context.Context) error {
 	if _, err := os.Stat(nologin); err != nil {
 		nologin = "/sbin/nologin"
 	}
-	for _, u := range []struct{ name, home string }{{"bpanel", "/var/lib/bpanel/db"}, {"bpanel-apps", "/var/lib/bpanel/apps"}} {
+	for _, u := range []struct{ name, home string }{{"xpanel", "/var/lib/xpanel/db"}, {"xpanel-apps", "/var/lib/xpanel/apps"}} {
 		if !userExists(u.name) {
 			if err := in.sh(ctx, "useradd", "--system", "--user-group", "--no-create-home", "--home-dir", u.home, "--shell", nologin, u.name); err != nil {
 				return err
 			}
 		}
 	}
-	// web servers read docroots through the bpanel-web group
+	// web servers read docroots through the xpanel-web group
 	for _, u := range []string{in.L.ApacheUser, "nginx", "www-data", "apache"} {
 		if userExists(u) {
-			if err := in.sh(ctx, "usermod", "-aG", "bpanel-web", u); err != nil {
+			if err := in.sh(ctx, "usermod", "-aG", "xpanel-web", u); err != nil {
 				return err
 			}
 		}
@@ -139,8 +139,8 @@ func (in *Installer) system(ctx context.Context) error {
 		in.warn("cron pam_systemd: " + err.Error())
 	}
 	for p, c := range map[string]string{
-		"/etc/systemd/journald.conf.d/50-bpanel.conf": JournaldDropIn,
-		"/etc/tmpfiles.d/bpanel.conf":                 Tmpfiles,
+		"/etc/systemd/journald.conf.d/50-xpanel.conf": JournaldDropIn,
+		"/etc/tmpfiles.d/xpanel.conf":                 Tmpfiles,
 	} {
 		if err := in.writeFile(p, c, 0o644); err != nil {
 			return err
@@ -150,11 +150,11 @@ func (in *Installer) system(ctx context.Context) error {
 	if in.web() {
 		apache = in.L.ApacheUnit
 	}
-	if err := in.writeFile("/etc/logrotate.d/bpanel", Logrotate(apache), 0o644); err != nil {
+	if err := in.writeFile("/etc/logrotate.d/xpanel", Logrotate(apache), 0o644); err != nil {
 		return err
 	}
 	if have("logrotate") {
-		if err := in.sh(ctx, "logrotate", "-d", "/etc/logrotate.d/bpanel"); err != nil {
+		if err := in.sh(ctx, "logrotate", "-d", "/etc/logrotate.d/xpanel"); err != nil {
 			return err
 		}
 	}
@@ -219,12 +219,28 @@ func (in *Installer) setupSELinux(ctx context.Context) error {
 	}
 	for _, p := range plan.Relabel {
 		if _, err := os.Stat(p); err == nil {
-			if err := in.sh(ctx, "restorecon", "-R", p); err != nil {
+			if err := in.sh(ctx, "restorecon", "-RF", p); err != nil {
 				in.warn("restorecon " + p + ": " + err.Error())
 			}
 		}
 	}
 	return nil
+}
+
+// relabel applies the SELinux file contexts to folders created after
+// setupSELinux ran. No-op without SELinux.
+func (in *Installer) relabel(ctx context.Context, paths ...string) {
+	if in.L.Family != distro.RHEL || !selinuxEnabled() {
+		return
+	}
+	for _, p := range paths {
+		if _, err := os.Stat(p); err != nil {
+			continue
+		}
+		if err := in.sh(ctx, "restorecon", "-RF", p); err != nil {
+			in.warn("restorecon " + p + ": " + err.Error())
+		}
+	}
 }
 
 // setupQuota enables user quotas on the filesystem holding /home (best effort).
@@ -318,15 +334,15 @@ func addFstabOption(mountpoint, opt string) error {
 	if !found {
 		return fmt.Errorf("no fstab entry for %s", mountpoint)
 	}
-	if _, err := os.Stat("/etc/fstab.bpanel-orig"); os.IsNotExist(err) {
-		if err := os.WriteFile("/etc/fstab.bpanel-orig", b, 0o644); err != nil {
+	if _, err := os.Stat("/etc/fstab.xpanel-orig"); os.IsNotExist(err) {
+		if err := os.WriteFile("/etc/fstab.xpanel-orig", b, 0o644); err != nil {
 			return err
 		}
 	}
-	if err := os.WriteFile("/etc/fstab.bpanel-new", []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+	if err := os.WriteFile("/etc/fstab.xpanel-new", []byte(strings.Join(lines, "\n")), 0o644); err != nil {
 		return err
 	}
-	return os.Rename("/etc/fstab.bpanel-new", "/etc/fstab")
+	return os.Rename("/etc/fstab.xpanel-new", "/etc/fstab")
 }
 
 func (in *Installer) setupSwap(ctx context.Context) {
@@ -334,10 +350,10 @@ func (in *Installer) setupSwap(ctx context.Context) {
 	if si.SwapTotal > 0 || si.MemTotal > 2200<<20 || in.O.NoSystemd {
 		return
 	}
-	if _, err := os.Stat("/swapfile-bpanel"); err == nil {
+	if _, err := os.Stat("/swapfile-xpanel"); err == nil {
 		return
 	}
-	for _, c := range [][]string{{"fallocate", "-l", "1G", "/swapfile-bpanel"}, {"chmod", "600", "/swapfile-bpanel"}, {"mkswap", "/swapfile-bpanel"}, {"swapon", "/swapfile-bpanel"}} {
+	for _, c := range [][]string{{"fallocate", "-l", "1G", "/swapfile-xpanel"}, {"chmod", "600", "/swapfile-xpanel"}, {"mkswap", "/swapfile-xpanel"}, {"swapon", "/swapfile-xpanel"}} {
 		if err := in.sh(ctx, c...); err != nil {
 			in.warn("swap: " + err.Error())
 			return
@@ -348,7 +364,7 @@ func (in *Installer) setupSwap(ctx context.Context) {
 		in.warn("swap: " + err.Error())
 		return
 	}
-	if _, err := f.WriteString("/swapfile-bpanel none swap sw 0 0\n"); err != nil {
+	if _, err := f.WriteString("/swapfile-xpanel none swap sw 0 0\n"); err != nil {
 		in.warn("swap: " + err.Error())
 	}
 	_ = f.Close()

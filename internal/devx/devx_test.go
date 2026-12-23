@@ -77,7 +77,7 @@ func TestCleanRel(t *testing.T) {
 			t.Errorf("%s: %v", ok, err)
 		}
 	}
-	for _, bad := range []string{"", "/etc", "../x", "a/../../x", ".ssh/x", "a/.git", "-rf", "a b", ".bpanel", "mail/x", "a/./b"} {
+	for _, bad := range []string{"", "/etc", "../x", "a/../../x", ".ssh/x", "a/.git", "-rf", "a b", ".xpanel", "mail/x", "a/./b"} {
 		if _, err := CleanRel(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
@@ -112,7 +112,7 @@ func TestTokens(t *testing.T) {
 	if tok2 == tok || h2 == h {
 		t.Fatal("tokens not random")
 	}
-	for _, b := range []string{"", "bpd_", "bpd_short", "xxx_" + tok[4:], tok + "x"} {
+	for _, b := range []string{"", "xpd_", "xpd_short", "xxx_" + tok[4:], tok + "x"} {
 		if WellFormedToken(b) {
 			t.Errorf("%q accepted", b)
 		}

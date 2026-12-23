@@ -25,7 +25,7 @@ func TestRelPathStrict(t *testing.T) {
 
 // CODE-18: docroots may not be the home or a private directory.
 func TestDocRoot(t *testing.T) {
-	for _, p := range []string{"", "/", "mail", "mail/x.test", "etc", "logs", "tmp", "backups/restore-1", "ssl", ".ssh", ".bpanel"} {
+	for _, p := range []string{"", "/", "mail", "mail/x.test", "etc", "logs", "tmp", "backups/restore-1", "ssl", ".ssh", ".xpanel"} {
 		if _, err := DocRoot(p); err == nil {
 			t.Errorf("DocRoot accepted %q", p)
 		}
@@ -56,7 +56,7 @@ func TestConfigSafe(t *testing.T) {
 			t.Errorf("ConfigSafe(%q) = true", s)
 		}
 	}
-	for _, s := range []string{"", "/home/u/public_html", "https://x.test/a?b=c&d=%20", "/run/php/bpanel-u-83.sock"} {
+	for _, s := range []string{"", "/home/u/public_html", "https://x.test/a?b=c&d=%20", "/run/php/xpanel-u-83.sock"} {
 		if !ConfigSafe(s) {
 			t.Errorf("ConfigSafe(%q) = false", s)
 		}

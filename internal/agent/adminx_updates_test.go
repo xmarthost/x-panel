@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 func TestParseAptUpgradable(t *testing.T) {

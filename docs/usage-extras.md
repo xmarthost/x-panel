@@ -12,7 +12,7 @@ All components are free/open source (FREE-ONLY rule). fail2ban (GPL) and php-fpm
 Existing isolation sampler page/endpoint `/user/usage`; the tool now links there.
 
 ## Bandwidth (user `/bandwidth`, admin `/bandwidth`)
-- Agent `usage.bandwidth.scan`: incremental read of `/var/log/bpanel/domlogs/<domain>.access.log` (domain validated, O_NOFOLLOW, regular files only), cursor = inode+offset (truncation/rotation restarts at 0), ≤32 MiB per domain per call (hard cap 256 MiB), complete lines only, lines >64 KiB skipped. Parses nginx combined `$body_bytes_sent`, aggregates per UTC day.
+- Agent `usage.bandwidth.scan`: incremental read of `/var/log/xpanel/domlogs/<domain>.access.log` (domain validated, O_NOFOLLOW, regular files only), cursor = inode+offset (truncation/rotation restarts at 0), ≤32 MiB per domain per call (hard cap 256 MiB), complete lines only, lines >64 KiB skipped. Parses nginx combined `$body_bytes_sent`, aggregates per UTC day.
 - API job every 15 min (`usagexLoop`, ≤4 bounded rounds), tables `bw_daily`, `bw_cursors`; housekeeping keeps 400 days and drops cursors of deleted domains. `POST /admin/bandwidth/collect` runs it now.
 - Views: `GET /user/bandwidth?month=YYYY-MM` (own), `GET /admin/bandwidth` (admin all, reseller own accounts, technical granted accounts).
 - Limits: aliases share the parent vhost log; static files with `access_log off` are not counted. Rotated-away data written between the last scan and rotation is lost (logrotate `delaycompress` keeps `.1`; not read).
@@ -27,7 +27,7 @@ UI over existing `/account/tokens` (create needs recent re-auth; modal calls `/a
 ## Brute-force protection (admin, `/brute-force`)
 - `GET /admin/brute-force`: fail2ban jails (`fail2ban-client status [jail]`), netsec temporary blocks, allowlist. `not_installed` / `not_running` reported honestly.
 - `POST /admin/brute-force/unban` (`fail2ban-client set <jail> unbanip <ip>`), allowlist CRUD (`bf_allowlist`) pushed as runtime `addignoreip/delignoreip` to every running jail. Temporary blocks are removed via the existing `/admin/firewall/blocks/{id}`.
-- Limit: runtime ignoreip is not persisted into jail.local; after a fail2ban restart re-add or edit the allowlist (follow-up: write `/etc/fail2ban/jail.d/bpanel-allow.local`).
+- Limit: runtime ignoreip is not persisted into jail.local; after a fail2ban restart re-add or edit the allowlist (follow-up: write `/etc/fail2ban/jail.d/xpanel-allow.local`).
 
 ## Verified / not verified
 Verified by unit/API tests with fakes (parser, rotation, symlink refusal, f2b parsers, not_installed path, ownership, lock, rollback). Not verified against a real nginx/php-fpm/fail2ban here (none installed in sandbox).

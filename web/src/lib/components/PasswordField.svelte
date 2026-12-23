@@ -11,7 +11,7 @@
 		const set = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789-_+=!';
 		const a = new Uint32Array(18);
 		crypto.getRandomValues(a);
-		value = 'Bp' + Array.from(a, (x) => set[x % set.length]).join('') + '7';
+		value = 'Xp' + Array.from(a, (x) => set[x % set.length]).join('') + '7';
 		show = true;
 		touched = true;
 	}

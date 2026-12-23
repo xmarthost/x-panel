@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/clusterx"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/clusterx"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // v0.4 clusterx. The DNS cluster uses PowerDNS's own primary/secondary
@@ -27,8 +27,9 @@ import (
 // extraction as the API and writes them under PluginRoot.
 
 var (
-	ClusterConfPath = "/etc/powerdns/pdns.d/bpanel-cluster.conf"
-	PluginRoot      = "/usr/local/bpanel/plugins"
+	// ClusterConfPath overrides the include file (tests); see clusterConfPath.
+	ClusterConfPath = ""
+	PluginRoot      = "/usr/local/xpanel/plugins"
 	clusterHave     = have
 	clusterRestart  = func(a *Agent, ctx context.Context) error { return a.systemctl(ctx, "restart", a.L.PDNSUnit) }
 	clusterHealth   = func(a *Agent, ctx context.Context) error { return a.pdns(ctx, "GET", "", nil, nil) }
@@ -56,8 +57,18 @@ func (a *Agent) clusterxRoutes() map[string]handler {
 	}
 }
 
+// clusterConfPath is the PowerDNS include file. pdns.conf (written by the
+// installer) loads the folder with include-dir.
+func (a *Agent) clusterConfPath() string {
+	if ClusterConfPath != "" {
+		return ClusterConfPath
+	}
+	return filepath.Join(a.L.PDNSDir, "pdns.d", "xpanel-cluster.conf")
+}
+
 func (a *Agent) clusterApply(ctx context.Context, p rpc.ClusterApplyReq) (rpc.ClusterApplyResult, error) {
-	res := rpc.ClusterApplyResult{ConfPath: ClusterConfPath}
+	confPath := a.clusterConfPath()
+	res := rpc.ClusterApplyResult{ConfPath: confPath}
 	conf, err := clusterx.RenderPdnsConf(p.Secondaries)
 	if err != nil {
 		return res, errf("cluster_invalid_ip", "%v", err)
@@ -74,31 +85,31 @@ func (a *Agent) clusterApply(ctx context.Context, p rpc.ClusterApplyReq) (rpc.Cl
 		res.Status, res.Reason = "not_installed", "PowerDNS Authoritative (pdns_server) is not installed"
 		return res, nil
 	}
-	dir := filepath.Dir(ClusterConfPath)
+	dir := filepath.Dir(confPath)
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		res.Status, res.Reason = "not_installed", dir+" does not exist (PowerDNS include-dir)"
 		return res, nil
 	}
 	defer a.lock("pdns")()
-	old, oerr := os.ReadFile(ClusterConfPath)
+	old, oerr := os.ReadFile(confPath)
 	hadOld := oerr == nil
 	if !hadOld && !errors.Is(oerr, os.ErrNotExist) {
 		return res, errf("cluster_write_failed", "read current config")
 	}
 	if string(old) != conf {
 		if conf == "" {
-			if err := os.Remove(ClusterConfPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := os.Remove(confPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return res, errf("cluster_write_failed", "remove config")
 			}
-		} else if err := writeAtomic(ClusterConfPath, []byte(conf), 0o644, -1, -1); err != nil {
+		} else if err := writeAtomic(confPath, []byte(conf), 0o644, -1, -1); err != nil {
 			return res, errf("cluster_write_failed", "write config")
 		}
 		if err := a.clusterRestartHealthy(ctx); err != nil {
 			// roll back to the previous file and bring pdns back
 			if hadOld {
-				_ = writeAtomic(ClusterConfPath, old, 0o644, -1, -1)
+				_ = writeAtomic(confPath, old, 0o644, -1, -1)
 			} else {
-				_ = os.Remove(ClusterConfPath)
+				_ = os.Remove(confPath)
 			}
 			_ = a.clusterRestartHealthy(ctx)
 			return res, errf("cluster_reload_failed", "PowerDNS did not come back with the new configuration; previous configuration restored")

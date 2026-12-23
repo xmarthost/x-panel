@@ -13,8 +13,8 @@ copyright of its authors and is used under the licence named here; the
 full licence texts ship with the respective source distributions.
 
 ------------------------------------------------------------------------
-1. Go modules compiled into the bpanel, bpanel-api, bpanel-agent and
-   bpanel-installer binaries (module, version, licence)
+1. Go modules compiled into the xpanel, xpanel-api, xpanel-agent and
+   xpanel-installer binaries (module, version, licence)
 ------------------------------------------------------------------------
   filippo.io/edwards25519                       v1.2.0                                 BSD-3-Clause
   github.com/cenkalti/backoff/v5                v5.0.3                                 MIT
@@ -41,7 +41,7 @@ full licence texts ship with the respective source distributions.
   available at https://github.com/go-sql-driver/mysql.
 
 ------------------------------------------------------------------------
-2. JavaScript/CSS bundled into the web interface (embedded in bpanel-api)
+2. JavaScript/CSS bundled into the web interface (embedded in xpanel-api)
 ------------------------------------------------------------------------
   @fontsource-variable/inter                    5.3.0        OFL-1.1
   @lucide/svelte                                1.53.0       ISC

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // Registry holds providers by name.
@@ -188,7 +188,7 @@ func FromProbe(p *rpc.ProviderProbe, err error) Status {
 	case p.UnitState == "inactive" || p.UnitState == "deactivating":
 		st.State, st.Reason = HealthFailed, "service_inactive"
 	case !p.Configured:
-		st.State, st.Reason = NotConfigured, "bpanel_config_missing"
+		st.State, st.Reason = NotConfigured, "xpanel_config_missing"
 	default:
 		st.State = Installed
 	}

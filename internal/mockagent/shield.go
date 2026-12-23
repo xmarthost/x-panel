@@ -4,7 +4,7 @@
 
 package mockagent
 
-// Dev-mode answers for shield.* so `bpanel-api --dev` uploads work. Nothing is
+// Dev-mode answers for shield.* so `xpanel-api --dev` uploads work. Nothing is
 // scanned: a staged file is "clean" unless its name contains "eicar" (then it
 // is blocked as infected and never placed). status reports the mock engine
 // honestly as "mock"; quarantine and events are always empty.
@@ -16,9 +16,9 @@ import (
 	"strings"
 	"sync"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/shield"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/shield"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 var (

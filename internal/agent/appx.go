@@ -4,13 +4,13 @@ package agent
 
 // v0.4 appx: Application Manager, app installer and WordPress toolkit.
 //
-//   - Apps run as bpanel-app@<id>.service: a hardened template unit plus a
-//     per-app drop-in (User=<account>, Slice=bpanel-u-<account>.slice,
+//   - Apps run as xpanel-app@<id>.service: a hardened template unit plus a
+//     per-app drop-in (User=<account>, Slice=xpanel-u-<account>.slice,
 //     ExecStart=<detected runtime> <startup file>). Without systemd as PID 1
 //     start/stop/logs answer appx_unsupported; nothing is faked.
 //   - The public URL is an nginx location rendered from root-owned state
-//     (/var/lib/bpanel/appx/proxy/<domain>.json) into
-//     /etc/nginx/bpanel-appx.d/<domain>.conf inside the vhost transaction
+//     (/var/lib/xpanel/appx/proxy/<domain>.json) into
+//     /etc/nginx/xpanel-appx.d/<domain>.conf inside the vhost transaction
 //     (config test + rollback); "/" is served by the vhost template itself.
 //   - Installs download only URLs from the Go catalogue, verify the pinned
 //     checksum before anything is unpacked, and extract inside an os.Root of
@@ -34,22 +34,22 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/appx"
-	"github.com/cumabozkurt/bpanel/internal/isolation"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/appx"
+	"github.com/xmarthost/x-panel/internal/isolation"
 )
 
 var (
-	appxStateDir   = "/var/lib/bpanel/appx"
-	appxNginxDir   = "/etc/nginx/bpanel-appx.d"
+	appxStateDir   = "/var/lib/xpanel/appx"
+	appxNginxDir   = "/etc/nginx/xpanel-appx.d"
 	appxUnitDir    = "/etc/systemd/system"
-	appxEnvDir     = "/etc/bpanel/apps"
+	appxEnvDir     = "/etc/xpanel/apps"
 	appxWPCLIPath  = appx.WPCLIPath
 	appxPHPCLI     = []string{"/usr/bin/php", "/usr/local/bin/php"}
 	appxSystemd    = func(a *Agent) bool { return !a.Cfg.NoSystemd && systemdPID1() }
-	appxRuntimeBin = []string{"/usr/bin/node", "/usr/local/bin/node", "/usr/bin/nodejs", "/opt/bpanel/runtimes/node-*/bin/node",
-		"/usr/bin/python3", "/usr/bin/python3.*", "/usr/local/bin/python3", "/opt/bpanel/runtimes/python-*/bin/python3",
-		"/usr/bin/ruby", "/usr/bin/ruby3.*", "/usr/local/bin/ruby", "/opt/bpanel/runtimes/ruby-*/bin/ruby"}
+	appxRuntimeBin = []string{"/usr/bin/node", "/usr/local/bin/node", "/usr/bin/nodejs", "/opt/xpanel/runtimes/node-*/bin/node",
+		"/usr/bin/python3", "/usr/bin/python3.*", "/usr/local/bin/python3", "/opt/xpanel/runtimes/python-*/bin/python3",
+		"/usr/bin/ruby", "/usr/bin/ruby3.*", "/usr/local/bin/ruby", "/opt/xpanel/runtimes/ruby-*/bin/ruby"}
 	// appxFetch downloads url into w (replaced in tests).
 	appxFetch = func(ctx context.Context, url string, w io.Writer, max int64) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -57,7 +57,7 @@ var (
 			return err
 		}
 		// some mirrors (download.phpbb.com) only serve wget/curl-style clients
-		req.Header.Set("User-Agent", "Wget/1.21 (compatible; bpanel-agent/"+Version+"; +https://github.com/cumabozkurt/bpanel)")
+		req.Header.Set("User-Agent", "Wget/1.21 (compatible; xpanel-agent/"+Version+"; +https://github.com/xmarthost/x-panel)")
 		resp, err := (&http.Client{Timeout: 10 * time.Minute}).Do(req)
 		if err != nil {
 			return err
@@ -190,7 +190,7 @@ func appxAppFile(id int64) string {
 }
 func appxProxyFile(d string) string { return filepath.Join(appxStateDir, "proxy", d+".json") }
 func appxDropIn(id int64) string {
-	return filepath.Join(appxUnitDir, appx.UnitName(id)+".d", "bpanel.conf")
+	return filepath.Join(appxUnitDir, appx.UnitName(id)+".d", "xpanel.conf")
 }
 
 func (a *Agent) appxLoad(user string, id int64) (appxAppState, error) {
@@ -354,7 +354,7 @@ func (a *Agent) appxAppApply(ctx context.Context, p rpc.AppxAppApplyParams) (rpc
 		mode os.FileMode
 	}{
 		{envFile, []byte(appx.RenderEnvFile(app.Env)), 0o600},
-		{filepath.Join(appxUnitDir, "bpanel-app@.service"), []byte(appx.UnitTemplate), 0o644},
+		{filepath.Join(appxUnitDir, "xpanel-app@.service"), []byte(appx.UnitTemplate), 0o644},
 		{appxDropIn(app.ID), []byte(drop), 0o644},
 		{appxAppFile(app.ID), st, 0o600},
 	} {
@@ -566,7 +566,7 @@ func appxExtractInto(home *os.Root, dest string, c appx.CatalogApp, archive stri
 	}
 	for _, n := range names {
 		if n == "index.html" {
-			_ = sub.Rename(n, n+".bpanel-bak")
+			_ = sub.Rename(n, n+".xpanel-bak")
 		}
 	}
 	f, err := os.Open(archive)

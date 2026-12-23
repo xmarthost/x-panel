@@ -15,12 +15,12 @@ import (
 
 // Formats recognised by Analyse.
 const (
-	FormatBPanel = "bpanel"
+	FormatXPanel = "xpanel"
 	FormatCPanel = "cpanel"
 	FormatHestia = "hestia"
 
 	ManifestName    = "manifest.json"
-	ManifestFormat  = "bpanel-xfer"
+	ManifestFormat  = "xpanel-xfer"
 	ManifestVersion = 1
 )
 
@@ -110,7 +110,7 @@ type Manifest struct {
 	Version       int            `json:"version"`
 	CreatedAt     int64          `json:"created_at"`
 	SourceHost    string         `json:"source_host,omitempty"`
-	BPanelVersion string         `json:"bpanel_version,omitempty"`
+	XPanelVersion string         `json:"xpanel_version,omitempty"`
 	Account       Account        `json:"account"`
 	Domains       []Domain       `json:"domains"`
 	Databases     []Database     `json:"databases"`
@@ -261,7 +261,7 @@ func Analyse(archive string, lim Limits) (*Model, error) {
 	}
 	switch {
 	case s.meta[ManifestName] != nil:
-		return analyseBPanel(s)
+		return analyseXPanel(s)
 	case isCPanel(s):
 		return analyseCPanel(s)
 	case isHestia(s):
@@ -270,7 +270,7 @@ func Analyse(archive string, lim Limits) (*Model, error) {
 	return nil, errf(ErrFormat, "not an xPanel, cPanel or HestiaCP account backup")
 }
 
-func analyseBPanel(s *scan) (*Model, error) {
+func analyseXPanel(s *scan) (*Model, error) {
 	var m Manifest
 	if err := json.Unmarshal(s.meta[ManifestName], &m); err != nil {
 		return nil, errf(ErrManifest, "manifest.json: %v", err)
@@ -298,7 +298,7 @@ func analyseBPanel(s *scan) (*Model, error) {
 			return nil, errf(ErrChecksum, "%q is not listed in the manifest", trunc(n))
 		}
 	}
-	md := &Model{Format: FormatBPanel, FormatVersion: m.Version, Account: m.Account, Domains: m.Domains,
+	md := &Model{Format: FormatXPanel, FormatVersion: m.Version, Account: m.Account, Domains: m.Domains,
 		Databases: m.Databases, Forwarders: m.Forwarders, Certs: m.Certs, Home: HomeInfo{Prefix: "homedir"}}
 	for _, z := range m.Zones {
 		z.Text = string(s.meta[z.Member])

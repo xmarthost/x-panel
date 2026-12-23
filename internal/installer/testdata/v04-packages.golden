@@ -2,5 +2,5 @@ debian/minimal: chrony traceroute git | optional: smartmontools crowdsec crowdse
 debian/web: chrony traceroute git | optional: smartmontools crowdsec crowdsec-firewall-bouncer
 debian/full: chrony traceroute git | optional: mlmmj gnupg radicale python3-bcrypt ruby ruby-bundler postgresql-client smartmontools crowdsec crowdsec-firewall-bouncer
 rhel/minimal: chrony traceroute git | optional: smartmontools
-rhel/web: chrony traceroute git | optional: smartmontools
-rhel/full: chrony traceroute git | optional: mlmmj gnupg2 ruby rubygem-bundler postgresql smartmontools
+rhel/web: chrony traceroute git | optional: mod_security mod_security_crs smartmontools
+rhel/full: chrony traceroute git | optional: mlmmj mlmmj-selinux radicale3 radicale3-selinux python3-bcrypt gnupg2 ruby rubygem-bundler postgresql mod_security mod_security_crs smartmontools

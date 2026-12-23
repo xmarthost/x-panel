@@ -1,4 +1,4 @@
-# Feature matrix: cPanel/WHM vs. BPANEL v1.1.0
+# Feature matrix: cPanel/WHM vs. xPanel v1.1.0
 
 Generated from the container E2E results by `test/e2e/tools/matrix.py` (evidence:
 [`docs/evidence/e2e-v1/SUMMARY.md`](evidence/e2e-v1/SUMMARY.md)). Every row below is implemented in API +
@@ -19,7 +19,7 @@ Every component is free/open source (`third-party-licenses.md`); no row depends 
 
 ## A. cPanel (user) features
 
-| Feature | BPANEL location | Status | Free component | E2E checks (pass/total) | Notes |
+| Feature | xPanel location | Status | Free component | E2E checks (pass/total) | Notes |
 |---|---|---|---|---|---|
 | Email Accounts | `email_accounts` `/email/accounts` | **verified-e2e** | Postfix, Dovecot | 6/6 (email) | quotas capped by package, SHA512-CRYPT; IMAP/submission/DKIM checked |
 | Forwarders | `forwarders` `/email/forwarders` | **verified-e2e** | Postfix | 2/2 (forwarders) |  |
@@ -69,13 +69,13 @@ Every component is free/open source (`third-party-licenses.md`); no row depends 
 | MIME Types | `mime_types` | **verified-e2e** | nginx/Apache | 2/2 (webx) |  |
 | Manage API Tokens | `api_tokens` | **verified-e2e** | stdlib | 6/6 (tokens) |  |
 | ModSecurity (per domain) | `modsecurity` | **verified-e2e** | ModSecurity + OWASP CRS | 9/9 (waf) |  |
-| Imunify360 / malware scan (user) | `malware_scans` | **verified-e2e** | ClamAV, YARA, heuristics | 8/8 (shield) | BPanel Shield replaces Imunify360 |
+| Imunify360 / malware scan (user) | `malware_scans` | **verified-e2e** | ClamAV, YARA, heuristics | 8/8 (shield) | XPanel Shield replaces Imunify360 |
 | MultiPHP Manager | `multiphp` `/php` | **verified-e2e** | PHP-FPM | 5/5 (php) |  |
 | MultiPHP INI Editor | `php_ini` | **verified-e2e** | PHP-FPM | 4/4 (phpini) |  |
 | WordPress Toolkit | `wordpress` | **verified-e2e** | WP-CLI, WordPress | 8/8 (inst) |  |
 | Softaculous (App Installer) | `app_installer` | **verified-e2e** | 16 checksum-pinned official archives (tar/zip): WordPress, Joomla, Drupal, Nextcloud, Matomo, phpBB, MediaWiki, DokuWiki, Grav, Backdrop, WonderCMS, MyBB, OpenCart, Mautic, Omeka S, FOSSBilling | 3/3 (inst) + 81/81 (apps.sh, v1.2.0) | free replacement for Softaculous |
 | Application Manager (Node.js / Python) | `nodejs` `/apps` | **verified-e2e** | Node.js, Python, systemd | 9/9 (apps) |  |
-| Ruby on Rails / Ruby Gems (Ruby apps) | `nodejs` `/apps` (runtime ruby) | **verified-e2e** | Ruby, bundler (distro) | 9/9 (ruby) | Ruby/Rack apps as systemd `bpanel-app@` units with GEM_HOME and BUNDLE_PATH=vendor/bundle (v1.1); a `bundle install` of real gems was not exercised |
+| Ruby on Rails / Ruby Gems (Ruby apps) | `nodejs` `/apps` (runtime ruby) | **verified-e2e** | Ruby, bundler (distro) | 9/9 (ruby) | Ruby/Rack apps as systemd `xpanel-app@` units with GEM_HOME and BUNDLE_PATH=vendor/bundle (v1.1); a `bundle install` of real gems was not exercised |
 | Cron Jobs | `cron_jobs` | **verified-e2e** | cron | 5/5 (cron) |  |
 | Terminal | `terminal` | **verified-e2e** | PTY + WebSocket | 4/4 (term) | runs as the account |
 | Track DNS | `track_dns` | **verified-e2e** | miekg/dns, traceroute | 4/4 (tdns) |  |
@@ -89,7 +89,7 @@ Every component is free/open source (`third-party-licenses.md`); no row depends 
 
 ## B. WHM (admin / reseller) features
 
-| Feature | BPANEL location | Status | Free component | E2E checks (pass/total) | Notes |
+| Feature | xPanel location | Status | Free component | E2E checks (pass/total) | Notes |
 |---|---|---|---|---|---|
 | Basic WebHost Manager Setup / Nameservers | `basic_setup`, `nameservers` | **verified-e2e** | - | 3/3 (basic-setup) |  |
 | Server Information | `server_info` | **verified-e2e** | sysinfo | 1/1 (server-info) |  |
@@ -126,16 +126,16 @@ Every component is free/open source (`third-party-licenses.md`); no row depends 
 
 ## C. Beyond cPanel/WHM (free, built in; not counted in the parity score)
 
-| Feature | BPANEL location | Status | Free component | E2E checks (pass/total) | Notes |
+| Feature | xPanel location | Status | Free component | E2E checks (pass/total) | Notes |
 |---|---|---|---|---|---|
-| BPanel Shield (real-time scan, quarantine) | `/shield`, `/malware-scans` | **verified-e2e** | ClamAV, YARA, heuristics | 9/9 (integ, shield) |  |
+| XPanel Shield (real-time scan, quarantine) | `/shield`, `/malware-scans` | **verified-e2e** | ClamAV, YARA, heuristics | 9/9 (integ, shield) |  |
 | WAF with OWASP CRS per domain | `/modsecurity` | **verified-e2e** | ModSecurity + CRS | 9/9 (waf) |  |
 | Per-account isolation (cgroup v2 + cage) | `/limits`, `/usage` | **verified-e2e** | kernel, bubblewrap, systemd | 9/9 (limits, term) |  |
 | Multi-server (mTLS remote agents) | `/servers` | **implemented (no E2E)** | stdlib crypto/tls | 0/0 (-) | unit/loopback mTLS tests only; needs two hosts |
 | Signed plugins | `/plugins` | **verified-e2e** | ed25519 | 7/7 (plug) |  |
 | Metrics / alerts / FIM | `/monitoring`, `/alerts` | **verified-e2e** | Prometheus text format | 12/12 (alerts, mon) |  |
 | RBAC + security events + webhooks | `/events`, `/webhooks` | **verified-e2e** | stdlib HMAC | 9/9 (billing, events, tokens) |  |
-| Secrets at rest (AES-256-GCM envelope) | CLI `bpanel secrets` | **verified-e2e** | stdlib | 4/4 (secrets) | key rotation verified |
+| Secrets at rest (AES-256-GCM envelope) | CLI `xpanel secrets` | **verified-e2e** | stdlib | 4/4 (secrets) | key rotation verified |
 
 ## Parity
 

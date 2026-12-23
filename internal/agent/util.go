@@ -54,12 +54,12 @@ func have(bin string) bool {
 	return err == nil
 }
 
-// writeAtomic writes via a temp file + rename, keeping a .bpanel-bak of the old content.
+// writeAtomic writes via a temp file + rename, keeping a .xpanel-bak of the old content.
 func writeAtomic(path string, data []byte, mode os.FileMode, uid, gid int) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".bpanel-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".xpanel-*")
 	if err != nil {
 		return err
 	}
@@ -254,17 +254,17 @@ func (a *Agent) markerPath(user string) string { return filepath.Join(a.Cfg.Acco
 
 // isManaged reports whether a Linux account was created by the panel: it has
 // the panel's ownership marker, or (accounts created by v0.1, before markers
-// existed) it is a member of the bpanel-users group. Pre-existing system and
+// existed) it is a member of the xpanel-users group. Pre-existing system and
 // operator accounts (ubuntu, the admin's own login, ...) are neither.
 func (a *Agent) isManaged(e passwdEntry) bool {
 	if st, err := os.Lstat(a.markerPath(e.name)); err == nil && st.Mode().IsRegular() {
 		return true
 	}
-	return groupMembers("bpanel-users")[e.name]
+	return groupMembers("xpanel-users")[e.name]
 }
 
 // managedHome is homeAny() plus the ownership check (panel marker or
-// bpanel-users membership). Since R2-WB-1 every tenant action goes through
+// xpanel-users membership). Since R2-WB-1 every tenant action goes through
 // it: home() is managedHome(), and Dispatch checks the account named by the
 // request before the handler runs (gate.go).
 func (a *Agent) managedHome(user string) (passwdEntry, error) {

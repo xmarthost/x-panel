@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/agent"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/agent"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 func randHex(n int) string {
@@ -24,9 +24,9 @@ func randHex(n int) string {
 }
 
 // secretDir holds generated service secrets (root only).
-var secretDir = "/etc/bpanel/secrets"
+var secretDir = "/etc/xpanel/secrets"
 
-// secret returns a value stored in /etc/bpanel/secrets/<name>, creating it once.
+// secret returns a value stored in /etc/xpanel/secrets/<name>, creating it once.
 func secret(name string) (string, error) {
 	p := filepath.Join(secretDir, name)
 	if b, err := os.ReadFile(p); err == nil {
@@ -70,7 +70,7 @@ func (in *Installer) configs(ctx context.Context) error {
 		{"apps", in.cfgApps, true},
 		{"firewall", in.cfgFirewall, true},
 		{"fail2ban", in.cfgFail2ban, true},
-		{"v04", in.cfgV04, true}, // v0.4 instx: dirs, bpanel-app@, mlmmj transport, chrony, crowdsec
+		{"v04", in.cfgV04, true}, // v0.4 instx: dirs, xpanel-app@, mlmmj transport, chrony, crowdsec
 		{"base-services", in.cfgBaseServices, true},
 	}
 	for _, s := range steps {
@@ -85,8 +85,8 @@ func (in *Installer) configs(ctx context.Context) error {
 	return nil
 }
 
-const panelCert = "/etc/bpanel/ssl/panel/fullchain.pem"
-const panelKey = "/etc/bpanel/ssl/panel/privkey.pem"
+const panelCert = "/etc/xpanel/ssl/panel/fullchain.pem"
+const panelKey = "/etc/xpanel/ssl/panel/privkey.pem"
 
 // cfgPanelCert creates a self-signed certificate used until AutoSSL replaces it.
 func (in *Installer) cfgPanelCert(ctx context.Context) error {
@@ -107,7 +107,7 @@ func (in *Installer) cfgPanelCert(ctx context.Context) error {
 	if err := os.WriteFile(panelCert, chain, 0o644); err != nil {
 		return err
 	}
-	return in.sh(ctx, "chown", "root:bpanel", panelKey, panelCert)
+	return in.sh(ctx, "chown", "root:xpanel", panelKey, panelCert)
 }
 
 // nginxStock returns the distribution's nginx configuration (everything the
@@ -119,7 +119,7 @@ func nginxStock() string {
 	}
 	files, _ := filepath.Glob("/etc/nginx/conf.d/*.conf")
 	for _, f := range files {
-		if filepath.Base(f) == "bpanel.conf" {
+		if filepath.Base(f) == "xpanel.conf" {
 			continue
 		}
 		if c, err := os.ReadFile(f); err == nil {
@@ -149,10 +149,10 @@ func (in *Installer) cfgNginx(ctx context.Context) error {
 		}
 	}
 	conf := NginxBase(NginxBaseOpts{Hostname: in.O.Hostname, VhostsDir: in.L.NginxVhosts, Stock: nginxStock()})
-	if err := in.writeFile("/etc/nginx/conf.d/bpanel.conf", conf, 0o644); err != nil {
+	if err := in.writeFile("/etc/nginx/conf.d/xpanel.conf", conf, 0o644); err != nil {
 		return err
 	}
-	if err := os.MkdirAll("/etc/nginx/bpanel-apps.d", 0o755); err != nil {
+	if err := os.MkdirAll("/etc/nginx/xpanel-apps.d", 0o755); err != nil {
 		return err
 	}
 	if err := in.sh(ctx, "nginx", "-t"); err != nil {
@@ -169,14 +169,14 @@ func (in *Installer) cfgApache(ctx context.Context) error {
 		if err := in.writeFile("/etc/apache2/ports.conf", ApachePortsDebian, 0o644); err != nil {
 			return err
 		}
-		if err := in.writeFile("/etc/apache2/conf-available/bpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
+		if err := in.writeFile("/etc/apache2/conf-available/xpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
 			return err
 		}
 		_ = in.sh(ctx, "a2dissite", "-q", "000-default")
 		_ = in.sh(ctx, "a2dismod", "-q", "-f", "mpm_prefork")
 		for _, c := range [][]string{
 			{"a2enmod", "-q", "mpm_event", "proxy", "proxy_fcgi", "setenvif", "rewrite", "headers", "remoteip", "expires"},
-			{"a2enconf", "-q", "bpanel"},
+			{"a2enconf", "-q", "xpanel"},
 		} {
 			if err := in.sh(ctx, c...); err != nil {
 				return err
@@ -196,7 +196,10 @@ func (in *Installer) cfgApache(ctx context.Context) error {
 				return err
 			}
 		}
-		if err := in.writeFile("/etc/httpd/conf.d/bpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
+		if err := in.writeFile("/etc/httpd/conf.d/xpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
+			return err
+		}
+		if err := agent.EnsureApacheModSecBase(); err != nil {
 			return err
 		}
 		if err := in.sh(ctx, "apachectl", "configtest"); err != nil {
@@ -221,11 +224,11 @@ func (in *Installer) cfgPHP(ctx context.Context) error {
 			return err
 		}
 		// Each FPM master gets a private /tmp (accounts use ~/tmp via the pool)
-		// and runs in bpanel-php.slice.
-		if err := in.writeFile("/etc/systemd/system/bpanel-php.slice", UnitPHPSlice, 0o644); err != nil {
+		// and runs in xpanel-php.slice.
+		if err := in.writeFile("/etc/systemd/system/xpanel-php.slice", UnitPHPSlice, 0o644); err != nil {
 			return err
 		}
-		if err := in.writeFile("/etc/systemd/system/"+ph.Unit+".service.d/bpanel.conf", PHPFPMDropIn, 0o644); err != nil {
+		if err := in.writeFile("/etc/systemd/system/"+ph.Unit+".service.d/xpanel.conf", PHPFPMDropIn, 0o644); err != nil {
 			return err
 		}
 		if err := in.systemctl(ctx, "daemon-reload"); err != nil {
@@ -242,9 +245,9 @@ func (in *Installer) cfgPHP(ctx context.Context) error {
 }
 
 func (in *Installer) cfgMariaDB(ctx context.Context) error {
-	path := "/etc/my.cnf.d/bpanel.cnf"
+	path := "/etc/my.cnf.d/xpanel.cnf"
 	if in.L.Family == distro.Debian {
-		path = "/etc/mysql/mariadb.conf.d/99-bpanel.cnf"
+		path = "/etc/mysql/mariadb.conf.d/99-xpanel.cnf"
 	}
 	si := memMB()
 	pool := 128
@@ -286,13 +289,6 @@ func memMB() int {
 	return kb / 1024
 }
 
-func (in *Installer) pdnsConfDir() string {
-	if in.L.Family == distro.Debian {
-		return "/etc/powerdns"
-	}
-	return "/etc/pdns"
-}
-
 const resolvConf = "/etc/resolv.conf"
 const resolvedUpstream = "/run/systemd/resolve/resolv.conf"
 
@@ -304,7 +300,7 @@ func (in *Installer) freePort53(ctx context.Context) error {
 	if _, err := os.Stat("/run/systemd/resolve"); err != nil {
 		return nil // systemd-resolved is not running
 	}
-	if err := in.writeFile("/etc/systemd/resolved.conf.d/bpanel.conf", ResolvedDropIn, 0o644); err != nil {
+	if err := in.writeFile("/etc/systemd/resolved.conf.d/xpanel.conf", ResolvedDropIn, 0o644); err != nil {
 		return err
 	}
 	if _, ok := in.S.Prev["resolv.conf"]; !ok {
@@ -331,7 +327,7 @@ func (in *Installer) freePort53(ctx context.Context) error {
 	}
 	if _, ok := in.S.Prev["resolv.conf"]; ok {
 		if _, err := os.Stat(resolvedUpstream); err == nil {
-			tmp := resolvConf + ".bpanel-new"
+			tmp := resolvConf + ".xpanel-new"
 			_ = os.Remove(tmp)
 			if err := os.Symlink(resolvedUpstream, tmp); err != nil {
 				return err
@@ -351,7 +347,7 @@ func (in *Installer) cfgPowerDNS(ctx context.Context) error {
 	if err := in.freePort53(ctx); err != nil {
 		return fmt.Errorf("systemd-resolved stub listener: %w", err)
 	}
-	db := "/var/lib/powerdns/pdns.sqlite3"
+	db := filepath.Join(in.L.PDNSData, "pdns.sqlite3")
 	if err := os.MkdirAll(filepath.Dir(db), 0o750); err != nil {
 		return err
 	}
@@ -376,6 +372,7 @@ func (in *Installer) cfgPowerDNS(ctx context.Context) error {
 	if err := in.sh(ctx, "chown", "-R", "pdns:pdns", filepath.Dir(db)); err != nil {
 		return err
 	}
+	in.relabel(ctx, filepath.Dir(db))
 	key, err := secret("pdns-api-key")
 	if err != nil {
 		return err
@@ -395,15 +392,19 @@ webserver-allow-from=127.0.0.1,::1
 default-soa-content=%s hostmaster.@ 0 10800 3600 604800 3600
 default-ttl=3600
 disable-axfr=yes
-`, db, key, ns)
+include-dir=%s/pdns.d
+`, db, key, ns, in.L.PDNSDir)
 	// The Debian package launches the bind backend from pdns.d/bind.conf.
-	if err := in.disable(in.pdnsConfDir() + "/pdns.d/bind.conf"); err != nil {
+	if err := in.disable(in.L.PDNSDir + "/pdns.d/bind.conf"); err != nil {
 		return err
 	}
-	if err := in.writeFile(in.pdnsConfDir()+"/pdns.conf", conf, 0o640); err != nil {
+	if err := os.MkdirAll(in.L.PDNSDir+"/pdns.d", 0o755); err != nil { // DNS cluster settings
 		return err
 	}
-	if err := in.sh(ctx, "chown", "root:pdns", in.pdnsConfDir()+"/pdns.conf"); err != nil {
+	if err := in.writeFile(in.L.PDNSDir+"/pdns.conf", conf, 0o640); err != nil {
+		return err
+	}
+	if err := in.sh(ctx, "chown", "root:pdns", in.L.PDNSDir+"/pdns.conf"); err != nil {
 		return err
 	}
 	if err := in.systemctl(ctx, "enable", in.L.PDNSUnit); err != nil {
@@ -422,7 +423,7 @@ func parentDomain(h string) string {
 func (in *Installer) postfixMapType() string { return PostfixMapType(in.L) }
 
 func (in *Installer) cfgPostfix(ctx context.Context) error {
-	pd := in.L.PostfixDir + "/bpanel"
+	pd := in.L.PostfixDir + "/xpanel"
 	mt := in.postfixMapType()
 	if err := os.MkdirAll(pd, 0o755); err != nil {
 		return err
@@ -486,7 +487,7 @@ func (in *Installer) cfgPostfix(ctx context.Context) error {
 
 func (in *Installer) cfgDovecot(ctx context.Context) error {
 	dd := in.L.DovecotDir
-	passwd := dd + "/bpanel/passwd"
+	passwd := dd + "/xpanel/passwd"
 	if err := os.MkdirAll(filepath.Dir(passwd), 0o750); err != nil {
 		return err
 	}
@@ -506,7 +507,7 @@ func (in *Installer) cfgDovecot(ctx context.Context) error {
 		}
 	}
 	conf := DovecotConf(DovecotVersion24(in.dovecotVersion(ctx)), panelCert, panelKey, passwd, in.O.Hostname)
-	if err := in.writeFile(dd+"/conf.d/99-bpanel.conf", conf, 0o644); err != nil {
+	if err := in.writeFile(dd+"/conf.d/99-xpanel.conf", conf, 0o644); err != nil {
 		return err
 	}
 	migrateSieveActive("/home")
@@ -676,7 +677,7 @@ func (in *Installer) cfgPureFTPd(ctx context.Context) error {
 }
 
 func (in *Installer) cfgSFTP(ctx context.Context) error {
-	const p = "/etc/ssh/sshd_config.d/50-bpanel.conf"
+	const p = "/etc/ssh/sshd_config.d/50-xpanel.conf"
 	if !have("sshd") {
 		return fmt.Errorf("sshd is not installed (package openssh-server)")
 	}
@@ -772,13 +773,13 @@ func (in *Installer) sshPorts(ctx context.Context) []string {
 
 func (in *Installer) cfgFirewall(ctx context.Context) error {
 	rules := FirewallRules(in.sshPorts(ctx), in.full(), in.web())
-	if err := in.writeFile("/etc/bpanel/nftables.conf", rules, 0o600); err != nil {
+	if err := in.writeFile("/etc/xpanel/nftables.conf", rules, 0o600); err != nil {
 		return err
 	}
-	if err := in.writeFile("/etc/systemd/system/bpanel-firewall.service", UnitFirewall, 0o644); err != nil {
+	if err := in.writeFile("/etc/systemd/system/xpanel-firewall.service", UnitFirewall, 0o644); err != nil {
 		return err
 	}
-	if err := in.sh(ctx, "nft", "-c", "-f", "/etc/bpanel/nftables.conf"); err != nil {
+	if err := in.sh(ctx, "nft", "-c", "-f", "/etc/xpanel/nftables.conf"); err != nil {
 		if !in.O.NoSystemd || !strings.Contains(err.Error(), "Netlink") {
 			return err
 		}
@@ -812,15 +813,15 @@ func (in *Installer) cfgFirewall(ctx context.Context) error {
 	if err := in.systemctl(ctx, "daemon-reload"); err != nil {
 		return err
 	}
-	if err := in.systemctl(ctx, "enable", "bpanel-firewall"); err != nil {
+	if err := in.systemctl(ctx, "enable", "xpanel-firewall"); err != nil {
 		return err
 	}
-	return in.systemctl(ctx, "reload-or-restart", "bpanel-firewall")
+	return in.systemctl(ctx, "reload-or-restart", "xpanel-firewall")
 }
 
 const (
-	fail2banJailPath   = "/etc/fail2ban/jail.d/bpanel.local"
-	fail2banFilterPath = "/etc/fail2ban/filter.d/bpanel.conf"
+	fail2banJailPath   = "/etc/fail2ban/jail.d/xpanel.local"
+	fail2banFilterPath = "/etc/fail2ban/filter.d/xpanel.conf"
 )
 
 // cfgFail2ban bans brute-force sources on SSH, the panel ports and (full
@@ -851,7 +852,7 @@ func (in *Installer) cfgFail2ban(ctx context.Context) error {
 // fileinto into a new folder (BoxTrapper) then failed with a temporary
 // error. Only plain directories are walked (no symlinks are followed) and
 // the link itself is renamed, never its target.
-// migrateDovecotHome creates <box>/bpanel-home (owned like the box) and moves
+// migrateDovecotHome creates <box>/xpanel-home (owned like the box) and moves
 // Dovecot's duplicate DB out of the Maildir root, where Maildir++ listed it
 // as the folders "dovecot", "dovecot.lda-dupes" and "dovecot.lda-dupes.locks".
 func migrateDovecotHome(box string) {

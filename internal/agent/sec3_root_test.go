@@ -11,20 +11,20 @@ import (
 	"syscall"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // SEC-3: backup restore with a tenant-controlled home, run as REAL root
 // against the real restic binary, the tenant being an unprivileged uid.
 //
-//	sudo -E BPANEL_ROOT_TESTS=1 go test ./internal/agent -run TestRootSEC3 -v
+//	sudo -E XPANEL_ROOT_TESTS=1 go test ./internal/agent -run TestRootSEC3 -v
 //
-// The tenant (uid BPANEL_TEST_UID, default 1000) plants symlinks in its home;
+// The tenant (uid XPANEL_TEST_UID, default 1000) plants symlinks in its home;
 // root must never write, create or chown anything outside the home.
 func TestRootSEC3RestoreSymlinks(t *testing.T) {
-	if os.Getenv("BPANEL_ROOT_TESTS") != "1" || os.Geteuid() != 0 {
-		t.Skip("needs real root: sudo -E BPANEL_ROOT_TESTS=1 go test -run TestRootSEC3")
+	if os.Getenv("XPANEL_ROOT_TESTS") != "1" || os.Geteuid() != 0 {
+		t.Skip("needs real root: sudo -E XPANEL_ROOT_TESTS=1 go test -run TestRootSEC3")
 	}
 	restic, err := exec.LookPath("restic")
 	if err != nil {
@@ -35,11 +35,11 @@ func TestRootSEC3RestoreSymlinks(t *testing.T) {
 		}
 	}
 	uid, gid := 1000, 1000
-	if v := os.Getenv("BPANEL_TEST_UID"); v != "" {
+	if v := os.Getenv("XPANEL_TEST_UID"); v != "" {
 		fmt.Sscan(v, &uid)
 		gid = uid
 	}
-	base, err := os.MkdirTemp("/tmp", "bpanel-sec3-")
+	base, err := os.MkdirTemp("/tmp", "xpanel-sec3-")
 	if err != nil {
 		t.Fatal(err)
 	}

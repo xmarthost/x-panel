@@ -76,11 +76,11 @@ func TestValidateAndUnit(t *testing.T) {
 	if err := a.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	u, err := RenderDropIn(a, "/home/alice", "bpanel-u-alice.slice", "/usr/bin/node", "/etc/bpanel/apps/1.env")
+	u, err := RenderDropIn(a, "/home/alice", "xpanel-u-alice.slice", "/usr/bin/node", "/etc/xpanel/apps/1.env")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"User=alice", "Slice=bpanel-u-alice.slice", "ExecStart=/usr/bin/node /home/alice/apps/api/server.js", "Environment=PORT=30001", "ReadWritePaths=/home/alice/apps/api"} {
+	for _, w := range []string{"User=alice", "Slice=xpanel-u-alice.slice", "ExecStart=/usr/bin/node /home/alice/apps/api/server.js", "Environment=PORT=30001", "ReadWritePaths=/home/alice/apps/api"} {
 		if !strings.Contains(u, w) {
 			t.Errorf("drop-in lacks %q:\n%s", w, u)
 		}
@@ -371,13 +371,13 @@ func TestCatalogShape(t *testing.T) {
 }
 
 // TestCatalogArchives checks every enabled entry against the real upstream
-// file: BPANEL_APPX_ARCHIVES=<dir> holding the downloads (named like the
+// file: XPANEL_APPX_ARCHIVES=<dir> holding the downloads (named like the
 // last segment of the URL). Each one must match its pinned checksum and
 // extract cleanly (no links, no escaping entries, Strip present).
 func TestCatalogArchives(t *testing.T) {
-	dir := os.Getenv("BPANEL_APPX_ARCHIVES")
+	dir := os.Getenv("XPANEL_APPX_ARCHIVES")
 	if dir == "" {
-		t.Skip("BPANEL_APPX_ARCHIVES not set")
+		t.Skip("XPANEL_APPX_ARCHIVES not set")
 	}
 	for _, c := range Catalog {
 		if !c.Enabled {

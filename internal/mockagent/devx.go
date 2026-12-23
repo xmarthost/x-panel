@@ -14,9 +14,9 @@ import (
 	"path/filepath"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/devx"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/devx"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 func (m *Mock) mockDevx(method string, params any) (any, error) {

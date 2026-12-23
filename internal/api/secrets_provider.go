@@ -3,7 +3,7 @@ package api
 // v0.4 baox: secret provider switch (local AES-256-GCM | OpenBao).
 //
 // Precedence: config `secrets.provider` (api.json) when set, otherwise the
-// `secrets_provider` setting written by `bpanel secrets migrate`, otherwise
+// `secrets_provider` setting written by `xpanel secrets migrate`, otherwise
 // "local". A misconfigured OpenBao never falls back silently to local (writes
 // would land in the wrong place): the store reports unavailable with a reason.
 
@@ -12,14 +12,14 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/cumabozkurt/bpanel/internal/secrets"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/secrets"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 // SecretsConfig is the `secrets` block of api.json.
 type SecretsConfig struct {
 	Provider      string `json:"provider,omitempty"`       // "" | local | openbao
-	OpenBaoConfig string `json:"openbao_config,omitempty"` // "" = /etc/bpanel/openbao.json
+	OpenBaoConfig string `json:"openbao_config,omitempty"` // "" = /etc/xpanel/openbao.json
 }
 
 // SettingSecretsProvider is the settings key the migrate tool switches.

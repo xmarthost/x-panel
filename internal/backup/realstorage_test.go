@@ -4,7 +4,7 @@ package backup
 
 // Real remote-storage tests for the restic engine (opt-in):
 //
-//	BPANEL_RESTIC=/path/restic BPANEL_RCLONE=/path/rclone \
+//	XPANEL_RESTIC=/path/restic XPANEL_RCLONE=/path/rclone \
 //	  go test -tags realstorage -count=1 -v -run RealStorage ./internal/backup
 //
 // S3:   `rclone serve s3` (MIT, free) is a real S3-compatible HTTP server
@@ -70,15 +70,15 @@ func checkRestored(t *testing.T, root, home string, files map[string][]byte) {
 }
 
 func TestRealStorageS3(t *testing.T) {
-	restic := findBin(t, "BPANEL_RESTIC", "/usr/local/lib/bpanel/bin/restic", "restic")
-	rclone := findBin(t, "BPANEL_RCLONE", "rclone")
+	restic := findBin(t, "XPANEL_RESTIC", "/usr/local/lib/xpanel/bin/restic", "restic")
+	rclone := findBin(t, "XPANEL_RCLONE", "rclone")
 	base := t.TempDir()
 	data := filepath.Join(base, "s3data")
-	os.MkdirAll(filepath.Join(data, "bpanel-backups"), 0o700) // bucket = top-level dir
+	os.MkdirAll(filepath.Join(data, "xpanel-backups"), 0o700) // bucket = top-level dir
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
-	const ak, sk = "BPANELTESTKEY", "bpanel-test-secret-key-0123456789"
+	const ak, sk = "XPANELTESTKEY", "xpanel-test-secret-key-0123456789"
 	srv := exec.Command(rclone, "serve", "s3", "--addr", "127.0.0.1:"+strconv.Itoa(port), "--auth-key", ak+","+sk,
 		"--config", "/dev/null", data)
 	var slog bytes.Buffer
@@ -95,7 +95,7 @@ func TestRealStorageS3(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	home, files := seedHome(t, base)
-	tgt := Target{Kind: KindS3, Endpoint: "http://127.0.0.1:" + strconv.Itoa(port), Bucket: "bpanel-backups", Path: "node1", Region: "us-east-1"}
+	tgt := Target{Kind: KindS3, Endpoint: "http://127.0.0.1:" + strconv.Itoa(port), Bucket: "xpanel-backups", Path: "node1", Region: "us-east-1"}
 	if err := tgt.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestRealStorageS3(t *testing.T) {
 		t.Fatal("check:", err)
 	}
 	// objects really landed in the bucket under <prefix>/<account>
-	if _, err := os.Stat(filepath.Join(data, "bpanel-backups", "node1", "alice", "config")); err != nil {
+	if _, err := os.Stat(filepath.Join(data, "xpanel-backups", "node1", "alice", "config")); err != nil {
 		t.Fatalf("repo not in bucket: %v", err)
 	}
 	// wrong secret key: fails and the error never contains the key
@@ -141,15 +141,15 @@ func TestRealStorageS3(t *testing.T) {
 }
 
 func TestRealStorageSFTP(t *testing.T) {
-	restic := findBin(t, "BPANEL_RESTIC", "/usr/local/lib/bpanel/bin/restic", "restic")
-	rclone := findBin(t, "BPANEL_RCLONE", "rclone")
+	restic := findBin(t, "XPANEL_RESTIC", "/usr/local/lib/xpanel/bin/restic", "restic")
+	rclone := findBin(t, "XPANEL_RCLONE", "rclone")
 	base := t.TempDir()
 	remote := filepath.Join(base, "sftproot")
 	os.MkdirAll(remote, 0o700)
 	home, files := seedHome(t, base)
-	tgt := Target{Kind: KindSFTP, Host: "backup.example.net", User: "bpbackup", Port: 2222, Path: "/srv/restic"}
+	tgt := Target{Kind: KindSFTP, Host: "backup.example.net", User: "xpbackup", Port: 2222, Path: "/srv/restic"}
 	repo, err := tgt.RepoURL("alice")
-	if err != nil || repo != "sftp://bpbackup@backup.example.net:2222//srv/restic/alice" {
+	if err != nil || repo != "sftp://xpbackup@backup.example.net:2222//srv/restic/alice" {
 		t.Fatalf("repo url %q %v", repo, err)
 	}
 	// rclone's SFTP root is `remote`, so the repo path /srv/restic/alice lands

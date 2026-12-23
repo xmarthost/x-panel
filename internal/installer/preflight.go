@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/cumabozkurt/bpanel/internal/sysinfo"
+	"github.com/xmarthost/x-panel/internal/sysinfo"
 )
 
 // Signs of another control panel or an already configured server.

@@ -1,4 +1,4 @@
--- v0.4 BPanel Shield: detections pulled from the agent journal, an index of
+-- v0.4 XPanel Shield: detections pulled from the agent journal, an index of
 -- the agent's encrypted quarantine, and per-class policies (account_id NULL =
 -- server-wide default; an account row overrides it for that class).
 CREATE TABLE shield_detections (

@@ -38,7 +38,7 @@ func TestWAFRender(t *testing.T) {
 			t.Errorf("domain %q accepted", d)
 		}
 	}
-	if !strings.Contains(RenderNginxSnippet("a.test", "/etc/bpanel/waf/a.test.conf", WAFAudit), "modsecurity on;") {
+	if !strings.Contains(RenderNginxSnippet("a.test", "/etc/xpanel/waf/a.test.conf", WAFAudit), "modsecurity on;") {
 		t.Fatal("nginx snippet")
 	}
 }

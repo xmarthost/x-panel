@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // Pinned third-party sources (verified 2026-10-09). Keys are checked by fingerprint.
@@ -35,10 +35,10 @@ const (
 
 	ResticVersion = "0.19.1"
 	// ResticBin is where the pinned restic lives (R2-SYS-6 / R2-E2E-1). It
-	// used to be unpacked to /var/cache/bpanel/restic, the path the agent
+	// used to be unpacked to /var/cache/xpanel/restic, the path the agent
 	// uses as RESTIC_CACHE_DIR, which broke every backup. The binary now sits
 	// with the other panel binaries and the cache has its own directory.
-	ResticBin = "/usr/local/lib/bpanel/bin/restic"
+	ResticBin = "/usr/local/lib/xpanel/bin/restic"
 	// ResticCacheDir is the agent's RESTIC_CACHE_DIR (agent.New uses the same path).
 	ResticCacheDir = CacheDir + "/restic-cache"
 	// resticLegacyBin is where v0.1/v0.2 installed restic.
@@ -242,11 +242,11 @@ func (in *Installer) repos(ctx context.Context) error {
 			if err := in.importKey(ctx, PDNSKeyURL, PDNSKeyFPR, "/etc/apt/keyrings/powerdns.gpg"); err != nil {
 				return err
 			}
-			if err := in.writeFile("/etc/apt/sources.list.d/bpanel-powerdns.list",
+			if err := in.writeFile("/etc/apt/sources.list.d/xpanel-powerdns.list",
 				fmt.Sprintf("deb [signed-by=/etc/apt/keyrings/powerdns.gpg] https://repo.powerdns.com/%s %s-%s main\n", in.L.ID, codename, PDNSSeries), 0o644); err != nil {
 				return err
 			}
-			if err := in.writeFile("/etc/apt/preferences.d/bpanel-powerdns", "Package: pdns-*\nPin: origin repo.powerdns.com\nPin-Priority: 600\n", 0o644); err != nil {
+			if err := in.writeFile("/etc/apt/preferences.d/xpanel-powerdns", "Package: pdns-*\nPin: origin repo.powerdns.com\nPin-Priority: 600\n", 0o644); err != nil {
 				return err
 			}
 			in.S.Repos = appendUnique(in.S.Repos, "powerdns-"+PDNSSeries)
@@ -255,7 +255,7 @@ func (in *Installer) repos(ctx context.Context) error {
 			if err := in.importKey(ctx, RspamdKeyURL, RspamdKeyFPR, "/etc/apt/keyrings/rspamd.gpg"); err != nil {
 				return err
 			}
-			if err := in.writeFile("/etc/apt/sources.list.d/bpanel-rspamd.list",
+			if err := in.writeFile("/etc/apt/sources.list.d/xpanel-rspamd.list",
 				fmt.Sprintf("deb [signed-by=/etc/apt/keyrings/rspamd.gpg] https://rspamd.com/apt-stable/ %s main\n", codename), 0o644); err != nil {
 				return err
 			}
@@ -266,7 +266,7 @@ func (in *Installer) repos(ctx context.Context) error {
 			if err := in.importKey(ctx, OndrejKeyURL, OndrejKeyFPR, "/etc/apt/keyrings/ondrej-php.gpg"); err != nil {
 				return err
 			}
-			if err := in.writeFile("/etc/apt/sources.list.d/bpanel-ondrej-php.list",
+			if err := in.writeFile("/etc/apt/sources.list.d/xpanel-ondrej-php.list",
 				fmt.Sprintf("deb [signed-by=/etc/apt/keyrings/ondrej-php.gpg] https://ppa.launchpadcontent.net/ondrej/php/ubuntu %s main\n", codename), 0o644); err != nil {
 				return err
 			}
@@ -299,7 +299,7 @@ func (in *Installer) repos(ctx context.Context) error {
 		if err := in.importKey(ctx, PDNSKeyURL, PDNSKeyFPR, "/etc/pki/rpm-gpg/RPM-GPG-KEY-powerdns"); err != nil {
 			return err
 		}
-		if err := in.writeFile("/etc/yum.repos.d/bpanel-powerdns.repo", fmt.Sprintf(`[powerdns-%[1]s]
+		if err := in.writeFile("/etc/yum.repos.d/xpanel-powerdns.repo", fmt.Sprintf(`[powerdns-%[1]s]
 name=PowerDNS Authoritative %[1]s (xPanel)
 baseurl=https://repo.powerdns.com/el/$basearch/$releasever/%[1]s
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-powerdns
@@ -316,7 +316,7 @@ includepkgs=pdns*
 		if err := in.importKey(ctx, RspamdKeyURL, RspamdKeyFPR, "/etc/pki/rpm-gpg/RPM-GPG-KEY-rspamd"); err != nil {
 			return err
 		}
-		if err := in.writeFile("/etc/yum.repos.d/bpanel-rspamd.repo", `[rspamd]
+		if err := in.writeFile("/etc/yum.repos.d/xpanel-rspamd.repo", `[rspamd]
 name=Rspamd stable (xPanel)
 baseurl=https://rspamd.com/rpm-stable/centos-9/$basearch
 enabled=1
@@ -489,7 +489,7 @@ func (in *Installer) linkRestic() error {
 	case err != nil && !os.IsNotExist(err):
 		return err
 	}
-	tmp := resticLegacyBin + ".bpanel-new"
+	tmp := resticLegacyBin + ".xpanel-new"
 	_ = os.Remove(tmp)
 	if err := os.Symlink(ResticBin, tmp); err != nil {
 		return err
@@ -498,7 +498,7 @@ func (in *Installer) linkRestic() error {
 }
 
 // migrateRestic repairs installs made by v0.2: the restic binary left at
-// /var/cache/bpanel/restic blocked the agent's cache directory. A regular
+// /var/cache/xpanel/restic blocked the agent's cache directory. A regular
 // file at either cache path is removed and the cache directory created.
 func (in *Installer) migrateRestic() error {
 	for _, p := range []string{CacheDir + "/restic", CacheDir + "/restic.bz2", ResticCacheDir} {

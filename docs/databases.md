@@ -36,7 +36,7 @@ truncated to 300 chars. `dbx.kill` checks the owner of the id first, then `KILL 
 `pg_cancel_backend(pid)` (only cancels the statement; the connection survives).
 
 ## PostgreSQL (optional engine, `/postgresql`, tool `postgresql`)
-* Installed only with `bpanel-installer --with-postgresql` (Debian/Ubuntu: `postgresql
+* Installed only with `xpanel-installer --with-postgresql` (Debian/Ubuntu: `postgresql
   postgresql-client`; RHEL family: `postgresql-server postgresql` + `postgresql-setup --initdb`).
   Stage `postgresql` is a no-op otherwise. Not part of any default profile.
 * Without PostgreSQL every endpoint answers `pg_not_installed` (422) / `pg_unreachable` (503); the

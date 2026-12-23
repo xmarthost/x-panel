@@ -10,8 +10,8 @@ import (
 	"errors"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/xfer"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 func TestMockXferExportAnalyse(t *testing.T) {
@@ -26,7 +26,7 @@ func TestMockXferExportAnalyse(t *testing.T) {
 		t.Fatal(err)
 	}
 	var an rpc.XferAnalyseResult
-	if err := m.Call(ctx, rpc.MXferAnalyse, rpc.XferArchiveRef{Archive: "demo.tar.gz"}, &an); err != nil || an.Model.Account.Username != "demo" || an.Model.Format != "bpanel" {
+	if err := m.Call(ctx, rpc.MXferAnalyse, rpc.XferArchiveRef{Archive: "demo.tar.gz"}, &an); err != nil || an.Model.Account.Username != "demo" || an.Model.Format != "xpanel" {
 		t.Fatalf("%+v %v", an.Model, err)
 	}
 	var re *rpc.Error

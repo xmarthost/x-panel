@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 func Collect() agentrpc.SysInfo {

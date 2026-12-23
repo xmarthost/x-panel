@@ -23,8 +23,8 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/xfer"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // v0.4 xfer (spec §10): account transfer archives. Everything here treats
@@ -35,7 +35,7 @@ import (
 // MariaDB login that only holds privileges on the target database.
 
 // xferDir holds archives (root-owned 0700). Variable for tests.
-var xferDir = "/var/lib/bpanel/xfer"
+var xferDir = "/var/lib/xpanel/xfer"
 
 var xferNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`)
 

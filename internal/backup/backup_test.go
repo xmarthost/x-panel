@@ -12,10 +12,10 @@ func TestRepoURL(t *testing.T) {
 		t    Target
 		want string
 	}{
-		{Target{Kind: KindLocal, Path: "/var/backups/bpanel"}, "/var/backups/bpanel/alice"},
-		{Target{Kind: KindSFTP, Host: "bk.example.com", User: "bpanel", Path: "/srv/restic"}, "sftp:bpanel@bk.example.com:/srv/restic/alice"},
-		{Target{Kind: KindSFTP, Host: "bk.example.com", User: "bpanel", Port: 2222, Path: "/srv/restic"}, "sftp://bpanel@bk.example.com:2222//srv/restic/alice"},
-		{Target{Kind: KindS3, Endpoint: "https://s3.eu.example.com", Bucket: "bp-backups", Path: "host1"}, "s3:https://s3.eu.example.com/bp-backups/host1/alice"},
+		{Target{Kind: KindLocal, Path: "/var/backups/xpanel"}, "/var/backups/xpanel/alice"},
+		{Target{Kind: KindSFTP, Host: "bk.example.com", User: "xpanel", Path: "/srv/restic"}, "sftp:xpanel@bk.example.com:/srv/restic/alice"},
+		{Target{Kind: KindSFTP, Host: "bk.example.com", User: "xpanel", Port: 2222, Path: "/srv/restic"}, "sftp://xpanel@bk.example.com:2222//srv/restic/alice"},
+		{Target{Kind: KindS3, Endpoint: "https://s3.eu.example.com", Bucket: "xp-backups", Path: "host1"}, "s3:https://s3.eu.example.com/xp-backups/host1/alice"},
 		{Target{Kind: KindS3, Endpoint: "http://127.0.0.1:9000", Bucket: "bpb"}, "s3:http://127.0.0.1:9000/bpb/alice"},
 	}
 	for _, c := range cases {

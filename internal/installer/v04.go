@@ -24,13 +24,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/agent"
-	"github.com/cumabozkurt/bpanel/internal/appx"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/agent"
+	"github.com/xmarthost/x-panel/internal/appx"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // AppUnitPath is where the appx template unit is installed.
-const AppUnitPath = "/etc/systemd/system/bpanel-app@.service"
+const AppUnitPath = "/etc/systemd/system/xpanel-app@.service"
 
 // NodeRemoteListen is the default mTLS listener of a --node install (msrv).
 const NodeRemoteListen = ":8445"
@@ -71,9 +71,17 @@ func V04OptionalPackages(l *distro.Layout, o Options) []OptionalPackage {
 				OptionalPackage{"ruby", "Ruby applications"}, OptionalPackage{"ruby-bundler", "Ruby applications (bundler)"},
 				OptionalPackage{"postgresql-client", "PostgreSQL web UI (psql)"})
 		} else {
+			p = append(p, OptionalPackage{"mlmmj-selinux", "mailing lists (SELinux policy)"},
+				OptionalPackage{"radicale3", "calendars & contacts (CalDAV/CardDAV)"}, OptionalPackage{"radicale3-selinux", "calendars & contacts (SELinux policy)"},
+				OptionalPackage{"python3-bcrypt", "calendars & contacts (bcrypt logins)"})
 			p = append(p, OptionalPackage{"gnupg2", "email encryption (GnuPG)"}, OptionalPackage{"ruby", "Ruby applications"}, OptionalPackage{"rubygem-bundler", "Ruby applications (bundler)"},
 				OptionalPackage{"postgresql", "PostgreSQL web UI (psql)"})
 		}
+	}
+	if l.Family == distro.RHEL && o.Profile != "minimal" {
+		// EPEL's nginx module is built for nginx 1.20, not the 1.26 stream:
+		// the WAF runs in Apache.
+		p = append(p, OptionalPackage{"mod_security", "web application firewall"}, OptionalPackage{"mod_security_crs", "web application firewall (OWASP rules)"})
 	}
 	if o.Smart {
 		p = append(p, OptionalPackage{"smartmontools", "disk health (obsx)"})
@@ -92,13 +100,13 @@ func V04OptionalPackages(l *distro.Layout, o Options) []OptionalPackage {
 // root agent writes them.
 func V04Dirs() []Dir {
 	return []Dir{
-		{"/var/lib/bpanel/xfer", 0o700, "root:root"},    // migrations/transfers (xfer)
-		{"/var/lib/bpanel/webx", 0o711, "root:root"},    // per-domain web extras state (webx); nginx/Apache traverse it (htpasswd, error pages)
-		{"/var/lib/bpanel/appx", 0o750, "root:root"},    // app units + proxy maps (appx)
-		{"/var/lib/bpanel/fim", 0o700, "root:root"},     // file-integrity baselines (shield)
-		{"/var/lib/bpanel/plugins", 0o750, "root:root"}, // plugin state (clusterx)
-		{"/usr/local/bpanel", 0o755, "root:root"},
-		{"/usr/local/bpanel/plugins", 0o755, "root:root"}, // installed plugins (clusterx)
+		{"/var/lib/xpanel/xfer", 0o700, "root:root"},    // migrations/transfers (xfer)
+		{"/var/lib/xpanel/webx", 0o711, "root:root"},    // per-domain web extras state (webx); nginx/Apache traverse it (htpasswd, error pages)
+		{"/var/lib/xpanel/appx", 0o750, "root:root"},    // app units + proxy maps (appx)
+		{"/var/lib/xpanel/fim", 0o700, "root:root"},     // file-integrity baselines (shield)
+		{"/var/lib/xpanel/plugins", 0o750, "root:root"}, // plugin state (clusterx)
+		{"/usr/local/xpanel", 0o755, "root:root"},
+		{"/usr/local/xpanel/plugins", 0o755, "root:root"}, // installed plugins (clusterx)
 	}
 }
 
@@ -107,11 +115,11 @@ func V04Dirs() []Dir {
 const MlmmjMasterEntry = "mlmmj/unix=mlmmj unix - n n - - pipe flags=ORhu user=mlmmj argv=/usr/bin/mlmmj-receive -F -L " + MlmmjSpool + "/$nexthop"
 
 // MlmmjTransportPath is the managed transport map, written by the agent in
-// its map directory (<postfix>/bpanel/). Before v1.1 the installer pointed
-// transport_maps at <postfix>/bpanel_mlmmj_transport, a file the agent never
+// its map directory (<postfix>/xpanel/). Before v1.1 the installer pointed
+// transport_maps at <postfix>/xpanel_mlmmj_transport, a file the agent never
 // wrote, so mailing-list and email-routing transports were not applied.
 func MlmmjTransportPath(l *distro.Layout) string {
-	return filepath.Join(l.PostfixDir, "bpanel", "bpanel_mlmmj_transport")
+	return filepath.Join(l.PostfixDir, "xpanel", "xpanel_mlmmj_transport")
 }
 
 // V04PostfixSettings are the main.cf settings for the mailing-list transport.
@@ -245,8 +253,8 @@ func NodeJoinInstructions(listen string) string {
 	}
 	return fmt.Sprintf(`Node mode: this server runs the xPanel agent only (no panel UI/API).
 1. On the main panel open Servers -> Add server and copy the one-time join token.
-2. Here run:  bpanel-agent join --panel https://<main-panel-host>:2083 --token bpj_...
-3. Restart the agent: systemctl restart bpanel-agent
+2. Here run:  xpanel-agent join --panel https://<main-panel-host>:2083 --token xpj_...
+3. Restart the agent: systemctl restart xpanel-agent
 The agent's mTLS listener is %s (open it only to the main panel's IP).
 `, listen)
 }
@@ -257,7 +265,7 @@ func (in *Installer) nodeMode(ctx context.Context) error {
 	if !in.O.Node {
 		return nil
 	}
-	const p = "/etc/bpanel/agent.json"
+	const p = "/etc/xpanel/agent.json"
 	c := agent.DefaultConfig()
 	if b, err := os.ReadFile(p); err == nil {
 		_ = json.Unmarshal(b, &c)
@@ -268,8 +276,8 @@ func (in *Installer) nodeMode(ctx context.Context) error {
 		return err
 	}
 	if !in.O.NoSystemd {
-		_ = in.systemctl(ctx, "disable", "--now", "bpanel-api")
-		_ = in.systemctl(ctx, "restart", "bpanel-agent")
+		_ = in.systemctl(ctx, "disable", "--now", "xpanel-api")
+		_ = in.systemctl(ctx, "restart", "xpanel-agent")
 	}
 	fmt.Fprint(in.out, NodeJoinInstructions(c.RemoteListen))
 	return nil
@@ -278,7 +286,7 @@ func (in *Installer) nodeMode(ctx context.Context) error {
 // ------------------------------------------------------------- upgrade ----
 
 // UpgradeBackupDir is where the pre-upgrade backup goes.
-var UpgradeBackupDir = "/var/backups/bpanel"
+var UpgradeBackupDir = "/var/backups/xpanel"
 
 // BackupForUpgrade copies the panel database (a consistent VACUUM INTO
 // snapshot, safe while the API runs) and a tar.gz of etcDir into a new
@@ -293,14 +301,14 @@ func BackupForUpgrade(dbPath, etcDir, dest, from, to string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		_, err = db.Exec(`VACUUM INTO ?`, filepath.Join(dir, "bpanel.db"))
+		_, err = db.Exec(`VACUUM INTO ?`, filepath.Join(dir, "xpanel.db"))
 		db.Close()
 		if err != nil {
 			return "", fmt.Errorf("database backup: %w", err)
 		}
 	}
 	if fi, err := os.Stat(etcDir); err == nil && fi.IsDir() {
-		if err := tarDir(etcDir, filepath.Join(dir, "etc-bpanel.tar.gz")); err != nil {
+		if err := tarDir(etcDir, filepath.Join(dir, "etc-xpanel.tar.gz")); err != nil {
 			return "", fmt.Errorf("config backup: %w", err)
 		}
 	}
@@ -369,7 +377,7 @@ func (in *Installer) upgradeBackup(ctx context.Context) error {
 	if from == "" {
 		from = "unknown"
 	}
-	dir, err := BackupForUpgrade("/var/lib/bpanel/db/bpanel.db", "/etc/bpanel", UpgradeBackupDir, from, in.Version)
+	dir, err := BackupForUpgrade("/var/lib/xpanel/db/xpanel.db", "/etc/xpanel", UpgradeBackupDir, from, in.Version)
 	if err != nil {
 		return err
 	}
@@ -380,7 +388,7 @@ func (in *Installer) upgradeBackup(ctx context.Context) error {
 
 // -------------------------------------------------------------- doctor ----
 
-// DoctorItem is one v0.4 service check of `bpanel selftest`/doctor.
+// DoctorItem is one v0.4 service check of `xpanel selftest`/doctor.
 type DoctorItem struct {
 	Name     string
 	Status   string // ok | missing | inactive
@@ -427,7 +435,7 @@ func V04Doctor(l *distro.Layout, profile string) []DoctorItem {
 		sieve.Status, sieve.Detail = "missing", "dovecot sieve/managesieve (pigeonhole) not installed"
 	}
 	out = append(out, sieve)
-	unit := DoctorItem{Name: "bpanel-app@ template", Status: "ok"}
+	unit := DoctorItem{Name: "xpanel-app@ template", Status: "ok"}
 	if !doctorProbe.exists(AppUnitPath) {
 		unit.Status, unit.Detail = "missing", AppUnitPath+" not installed"
 	}

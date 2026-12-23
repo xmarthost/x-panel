@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"text/template"
 
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // Version 2: quoted paths, the "safe" guard on every interpolation,

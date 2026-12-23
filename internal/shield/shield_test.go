@@ -245,7 +245,7 @@ func TestScannerEICARAndClamdDown(t *testing.T) {
 	for _, d := range r.Detections {
 		engines[d.Engine] = true
 	}
-	if !engines["clamav"] || !engines["bpanel-heuristic"] {
+	if !engines["clamav"] || !engines["xpanel-heuristic"] {
 		t.Fatalf("both engines should detect: %+v", r.Detections)
 	}
 	clean := write(t, dir, "index.php", []byte(wpLike))
@@ -445,7 +445,7 @@ func TestYaraProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	y := NewYara(rules)
-	y.Bin = "definitely-not-yara-bpanel"
+	y.Bin = "definitely-not-yara-xpanel"
 	if st := y.Status(ctx); st.Status != StatusNotInstalled {
 		t.Fatalf("%+v", st)
 	}
@@ -454,21 +454,21 @@ func TestYaraProvider(t *testing.T) {
 	}
 	// fake yara binary exercising argv + output parsing
 	fake := write(t, dir, "yara", []byte("#!/bin/sh\nif [ \"$1\" = --version ]; then echo 4.5.0; exit 0; fi\n"+
-		"case \"$7\" in *bad*) echo 'BPANEL_Webshell_Markers [verdict=\"infected\",severity=\"critical\",description=\"x\"] '\"$7\";; esac\nexit 0\n"))
+		"case \"$7\" in *bad*) echo 'XPANEL_Webshell_Markers [verdict=\"infected\",severity=\"critical\",description=\"x\"] '\"$7\";; esac\nexit 0\n"))
 	_ = os.Chmod(fake, 0o755)
 	y.Bin = fake
 	if st := y.Status(ctx); st.Status != StatusOK || st.Version != "4.5.0" {
 		t.Fatalf("%+v", st)
 	}
 	r, err := y.Scan(ctx, Target{Path: write(t, dir, "bad.php", []byte("x"))})
-	if err != nil || r.Verdict != Infected || r.Detections[0].Signature != "BPANEL_Webshell_Markers" || r.Detections[0].Severity != SevCritical {
+	if err != nil || r.Verdict != Infected || r.Detections[0].Signature != "XPANEL_Webshell_Markers" || r.Detections[0].Severity != SevCritical {
 		t.Fatalf("%+v %v", r, err)
 	}
 	r, err = y.Scan(ctx, Target{Path: write(t, dir, "good.php", []byte("x"))})
 	if err != nil || r.Verdict != Clean {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if !bytes.Contains(BuiltinYaraRules, []byte("rule BPANEL_EICAR_Test")) {
+	if !bytes.Contains(BuiltinYaraRules, []byte("rule XPANEL_EICAR_Test")) {
 		t.Fatal("embed")
 	}
 }

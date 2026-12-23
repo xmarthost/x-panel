@@ -2,7 +2,7 @@
 
 package agentrpc
 
-import "github.com/cumabozkurt/bpanel/internal/netsec"
+import "github.com/xmarthost/x-panel/internal/netsec"
 
 // v0.4 network security (part B): per-domain WAF includes.
 const (

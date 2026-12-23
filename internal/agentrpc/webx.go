@@ -2,7 +2,7 @@
 
 package agentrpc
 
-import "github.com/cumabozkurt/bpanel/internal/webx"
+import "github.com/xmarthost/x-panel/internal/webx"
 
 // v0.4 webx: per-domain web extras (directory privacy, hotlink protection,
 // custom error pages, MIME types, IP blocker).

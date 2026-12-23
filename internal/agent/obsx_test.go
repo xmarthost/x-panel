@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/obsx"
+	"github.com/xmarthost/x-panel/internal/obsx"
 )
 
 func TestObsxAgentFIMAndHealth(t *testing.T) {
@@ -17,10 +17,10 @@ func TestObsxAgentFIMAndHealth(t *testing.T) {
 	defer func() { obsxRoot, obsxHave, obsxFIMTargetsFor = oldRoot, oldHave, oldT }()
 	obsxRoot = root
 	obsxHave = func(string) bool { return false }
-	os.MkdirAll(filepath.Join(root, "etc/bpanel"), 0o755)
+	os.MkdirAll(filepath.Join(root, "etc/xpanel"), 0o755)
 	os.MkdirAll(filepath.Join(root, "proc"), 0o755)
 	os.MkdirAll(filepath.Join(root, "var/run"), 0o755)
-	os.WriteFile(filepath.Join(root, "etc/bpanel/bpanel.toml"), []byte("a=1"), 0o600)
+	os.WriteFile(filepath.Join(root, "etc/xpanel/xpanel.toml"), []byte("a=1"), 0o600)
 	os.WriteFile(filepath.Join(root, "etc/shadow"), []byte("root:x"), 0o600)
 	os.WriteFile(filepath.Join(root, "proc/mdstat"), []byte("md0 : active raid1 sdb1[1] sda1[0]\n  100 blocks [2/2] [UU]\n"), 0o644)
 	os.WriteFile(filepath.Join(root, "var/run/reboot-required"), nil, 0o644)

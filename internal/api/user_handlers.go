@@ -17,11 +17,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/fileops"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/fileops"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 type DomainReq struct {
@@ -1192,7 +1192,7 @@ func (s *Server) deliverability(w http.ResponseWriter, r *http.Request) (any, er
 				switch {
 				case rec.Type == "TXT" && rec.Name == d.Name && strings.HasPrefix(c, "v=spf1"):
 					row["spf"] = true
-				case rec.Type == "TXT" && rec.Name == "bpanel._domainkey."+d.Name:
+				case rec.Type == "TXT" && rec.Name == "xpanel._domainkey."+d.Name:
 					row["dkim"] = true
 				case rec.Type == "TXT" && rec.Name == "_dmarc."+d.Name:
 					row["dmarc"] = true
@@ -1595,7 +1595,7 @@ func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	s.audit(r, "db.phpmyadmin", u.Username, "", true)
-	return map[string]string{"url": "/3rdparty/phpMyAdmin/bpanel-signon.php?token=" + tok}, nil
+	return map[string]string{"url": "/3rdparty/phpMyAdmin/xpanel-signon.php?token=" + tok}, nil
 }
 
 // pmaTokenExchange is called by the signon PHP script over loopback only.

@@ -18,8 +18,8 @@ import (
 	"syscall"
 	"unicode/utf8"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 const (

@@ -159,7 +159,7 @@ func TestRejectsOversize(t *testing.T) {
 	}
 }
 
-func buildBPanel(t *testing.T, tamper func(w *Writer)) string {
+func buildXPanel(t *testing.T, tamper func(w *Writer)) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "acct.tar.gz")
 	f, _ := os.Create(p)
@@ -190,20 +190,20 @@ func buildBPanel(t *testing.T, tamper func(w *Writer)) string {
 	return p
 }
 
-func TestBPanelRoundTrip(t *testing.T) {
-	m, err := Analyse(buildBPanel(t, nil), DefaultLimits)
+func TestXPanelRoundTrip(t *testing.T) {
+	m, err := Analyse(buildXPanel(t, nil), DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Format != FormatBPanel || m.Account.Username != "bob" || len(m.Domains) != 2 || len(m.Databases) != 1 ||
+	if m.Format != FormatXPanel || m.Account.Username != "bob" || len(m.Domains) != 2 || len(m.Databases) != 1 ||
 		len(m.Zones) != 1 || !strings.Contains(m.Zones[0].Text, "192.0.2.1") || len(m.Mailboxes) != 1 || !m.Mailboxes[0].HasHash ||
 		len(m.Forwarders) != 1 || m.Home.Files != 1 {
 		t.Fatalf("model: %+v", m)
 	}
 }
 
-func TestBPanelChecksumMismatch(t *testing.T) {
-	p := buildBPanel(t, nil)
+func TestXPanelChecksumMismatch(t *testing.T) {
+	p := buildXPanel(t, nil)
 	// rewrite the archive with one member's content changed but the same manifest
 	var ms []member
 	var manifest string

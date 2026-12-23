@@ -32,11 +32,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/events"
-	"github.com/cumabozkurt/bpanel/internal/obsx"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/events"
+	"github.com/xmarthost/x-panel/internal/obsx"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 // ---- per-server state -------------------------------------------------------
@@ -204,28 +204,28 @@ func (s *Server) obsxFamilies(ctx context.Context) []obsx.Family {
 			}
 		}
 	}
-	q(gauge("bpanel_jobs", "Background jobs by status (queued, running, done, failed)."), `SELECT status, COUNT(*) FROM jobs GROUP BY status ORDER BY status`, "status")
-	q(gauge("bpanel_backup_last_success_timestamp_seconds", "Unix time of the last successful backup run per account."),
+	q(gauge("xpanel_jobs", "Background jobs by status (queued, running, done, failed)."), `SELECT status, COUNT(*) FROM jobs GROUP BY status ORDER BY status`, "status")
+	q(gauge("xpanel_backup_last_success_timestamp_seconds", "Unix time of the last successful backup run per account."),
 		`SELECT username, MAX(finished_at) FROM backup_runs WHERE status='ok' GROUP BY username ORDER BY username`, "account")
-	q(gauge("bpanel_shield_detections", "Shield detections stored, by kind."), `SELECT kind, COUNT(*) FROM shield_detections GROUP BY kind ORDER BY kind`, "kind")
-	q(gauge("bpanel_incidents", "Incidents that are not resolved, by severity."), `SELECT severity, COUNT(*) FROM obsx_incidents WHERE status<>'resolved' GROUP BY severity ORDER BY severity`, "severity")
-	q(gauge("bpanel_account_cpu_usec", "CPU microseconds in the newest isolation sample bucket, per account."),
+	q(gauge("xpanel_shield_detections", "Shield detections stored, by kind."), `SELECT kind, COUNT(*) FROM shield_detections GROUP BY kind ORDER BY kind`, "kind")
+	q(gauge("xpanel_incidents", "Incidents that are not resolved, by severity."), `SELECT severity, COUNT(*) FROM obsx_incidents WHERE status<>'resolved' GROUP BY severity ORDER BY severity`, "severity")
+	q(gauge("xpanel_account_cpu_usec", "CPU microseconds in the newest isolation sample bucket, per account."),
 		`SELECT u.username, s.cpu_usec FROM usage_samples s JOIN users u ON u.id=s.account_id WHERE s.bucket_ts=(SELECT MAX(bucket_ts) FROM usage_samples x WHERE x.account_id=s.account_id) ORDER BY u.username`, "account")
-	q(gauge("bpanel_account_memory_bytes", "Memory in the newest isolation sample bucket, per account."),
+	q(gauge("xpanel_account_memory_bytes", "Memory in the newest isolation sample bucket, per account."),
 		`SELECT u.username, s.mem_bytes FROM usage_samples s JOIN users u ON u.id=s.account_id WHERE s.bucket_ts=(SELECT MAX(bucket_ts) FROM usage_samples x WHERE x.account_id=s.account_id) ORDER BY u.username`, "account")
-	cert := gauge("bpanel_cert_expiry_days", "Days until the TLS certificate of a domain expires.")
+	cert := gauge("xpanel_cert_expiry_days", "Days until the TLS certificate of a domain expires.")
 	for _, c := range s.obsxCerts(ctx) {
 		cert.Samples = append(cert.Samples, obsx.Sample{Labels: obsx.L("domain", c.domain), Value: c.days})
 	}
 	if h, _ := s.obsxHealthCached(ctx); h != nil {
-		du := gauge("bpanel_disk_used_ratio", "Used fraction of a filesystem.")
-		iu := gauge("bpanel_inode_used_ratio", "Used fraction of inodes of a filesystem.")
+		du := gauge("xpanel_disk_used_ratio", "Used fraction of a filesystem.")
+		iu := gauge("xpanel_inode_used_ratio", "Used fraction of inodes of a filesystem.")
 		for _, d := range h.Disks {
 			du.Samples = append(du.Samples, obsx.Sample{Labels: obsx.L("mount", d.Mount), Value: d.UsedPct / 100})
 			iu.Samples = append(iu.Samples, obsx.Sample{Labels: obsx.L("mount", d.Mount), Value: d.InodePct / 100})
 		}
 	}
-	fams = append(fams, obsx.Family{Name: "bpanel_events_dropped_total", Help: "Events dropped by the in-process bus.", Type: "counter",
+	fams = append(fams, obsx.Family{Name: "xpanel_events_dropped_total", Help: "Events dropped by the in-process bus.", Type: "counter",
 		Samples: []obsx.Sample{{Value: float64(events.Dropped())}}})
 	return fams
 }
@@ -952,7 +952,7 @@ func (s *Server) obsxSendOne(ctx context.Context, ch *obsxChannel, title, detail
 	code := ""
 	switch ch.Kind {
 	case "email":
-		from := s.Store.Get("obsx_mail_from", "bpanel@"+host)
+		from := s.Store.Get("obsx_mail_from", "xpanel@"+host)
 		var to []string
 		for _, a := range strings.Split(ch.Target, ",") {
 			to = append(to, strings.TrimSpace(a))
@@ -1198,7 +1198,7 @@ func (s *Server) obsxGetSettings(w http.ResponseWriter, r *http.Request) (any, e
 		"metrics_localhost": s.Store.Get("obsx_metrics_localhost", "1") == "1",
 		"eval_interval_min": s.settingInt("obsx_eval_interval_min", 5),
 		"fim_interval_min":  s.settingInt("obsx_fim_interval_min", 360),
-		"mail_from":         s.Store.Get("obsx_mail_from", "bpanel@"+host),
+		"mail_from":         s.Store.Get("obsx_mail_from", "xpanel@"+host),
 		"retention":         ret,
 		"retention_limits":  obsxRetention2JSON(),
 	}, nil

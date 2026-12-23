@@ -10,8 +10,8 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/obsx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/obsx"
 )
 
 // v0.4 obsx. Read-only server probes. Every external program (timedatectl,
@@ -29,7 +29,7 @@ var (
 	obsxHave          = have
 	obsxRun           = run
 	obsxTimeout       = 20 * time.Second
-	obsxPanelBins     = []string{"/usr/local/bin/bpanel", "/usr/local/bin/bpanel-agent", "/usr/bin/bpanel", "/usr/bin/bpanel-agent", "/opt/bpanel/bin"}
+	obsxPanelBins     = []string{"/usr/local/bin/xpanel", "/usr/local/bin/xpanel-agent", "/usr/bin/xpanel", "/usr/bin/xpanel-agent", "/opt/xpanel/bin"}
 	obsxMounts        = []string{"/", "/home", "/var"}
 	obsxFIMTargetsFor = func() []obsx.FIMTarget { return obsx.DefaultFIMTargets(obsxPanelBins) }
 )

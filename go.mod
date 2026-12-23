@@ -1,4 +1,4 @@
-module github.com/cumabozkurt/bpanel
+module github.com/xmarthost/x-panel
 
 go 1.27.2
 

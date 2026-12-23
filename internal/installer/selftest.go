@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/api"
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/api"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 // Check is one self-test result.
@@ -27,7 +27,7 @@ type Check struct {
 
 // SelfTest checks the agent, services, listeners and an end-to-end account
 // lifecycle (create -> vhost -> PHP pool -> terminate). Used by the installer
-// and by `bpanel selftest`.
+// and by `xpanel selftest`.
 func SelfTest(ctx context.Context, cfg api.Config, socket string, e2e bool) []Check {
 	return SelfTestUnits(ctx, cfg, socket, e2e, nil, "")
 }
@@ -103,7 +103,7 @@ func SelfTestUnits(ctx context.Context, cfg api.Config, socket string, e2e bool,
 		return out
 	}
 	// end-to-end through the real agent
-	user := "bptest" + fmt.Sprint(time.Now().Unix()%10000)
+	user := "xptest" + fmt.Sprint(time.Now().Unix()%10000)
 	pw := auth.RandomPassword(20)
 	var cr rpc.AccountCreateResult
 	err = cl.Call(cctx, rpc.MAccountCreate, rpc.AccountCreate{User: user, Password: pw, QuotaMB: 100}, &cr)
@@ -123,7 +123,7 @@ func SelfTestUnits(ctx context.Context, cfg api.Config, socket string, e2e bool,
 		herr := ProbeSite(cctx, "http://127.0.0.1/", dom, user)
 		add("e2e: site answers over HTTP", herr)
 		cl.Call(cctx, rpc.MVhostRemove, rpc.DomainRef{Owner: user, Domain: dom}, nil)
-		removeDomlogs(dom) // R2-SYS-14: no selftest debris in /var/log/bpanel/domlogs
+		removeDomlogs(dom) // R2-SYS-14: no selftest debris in /var/log/xpanel/domlogs
 		cl.Call(cctx, rpc.MPHPPoolRemove, rpc.PHPPoolRef{User: user, Version: php}, nil)
 		add("e2e: terminate account", cl.Call(cctx, rpc.MAccountTerminate, rpc.AccountRef{User: user}, nil))
 	}
@@ -193,7 +193,7 @@ func ProbeSite(ctx context.Context, url, host, want string) error {
 }
 
 // domlogDir holds per-domain access/error logs (written by nginx/Apache).
-var domlogDir = "/var/log/bpanel/domlogs"
+var domlogDir = "/var/log/xpanel/domlogs"
 
 // removeDomlogs deletes the per-domain logs of a self-test domain.
 func removeDomlogs(dom string) {
@@ -239,7 +239,7 @@ func (in *Installer) summary(ctx context.Context) error {
 			}
 		}
 		st.Close()
-		_ = os.Chown(cfg.DBPath, lookupUID("bpanel"), lookupGID("bpanel"))
+		_ = os.Chown(cfg.DBPath, lookupUID("xpanel"), lookupGID("xpanel"))
 	}
 	h := in.O.Hostname
 	fmt.Fprintln(in.out)

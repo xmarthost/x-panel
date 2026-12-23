@@ -30,8 +30,8 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // probeSpec describes how to find one component.
@@ -78,7 +78,7 @@ func (a *Agent) probeSpecs() []probeSpec {
 	}
 	restic := a.Cfg.ResticBin
 	if !filepath.IsAbs(restic) {
-		restic = "/usr/local/lib/bpanel/bin/restic"
+		restic = "/usr/local/lib/xpanel/bin/restic"
 	}
 	return []probeSpec{
 		{name: "nginx", bins: []string{"/usr/sbin/nginx"}, args: []string{"-v"}, re: regexp.MustCompile(`nginx/(\d+\.\d+\.\d+)`),
@@ -103,7 +103,7 @@ func (a *Agent) probeSpecs() []probeSpec {
 			re: regexp.MustCompile(`mail_version\s*=\s*(\d+\.\d+(?:\.\d+)?)`), unit: "postfix",
 			configured: func() bool { return exists(a.postfixDir()) }},
 		{name: "dovecot", bins: []string{"/usr/sbin/dovecot"}, args: []string{"--version"}, unit: "dovecot",
-			configured: func() bool { return exists(filepath.Join(l.DovecotDir, "bpanel")) }},
+			configured: func() bool { return exists(filepath.Join(l.DovecotDir, "xpanel")) }},
 		{name: "rspamd", bins: []string{"/usr/bin/rspamd"}, args: []string{"--version"}, unit: l.RspamdUnit, configured: yes},
 		{name: "fail2ban", bins: []string{"/usr/bin/fail2ban-client"}, args: []string{"--version"}, unit: "fail2ban", configured: yes},
 		{name: "restic", bins: []string{restic, "/usr/bin/restic"}, args: []string{"version"},

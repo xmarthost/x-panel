@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // Hit is one parsed line.

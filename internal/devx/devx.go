@@ -182,7 +182,7 @@ func CleanRel(p string) (string, error) {
 	}
 	top := strings.SplitN(c, "/", 2)[0]
 	switch top {
-	case ".ssh", ".bpanel", "etc", "mail", "logs", "tmp", ".config", ".gnupg":
+	case ".ssh", ".xpanel", "etc", "mail", "logs", "tmp", ".config", ".gnupg":
 		return "", &Error{Code: "git_path_invalid"}
 	}
 	return c, nil
@@ -228,7 +228,7 @@ func GitEnvArgv(git string, args ...string) []string {
 // ---- dynamic DNS tokens ----------------------------------------------------------
 
 // TokenPrefix marks DDNS tokens (redaction-friendly).
-const TokenPrefix = "bpd_"
+const TokenPrefix = "xpd_"
 
 // NewToken returns a fresh token (shown once) and its storage hash.
 func NewToken() (token, hash string, err error) {

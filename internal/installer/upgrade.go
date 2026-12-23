@@ -12,23 +12,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/agent"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/agent"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // LibDir keeps a copy of the release binaries, the installer included, so
-// `bpanel-installer upgrade|uninstall` works without the original archive
-// (R2-SYS-17). /usr/local/sbin/bpanel-installer links to it.
+// `xpanel-installer upgrade|uninstall` works without the original archive
+// (R2-SYS-17). /usr/local/sbin/xpanel-installer links to it.
 const (
-	LibDir        = "/usr/local/lib/bpanel"
-	installerLink = "/usr/local/sbin/bpanel-installer"
+	LibDir        = "/usr/local/lib/xpanel"
+	installerLink = "/usr/local/sbin/xpanel-installer"
 )
 
 // releaseBinaries are the files of a release archive.
-var releaseBinaries = []string{"bpanel-installer", "bpanel-api", "bpanel-agent", "bpanel"}
+var releaseBinaries = []string{"xpanel-installer", "xpanel-api", "xpanel-agent", "xpanel"}
 
 // keepInstaller copies the release binaries to LibDir (unless they already
-// run from there) and links bpanel-installer into /usr/local/sbin.
+// run from there) and links xpanel-installer into /usr/local/sbin.
 func (in *Installer) keepInstaller(ctx context.Context, src string) error {
 	if err := os.MkdirAll(LibDir, 0o755); err != nil {
 		return err
@@ -37,7 +37,7 @@ func (in *Installer) keepInstaller(ctx context.Context, src string) error {
 	for _, b := range releaseBinaries {
 		p := filepath.Join(src, b)
 		if _, err := os.Stat(p); err != nil {
-			if b != "bpanel-installer" || exe == "" {
+			if b != "xpanel-installer" || exe == "" {
 				continue
 			}
 			p = exe
@@ -50,15 +50,15 @@ func (in *Installer) keepInstaller(ctx context.Context, src string) error {
 			return err
 		}
 	}
-	if t, err := os.Readlink(installerLink); err == nil && t == filepath.Join(LibDir, "bpanel-installer") {
+	if t, err := os.Readlink(installerLink); err == nil && t == filepath.Join(LibDir, "xpanel-installer") {
 		return nil
 	}
 	if fi, err := os.Lstat(installerLink); err == nil && fi.Mode().IsRegular() {
 		return nil // an administrator's own file: leave it
 	}
-	tmp := installerLink + ".bpanel-new"
+	tmp := installerLink + ".xpanel-new"
 	_ = os.Remove(tmp)
-	if err := os.Symlink(filepath.Join(LibDir, "bpanel-installer"), tmp); err != nil {
+	if err := os.Symlink(filepath.Join(LibDir, "xpanel-installer"), tmp); err != nil {
 		return err
 	}
 	return os.Rename(tmp, installerLink)
@@ -106,12 +106,12 @@ func (in *Installer) detectPHP() string {
 // --------------------------------------------------------- capabilities ----
 
 // CapabilitiesFile tells the API (and operators) which features the
-// installed profile provides. It is root:bpanel 0640, rewritten by every
+// installed profile provides. It is root:xpanel 0640, rewritten by every
 // install and upgrade. The same flags are stored as settings in the panel
 // database (feature_apache, feature_dns, feature_ftp, feature_mail,
 // feature_webmail), which is what the API reads today. See
 // docs/capabilities.md.
-const CapabilitiesFile = "/etc/bpanel/capabilities.json"
+const CapabilitiesFile = "/etc/xpanel/capabilities.json"
 
 // Capabilities of an installation.
 type Capabilities struct {
@@ -170,7 +170,7 @@ func (in *Installer) writeCapabilities(ctx context.Context, c Capabilities) erro
 	if err := in.writeFile(CapabilitiesFile, string(b)+"\n", 0o640); err != nil {
 		return err
 	}
-	return in.sh(ctx, "chown", "root:bpanel", CapabilitiesFile)
+	return in.sh(ctx, "chown", "root:xpanel", CapabilitiesFile)
 }
 
 // -------------------------------------------------------------- upgrade ----
@@ -228,7 +228,7 @@ func (in *Installer) Upgrade(ctx context.Context) error {
 		in.O.Hostname = in.S.Hostname
 	}
 	if in.O.Email == "" {
-		if c, err := agent.LoadConfig("/etc/bpanel/agent.json"); err == nil {
+		if c, err := agent.LoadConfig("/etc/xpanel/agent.json"); err == nil {
 			in.O.Email = c.ACMEEmail
 		}
 	}
@@ -252,7 +252,7 @@ func (in *Installer) Upgrade(ctx context.Context) error {
 		fn   func(context.Context) error
 	}{
 		{"preflight", in.upgradePreflight},
-		{"backup", in.upgradeBackup}, // v0.4 instx: DB + /etc/bpanel before anything changes
+		{"backup", in.upgradeBackup}, // v0.4 instx: DB + /etc/xpanel before anything changes
 		{"packages", in.upgradePackages},
 		{"restic", in.installRestic},
 		{"system", in.system},
@@ -346,7 +346,7 @@ func (in *Installer) upgradePackages(ctx context.Context) error {
 // ---------------------------------------------------------- restic unlock --
 
 // ResticUnlock removes stale locks from every account's restic repository
-// (R2-PERF-14). It runs as ExecStartPre of bpanel-agent.service: a backup
+// (R2-PERF-14). It runs as ExecStartPre of xpanel-agent.service: a backup
 // killed with the agent (kill -9, OOM, power loss) leaves its lock behind
 // and every later backup of that account fails until it is removed. Only
 // the agent runs restic, so no lock can be live while the agent starts.

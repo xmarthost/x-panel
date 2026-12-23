@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// ParseSetJSON parses `nft -j list set inet bpanel <set>` into blocks.
+// ParseSetJSON parses `nft -j list set inet xpanel <set>` into blocks.
 // Elements are a bare string, {"prefix":{"addr","len"}}, or
 // {"elem":{"val":<string|prefix>,"timeout":N,"expires":N}}.
 func ParseSetJSON(data []byte, now time.Time) ([]Block, error) {

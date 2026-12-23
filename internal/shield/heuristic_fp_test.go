@@ -25,12 +25,12 @@ func TestBacktickInputCodeOnly(t *testing.T) {
 	}
 }
 
-// BPANEL_WP_TREE=/path/to/wordpress runs every heuristic over WordPress core:
+// XPANEL_WP_TREE=/path/to/wordpress runs every heuristic over WordPress core:
 // none may fire (v1.0 quarantined 19 core files).
 func TestHeuristicsCleanOnWordPress(t *testing.T) {
-	root := os.Getenv("BPANEL_WP_TREE")
+	root := os.Getenv("XPANEL_WP_TREE")
 	if root == "" {
-		t.Skip("BPANEL_WP_TREE not set")
+		t.Skip("XPANEL_WP_TREE not set")
 	}
 	n := 0
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

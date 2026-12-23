@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/shield"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/shield"
 )
 
 // fake agent side of the Shield pipeline: staging files under homes/.stage,
@@ -144,7 +144,7 @@ func fakeShield(a *fakeAgent, method string, b []byte) (any, bool, error) {
 		journal(rpc.ShieldEvent{Kind: "delete", Source: "admin", Account: p.User, QuarantineID: p.ID})
 		return m, true, nil
 	case rpc.MShieldStatus:
-		return rpc.ShieldStatusResult{Engines: []shield.ProviderStatus{{Name: "bpanel-heuristic", Status: "ok"}}, Realtime: "off", LastSeq: int64(len(st.journal))}, true, nil
+		return rpc.ShieldStatusResult{Engines: []shield.ProviderStatus{{Name: "xpanel-heuristic", Status: "ok"}}, Realtime: "off", LastSeq: int64(len(st.journal))}, true, nil
 	case rpc.MShieldScan:
 		return rpc.ShieldScanResult{}, true, nil
 	}

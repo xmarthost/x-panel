@@ -8,12 +8,12 @@ import (
 	"strings"
 )
 
-// ProcGroup is the group exempt from hidepid=2: the panel (bpanel), the apps
+// ProcGroup is the group exempt from hidepid=2: the panel (xpanel), the apps
 // runner, and monitoring agents must still see every process.
-const ProcGroup = "bpanel-proc"
+const ProcGroup = "xpanel-proc"
 
 // FstabMarker tags the line the installer owns.
-const FstabMarker = "# bpanel: hidepid (managed)"
+const FstabMarker = "# xpanel: hidepid (managed)"
 
 // ProcFstabLine is the /etc/fstab entry mounting /proc with hidepid=2.
 func ProcFstabLine(gid int) (string, error) {
@@ -24,7 +24,7 @@ func ProcFstabLine(gid int) (string, error) {
 }
 
 // RenderFstab returns fstab with exactly one /proc entry (ours). Any other
-// /proc entry is commented out (kept, prefixed "#bpanel-replaced: ").
+// /proc entry is commented out (kept, prefixed "#xpanel-replaced: ").
 // changed=false when the content is already as wanted, which makes re-runs
 // no-ops. Every other line is preserved byte for byte.
 func RenderFstab(existing string, gid int) (out string, changed bool, err error) {
@@ -50,7 +50,7 @@ func RenderFstab(existing string, gid int) (out string, changed bool, err error)
 				placed = true
 				continue
 			}
-			res = append(res, "#bpanel-replaced: "+l)
+			res = append(res, "#xpanel-replaced: "+l)
 			continue
 		}
 		res = append(res, l)

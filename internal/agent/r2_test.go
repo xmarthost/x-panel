@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 func r2dispatch(t *testing.T, a *Agent, m string, raw string) rpc.Response {
@@ -361,7 +361,7 @@ func TestR2WB13SHA512Crypt(t *testing.T) {
 func TestR2WB14ServiceAllowlist(t *testing.T) {
 	e := newTestEnv(t)
 	e.a.Cfg.ExtraUnits = []string{"memcached", "systemd-journald", "dbus", "multi-user.target", "user@0", "redis-server"}
-	for _, u := range []string{e.a.L.SSHUnit, "bpanel-api"} {
+	for _, u := range []string{e.a.L.SSHUnit, "xpanel-api"} {
 		if c := r2code(r2dispatch(t, e.a, rpc.MServiceAction, fmt.Sprintf(`{"unit":%q,"action":"stop"}`, u))); c != "refused" {
 			t.Errorf("stop %s: %s", u, c)
 		}
@@ -494,7 +494,7 @@ func TestR2E2E9SwapRestore(t *testing.T) {
 	}
 	ents, _ := os.ReadDir(filepath.Dir(dest))
 	for _, de := range ents {
-		if strings.HasPrefix(de.Name(), ".bpanel-") {
+		if strings.HasPrefix(de.Name(), ".xpanel-") {
 			t.Errorf("leftover %s", de.Name())
 		}
 	}

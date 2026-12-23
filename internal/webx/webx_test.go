@@ -23,20 +23,20 @@ func full() Config {
 
 func ctx(mode string) RenderCtx {
 	return RenderCtx{Mode: mode, PHPSocket: "/run/php/php8.3-fpm-u.sock", DocRoot: "/home/u/public_html", Names: []string{"example.test", "www.example.test"},
-		HtpasswdPaths: []string{"/var/lib/bpanel/webx/example.test/htpasswd/0"}, ErrorsDir: "/var/lib/bpanel/webx/example.test/errors"}
+		HtpasswdPaths: []string{"/var/lib/xpanel/webx/example.test/htpasswd/0"}, ErrorsDir: "/var/lib/xpanel/webx/example.test/errors"}
 }
 
 func golden(t *testing.T, name string, got []byte) {
 	t.Helper()
 	p := "testdata/" + name
-	if os.Getenv("BPANEL_WRITE_GOLDEN") == "1" {
+	if os.Getenv("XPANEL_WRITE_GOLDEN") == "1" {
 		if err := os.WriteFile(p, got, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	want, err := os.ReadFile(p)
 	if err != nil {
-		t.Fatalf("%v (regenerate with BPANEL_WRITE_GOLDEN=1)", err)
+		t.Fatalf("%v (regenerate with XPANEL_WRITE_GOLDEN=1)", err)
 	}
 	if string(want) != string(got) {
 		t.Fatalf("%s mismatch:\n--- got\n%s\n--- want\n%s", name, got, want)

@@ -189,7 +189,7 @@ func (l *Local) Open(_ context.Context, sealed, aad string) ([]byte, error) {
 	return l.decrypt(parts[0], n, ct, aad)
 }
 
-func aadFor(name string) string { return "bpanel-secret:" + name }
+func aadFor(name string) string { return "xpanel-secret:" + name }
 
 func (l *Local) Put(ctx context.Context, name string, value []byte) error {
 	if !validName(name) {

@@ -18,11 +18,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/jobs"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/xfer"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/jobs"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // v0.4 xfer (spec §10): Transfer Tool. Sources: an archive already in the
@@ -31,7 +31,7 @@ import (
 // conflict check; import = a job that creates the account through the normal
 // provisioning paths (CreateAccount, createDomain, newDatabase, createMailbox,
 // createForwarder, dnsx zone import) and then restores home + SQL dumps
-// through typed agent actions. Export writes a BPanel-native archive.
+// through typed agent actions. Export writes a XPanel-native archive.
 
 const (
 	jobXferImport = "xfer.import"
@@ -576,12 +576,12 @@ func (s *Server) xferExport(w http.ResponseWriter, r *http.Request) (any, error)
 	if err != nil || u.Role != "user" {
 		return nil, notFound()
 	}
-	archive := "bpanel-" + u.Username + "-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
+	archive := "xpanel-" + u.Username + "-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
 	id, err := s.Jobs().Enqueue(r.Context(), jobs.Spec{Kind: jobXferExport, ActorID: userOf(r).ID, Payload: xferExportPayload{UserID: u.ID, Archive: archive}})
 	if err != nil {
 		return nil, err
 	}
-	s.xferRecord(r.Context(), "export", archive, xfer.FormatBPanel, u.Username, id, userOf(r).ID)
+	s.xferRecord(r.Context(), "export", archive, xfer.FormatXPanel, u.Username, id, userOf(r).ID)
 	s.audit(r, "xfer.export", u.Username, "job "+id, true)
 	return map[string]any{"job_id": id, "archive": archive}, nil
 }
@@ -605,7 +605,7 @@ func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.X
 	if err != nil {
 		return nil, err
 	}
-	man := xfer.Manifest{BPanelVersion: s.Version, Account: xfer.Account{Username: u.Username, Email: u.Email}}
+	man := xfer.Manifest{XPanelVersion: s.Version, Account: xfer.Account{Username: u.Username, Email: u.Email}}
 	var dbs []string
 	var blobs []rpc.XferBlob
 	ds, err := s.domainsOf(ctx, u.ID)

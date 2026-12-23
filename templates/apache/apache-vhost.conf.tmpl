@@ -1,4 +1,4 @@
-# Managed by BOZKURT PANEL (template v{{.TemplateVersion}}) — changes are overwritten.
+# Managed by xPanel (template v{{.TemplateVersion}}) — changes are overwritten.
 <VirtualHost 127.0.0.1:8080>
     ServerName {{safe .Domain}}
 {{- range .Aliases}}
@@ -15,7 +15,7 @@
     <FilesMatch "\.php$">
         SetHandler "proxy:unix:{{safe .PHPSocket}}|fcgi://localhost"
     </FilesMatch>
-    ErrorLog "/var/log/bpanel/domlogs/{{safe .Domain}}.apache-error.log"
+    ErrorLog "/var/log/xpanel/domlogs/{{safe .Domain}}.apache-error.log"
     CustomLog /dev/null common
 {{- if .ApacheWAFInclude}}
     # per-domain WAF (mod_security2); rendered only when WAF mode != off

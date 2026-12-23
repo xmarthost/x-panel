@@ -75,12 +75,12 @@
 	});
 
 	onMount(async () => {
-		applyTheme(localStorage.getItem('bp_theme') || 'light');
+		applyTheme(localStorage.getItem('xp_theme') || 'light');
 		installValidationMessages();
 		try { await loadMeta(); } catch {}
 		await loadSession();
 		ready = true;
-		window.addEventListener('bp:unauthenticated', () => { session.set(null); goto('/login?next=' + encodeURIComponent(location.pathname)); });
+		window.addEventListener('xp:unauthenticated', () => { session.set(null); goto('/login?next=' + encodeURIComponent(location.pathname)); });
 	});
 
 	$effect(() => {
@@ -124,7 +124,7 @@
 	// R2-UX-36: "Follow system" follows later OS theme switches too
 	onMount(() => {
 		const mq = matchMedia('(prefers-color-scheme: dark)');
-		const on = () => { if (localStorage.getItem('bp_theme') === 'system') applyTheme('system'); };
+		const on = () => { if (localStorage.getItem('xp_theme') === 'system') applyTheme('system'); };
 		mq.addEventListener?.('change', on);
 		return () => mq.removeEventListener?.('change', on);
 	});

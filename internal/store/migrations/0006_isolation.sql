@@ -1,4 +1,4 @@
--- v0.4 per-account resource isolation (bpanel-u-<user>.slice).
+-- v0.4 per-account resource isolation (xpanel-u-<user>.slice).
 -- Hosting accounts are rows of `users`; zero in a limit column = unlimited.
 CREATE TABLE limit_profiles (
   id             INTEGER PRIMARY KEY,

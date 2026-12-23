@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 func newRunner(t *testing.T, workers int) (*Runner, *store.Store) {

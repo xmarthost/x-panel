@@ -17,7 +17,7 @@ func TestRenderFstabIdempotent(t *testing.T) {
 	if err := ValidateFstab(out, 4100); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, "#bpanel-replaced: proc /proc proc defaults 0 0") || !strings.Contains(out, "UUID=abc / ext4") {
+	if !strings.Contains(out, "#xpanel-replaced: proc /proc proc defaults 0 0") || !strings.Contains(out, "UUID=abc / ext4") {
 		t.Fatal(out)
 	}
 	out2, ch2, _ := RenderFstab(out, 4100)
@@ -62,13 +62,13 @@ func TestCronArgvAndCronD(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := strings.Join(a, " ")
-	for _, w := range []string{"--slice=bpanel-u-alice.slice", "--uid=1001", "--gid=1001", "-- /bin/sh /var/lib/bpanel/cron/alice/7.sh"} {
+	for _, w := range []string{"--slice=xpanel-u-alice.slice", "--uid=1001", "--gid=1001", "-- /bin/sh /var/lib/xpanel/cron/alice/7.sh"} {
 		if !strings.Contains(j, w) {
 			t.Fatalf("%s missing %s", j, w)
 		}
 	}
 	a, _ = CronCommandArgv("alice", 1001, 1001, "7", false, "/sys/fs/cgroup")
-	if a[0] != CageExecBin || a[1] != "cage-exec" || !strings.Contains(strings.Join(a, " "), "--cgroup /sys/fs/cgroup/bpanel.slice/bpanel-u.slice/bpanel-u-alice.slice") {
+	if a[0] != CageExecBin || a[1] != "cage-exec" || !strings.Contains(strings.Join(a, " "), "--cgroup /sys/fs/cgroup/xpanel.slice/xpanel-u.slice/xpanel-u-alice.slice") {
 		t.Fatal(a)
 	}
 	for _, bad := range []struct {
@@ -116,7 +116,7 @@ func TestRenderSSHJail(t *testing.T) {
 		t.Fatal(out)
 	}
 	out, _ = RenderSSHJail([]string{"alice"}, SSHModeSFTP)
-	if !strings.Contains(out, "ChrootDirectory /var/lib/bpanel/jail/%u") || !strings.Contains(out, "ForceCommand internal-sftp") {
+	if !strings.Contains(out, "ChrootDirectory /var/lib/xpanel/jail/%u") || !strings.Contains(out, "ForceCommand internal-sftp") {
 		t.Fatal(out)
 	}
 	if _, err := RenderSSHJail([]string{"alice\nMatch all"}, SSHModeCage); err == nil {
@@ -131,16 +131,16 @@ func TestRenderSSHJail(t *testing.T) {
 }
 
 func TestParseCageArgs(t *testing.T) {
-	ok := []string{"--cgroup", "/sys/fs/cgroup/bpanel.slice/bpanel-u.slice/bpanel-u-alice.slice", "--uid", "1001", "--gid", "1001", "--chdir", "/home/alice", "--", "/bin/sh", "/x.sh"}
+	ok := []string{"--cgroup", "/sys/fs/cgroup/xpanel.slice/xpanel-u.slice/xpanel-u-alice.slice", "--uid", "1001", "--gid", "1001", "--chdir", "/home/alice", "--", "/bin/sh", "/x.sh"}
 	c, err := ParseCageArgs(ok, "/sys/fs/cgroup")
 	if err != nil || c.UID != 1001 || len(c.Argv) != 2 {
 		t.Fatal(c, err)
 	}
 	bad := [][]string{
-		{"--cgroup", "/sys/fs/cgroup/bpanel.slice/bpanel-u.slice/bpanel-u-alice.slice", "--uid", "0", "--gid", "1001", "--", "/bin/sh"},
-		{"--cgroup", "/sys/fs/cgroup/bpanel.slice/bpanel-u.slice/bpanel-u-alice.slice/../../x", "--uid", "1001", "--gid", "1001", "--", "/bin/sh"},
+		{"--cgroup", "/sys/fs/cgroup/xpanel.slice/xpanel-u.slice/xpanel-u-alice.slice", "--uid", "0", "--gid", "1001", "--", "/bin/sh"},
+		{"--cgroup", "/sys/fs/cgroup/xpanel.slice/xpanel-u.slice/xpanel-u-alice.slice/../../x", "--uid", "1001", "--gid", "1001", "--", "/bin/sh"},
 		{"--cgroup", "/sys/fs/cgroup/system.slice", "--uid", "1001", "--gid", "1001", "--", "/bin/sh"},
-		{"--cgroup", "/sys/fs/cgroup/bpanel.slice/bpanel-u.slice/bpanel-u-alice.slice", "--uid", "1001", "--gid", "1001"},
+		{"--cgroup", "/sys/fs/cgroup/xpanel.slice/xpanel-u.slice/xpanel-u-alice.slice", "--uid", "1001", "--gid", "1001"},
 		{"--evil", "x", "--", "/bin/sh"},
 	}
 	for _, b := range bad {

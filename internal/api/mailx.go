@@ -13,9 +13,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/mailx"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/mailx"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 // v0.4 mailx: user mail tools (autoresponders, email filters, spam filters,

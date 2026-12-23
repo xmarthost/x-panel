@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/auth"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/auth"
 )
 
 // ---- R2-PERF-1: bounded argon2id ------------------------------------------------

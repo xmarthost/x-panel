@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/netsec"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
 // wafEnv roots every fixed WAF path in a temp dir and installs a fake nginx
@@ -40,7 +40,7 @@ func wafEnv(t *testing.T, installed bool) (*Agent, string) {
 		mk("/etc/modsecurity/crs/crs-setup.conf", "", 0o644)
 		mk("/usr/share/modsecurity-crs/rules/REQUEST-901.conf", "", 0o644)
 	}
-	a := New(Config{NetsecDir: t.TempDir(), NoSystemd: true}, &distro.Layout{NginxUnit: "nginx", NginxVhosts: "/etc/nginx/bpanel.d"}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	a := New(Config{NetsecDir: t.TempDir(), NoSystemd: true}, &distro.Layout{NginxUnit: "nginx", NginxVhosts: "/etc/nginx/xpanel.d"}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return a, root
 }
 
@@ -54,7 +54,7 @@ func TestWafNotInstalledNeverFakes(t *testing.T) {
 	if err != nil || res.Status != "not_installed" {
 		t.Fatalf("apply: %+v %v", res, err)
 	}
-	if _, err := os.Stat(root + "/etc/bpanel/waf/a.test.conf"); err == nil {
+	if _, err := os.Stat(root + "/etc/xpanel/waf/a.test.conf"); err == nil {
 		t.Fatal("wrote files while not installed")
 	}
 }
@@ -66,14 +66,14 @@ func TestWafApplyAndRollbackOnConfigTestFailure(t *testing.T) {
 	if err != nil || res.Status != "applied" || res.Wired || res.Server != "nginx" {
 		t.Fatalf("apply: %+v %v", res, err)
 	}
-	rules, _ := os.ReadFile(root + "/etc/bpanel/waf/a.test.conf")
+	rules, _ := os.ReadFile(root + "/etc/xpanel/waf/a.test.conf")
 	for _, want := range []string{"SecRuleEngine DetectionOnly", "Include /usr/share/modsecurity-crs/rules/*.conf", "SecRuleRemoveById 942100", "Include /etc/modsecurity/crs/crs-setup.conf"} {
 		if !strings.Contains(string(rules), want) {
 			t.Errorf("rules missing %q:\n%s", want, rules)
 		}
 	}
-	snip, _ := os.ReadFile(root + "/etc/nginx/bpanel-waf.d/a.test.conf")
-	if !strings.Contains(string(snip), "modsecurity_rules_file /etc/bpanel/waf/a.test.conf;") {
+	snip, _ := os.ReadFile(root + "/etc/nginx/xpanel-waf.d/a.test.conf")
+	if !strings.Contains(string(snip), "modsecurity_rules_file /etc/xpanel/waf/a.test.conf;") {
 		t.Fatalf("snippet: %s", snip)
 	}
 	argv, _ := os.ReadFile(root + "/usr/sbin/argv.log")
@@ -89,13 +89,13 @@ func TestWafApplyAndRollbackOnConfigTestFailure(t *testing.T) {
 	if err == nil || !errors.As(err, &re) || re.Code != "waf_configtest_failed" {
 		t.Fatalf("want waf_configtest_failed, got %v", err)
 	}
-	after, _ := os.ReadFile(root + "/etc/bpanel/waf/a.test.conf")
+	after, _ := os.ReadFile(root + "/etc/xpanel/waf/a.test.conf")
 	if string(after) != string(rules) {
 		t.Fatalf("rules not rolled back:\n%s", after)
 	}
 	// a brand-new domain whose test fails leaves no files behind
 	_, _ = a.wafApply(ctx, rpc.NetsecWafApplyParams{Config: netsec.WAFConfig{Domain: "b.test", Mode: "audit"}, Version: 1})
-	if _, err := os.Stat(root + "/etc/bpanel/waf/b.test.conf"); err == nil {
+	if _, err := os.Stat(root + "/etc/xpanel/waf/b.test.conf"); err == nil {
 		t.Fatal("new file left after failed test")
 	}
 	// invalid input is refused before touching anything
@@ -116,7 +116,7 @@ func TestWafApacheBaseConfigInstalled(t *testing.T) {
 	if err := os.WriteFile(root+wafApacheBaseRecommended, []byte(rec), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := ensureApacheModSecBase(); err != nil {
+	if err := EnsureApacheModSecBase(); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(root + wafApacheBaseConf)
@@ -127,10 +127,51 @@ func TestWafApacheBaseConfigInstalled(t *testing.T) {
 	if err := os.WriteFile(root+wafApacheBaseConf, []byte("# admin\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := ensureApacheModSecBase(); err != nil {
+	if err := EnsureApacheModSecBase(); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(root + wafApacheBaseConf); string(got) != "# admin\n" {
 		t.Fatalf("admin file overwritten: %s", got)
+	}
+}
+
+func TestWafAlmaLinuxBase(t *testing.T) {
+	a, root := wafEnv(t, false)
+	put := func(p, body string) {
+		t.Helper()
+		if err := wafWriteAtomic(root+p, []byte(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(wafApacheBaseRHEL, "<IfModule mod_security2.c>\n    SecRuleEngine On\n    SecRequestBodyLimitAction Reject\n</IfModule>\n")
+	put(wafRHELActiveCRS, "")
+	put("/usr/lib64/httpd/modules/mod_security2.so", "")
+	put("/etc/httpd/modsecurity.d/crs-setup.conf", "")
+	put("/usr/share/mod_modsecurity_crs/rules/REQUEST-901.conf", "")
+	put("/usr/sbin/apachectl", "#!/bin/sh\nexit 0\n")
+	if err := os.Chmod(root+"/usr/sbin/apachectl", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureApacheModSecBase(); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(root + wafApacheBaseRHEL)
+	if !strings.Contains(string(got), "\n    SecRuleEngine Off\n    SecRequestBodyLimitAction ProcessPartial\n") {
+		t.Fatalf("base config:\n%s", got)
+	}
+	edited := wafRHELMarker + "SecRuleEngine DetectionOnly\n"
+	put(wafApacheBaseRHEL, edited)
+	if err := EnsureApacheModSecBase(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(root + wafApacheBaseRHEL); string(got) != edited {
+		t.Fatalf("administrator's change overwritten: %s", got)
+	}
+	if _, err := a.wafApply(context.Background(), rpc.NetsecWafApplyParams{Config: netsec.WAFConfig{Domain: "a.test", Mode: "block"}, Version: 1}); err != nil {
+		t.Fatal(err)
+	}
+	rules, _ := os.ReadFile(root + "/etc/xpanel/waf/a.test.conf")
+	if !strings.Contains(string(rules), "SecRuleEngine On") || strings.Contains(string(rules), "Include ") {
+		t.Fatalf("CRS loaded twice:\n%s", rules)
 	}
 }

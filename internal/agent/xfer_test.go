@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/xfer"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 func xferEnv(t *testing.T) (src, dst string) {
@@ -62,7 +62,7 @@ func TestXferExportAnalyseRestoreHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if an.Model.Format != xfer.FormatBPanel || an.Model.Account.Username != "bob" || len(an.Model.Zones) != 1 {
+	if an.Model.Format != xfer.FormatXPanel || an.Model.Account.Username != "bob" || len(an.Model.Zones) != 1 {
 		t.Fatalf("model %+v", an.Model)
 	}
 	r, err := a.xferRestoreHome(ctx, rpc.XferRestoreHome{User: "bob2", Archive: "bob-1.tar.gz", Prefix: an.Model.HomePrefix()})

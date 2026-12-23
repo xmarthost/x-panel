@@ -7,19 +7,19 @@ natively.
 ## Application Manager (Node.js / Python) — `/apps`
 * Per-account apps: name, runtime (`node`|`python`), major version chosen from
   the binaries the agent **detects** (`/usr/bin/node`, `/usr/bin/python3*`,
-  `/opt/bpanel/runtimes/{node,python}-*/bin/…`), app root and startup file
+  `/opt/xpanel/runtimes/{node,python}-*/bin/…`), app root and startup file
   (both relative to the home; `..`, absolute paths and metacharacters are
   refused by `appx.CleanRel`), env vars (`PORT`, `LD_*`, `NODE_OPTIONS`,
   `PYTHONPATH` reserved), optional domain + URL path.
 * Port: lowest free port in the per-server range stored in `appx_settings`
   (`port_lo`/`port_hi`, default 30000-30999, admin `PUT /admin/apps/settings`);
   `appx_apps.port` is UNIQUE so concurrent creates retry.
-* Service: `bpanel-app@<id>.service` = hardened template unit
+* Service: `xpanel-app@<id>.service` = hardened template unit
   (NoNewPrivileges, ProtectSystem=strict, PrivateTmp/Devices, empty
   CapabilityBoundingSet, RestrictAddressFamilies, `TemporaryFileSystem=/home:ro`
   so other homes are invisible) + per-app drop-in (`User=`/`Group=` account,
-  `Slice=bpanel-u-<account>.slice`, `BindPaths=` own home, `ReadWritePaths=` app
-  root, `ExecStart=<runtime> <startup>`, `EnvironmentFile=/etc/bpanel/apps/<id>.env`
+  `Slice=xpanel-u-<account>.slice`, `BindPaths=` own home, `ReadWritePaths=` app
+  root, `ExecStart=<runtime> <startup>`, `EnvironmentFile=/etc/xpanel/apps/<id>.env`
   0600 root). Python uses `<root>/.venv/bin/python` when it exists.
 * **No systemd as PID 1 → start/stop/restart/logs return `appx_unsupported`**
   (API + UI banner). The unit files are still written so the app starts once
@@ -30,12 +30,12 @@ natively.
   returned.
 * Public URL: nginx `location ^~ /path/ { proxy_pass http://127.0.0.1:<port>/; }`
   (+ websocket headers, X-Forwarded-*, X-Forwarded-Prefix) in
-  `/etc/nginx/bpanel-appx.d/<domain>.conf`, included by the vhost template
+  `/etc/nginx/xpanel-appx.d/<domain>.conf`, included by the vhost template
   (`AppXInclude`, same pattern as WAFInclude/WebXInclude). URL path `/` replaces
   the site's `location /` via the template field `AppXRootPort`. Written in the
   vhost transaction: nginx config test, rollback on failure. Suspended and
   redirect vhosts never proxy. State is root-owned
-  (`/var/lib/bpanel/appx/proxy/<domain>.json`) and bound to the account.
+  (`/var/lib/xpanel/appx/proxy/<domain>.json`) and bound to the account.
 
 ## App Installer — `/installer`
 * Catalogue in Go (`internal/appx/catalog.go`), 16 enabled applications with
@@ -51,7 +51,7 @@ natively.
   sha256 (+ sha1 for WordPress) in constant time **before** extraction → extracts
   into an `os.Root` of the destination as the account uid/gid; links (except a link to a regular file of the same
   archive, written as a copy), devices, absolute and `..` entries are refused; size/entry caps. The destination must be
-  empty apart from the panel's default page (renamed to `index.html.bpanel-bak`,
+  empty apart from the panel's default page (renamed to `index.html.xpanel-bak`,
   never deleted). Any failure drops the DB/user it created.
 * WordPress: `wp-config.php` (0600, owner = account) with DB settings and 8 salts
   from `crypto/rand`, `DISALLOW_FILE_EDIT`. Other apps: the DB password is shown

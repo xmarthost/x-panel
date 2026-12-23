@@ -12,28 +12,28 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/mailx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/mailx"
 )
 
 // DovecotHomeDir is the Dovecot home inside each mailbox directory (the
-// installer's userdb sets home=<box>/bpanel-home, mail=<box>): with
+// installer's userdb sets home=<box>/xpanel-home, mail=<box>): with
 // home == Maildir root, Maildir++ lists Dovecot's own ~/.dovecot.lda-dupes as
 // a folder and fileinto fails ("stat(.dovecot.lda-dupes/tmp): Not a
 // directory"). The name has no leading dot, so Maildir++ ignores it.
-const DovecotHomeDir = "bpanel-home"
+const DovecotHomeDir = "xpanel-home"
 
 // v0.4 user mail tools. Sieve scripts live in the mailbox home
-// (/home/<user>/mail/<domain>/<local>/sieve/bpanel.sieve, owned by the
+// (/home/<user>/mail/<domain>/<local>/sieve/xpanel.sieve, owned by the
 // account) and are activated through ~/dovecot.sieve, matching the
 // installer's "sieve = file:~/sieve;active=~/dovecot.sieve" (before v1.1 the
 // link was ~/.dovecot.sieve, which Maildir++ mistook for a folder). Spam rules are
-// Rspamd settings-module files under RspamdBpanelDir, included from
+// Rspamd settings-module files under RspamdXpanelDir, included from
 // local.d/settings.conf. Track Delivery reads the Postfix log.
 
 var (
 	RspamdConfDir   = "/etc/rspamd"
-	RspamdBpanelDir = "/etc/rspamd/bpanel.d"
+	RspamdXpanelDir = "/etc/rspamd/xpanel.d"
 	MailLogFiles    = []string{"/var/log/mail.log", "/var/log/maillog"}
 	mailLogMaxBytes = int64(8 << 20)
 	mailLogMaxLines = 50000
@@ -112,16 +112,16 @@ func (a *Agent) mailSieveApply(ctx context.Context, p rpc.MailSieveReq) (rpc.Mai
 	if st, err := root.Lstat(box); err != nil || !st.IsDir() {
 		return res, errf("not_found", "%s", addr)
 	}
-	active, script0 := box+"/dovecot.sieve", box+"/sieve/bpanel.sieve"
+	active, script0 := box+"/dovecot.sieve", box+"/sieve/xpanel.sieve"
 	// pre-v1.1 activation link (a Maildir++ "folder" by name): drop it.
-	if t, err := root.Readlink(box + "/.dovecot.sieve"); err == nil && t == "sieve/bpanel.sieve" {
+	if t, err := root.Readlink(box + "/.dovecot.sieve"); err == nil && t == "sieve/xpanel.sieve" {
 		_ = root.Remove(box + "/.dovecot.sieve")
 		_ = root.Remove(box + "/.dovecot.svbin")
 	}
 	if script == "" {
 		_ = root.Remove(script0)
-		_ = root.Remove(box + "/sieve/bpanel.svbin")
-		if t, err := root.Readlink(active); err == nil && t == "sieve/bpanel.sieve" {
+		_ = root.Remove(box + "/sieve/xpanel.svbin")
+		if t, err := root.Readlink(active); err == nil && t == "sieve/xpanel.sieve" {
 			_ = root.Remove(active)
 		}
 		return rpc.MailxStatus{Status: "inactive"}, nil
@@ -132,7 +132,7 @@ func (a *Agent) mailSieveApply(ctx context.Context, p rpc.MailSieveReq) (rpc.Mai
 	if err := mkdirOwned(root, box+"/sieve", 0o700, e.uid, e.gid, false); err != nil {
 		return res, err
 	}
-	tmp := box + "/sieve/.bpanel.sieve.tmp"
+	tmp := box + "/sieve/.xpanel.sieve.tmp"
 	_ = root.Remove(tmp)
 	if err := createFileOwned(root, tmp, []byte(script), 0o600, e.uid, e.gid); err != nil {
 		return res, err
@@ -152,7 +152,7 @@ func (a *Agent) mailSieveApply(ctx context.Context, p rpc.MailSieveReq) (rpc.Mai
 			return res, errf("invalid_path", "%s is not a file", active)
 		}
 	}
-	if err := root.Symlink("sieve/bpanel.sieve", active); err != nil {
+	if err := root.Symlink("sieve/xpanel.sieve", active); err != nil {
 		return res, mapFSErr(err, active)
 	}
 	_ = root.Lchown(active, e.uid, e.gid)
@@ -184,7 +184,7 @@ func (a *Agent) mailSpamApply(ctx context.Context, p rpc.MailSpamReq) (rpc.Mailx
 	}
 	defer a.lock("rspamd")()
 	incl := filepath.Join(RspamdConfDir, "local.d", "settings.conf")
-	line := `.include(try=true,priority=1,duplicate=merge,glob=true) "` + RspamdBpanelDir + `/*.conf"`
+	line := `.include(try=true,priority=1,duplicate=merge,glob=true) "` + RspamdXpanelDir + `/*.conf"`
 	if b, err := os.ReadFile(incl); err == nil {
 		if !strings.Contains(string(b), line) {
 			if !strings.HasPrefix(string(b), managedMark) {
@@ -204,11 +204,11 @@ func (a *Agent) mailSpamApply(ctx context.Context, p rpc.MailSpamReq) (rpc.Mailx
 	} else {
 		return res, err
 	}
-	if err := os.MkdirAll(RspamdBpanelDir, 0o755); err != nil {
+	if err := os.MkdirAll(RspamdXpanelDir, 0o755); err != nil {
 		return res, err
 	}
-	f := filepath.Join(RspamdBpanelDir, p.User+".conf")
-	if path.Base(f) != p.User+".conf" || filepath.Dir(f) != filepath.Clean(RspamdBpanelDir) {
+	f := filepath.Join(RspamdXpanelDir, p.User+".conf")
+	if path.Base(f) != p.User+".conf" || filepath.Dir(f) != filepath.Clean(RspamdXpanelDir) {
 		return res, errf("invalid_username", "%s", p.User)
 	}
 	old, oldErr := os.ReadFile(f)

@@ -1,6 +1,6 @@
 // Package installer is the staged, resumable installation engine behind
-// `bpanel-installer` (started by install.sh). Every stage checks, applies,
-// verifies and records itself in /var/lib/bpanel/install-state.json, so a
+// `xpanel-installer` (started by install.sh). Every stage checks, applies,
+// verifies and records itself in /var/lib/xpanel/install-state.json, so a
 // re-run continues where the previous run stopped.
 package installer
 
@@ -16,12 +16,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 const (
-	StateFile = "/var/lib/bpanel/install-state.json"
-	LogFile   = "/var/log/bpanel/install.log"
+	StateFile = "/var/lib/xpanel/install-state.json"
+	LogFile   = "/var/log/xpanel/install.log"
 )
 
 // Options come from the command line.
@@ -37,7 +37,7 @@ type Options struct {
 	Stages           string // comma list to run only these (development)
 	AdminUser        string
 	ExtraPHP         []string
-	BinDir           string // where the bpanel binaries are
+	BinDir           string // where the xpanel binaries are
 	SkipRepos        bool
 	PostgreSQL       bool   // v0.4 dbx: optional PostgreSQL engine (--with-postgresql)
 	CrowdSec         bool   // v0.4 instx: optional CrowdSec engine + nftables bouncer (--with-crowdsec)
@@ -71,7 +71,7 @@ type State struct {
 }
 
 // CacheDir is the root-only download directory (never the shared /tmp).
-const CacheDir = "/var/cache/bpanel"
+const CacheDir = "/var/cache/xpanel"
 
 type Installer struct {
 	O       Options
@@ -102,7 +102,7 @@ func New(o Options, version string) (*Installer, error) {
 		o.Lang = "en"
 	}
 	if o.AdminUser == "" {
-		o.AdminUser = "bpadmin"
+		o.AdminUser = "xpadmin"
 	}
 	if err := ValidateOptions(o); err != nil { // R2-WB-15
 		return nil, err
@@ -254,14 +254,14 @@ func (in *Installer) systemctl(ctx context.Context, args ...string) error {
 
 // writeFile writes a managed file atomically, remembering it in the
 // manifest. The first time an existing file is replaced, its content is kept
-// as <path>.bpanel-orig (mode 0600) and its owner/group are carried over to
+// as <path>.xpanel-orig (mode 0600) and its owner/group are carried over to
 // the new file (e.g. root:pdns on pdns.conf). The mode is set explicitly so
 // the process umask cannot widen or narrow it.
 func (in *Installer) writeFile(path string, data string, mode os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := path + ".bpanel-new"
+	tmp := path + ".xpanel-new"
 	if err := os.WriteFile(tmp, []byte(data), mode); err != nil {
 		return err
 	}
@@ -275,12 +275,12 @@ func (in *Installer) writeFile(path string, data string, mode os.FileMode) error
 		// Back up the distribution's file once; never a file the installer
 		// wrote itself in an earlier (interrupted) run, nor its own config.
 		_, ours := in.manifest()[path]
-		if _, err := os.Stat(path + ".bpanel-orig"); os.IsNotExist(err) && !ours && !strings.HasPrefix(path, "/etc/bpanel/") {
+		if _, err := os.Stat(path + ".xpanel-orig"); os.IsNotExist(err) && !ours && !strings.HasPrefix(path, "/etc/xpanel/") {
 			b, err := os.ReadFile(path)
 			if err != nil {
 				return err
 			}
-			if err := os.WriteFile(path+".bpanel-orig", b, 0o600); err != nil {
+			if err := os.WriteFile(path+".xpanel-orig", b, 0o600); err != nil {
 				return err
 			}
 		}
@@ -307,7 +307,7 @@ func (in *Installer) disable(path string) error {
 	if _, err := os.Lstat(path); err != nil {
 		return nil
 	}
-	dst := filepath.Join("/var/lib/bpanel/disabled", path)
+	dst := filepath.Join("/var/lib/xpanel/disabled", path)
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return err
 	}
@@ -336,6 +336,9 @@ func (in *Installer) stages() []stage {
 
 // Run executes the pending stages and prints the summary.
 func (in *Installer) Run(ctx context.Context) error {
+	// A strict root umask (077) made the unpacked web apps unreadable for the
+	// web server. Secret files set their own mode.
+	syscall.Umask(0o022)
 	in.say("banner", in.Version, in.L.Pretty, in.O.Profile)
 	only := map[string]bool{}
 	for _, s := range strings.Split(in.O.Stages, ",") {

@@ -15,10 +15,10 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/sysinfo"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/sysinfo"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // sysInfo caches the host metrics for a few seconds (R2-PERF-16): Collect
@@ -98,12 +98,12 @@ func (a *Agent) accountCreate(ctx context.Context, p rpc.AccountCreate) (rpc.Acc
 	}
 	argv := []string{"useradd", "--create-home", "--home-dir", home, "--shell", "/usr/sbin/nologin", "--user-group", "-K", "UMASK=0027"}
 	var groups []string
-	if _, gerr := groupID("bpanel-users"); gerr == nil {
-		groups = append(groups, "bpanel-users")
+	if _, gerr := groupID("xpanel-users"); gerr == nil {
+		groups = append(groups, "xpanel-users")
 	}
 	if p.ShellSFTP {
-		if _, gerr := groupID("bpanel-sftp"); gerr == nil {
-			groups = append(groups, "bpanel-sftp")
+		if _, gerr := groupID("xpanel-sftp"); gerr == nil {
+			groups = append(groups, "xpanel-sftp")
 		}
 	}
 	if len(groups) > 0 {
@@ -113,7 +113,7 @@ func (a *Agent) accountCreate(ctx context.Context, p rpc.AccountCreate) (rpc.Acc
 	// The ownership marker is written BEFORE useradd (R2-PERF-15): a crash
 	// between the two used to leave a user without a marker that nothing
 	// could adopt or remove. A marker without a user is harmless.
-	if err := writeAtomic(a.markerPath(p.User), []byte("created-by=bpanel\n"), 0o600, -1, -1); err != nil {
+	if err := writeAtomic(a.markerPath(p.User), []byte("created-by=xpanel\n"), 0o600, -1, -1); err != nil {
 		return res, errf("marker_failed", "%v", err)
 	}
 	if _, err := run(ctx, nil, argv...); err != nil {
@@ -205,10 +205,24 @@ func (a *Agent) layoutHome(e passwdEntry) error {
 		gid  int
 	}{
 		{"public_html", 0o750, webGID}, {"logs", 0o700, e.gid}, {"tmp", 0o700, e.gid},
-		{"mail", 0o750, e.gid}, {".bpanel", 0o700, e.gid}, {"etc", 0o750, e.gid}, {"backups", 0o700, e.gid},
+		{"mail", 0o750, e.gid}, {".xpanel", 0o700, e.gid}, {"etc", 0o750, e.gid}, {"backups", 0o700, e.gid},
 	}
 	for _, d := range dirs {
 		if err := mkdirOwned(root, d.name, d.mode, e.uid, d.gid, true); err != nil {
+			return err
+		}
+	}
+	// ~/www is the usual second name of the document root (cPanel layout)
+	if _, err := root.Lstat("www"); errors.Is(err, os.ErrNotExist) {
+		if err := root.Symlink("public_html", "www"); err != nil {
+			return mapFSErr(err, "www")
+		}
+		if err := root.Lchown("www", e.uid, e.gid); err != nil {
+			return mapFSErr(err, "www")
+		}
+	}
+	for dir, label := range map[string]string{"public_html": webLabel, "tmp": webLabel, "mail": mailLabel} {
+		if err := labelTree(root, dir, label, e.uid); err != nil {
 			return err
 		}
 	}
@@ -324,7 +338,7 @@ func (a *Agent) applyLimitsNoReload(ctx context.Context, e passwdEntry, p rpc.Ac
 		fmt.Fprintf(&b, "TasksMax=%d\n", p.MaxTasks)
 	}
 	if !a.Cfg.NoSystemd {
-		if err := writeAtomic(filepath.Join(dropDir, "50-bpanel.conf"), []byte(b.String()), 0o644, -1, -1); err != nil {
+		if err := writeAtomic(filepath.Join(dropDir, "50-xpanel.conf"), []byte(b.String()), 0o644, -1, -1); err != nil {
 			errs = append(errs, err.Error())
 		}
 	}
@@ -426,7 +440,7 @@ func (a *Agent) allowedUnits() map[string]string {
 	m := map[string]string{
 		l.NginxUnit: "Nginx", l.ApacheUnit: "Apache", l.MariaDBUnit: "MariaDB", l.PDNSUnit: "PowerDNS",
 		"postfix": "Postfix", "dovecot": "Dovecot", l.RspamdUnit: "Rspamd", l.RedisUnit: "Redis",
-		l.FTPUnit: "Pure-FTPd", l.SSHUnit: "OpenSSH", "bpanel-api": "xPanel API",
+		l.FTPUnit: "Pure-FTPd", l.SSHUnit: "OpenSSH", "xpanel-api": "xPanel API",
 	}
 	if l.Family == distro.RHEL {
 		m["crond"] = "Cron"
@@ -519,7 +533,7 @@ func (a *Agent) serviceAction(ctx context.Context, p rpc.ServiceAction) (rpc.Emp
 // criticalUnit: units the panel may restart but never stop.
 func (a *Agent) criticalUnit(u string) bool {
 	switch u {
-	case "bpanel-api", "bpanel-agent", a.L.SSHUnit, "ssh", "sshd", "ssh.socket":
+	case "xpanel-api", "xpanel-agent", a.L.SSHUnit, "ssh", "sshd", "ssh.socket":
 		return true
 	}
 	return false
@@ -529,7 +543,7 @@ func (a *Agent) criticalUnit(u string) bool {
 // one of systemd's own units, the agent, SSH, or a target/socket/mount.
 func extraUnitOK(u string) bool {
 	if validate.Unit(u) != nil || strings.HasPrefix(u, "systemd-") || strings.HasPrefix(u, "dbus") || strings.HasPrefix(u, "getty") ||
-		strings.HasPrefix(u, "user@") || u == "bpanel-agent" || u == "ssh" || u == "sshd" || strings.ContainsAny(u, "@") {
+		strings.HasPrefix(u, "user@") || u == "xpanel-agent" || u == "ssh" || u == "sshd" || strings.ContainsAny(u, "@") {
 		return false
 	}
 	for _, suf := range []string{".target", ".socket", ".mount", ".slice", ".scope", ".device", ".swap", ".path", ".timer", ".automount"} {
@@ -600,7 +614,7 @@ func (a *Agent) logTail(ctx context.Context, p rpc.LogTail) (rpc.LogLines, error
 	if n <= 0 || n > 1000 {
 		n = 300
 	}
-	path := filepath.Join("/var/log/bpanel/domlogs", p.Domain+"."+kind+".log")
+	path := filepath.Join("/var/log/xpanel/domlogs", p.Domain+"."+kind+".log")
 	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {

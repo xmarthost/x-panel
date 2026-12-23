@@ -37,11 +37,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/redact"
+	"github.com/xmarthost/x-panel/internal/redact"
 )
 
 // DefaultOpenBaoConfig is the provider config file (must be mode 0600).
-const DefaultOpenBaoConfig = "/etc/bpanel/openbao.json"
+const DefaultOpenBaoConfig = "/etc/xpanel/openbao.json"
 
 // sealedTransitPrefix marks a Seal output produced by the OpenBao Transit engine.
 const sealedTransitPrefix = SealedPrefix + "obt:"
@@ -49,7 +49,7 @@ const sealedTransitPrefix = SealedPrefix + "obt:"
 // ErrUnavailable is returned when OpenBao cannot be reached or refuses us.
 var ErrUnavailable = errors.New("secret_backend_unavailable")
 
-// OpenBaoConfig is the content of /etc/bpanel/openbao.json.
+// OpenBaoConfig is the content of /etc/xpanel/openbao.json.
 type OpenBaoConfig struct {
 	Addr         string `json:"addr"`                    // https://bao.example:8200
 	CACertFile   string `json:"ca_cert_file,omitempty"`  // PEM; required for https
@@ -58,7 +58,7 @@ type OpenBaoConfig struct {
 	SecretID     string `json:"secret_id"`               // AppRole (secret)
 	AppRoleMount string `json:"approle_mount,omitempty"` // default "approle"
 	KVMount      string `json:"kv_mount,omitempty"`      // default "secret"
-	Prefix       string `json:"prefix,omitempty"`        // default "bpanel"
+	Prefix       string `json:"prefix,omitempty"`        // default "xpanel"
 	TransitMount string `json:"transit_mount,omitempty"` // default "transit"
 	TransitKey   string `json:"transit_key,omitempty"`   // "" = Seal/Open not configured
 	Namespace    string `json:"namespace,omitempty"`
@@ -128,7 +128,7 @@ func NewOpenBao(cfg OpenBaoConfig) (*OpenBao, error) {
 	}
 	def(&cfg.AppRoleMount, "approle")
 	def(&cfg.KVMount, "secret")
-	def(&cfg.Prefix, "bpanel")
+	def(&cfg.Prefix, "xpanel")
 	def(&cfg.TransitMount, "transit")
 	for _, s := range []string{cfg.AppRoleMount, cfg.KVMount, cfg.TransitMount, cfg.Prefix, cfg.TransitKey} {
 		if s != "" && !segOK(s) {

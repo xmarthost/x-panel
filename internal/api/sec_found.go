@@ -23,12 +23,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/events"
-	"github.com/cumabozkurt/bpanel/internal/jobs"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/secrets"
-	"github.com/cumabozkurt/bpanel/internal/store"
 	"github.com/go-chi/chi/v5"
+	"github.com/xmarthost/x-panel/internal/events"
+	"github.com/xmarthost/x-panel/internal/jobs"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/secrets"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 type secState struct {
@@ -751,7 +751,7 @@ func webhookBackoff(attempts int) time.Duration {
 	return d
 }
 
-// signWebhook returns the X-BPanel-Signature value.
+// signWebhook returns the X-XPanel-Signature value.
 func signWebhook(secret []byte, ts string, body []byte) string {
 	m := hmac.New(sha256.New, secret)
 	m.Write([]byte(ts))
@@ -820,10 +820,10 @@ func (s *Server) deliverOne(ctx context.Context, client *http.Client, d delivery
 		} else {
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("User-Agent", "xPanel-Webhook/"+s.Version)
-			req.Header.Set("X-BPanel-Event", body["type"].(string))
-			req.Header.Set("X-BPanel-Id", body["id"].(string))
-			req.Header.Set("X-BPanel-Timestamp", ts)
-			req.Header.Set("X-BPanel-Signature", signWebhook(secret, ts, payload))
+			req.Header.Set("X-XPanel-Event", body["type"].(string))
+			req.Header.Set("X-XPanel-Id", body["id"].(string))
+			req.Header.Set("X-XPanel-Timestamp", ts)
+			req.Header.Set("X-XPanel-Signature", signWebhook(secret, ts, payload))
 			resp, err := client.Do(req)
 			if err != nil {
 				msg = deliveryErr(err)

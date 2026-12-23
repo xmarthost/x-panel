@@ -55,7 +55,7 @@ func TestRenderFPMService(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Slice=bpanel-u-bob.slice", "ProtectSystem=strict", "ProtectHome=tmpfs",
+	for _, want := range []string{"Slice=xpanel-u-bob.slice", "ProtectSystem=strict", "ProtectHome=tmpfs",
 		"BindPaths=/home/bob", "PrivateTmp=yes", "ProtectProc=invisible", "PrivateDevices=yes",
 		"ReadWritePaths=/run/php /var/spool/postfix/maildrop", "NoNewPrivileges=no", "/usr/sbin/php-fpm8.3"} {
 		if !strings.Contains(s, want) {
@@ -65,7 +65,7 @@ func TestRenderFPMService(t *testing.T) {
 	if _, err := RenderFPMService("bob", "8.3;rm"); err == nil {
 		t.Error("bad version accepted")
 	}
-	if FPMServiceName("bob", "8.3") != "bpanel-php-bob-8.3.service" {
+	if FPMServiceName("bob", "8.3") != "xpanel-php-bob-8.3.service" {
 		t.Error("service name")
 	}
 }

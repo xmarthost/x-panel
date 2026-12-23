@@ -47,13 +47,13 @@ func TestRenderStructure(t *testing.T) {
 		t.Fatal(err)
 	}
 	must := []string{
-		"table inet bpanel {}\ndelete table inet bpanel\ntable inet bpanel {",
+		"table inet xpanel {}\ndelete table inet xpanel\ntable inet xpanel {",
 		"flags interval,timeout",
 		"elements = { 192.0.2.5 timeout 3600s, 198.51.100.0/24 }",
 		"elements = { 2001:db8:bad::/48 }",
 		"elements = { 10.0.0.0/8 }",
 		"ip saddr 192.0.2.0/28 tcp dport 3306 accept",
-		`ip saddr 203.0.113.7 tcp dport { 22, 8443 } accept comment "bpanel admin guard"`,
+		`ip saddr 203.0.113.7 tcp dport { 22, 8443 } accept comment "xpanel admin guard"`,
 		"tcp dport 25 ct state new add @rl_r6_4 { ip saddr limit rate over 60/minute } drop",
 		"add @rl_r6_6 { ip6 saddr limit rate over 60/minute } drop",
 		"jump guard_rl",
@@ -70,7 +70,7 @@ func TestRenderStructure(t *testing.T) {
 	// ordering: established, lo, admin guard before every drop
 	iEst := strings.Index(s, "ct state established,related accept")
 	iLo := strings.Index(s, `iif "lo" accept`)
-	iAdm := strings.Index(s, "bpanel admin guard")
+	iAdm := strings.Index(s, "xpanel admin guard")
 	iDrop := strings.Index(s, " drop")
 	if !(iEst > 0 && iEst < iLo && iLo < iAdm && iAdm < iDrop) {
 		t.Errorf("safety rules not first: est=%d lo=%d admin=%d drop=%d", iEst, iLo, iAdm, iDrop)
@@ -152,16 +152,16 @@ func TestValidationErrors(t *testing.T) {
 func TestSyntaxCheckRejectsForeign(t *testing.T) {
 	for _, s := range []string{
 		"table inet filter { }",
-		"table inet bpanel { ",
-		"flush ruleset\ntable inet bpanel {}",
-		"include \"/etc/x\"\ntable inet bpanel {}",
+		"table inet xpanel { ",
+		"flush ruleset\ntable inet xpanel {}",
+		"include \"/etc/x\"\ntable inet xpanel {}",
 		"",
 	} {
 		if SyntaxCheck(s) == nil {
 			t.Errorf("accepted %q", s)
 		}
 	}
-	if SyntaxCheck(RestoreScript("table inet bpanel {\n}\n")) != nil || SyntaxCheck(EmptyScript) != nil {
+	if SyntaxCheck(RestoreScript("table inet xpanel {\n}\n")) != nil || SyntaxCheck(EmptyScript) != nil {
 		t.Fatal("restore scripts must pass")
 	}
 }
@@ -197,7 +197,7 @@ func TestBlocks(t *testing.T) {
 
 func TestParseSetJSON(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
-	js := `{"nftables":[{"metainfo":{"version":"1.0.9"}},{"set":{"family":"inet","name":"block4","table":"bpanel","type":"ipv4_addr","flags":["interval","timeout"],
+	js := `{"nftables":[{"metainfo":{"version":"1.0.9"}},{"set":{"family":"inet","name":"block4","table":"xpanel","type":"ipv4_addr","flags":["interval","timeout"],
 	"elem":["10.0.0.1",{"prefix":{"addr":"10.1.0.0","len":16}},{"elem":{"val":"192.0.2.50","timeout":3600,"expires":3500}},{"elem":{"val":{"prefix":{"addr":"198.51.100.0","len":24}},"timeout":60,"expires":30}}]}}]}`
 	bs, err := ParseSetJSON([]byte(js), now)
 	if err != nil || len(bs) != 4 {

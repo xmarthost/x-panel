@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 func (s *Server) packageOfID(t *testing.T, id int64) store.Package {

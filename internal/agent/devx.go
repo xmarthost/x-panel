@@ -4,7 +4,7 @@ package agent
 
 // v0.4 devx: Git Version Control, browser terminal (PTY sessions) and
 // traceroute for Track DNS. Git and the shell always run as the account's
-// uid inside its cage (`bpanel-agent cage-exec`: account cgroup slice,
+// uid inside its cage (`xpanel-agent cage-exec`: account cgroup slice,
 // setgroups/setgid/setuid, no_new_privs) - root never touches a
 // user-controlled repository (hooks, fsmonitor, config). git, traceroute and
 // tracepath are GPL programs invoked as separate processes (argv only).
@@ -27,9 +27,9 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/devx"
-	"github.com/cumabozkurt/bpanel/internal/isolation"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/devx"
+	"github.com/xmarthost/x-panel/internal/isolation"
 )
 
 // Overridable in tests.
@@ -426,7 +426,7 @@ const (
 // termShells are login shells a terminal may start (anything else, notably
 // nologin/false, means shell access is disabled at the OS level too).
 var termShells = map[string]bool{"/bin/bash": true, "/usr/bin/bash": true, "/bin/sh": true, "/usr/bin/sh": true,
-	"/bin/dash": true, "/usr/bin/dash": true, "/bin/zsh": true, "/usr/bin/zsh": true, "/usr/local/bin/bpanel-cage-shell": true}
+	"/bin/dash": true, "/usr/bin/dash": true, "/bin/zsh": true, "/usr/bin/zsh": true, "/usr/local/bin/xpanel-cage-shell": true}
 
 type termSess struct {
 	id, user string

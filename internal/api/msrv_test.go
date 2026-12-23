@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/msrv"
+	"github.com/xmarthost/x-panel/internal/msrv"
 )
 
 func TestMsrvAPIEnrolRotateRevoke(t *testing.T) {
@@ -28,7 +28,7 @@ func TestMsrvAPIEnrolRotateRevoke(t *testing.T) {
 		t.Fatalf("create: %d %v", code, m)
 	}
 	tok, _ := m["token"].(string)
-	if !strings.HasPrefix(tok, "bpj_") || !strings.Contains(m["command"].(string), "bpanel-agent join") {
+	if !strings.HasPrefix(tok, "xpj_") || !strings.Contains(m["command"].(string), "xpanel-agent join") {
 		t.Fatalf("token/command: %v", m)
 	}
 	// the token is never stored in clear

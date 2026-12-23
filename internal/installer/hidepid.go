@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/cumabozkurt/bpanel/internal/isolation"
+	"github.com/xmarthost/x-panel/internal/isolation"
 )
 
 // hidepid=2 on /proc: accounts cannot see each other's processes (command
@@ -16,10 +16,10 @@ import (
 // Overridable in tests.
 var (
 	hidepidFstab = "/etc/fstab"
-	// hidepidMembers are the service users added to bpanel-proc when they
+	// hidepidMembers are the service users added to xpanel-proc when they
 	// exist: the panel API, the apps runner, and common monitoring/polkit
 	// daemons that break under hidepid=2 otherwise.
-	hidepidMembers = []string{"bpanel", "bpanel-apps", "polkitd", "netdata", "prometheus", "node-exp", "node_exporter", "zabbix", "telegraf", "nagios"}
+	hidepidMembers = []string{"xpanel", "xpanel-apps", "polkitd", "netdata", "prometheus", "node-exp", "node_exporter", "zabbix", "telegraf", "nagios"}
 )
 
 // HidepidArgv lists the fixed commands the step runs (logged, for docs/tests).
@@ -33,7 +33,7 @@ func HidepidArgv(gid int) [][]string {
 }
 
 // writeHidepidFstab installs the /proc line idempotently. The original is
-// kept once as <fstab>.bpanel-orig (writeFile); the new content is validated
+// kept once as <fstab>.xpanel-orig (writeFile); the new content is validated
 // (structure + `findmnt --verify` when available) and the previous content is
 // put back if validation fails. Returns whether the file changed.
 func (in *Installer) writeHidepidFstab(ctx context.Context, gid int) (bool, error) {
@@ -59,7 +59,7 @@ func (in *Installer) writeHidepidFstab(ctx context.Context, gid int) (bool, erro
 	// whole file passed ValidateFstab above.
 	if have("findmnt") {
 		line, _ := isolation.ProcFstabLine(gid)
-		tmp, err := os.CreateTemp("", "bpanel-fstab-*")
+		tmp, err := os.CreateTemp("", "xpanel-fstab-*")
 		if err == nil {
 			_, _ = tmp.WriteString(line + "\n")
 			_ = tmp.Close()

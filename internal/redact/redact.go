@@ -38,8 +38,8 @@ var patterns = []struct {
 	{regexp.MustCompile(`(?i)\b(authorization\s*[:=]\s*)("?)(bearer|basic|token)\s+[^\s",;]+`), "$1$2$3 " + Mask},
 	{regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}`), "Bearer " + Mask},
 	// xPanel API tokens and sealed secrets
-	{regexp.MustCompile(`\bbpt_[A-Za-z0-9_-]{8,}`), "bpt_" + Mask},
-	{regexp.MustCompile(`\bbpsec:v1:[A-Za-z0-9_-]+:[A-Za-z0-9+/=:_-]+`), "bpsec:" + Mask},
+	{regexp.MustCompile(`\bxpt_[A-Za-z0-9_-]{8,}`), "xpt_" + Mask},
+	{regexp.MustCompile(`\bxpsec:v1:[A-Za-z0-9_-]+:[A-Za-z0-9+/=:_-]+`), "xpsec:" + Mask},
 	// key=value and "key":"value" forms
 	{regexp.MustCompile(`(?i)("(?:[a-z_-]*)(?:password|passwd|secret|token|api_?key|private_?key|recovery_?code|totp)(?:[a-z_-]*)"\s*:\s*")((?:[^"\\]|\\.)*)(")`), "${1}" + Mask + "${3}"},
 	{regexp.MustCompile(`(?i)\b([a-z_-]*(?:password|passwd|pwd|secret|token|api_?key|private_?key)[a-z_-]*)=([^\s&"']+)`), "${1}=" + Mask},

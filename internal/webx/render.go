@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // ErrorsURL is the internal URL prefix the custom error pages are served
 // from (files live outside the docroot, see RenderCtx.ErrorsDir).
-const ErrorsURL = "/.bpanel-errors/"
+const ErrorsURL = "/.xpanel-errors/"
 
 // RenderCtx carries the server-side facts the includes need.
 type RenderCtx struct {

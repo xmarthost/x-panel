@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/appx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/appx"
 )
 
 func appxEnv(t *testing.T) *testEnv {
@@ -57,7 +57,7 @@ func TestAppxAppApplyProxyAndUnsupported(t *testing.T) {
 		t.Fatalf("%+v %v", res, err)
 	}
 	drop, _ := os.ReadFile(appxDropIn(7))
-	if !strings.Contains(string(drop), "User=tenant") || !strings.Contains(string(drop), "Slice=bpanel-u-tenant.slice") {
+	if !strings.Contains(string(drop), "User=tenant") || !strings.Contains(string(drop), "Slice=xpanel-u-tenant.slice") {
 		t.Fatalf("drop-in:\n%s", drop)
 	}
 	if fi, _ := os.Stat(filepath.Join(appxEnvDir, "7.env")); fi == nil || fi.Mode().Perm() != 0o600 {
@@ -65,7 +65,7 @@ func TestAppxAppApplyProxyAndUnsupported(t *testing.T) {
 	}
 	inc, _ := os.ReadFile(filepath.Join(appxNginxDir, "t.test.conf"))
 	ng, _ := os.ReadFile(filepath.Join(e.base, "nginx", "t.test.conf"))
-	if !strings.Contains(string(inc), "proxy_pass http://127.0.0.1:30001/;") || !strings.Contains(string(ng), "bpanel-appx.d") && !strings.Contains(string(ng), "nginx-appx/t.test.conf") {
+	if !strings.Contains(string(inc), "proxy_pass http://127.0.0.1:30001/;") || !strings.Contains(string(ng), "xpanel-appx.d") && !strings.Contains(string(ng), "nginx-appx/t.test.conf") {
 		t.Fatalf("proxy not wired:\n%s\n%s", inc, ng)
 	}
 	// "/" goes through the template itself

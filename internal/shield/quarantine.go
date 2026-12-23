@@ -301,7 +301,7 @@ func (q *Quarantine) Restore(ctx context.Context, id string) (QuarantineMeta, er
 	if err != nil {
 		return m, err
 	}
-	tf, err := os.CreateTemp(parent, ".bpanel-restore-*")
+	tf, err := os.CreateTemp(parent, ".xpanel-restore-*")
 	if err != nil {
 		return m, err
 	}

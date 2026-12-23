@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // f2bFakeRunning makes the fake agent report a running fail2ban.
@@ -32,7 +32,7 @@ func fakeUsagex(method string, b []byte) (any, bool) {
 		return out, true
 	case rpc.MF2BStatus:
 		if f2bFakeRunning {
-			return rpc.F2BStatusResult{Status: "ok", Jails: []rpc.F2BJail{{Name: "bpanel"}, {Name: "sshd"}}}, true
+			return rpc.F2BStatusResult{Status: "ok", Jails: []rpc.F2BJail{{Name: "xpanel"}, {Name: "sshd"}}}, true
 		}
 		return rpc.F2BStatusResult{Status: "not_installed", Reason: "fail2ban-client was not found", Jails: []rpc.F2BJail{}}, true
 	case rpc.MF2BUnban, rpc.MF2BIgnore:

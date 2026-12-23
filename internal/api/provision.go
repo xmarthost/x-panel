@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 func (s *Server) agentCall(r *http.Request, method string, params any, out any) error {
@@ -80,7 +80,7 @@ func (s *Server) zoneTemplate(domain, dkim string) []rpc.DNSRecord {
 		rpc.DNSRecord{Name: "_dmarc." + domain, Type: "TXT", TTL: 3600, Content: "v=DMARC1; p=none; rua=mailto:postmaster@" + domain},
 	)
 	if dkim != "" {
-		recs = append(recs, rpc.DNSRecord{Name: "bpanel._domainkey." + domain, Type: "TXT", TTL: 3600, Content: dkim})
+		recs = append(recs, rpc.DNSRecord{Name: "xpanel._domainkey." + domain, Type: "TXT", TTL: 3600, Content: dkim})
 	}
 	return recs
 }

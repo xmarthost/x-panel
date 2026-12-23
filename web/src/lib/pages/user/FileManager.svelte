@@ -52,7 +52,7 @@
 		try {
 			const r = await api.post('/user/files', { op: 'list', path: p });
 			// R2-UX-35: the panel's own account marker is not a user file
-			entries = (r.entries ?? []).filter((e) => !(p === '' && e.name === '.bpanel'));
+			entries = (r.entries ?? []).filter((e) => !(p === '' && e.name === '.xpanel'));
 			cwd = p;
 			shownRows = CHUNK;
 			pathInput = '/' + p;

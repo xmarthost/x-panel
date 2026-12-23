@@ -33,13 +33,13 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/fileops"
-	"github.com/cumabozkurt/bpanel/internal/shield"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/fileops"
+	"github.com/xmarthost/x-panel/internal/shield"
 )
 
 // DefaultShieldDir is the Shield state directory (quarantine, journal, staging, queue).
-const DefaultShieldDir = "/var/lib/bpanel/shield"
+const DefaultShieldDir = "/var/lib/xpanel/shield"
 
 func init() {
 	for _, m := range []string{rpc.MShieldScan, rpc.MShieldStageChunk, rpc.MShieldStageCommit, rpc.MShieldStageAbort,
@@ -588,7 +588,7 @@ func placeViaHelper(a *Agent, ctx context.Context, user, staged, rel string) err
 		return errf("stage_failed", "open")
 	}
 	defer f.Close()
-	tmp := filepath.Join(filepath.Dir(rel), ".bpanel-upload-"+randHex(6))
+	tmp := filepath.Join(filepath.Dir(rel), ".xpanel-upload-"+randHex(6))
 	buf := make([]byte, fileops.MaxChunkBytes/2)
 	var off int64
 	for {
@@ -668,7 +668,7 @@ func (a *Agent) StartShield(ctx context.Context) {
 	beh := shield.NewBehavior(shield.DefaultBehaviorConfig())
 	onAlert := func(al shield.Alert) {
 		st.journal(rpc.ShieldEvent{Kind: "behavior", Source: "behavior", Account: al.Account, Path: al.Path, Outcome: "suspicious",
-			Action: "record", Reason: al.Detail, Detections: []shield.Detection{{Engine: "bpanel-behavior", Signature: al.Rule,
+			Action: "record", Reason: al.Detail, Detections: []shield.Detection{{Engine: "xpanel-behavior", Signature: al.Rule,
 				Verdict: shield.Suspicious, Severity: al.Severity, Detail: al.Detail}}})
 	}
 	w, err := shield.NewWatcher([]string{base}, acct, shield.FeedWatcher(q, beh, onAlert))

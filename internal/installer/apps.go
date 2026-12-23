@@ -10,18 +10,18 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 const (
-	appsDir   = "/usr/share/bpanel"
+	appsDir   = "/usr/share/xpanel"
 	rcDir     = appsDir + "/roundcube"
 	pmaDir    = appsDir + "/phpmyadmin"
-	appsState = "/var/lib/bpanel/apps"
+	appsState = "/var/lib/xpanel/apps"
 )
 
 // AppsDirs are the writable directories of the bundled PHP apps. They live
-// under /var/lib/bpanel (0751) and belong to bpanel-apps, the user of the
+// under /var/lib/xpanel (0751) and belong to xpanel-apps, the user of the
 // apps PHP-FPM pool (SYS-3).
 var AppsDirs = []struct {
 	Path string
@@ -35,9 +35,9 @@ var AppsDirs = []struct {
 
 func (in *Installer) appsSocket() string {
 	if in.L.Family == distro.Debian {
-		return "/run/php/bpanel-apps.sock"
+		return "/run/php/xpanel-apps.sock"
 	}
-	return "/run/php-fpm/bpanel-apps.sock"
+	return "/run/php-fpm/xpanel-apps.sock"
 }
 
 // extract downloads (checksum-verified, into the root-only cache) and unpacks
@@ -59,12 +59,12 @@ func (in *Installer) extract(ctx context.Context, url, sha, dest string) error {
 // AppsPool renders the PHP-FPM pool for Roundcube and phpMyAdmin.
 func AppsPool(socket string) string {
 	return fmt.Sprintf(`; Managed by xPanel — pool for Roundcube and phpMyAdmin
-[bpanel-apps]
-user = bpanel-apps
-group = bpanel-apps
+[xpanel-apps]
+user = xpanel-apps
+group = xpanel-apps
 listen = %[1]s
-listen.owner = bpanel-apps
-listen.group = bpanel-web
+listen.owner = xpanel-apps
+listen.group = xpanel-web
 listen.mode = 0660
 pm = ondemand
 pm.max_children = 10
@@ -92,7 +92,7 @@ func (in *Installer) cfgApps(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := in.writeFile(filepath.Join(ph.PoolDir, "bpanel-apps.conf"), AppsPool(in.appsSocket()), 0o644); err != nil {
+	if err := in.writeFile(filepath.Join(ph.PoolDir, "xpanel-apps.conf"), AppsPool(in.appsSocket()), 0o644); err != nil {
 		return err
 	}
 	nginx := AppsNginx(AppsNginxOpts{Socket: in.appsSocket(), PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey,
@@ -110,8 +110,8 @@ func (in *Installer) cfgApps(ctx context.Context) error {
 $cfg['blowfish_secret'] = '%s';
 $i = 1;
 $cfg['Servers'][$i]['auth_type'] = 'signon';
-$cfg['Servers'][$i]['SignonSession'] = 'BPPMA';
-$cfg['Servers'][$i]['SignonURL'] = '/3rdparty/phpMyAdmin/bpanel-signon.php';
+$cfg['Servers'][$i]['SignonSession'] = 'XPPMA';
+$cfg['Servers'][$i]['SignonURL'] = '/3rdparty/phpMyAdmin/xpanel-signon.php';
 $cfg['Servers'][$i]['LogoutURL'] = '/';
 $cfg['Servers'][$i]['host'] = 'localhost';
 $cfg['Servers'][$i]['AllowNoPassword'] = false;
@@ -126,7 +126,7 @@ $cfg['ShowDatabasesNavigationAsTree'] = true;
 	if userPort <= 0 || userPort > 65535 {
 		userPort = 2083
 	}
-	if err := in.writeFile(pmaDir+"/bpanel-signon.php", strings.Replace(`<?php
+	if err := in.writeFile(pmaDir+"/xpanel-signon.php", strings.Replace(`<?php
 // Managed by xPanel: exchanges a one-time panel token for DB credentials.
 $t = isset($_GET['token']) ? $_GET['token'] : '';
 if (!preg_match('/^[a-f0-9]{48}$/', $t)) { http_response_code(400); exit('Invalid token'); }
@@ -135,7 +135,7 @@ $r = @file_get_contents('https://127.0.0.1:@@PORT@@/internal/pma-token/' . $t, f
 $d = json_decode((string)$r, true);
 if (!is_array($d) || empty($d['user'])) { http_response_code(403); exit('This link has expired. Open phpMyAdmin again from the panel.'); }
 session_set_cookie_params(['path' => '/3rdparty/phpMyAdmin/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
-session_name('BPPMA');
+session_name('XPPMA');
 session_start();
 $_SESSION['PMA_single_signon_user'] = $d['user'];
 $_SESSION['PMA_single_signon_password'] = $d['password'];
@@ -145,7 +145,7 @@ header('Location: index.php');
 `, "@@PORT@@", strconv.Itoa(userPort), 1), 0o644); err != nil {
 		return err
 	}
-	if err := in.sh(ctx, "chown", "root:bpanel-apps", pmaDir+"/config.inc.php"); err != nil {
+	if err := in.sh(ctx, "chown", "root:xpanel-apps", pmaDir+"/config.inc.php"); err != nil {
 		return err
 	}
 
@@ -188,23 +188,23 @@ $config['use_https'] = true;
 `, appsState, des[:24], lang, roundcubeLogos()), 0o640); err != nil {
 			return err
 		}
-		if err := in.sh(ctx, "chown", "root:bpanel-apps", rcDir+"/config/config.inc.php"); err != nil {
+		if err := in.sh(ctx, "chown", "root:xpanel-apps", rcDir+"/config/config.inc.php"); err != nil {
 			return err
 		}
 		if err := os.RemoveAll(rcDir + "/installer"); err != nil {
 			return err
 		}
-		if err := in.sh(ctx, "chown", "-R", "bpanel-apps:bpanel-apps", appsState); err != nil {
+		if err := in.sh(ctx, "chown", "-R", "xpanel-apps:xpanel-apps", appsState); err != nil {
 			return err
 		}
 		if err := in.roundcubeSchema(ctx); err != nil {
 			in.warn("Roundcube database init: " + err.Error())
 		}
 	}
-	if err := in.sh(ctx, "chown", "-R", "bpanel-apps:bpanel-apps", appsState); err != nil {
+	if err := in.sh(ctx, "chown", "-R", "xpanel-apps:xpanel-apps", appsState); err != nil {
 		return err
 	}
-	if err := in.writeFile("/etc/nginx/bpanel-apps.d/apps.conf", nginx, 0o644); err != nil {
+	if err := in.writeFile("/etc/nginx/xpanel-apps.d/apps.conf", nginx, 0o644); err != nil {
 		return err
 	}
 	if err := in.sh(ctx, ph.Binary, "-t"); err != nil {
@@ -245,7 +245,7 @@ func (in *Installer) roundcubeSchema(ctx context.Context) error {
 	if in.L.Family == distro.Debian {
 		php = "php" + in.L.DefaultPHP
 	}
-	_, err := in.shOut(ctx, nil, "runuser", "-u", "bpanel-apps", "--", php, rcDir+"/bin/initdb.sh", "--dir="+rcDir+"/SQL")
+	_, err := in.shOut(ctx, nil, "runuser", "-u", "xpanel-apps", "--", php, rcDir+"/bin/initdb.sh", "--dir="+rcDir+"/SQL")
 	if in.rcSchemaReady(ctx) {
 		return nil
 	}

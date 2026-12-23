@@ -1,4 +1,4 @@
--- BPANEL schema v5 (v0.4 security foundation)
+-- XPANEL schema v5 (v0.4 security foundation)
 
 -- RBAC: staff role on base role admin ('' = super_admin), see internal/rbac.
 ALTER TABLE users ADD COLUMN sec_role TEXT NOT NULL DEFAULT '';

@@ -39,7 +39,7 @@ func MethodTimeout(method string) time.Duration {
 	}
 }
 
-// Client talks to bpanel-agent over its unix socket. One connection per call
+// Client talks to xpanel-agent over its unix socket. One connection per call
 // keeps it simple and robust across agent restarts. Closing the connection
 // (context cancelled) tells the agent to cancel the running action.
 type Client struct {

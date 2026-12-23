@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"strings"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // ---- R2-WB-1: every tenant action requires a panel-managed account ------------
@@ -19,7 +19,7 @@ import (
 // back them up.
 //
 // Dispatch now checks, before any handler runs, that the account named by
-// the request is managed (panel ownership marker or bpanel-users group),
+// the request is managed (panel ownership marker or xpanel-users group),
 // for every method in accountField. A method is either listed there or
 // explicitly in gateExempt; TestR2WB1EveryMethodClassified fails when a new
 // method is added to neither.

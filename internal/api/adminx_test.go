@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 func (e *env) resellerPkg(owner int64, name string, bw int64) int64 {

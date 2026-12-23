@@ -1,6 +1,6 @@
 # Backup and restore (v0.4)
 
-BPanel backs up hosting accounts with **restic 0.19.1** (BSD-2-Clause), run as an
+XPanel backs up hosting accounts with **restic 0.19.1** (BSD-2-Clause), run as an
 external child process by the root agent (`exec.CommandContext`, argv only, no
 shell). restic is not linked into the Go binary.
 
@@ -21,7 +21,7 @@ One restic repository per account: `<base>/<account>`.
 
 | Kind | restic repository string | Credentials |
 |---|---|---|
-| `local` | `/var/backups/bpanel/alice` | none |
+| `local` | `/var/backups/xpanel/alice` | none |
 | `sftp` | `sftp:user@host:/srv/restic/alice`, or `sftp://user@host:2222//srv/restic/alice` for a non-standard port | root's SSH key/`~root/.ssh/config` (never in argv) |
 | `s3` | `s3:https://s3.example.com/bucket/prefix/alice` (any S3-compatible endpoint) | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in the **environment** of the restic child only |
 
@@ -59,7 +59,7 @@ prune.
 
 A successful backup does not prove the backup can be restored (§14). So:
 
-1. **At backup time** BPanel hashes every regular file of the account with
+1. **At backup time** XPanel hashes every regular file of the account with
    sha256 (no symlink following, `~/backups` excluded) *before* restic runs.
    After restic finishes, any file whose size/mtime changed in between is dropped
    from the manifest, so an active write does not show up later as a false
@@ -93,12 +93,12 @@ call is audit-logged (`backup.verify`, `backup.delete`).
 
 ## Separate credentials (compromised account cannot delete backups)
 
-* The repository password (`/etc/bpanel/restic/<account>.pass`), target
+* The repository password (`/etc/xpanel/restic/<account>.pass`), target
   credentials and manifests are **root-owned 0600** files. `CheckSecretFile`
   refuses to run restic if a file has group/other bits set or is not owned by
   root. Hosting accounts never receive them, so a compromised account can
   neither read nor decrypt nor delete its repository.
-* Repositories live outside account homes (`/var/backups/bpanel`, 0700 root).
+* Repositories live outside account homes (`/var/backups/xpanel`, 0700 root).
 * Deleting a snapshot is only possible through the agent action
   `backup.delete`, reachable only from the panel API route guarded by the
   `backups.delete` permission (admins only), and audited.
@@ -174,15 +174,15 @@ Repositories live in one of three free, open targets (`internal/backup/target.go
 | Target | Repository URL | Credentials | Real test (`-tags realstorage`) |
 |---|---|---|---|
 | `local` | `<path>/<account>` | none | `TestResticEndToEnd` (`-tags restictest`) |
-| `sftp` | `sftp:user@host:/path/<account>` (port ≠ 22: `sftp://user@host:port//path/<account>`) | root's SSH key / `~/.ssh/config` (never in BPANEL) | `TestRealStorageSFTP` |
+| `sftp` | `sftp:user@host:/path/<account>` (port ≠ 22: `sftp://user@host:port//path/<account>`) | root's SSH key / `~/.ssh/config` (never in xPanel) | `TestRealStorageSFTP` |
 | `s3` | `s3:<scheme>://<endpoint>/<bucket>/<prefix>/<account>` | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` env only | `TestRealStorageS3` |
 
-Any S3-compatible service works (self-hosted Garage, SeaweedFS, Ceph RGW, `rclone serve s3`, or a provider's free tier). BPANEL does not require or recommend a paid service. Note: MinIO's community server binaries are no longer distributed (`dl.min.io` answers *410 Gone*, 2026-10-10), so MinIO was not used.
+Any S3-compatible service works (self-hosted Garage, SeaweedFS, Ceph RGW, `rclone serve s3`, or a provider's free tier). xPanel does not require or recommend a paid service. Note: MinIO's community server binaries are no longer distributed (`dl.min.io` answers *410 Gone*, 2026-10-10), so MinIO was not used.
 
 Running the real tests:
 
 ```
-BPANEL_RESTIC=/path/restic BPANEL_RCLONE=/path/rclone \
+XPANEL_RESTIC=/path/restic XPANEL_RCLONE=/path/rclone \
   go test -tags "realstorage restictest" -count=1 -v ./internal/backup
 ```
 

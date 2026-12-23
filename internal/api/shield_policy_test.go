@@ -6,7 +6,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/shield"
+	"github.com/xmarthost/x-panel/internal/shield"
 )
 
 func TestShieldPolicyValidate(t *testing.T) {

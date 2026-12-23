@@ -2,7 +2,7 @@
 
 package agentrpc
 
-import "github.com/cumabozkurt/bpanel/internal/shield"
+import "github.com/xmarthost/x-panel/internal/shield"
 
 // xPanel Shield (v0.4): malware scanning, quarantine, upload pipeline.
 const (

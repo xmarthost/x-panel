@@ -25,17 +25,17 @@ package installer
 const UnitAgent = `[Unit]
 Description=xPanel agent (root, unix socket only)
 After=network.target
-Before=bpanel-api.service
+Before=xpanel-api.service
 
 [Service]
 Type=simple
 # Remove stale restic locks left by a killed backup (R2-PERF-14). Only the
 # agent runs restic, so no lock can be live while it is stopped. Never fatal.
-ExecStartPre=-/usr/local/lib/bpanel/bpanel-installer restic-unlock
-ExecStart=/usr/local/bin/bpanel-agent --config /etc/bpanel/agent.json
+ExecStartPre=-/usr/local/lib/xpanel/xpanel-installer restic-unlock
+ExecStart=/usr/local/bin/xpanel-agent --config /etc/xpanel/agent.json
 Restart=always
 RestartSec=2
-RuntimeDirectory=bpanel
+RuntimeDirectory=xpanel
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
 UMask=0022
@@ -62,14 +62,14 @@ WantedBy=multi-user.target
 // UnitAPI runs the unprivileged API.
 const UnitAPI = `[Unit]
 Description=xPanel API and web interface (ports 2082/2083, 2086/2087)
-After=network-online.target bpanel-agent.service
-Wants=network-online.target bpanel-agent.service
+After=network-online.target xpanel-agent.service
+Wants=network-online.target xpanel-agent.service
 
 [Service]
 Type=simple
-User=bpanel
-Group=bpanel
-ExecStart=/usr/local/bin/bpanel-api --config /etc/bpanel/api.json
+User=xpanel
+Group=xpanel
+ExecStart=/usr/local/bin/xpanel-api --config /etc/xpanel/api.json
 Restart=always
 RestartSec=2
 # Memory ceiling (R2-PERF-1): the Go GC works hard below GOMEMLIMIT, the
@@ -103,7 +103,7 @@ SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
 SystemCallErrorNumber=EPERM
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-ReadWritePaths=/var/lib/bpanel /var/log/bpanel
+ReadWritePaths=/var/lib/xpanel /var/log/xpanel
 CapabilityBoundingSet=
 AmbientCapabilities=
 
@@ -113,7 +113,7 @@ WantedBy=multi-user.target
 
 // UnitFirewall loads the panel nftables table at boot.
 const UnitFirewall = `[Unit]
-Description=xPanel firewall (nftables table inet bpanel)
+Description=xPanel firewall (nftables table inet xpanel)
 Wants=network-pre.target
 Before=network-pre.target shutdown.target
 After=nftables.service
@@ -123,9 +123,9 @@ DefaultDependencies=no
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/sbin/nft -f /etc/bpanel/nftables.conf
-ExecReload=/usr/sbin/nft -f /etc/bpanel/nftables.conf
-ExecStop=/usr/sbin/nft delete table inet bpanel
+ExecStart=/usr/sbin/nft -f /etc/xpanel/nftables.conf
+ExecReload=/usr/sbin/nft -f /etc/xpanel/nftables.conf
+ExecStop=/usr/sbin/nft delete table inet xpanel
 
 [Install]
 WantedBy=multi-user.target

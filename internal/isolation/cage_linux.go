@@ -13,7 +13,7 @@ import (
 	"syscall"
 )
 
-// CageArgs are the parsed arguments of `bpanel-agent cage-exec`.
+// CageArgs are the parsed arguments of `xpanel-agent cage-exec`.
 type CageArgs struct {
 	Cgroup   string
 	UID, GID int
@@ -64,7 +64,7 @@ func ParseCageArgs(args []string, cgroupRoot string) (CageArgs, error) {
 		return c, fmt.Errorf("refusing uid/gid %d/%d (< 1000)", c.UID, c.GID)
 	}
 	clean := filepath.Clean(c.Cgroup)
-	prefix := filepath.Join(cgroupRoot, "bpanel.slice", "bpanel-u.slice") + "/bpanel-u-"
+	prefix := filepath.Join(cgroupRoot, "xpanel.slice", "xpanel-u.slice") + "/xpanel-u-"
 	if clean != c.Cgroup || !strings.HasPrefix(clean, prefix) || !strings.HasSuffix(clean, ".slice") ||
 		!UserRe.MatchString(strings.TrimSuffix(strings.TrimPrefix(clean, prefix), ".slice")) {
 		return c, fmt.Errorf("cgroup %q is not an account slice", c.Cgroup)
@@ -112,12 +112,12 @@ func CageExec(c CageArgs) error {
 	return syscall.Exec(bin, c.Argv, env)
 }
 
-// CageExecMain is the `bpanel-agent cage-exec` entry point.
+// CageExecMain is the `xpanel-agent cage-exec` entry point.
 func CageExecMain(args []string) int {
 	c, err := ParseCageArgs(args, "/sys/fs/cgroup")
 	if err == nil {
 		err = CageExec(c)
 	}
-	fmt.Fprintln(os.Stderr, "bpanel cage-exec:", err)
+	fmt.Fprintln(os.Stderr, "xpanel cage-exec:", err)
 	return 126
 }

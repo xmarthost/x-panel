@@ -1,5 +1,5 @@
 // Package agentrpc defines the typed contract between the unprivileged API
-// (bpanel-api) and the root agent (bpanel-agent). Every method has a fixed
+// (xpanel-api) and the root agent (xpanel-agent). Every method has a fixed
 // parameter struct; the agent never receives a shell string.
 package agentrpc
 
@@ -127,7 +127,7 @@ type AccountCreate struct {
 	CPUQuota  int    `json:"cpu_percent"` // 0 = unlimited (100 = one core)
 	MemoryMB  int64  `json:"memory_mb"`
 	MaxTasks  int    `json:"max_tasks"`
-	ShellSFTP bool   `json:"sftp"` // allow SFTP (group bpanel-sftp)
+	ShellSFTP bool   `json:"sftp"` // allow SFTP (group xpanel-sftp)
 	// Adopt lets the agent take over an existing account that carries the
 	// panel's own ownership marker (left behind by a crash mid-create)
 	// instead of refusing with user_exists (R2-PERF-15). Accounts without

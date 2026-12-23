@@ -5,9 +5,9 @@
 // whether the running kernel supports the controllers xPanel needs.
 //
 // Layout (v0.4 design): every hosting account gets
-// bpanel-u-<user>.slice, a child of bpanel.slice (systemd derives the
-// parent from the dash-separated name: bpanel-u-alice.slice lives in
-// bpanel.slice/bpanel-u.slice/). All per-account processes (PHP-FPM, cron,
+// xpanel-u-<user>.slice, a child of xpanel.slice (systemd derives the
+// parent from the dash-separated name: xpanel-u-alice.slice lives in
+// xpanel.slice/xpanel-u.slice/). All per-account processes (PHP-FPM, cron,
 // SSH) are placed in that slice so one account cannot starve the others.
 package isolation
 
@@ -95,17 +95,17 @@ func (p Profile) HasIO() bool {
 	return p.IOReadBps > 0 || p.IOWriteBps > 0 || p.IOReadIOPS > 0 || p.IOWriteIOPS > 0
 }
 
-// SliceName returns bpanel-u-<user>.slice.
-func SliceName(user string) string { return "bpanel-u-" + user + ".slice" }
+// SliceName returns xpanel-u-<user>.slice.
+func SliceName(user string) string { return "xpanel-u-" + user + ".slice" }
 
-// FPMServiceName returns bpanel-php-<user>-<ver>.service (ver "8.3").
+// FPMServiceName returns xpanel-php-<user>-<ver>.service (ver "8.3").
 func FPMServiceName(user, phpVer string) string {
-	return "bpanel-php-" + user + "-" + phpVer + ".service"
+	return "xpanel-php-" + user + "-" + phpVer + ".service"
 }
 
 // CgroupDir is where systemd places the slice in the unified hierarchy.
 func CgroupDir(root, user string) string {
-	return root + "/bpanel.slice/bpanel-u.slice/" + SliceName(user)
+	return root + "/xpanel.slice/xpanel-u.slice/" + SliceName(user)
 }
 
 // RenderSlice renders the slice unit. ioPath is the block device (or a path
@@ -170,7 +170,7 @@ func RenderFPMService(user, phpVer string) (string, error) {
 		return "", fmt.Errorf("invalid php version %q", phpVer)
 	}
 	home := "/home/" + user
-	conf := fmt.Sprintf("/etc/bpanel/php-fpm/%s/%s.conf", phpVer, user)
+	conf := fmt.Sprintf("/etc/xpanel/php-fpm/%s/%s.conf", phpVer, user)
 	return fmt.Sprintf(`# Managed by xPanel - do not edit
 [Unit]
 Description=xPanel PHP %[2]s FPM for %[1]s

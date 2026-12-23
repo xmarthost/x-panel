@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package xfer is xPanel's account transfer engine (v0.4, spec §10): the
-// BPanel-native account archive (export/verify) and read-only parsers for
+// XPanel-native account archive (export/verify) and read-only parsers for
 // foreign backups (cPanel cpmove/backup archives, HestiaCP detection) into
 // one import Model. Nothing inside an archive is ever executed: archives are
 // only read as data, every entry name is canonicalised, links that escape

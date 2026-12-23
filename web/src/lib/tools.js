@@ -119,7 +119,7 @@ export const adminGroups = [
 		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp password' },
 		{ id: 'audit_log', icon: ScrollText, to: '/audit', kw: 'history log', adminOnly: true },
 		{ id: 'sec_events', icon: Activity, to: '/events', kw: 'events security olay' },
-		{ id: 'bpanel_shield', icon: ShieldCheck, to: '/shield', kw: 'malware virus clamav yara quarantine antivirus zararlı karantina' },
+		{ id: 'xpanel_shield', icon: ShieldCheck, to: '/shield', kw: 'malware virus clamav yara quarantine antivirus zararlı karantina' },
 		{ id: 'webhooks', icon: Webhook, to: '/webhooks', kw: 'webhook hmac notify bildirim', adminOnly: true },
 		{ id: 'brute_force', icon: ShieldAlert, to: '/brute-force', adminOnly: true, kw: 'fail2ban cphulk ban unban allowlist kaba kuvvet' },
 		{ id: 'firewall', icon: Ban, to: '/firewall', adminOnly: true, kw: 'nftables block ip waf modsecurity crs güvenlik duvarı' }

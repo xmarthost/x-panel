@@ -5,10 +5,15 @@ The unmodified import is tagged `upstream-bpanel-1.2.1`.
 
 **Current phase: 1 (base).** Phase 0 is done. Plan: `docs/PLAN.md`. Results and the list of defects to fix: `docs/test-report.md`.
 
-**Product name: xPanel** (owner decision, 2026-12-23). `docs/PLAN.md` still says Smart Panel; read `smartpanel` in its
-paths and commands as `xpanel`. The displayed name and logo are done
-(`docs/assets/`, screenshots in `docs/screenshots/xpanel/`). Technical names are still `bpanel`: Go module, binaries,
-units, paths, `BPANEL_*` variables, `X-BPanel-*` headers. Renaming them is phase 1 work.
+**Name: xPanel**, for the display name and for every technical name (owner decision, 2026-12-23): Go module, binaries,
+units, paths, `XPANEL_*` variables, `X-XPanel-*` headers. `docs/PLAN.md` still says Smart Panel; read `smartpanel` in its
+paths and commands as `xpanel`. "BPanel" stays only in `LICENSE`, `NOTICE`, the changelog and the history.
+
+**Directories** (owner decision, 2026-12-23): xPanel's own files live in `/etc/xpanel`, `/var/lib/xpanel`,
+`/usr/local/xpanel` and `/var/log/xpanel`. Paths that third-party software expects from a cPanel server
+(`/usr/local/cpanel`, `/var/cpanel`, `/opt/cpanel/ea-phpNN`, `/etc/apache2/conf.d`, `/scripts`, `/etc/userdomains` ...) keep
+exactly those names, so existing plugins install unchanged. They are built in phases 2 and 4 together with the commands
+and API behind them: an empty `/usr/local/cpanel` would make installers detect cPanel and then fail.
 
 ## Rules
 

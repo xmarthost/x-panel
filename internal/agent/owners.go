@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // Agent-side ownership registry (CODE-27).
@@ -54,7 +54,7 @@ func (a *Agent) ownersDir() string {
 	if a.Cfg.OwnersDir != "" {
 		return a.Cfg.OwnersDir
 	}
-	return "/etc/bpanel/owners"
+	return "/etc/xpanel/owners"
 }
 
 func normName(n string) string { return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(n)), ".") }

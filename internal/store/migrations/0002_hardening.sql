@@ -1,4 +1,4 @@
--- BPANEL schema v2: security and robustness fixes (audit 2026-10-09)
+-- XPANEL schema v2: security and robustness fixes (audit 2026-10-09)
 -- SEC-17: last accepted TOTP time step (replay protection)
 ALTER TABLE users ADD COLUMN totp_last_step INTEGER NOT NULL DEFAULT 0;
 -- CODE-9: total disk (MB) a reseller may allocate to its accounts (0 = no pool limit)

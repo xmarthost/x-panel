@@ -1,12 +1,10 @@
-# Installation (v1.2.1)
+# Installation
 
-> Since **v1.2.1** every release archive is **minisign-signed** and `install.sh` carries the release
-> public key (`RWRYNqiQUKrmEa/dZKHRQ5gTv0kDzO3ftQbvQS4RyllwlLS0C/vbPMWx`, key ID `11E6AA5090A83658`, also in
-> [`release-key.pub`](release-key.pub)), so the one-command install below downloads and verifies the
-> release. Archives up to v1.2.0 are unsigned. `https://get.bozkurtpanel.com` is not online yet; the
-> script is published as a release asset. See the [README](../README.md#install) for a manual, verified install.
+> There is no signed xPanel release yet, so the one-command install below is refused. Until the owner has
+> created the release key (`make release-keygen`), build a local archive with `make release-unsigned ARCHES=amd64`,
+> unpack it on the server and run `XPANEL_ALLOW_UNSIGNED=1 ./install.sh` with the flags below.
 
-BOZKURT PANEL is free software end to end: every package the installer adds comes from the distribution repositories
+xPanel is free software end to end: every package the installer adds comes from the distribution repositories
 (Ubuntu 24.04 main/universe, AlmaLinux 9 BaseOS/AppStream/EPEL) or from free official upstream repositories
 (PowerDNS, rspamd). No licence key, paid repository or paid API is used or required.
 
@@ -23,13 +21,13 @@ BOZKURT PANEL is free software end to end: every package the installer adds come
 ## One-command install
 
 ```sh
-curl -fsSL https://github.com/cumabozkurt/bpanel/releases/latest/download/install.sh | sudo bash -s -- \
+curl -fsSL https://github.com/xmarthost/x-panel/releases/latest/download/install.sh | sudo bash -s -- \
   --hostname panel.example.com --email admin@example.com --profile full --lang en --yes
 ```
 
-`install.sh` only downloads and verifies the static `bpanel-installer` and execs it with the same arguments. The
+`install.sh` only downloads and verifies the static `xpanel-installer` and execs it with the same arguments. The
 installer is staged and resumable: re-running it after an interruption continues where it stopped (state in
-`/var/lib/bpanel/install-state.json`, log in `/var/log/bpanel/install.log`).
+`/var/lib/xpanel/install-state.json`, log in `/var/log/xpanel/install.log`).
 
 ## Profiles and flags
 
@@ -65,14 +63,14 @@ and the feature that needs the package reports `not_installed` in the API and UI
 
 ## What the installer configures for the v0.4 modules
 
-- Directories (root-owned, only the root agent writes them): `/var/lib/bpanel/{xfer,webx,fim}` 0700,
-  `/var/lib/bpanel/{appx,plugins}` 0750, `/usr/local/bpanel/plugins` 0755.
-- `/etc/systemd/system/bpanel-app@.service`: the hardened appx template unit (same content the agent writes).
+- Directories (root-owned, only the root agent writes them): `/var/lib/xpanel/{xfer,webx,fim}` 0700,
+  `/var/lib/xpanel/{appx,plugins}` 0750, `/usr/local/xpanel/plugins` 0755.
+- `/etc/systemd/system/xpanel-app@.service`: the hardened appx template unit (same content the agent writes).
 - Postfix (full): master.cf `mlmmj unix - n n - - pipe flags=ORhu user=mlmmj argv=/usr/bin/mlmmj-receive -F -L /var/spool/mlmmj/$nexthop`,
-  `transport_maps = hash:/etc/postfix/bpanel_mlmmj_transport` (`lmdb:` on AlmaLinux), `recipient_delimiter = +`,
+  `transport_maps = hash:/etc/postfix/xpanel_mlmmj_transport` (`lmdb:` on AlmaLinux), `recipient_delimiter = +`,
   `mlmmj_destination_recipient_limit = 1`; the `mlmmj` system user and `/var/spool/mlmmj` (0700). An existing
   transport map written by the agent is never overwritten.
-- fail2ban jails (nftables actions): `sshd`, `bpanel` (panel login, journal filter), and on `full` `dovecot`,
+- fail2ban jails (nftables actions): `sshd`, `xpanel` (panel login, journal filter), and on `full` `dovecot`,
   `postfix-sasl`, `roundcube-auth`.
 - chrony enabled; CrowdSec + bouncer enabled when `--with-crowdsec`.
 
@@ -94,26 +92,26 @@ and the feature that needs the package reports `not_installed` in the API and UI
 ## Post-install
 
 1. Open the admin panel URL printed in the summary and sign in with the generated admin password (shown once; also in
-   `/root/bpanel-credentials` if the summary says so). Change it and enable 2FA.
+   `/root/xpanel-credentials` if the summary says so). Change it and enable 2FA.
 2. Set DNS: A/AAAA for the hostname, MX/SPF/DKIM/DMARC for mail domains (the panel shows the records).
-3. Run `bpanel selftest` (agent, DB, listeners + v0.4 services) and `bpanel doctor` (v0.4 services only).
+3. Run `xpanel selftest` (agent, DB, listeners + v0.4 services) and `xpanel doctor` (v0.4 services only).
 4. Node servers: on the main panel open Servers → Add server, copy the token, then on the node
-   `bpanel-agent join --panel https://<main-panel>:2083 --token bpj_...` (the join endpoint `/msrv/join` is served on the user-panel port 2083) and `systemctl restart bpanel-agent`.
+   `xpanel-agent join --panel https://<main-panel>:2083 --token xpj_...` (the join endpoint `/msrv/join` is served on the user-panel port 2083) and `systemctl restart xpanel-agent`.
 
-## `bpanel doctor`
+## `xpanel doctor`
 
 Prints `ok`, `missing` or `inactive` for fail2ban, chrony, PowerDNS, rspamd, mlmmj, restic, Sieve (Pigeonhole) and the
-`bpanel-app@` template. A component the installed profile needs (e.g. rspamd on `full`) counts as a failure (exit 1);
+`xpanel-app@` template. A component the installed profile needs (e.g. rspamd on `full`) counts as a failure (exit 1);
 optional ones are shown with `·` and do not fail.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| install stopped half-way | re-run the same command; finished stages are skipped. See `/var/log/bpanel/install.log` |
+| install stopped half-way | re-run the same command; finished stages are skipped. See `/var/log/xpanel/install.log` |
 | apt lock held | the installer waits up to 15 min for unattended-upgrades; otherwise stop it and re-run |
-| "optional package mlmmj could not be installed" (AlmaLinux) | `dnf install epel-release && dnf install mlmmj`, then `bpanel-installer upgrade --force` |
+| "optional package mlmmj could not be installed" (AlmaLinux) | `dnf install epel-release && dnf install mlmmj`, then `xpanel-installer upgrade --force` |
 | port 53 busy | systemd-resolved's stub listener is turned off automatically; another DNS server must be removed |
-| `bpanel doctor` says rspamd missing | check repo access to rspamd.com, `apt install rspamd` / `dnf install rspamd`, re-run upgrade |
+| `xpanel doctor` says rspamd missing | check repo access to rspamd.com, `apt install rspamd` / `dnf install rspamd`, re-run upgrade |
 | node not reachable | the managed nftables table does not open 8445; add a rule for the main panel IP (re-applied rules are rewritten on upgrade – re-add it, see multi-server.md) |
 | SELinux denials (AlmaLinux) | `ausearch -m avc -ts recent`; the installer sets the booleans it needs |

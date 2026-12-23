@@ -5,7 +5,7 @@ package mockagent
 import (
 	"sync"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // BackupCredsState is the mock's view of v0.4 backup part B (tests inspect it).

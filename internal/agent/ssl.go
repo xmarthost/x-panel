@@ -22,15 +22,15 @@ import (
 	"github.com/go-acme/lego/v5/providers/http/webroot"
 	"github.com/go-acme/lego/v5/registration"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // AutoSSL: lego (embedded) with the HTTP-01 webroot challenge served from
-// /var/lib/bpanel/acme by every vhost.
+// /var/lib/xpanel/acme by every vhost.
 
-const acmeWebroot = "/var/lib/bpanel/acme"
+const acmeWebroot = "/var/lib/xpanel/acme"
 
 type acmeUser struct {
 	Email string                `json:"email"`
@@ -84,7 +84,7 @@ func (a *Agent) acmeAccount(ctx context.Context, email string, staging bool) (*l
 	if staging {
 		cfg.CADirURL = lego.DirectoryURLLetsEncryptStaging
 	}
-	if url := os.Getenv("BPANEL_ACME_DIRECTORY"); url != "" { // Pebble in CI
+	if url := os.Getenv("XPANEL_ACME_DIRECTORY"); url != "" { // Pebble in CI
 		cfg.CADirURL = url
 	}
 	client, err := lego.NewClient(cfg)
@@ -190,7 +190,7 @@ func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 // reloadForCert makes a renewed certificate live (SYS-4): nginx only reads
 // certificate files on reload. The panel hostname certificate is also copied
-// to <ssl_dir>/panel, which bpanel-api reloads on change.
+// to <ssl_dir>/panel, which xpanel-api reloads on change.
 func (a *Agent) reloadForCert(ctx context.Context, domain string) error {
 	if a.Cfg.Hostname != "" && domain == a.Cfg.Hostname {
 		c, k := a.certPaths(domain)
@@ -205,8 +205,8 @@ func (a *Agent) reloadForCert(ctx context.Context, domain string) error {
 		if err := a.installCert("panel", chain, key); err != nil {
 			return err
 		}
-		// bpanel-api runs unprivileged: give its group read access to the panel key
-		if g, err := groupID("bpanel"); err == nil {
+		// xpanel-api runs unprivileged: give its group read access to the panel key
+		if g, err := groupID("xpanel"); err == nil {
 			dir := filepath.Join(a.Cfg.SSLDir, "panel")
 			for _, f := range []string{dir, filepath.Join(dir, "privkey.pem"), filepath.Join(dir, "fullchain.pem")} {
 				if err := os.Chown(f, 0, g); err != nil {
@@ -242,9 +242,9 @@ func (a *Agent) ftpPEMPath() string {
 
 // fanOutPanelCert makes a renewed hostname certificate live for the mail and
 // FTP services of the install profile (handoff-installer H-9 / handoff-backend
-// I-3): Postfix and Dovecot read /etc/bpanel/ssl/panel/*, Pure-FTPd needs its
+// I-3): Postfix and Dovecot read /etc/xpanel/ssl/panel/*, Pure-FTPd needs its
 // own key+chain PEM. Failures are logged, never fatal: the renewal itself
-// succeeded and nginx/bpanel-api already use the new certificate.
+// succeeded and nginx/xpanel-api already use the new certificate.
 func (a *Agent) fanOutPanelCert(ctx context.Context, chain, key []byte) {
 	units := []string{}
 	if a.Cfg.Profile != "minimal" {

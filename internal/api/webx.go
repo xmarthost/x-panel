@@ -20,9 +20,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/crypto/bcrypt"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/webx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/webx"
 )
 
 // WebxPrivacyUserReq: Password empty keeps the user's current password.

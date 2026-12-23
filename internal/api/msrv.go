@@ -2,7 +2,7 @@ package api
 
 // v0.4 msrv (spec §16): remote nodes. Admin API under /admin/servers and the
 // token-authenticated enrolment endpoint POST /msrv/join used by
-// `bpanel-agent join`. Panel ↔ node traffic is mTLS (internal/msrv).
+// `xpanel-agent join`. Panel ↔ node traffic is mTLS (internal/msrv).
 
 import (
 	"context"
@@ -15,9 +15,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/cumabozkurt/bpanel/internal/jobs"
-	"github.com/cumabozkurt/bpanel/internal/msrv"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/jobs"
+	"github.com/xmarthost/x-panel/internal/msrv"
+	"github.com/xmarthost/x-panel/internal/rbac"
 )
 
 const msrvAgentPort = 8445
@@ -128,7 +128,7 @@ func (s *Server) msrvList(w http.ResponseWriter, r *http.Request) (any, error) {
 
 func joinCommand(r *http.Request, tok string) string {
 	scheme := "https"
-	return "BPANEL_JOIN_TOKEN=" + tok + " bpanel-agent join --panel " + scheme + "://" + r.Host
+	return "XPANEL_JOIN_TOKEN=" + tok + " xpanel-agent join --panel " + scheme + "://" + r.Host
 }
 
 func (s *Server) msrvCreate(w http.ResponseWriter, r *http.Request) (any, error) {

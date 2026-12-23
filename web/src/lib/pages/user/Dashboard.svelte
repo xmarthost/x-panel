@@ -13,12 +13,12 @@
 	let userGroups = $derived(visibleGroups('user', $session?.user?.role, $session?.features));
 
 	let sum = $state(null);
-	let collapsed = $state(JSON.parse(localStorage.getItem('bp_collapsed') || '[]'));
+	let collapsed = $state(JSON.parse(localStorage.getItem('xp_collapsed') || '[]'));
 	api.get('/user/summary').then((s) => (sum = s)).catch(() => {});
 
 	function toggle(id) {
 		collapsed = collapsed.includes(id) ? collapsed.filter((x) => x !== id) : [...collapsed, id];
-		localStorage.setItem('bp_collapsed', JSON.stringify(collapsed));
+		localStorage.setItem('xp_collapsed', JSON.stringify(collapsed));
 	}
 	const bytesKeys = ['disk', 'db_disk', 'bandwidth'];
 </script>

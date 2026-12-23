@@ -17,7 +17,7 @@ import (
 //     kept exactly as the panel left them. Stock files are NOT restored on top
 //     of them, because that is what breaks things (Apache's stock ports.conf
 //     takes port 80 from nginx; the stock pdns.conf drops the zone database).
-//     The originals stay next to them as *.bpanel-orig.
+//     The originals stay next to them as *.xpanel-orig.
 //   - A firewall stays active: the one that was active before the install
 //     (firewalld/ufw, with the site ports opened) or else the panel's
 //     nftables table without the panel ports.
@@ -27,8 +27,8 @@ import (
 //
 // With purge, the panel's own data is deleted too (database, configuration,
 // secrets, ACME account, phpMyAdmin). Files that running services still use
-// are kept and listed: /etc/bpanel/ssl, /etc/bpanel/nftables.conf (when it is
-// still the active firewall), /var/lib/bpanel/acme, the Roundcube data.
+// are kept and listed: /etc/xpanel/ssl, /etc/xpanel/nftables.conf (when it is
+// still the active firewall), /var/lib/xpanel/acme, the Roundcube data.
 func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 	var kept []string
 	note := func(s string) { kept = append(kept, s) }
@@ -36,12 +36,12 @@ func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 		in.O.Profile = in.S.Profile // the profile that was installed, not the flag default
 	}
 
-	for _, u := range []string{"bpanel-api", "bpanel-agent"} {
+	for _, u := range []string{"xpanel-api", "xpanel-agent"} {
 		_ = in.systemctl(ctx, "disable", "--now", u)
 		_ = os.Remove("/etc/systemd/system/" + u + ".service")
-		_ = os.Remove("/etc/systemd/system/" + u + ".service.bpanel-orig")
+		_ = os.Remove("/etc/systemd/system/" + u + ".service.xpanel-orig")
 	}
-	_ = os.RemoveAll("/run/bpanel")
+	_ = os.RemoveAll("/run/xpanel")
 
 	in.uninstallFirewall(ctx, note)
 	in.uninstallFail2ban(ctx)
@@ -50,33 +50,33 @@ func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 	in.uninstallPMA(ctx)
 
 	_ = in.systemctl(ctx, "daemon-reload")
-	for _, b := range []string{"bpanel-api", "bpanel-agent", "bpanel"} {
+	for _, b := range []string{"xpanel-api", "xpanel-agent", "xpanel"} {
 		_ = os.Remove("/usr/local/bin/" + b)
 	}
 
 	if purgeData {
 		// R2-SYS-14: also the restic repository passwords, the agent's
 		// account/owner registries, the capability flags and the restic binary.
-		for _, p := range []string{"/etc/bpanel/api.json", "/etc/bpanel/agent.json", "/etc/bpanel/secrets", "/etc/bpanel/acme",
-			"/etc/bpanel/restic", "/etc/bpanel/accounts", "/etc/bpanel/owners", CapabilitiesFile,
-			"/var/lib/bpanel/db", legacyDBPath, legacyDBPath + "-wal", legacyDBPath + "-shm", "/usr/share/bpanel/suspended", CacheDir} {
+		for _, p := range []string{"/etc/xpanel/api.json", "/etc/xpanel/agent.json", "/etc/xpanel/secrets", "/etc/xpanel/acme",
+			"/etc/xpanel/restic", "/etc/xpanel/accounts", "/etc/xpanel/owners", CapabilitiesFile,
+			"/var/lib/xpanel/db", legacyDBPath, legacyDBPath + "-wal", legacyDBPath + "-shm", "/usr/share/xpanel/suspended", CacheDir} {
 			_ = os.RemoveAll(p)
 		}
 		if t, err := os.Readlink(resticLegacyBin); err == nil && t == ResticBin {
 			_ = os.Remove(resticLegacyBin)
 		}
 		_ = os.RemoveAll(LibDir)
-		if _, err := os.Stat("/var/backups/bpanel"); err == nil {
-			note("/var/backups/bpanel (restic backups; their passwords were in /etc/bpanel/restic and are deleted, so the repositories can no longer be opened: delete them too unless you saved the passwords)")
+		if _, err := os.Stat("/var/backups/xpanel"); err == nil {
+			note("/var/backups/xpanel (restic backups; their passwords were in /etc/xpanel/restic and are deleted, so the repositories can no longer be opened: delete them too unless you saved the passwords)")
 		}
-		for _, f := range []string{"/etc/tmpfiles.d/bpanel.conf", "/etc/systemd/journald.conf.d/50-bpanel.conf"} {
+		for _, f := range []string{"/etc/tmpfiles.d/xpanel.conf", "/etc/systemd/journald.conf.d/50-xpanel.conf"} {
 			_ = os.Remove(f)
-			_ = os.Remove(f + ".bpanel-orig")
+			_ = os.Remove(f + ".xpanel-orig")
 		}
-		note("/etc/bpanel/ssl (certificate used by nginx, Postfix, Dovecot and Pure-FTPd)")
-		note("/var/lib/bpanel/acme (ACME challenges of the catch-all server)")
+		note("/etc/xpanel/ssl (certificate used by nginx, Postfix, Dovecot and Pure-FTPd)")
+		note("/var/lib/xpanel/acme (ACME challenges of the catch-all server)")
 		if _, err := os.Stat(rcDir); err == nil {
-			note("/usr/share/bpanel/roundcube and /var/lib/bpanel/apps (webmail on port 2096)")
+			note("/usr/share/xpanel/roundcube and /var/lib/xpanel/apps (webmail on port 2096)")
 		}
 	}
 	if len(in.S.Disabled) > 0 {
@@ -106,7 +106,7 @@ func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 	}
 	_ = os.Remove(StateFile)
 	// binaries kept for later upgrades/uninstalls; restic stays without
-	// --purge so the backups in /var/backups/bpanel can still be restored
+	// --purge so the backups in /var/backups/xpanel can still be restored
 	if t, err := os.Readlink(installerLink); err == nil && strings.HasPrefix(t, LibDir+"/") {
 		_ = os.Remove(installerLink)
 	}
@@ -115,7 +115,7 @@ func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 	}
 	if !purgeData {
 		if _, err := os.Stat(ResticBin); err == nil {
-			note(ResticBin + " and /etc/bpanel/restic (restic and the repository passwords, to restore the backups in /var/backups/bpanel)")
+			note(ResticBin + " and /etc/xpanel/restic (restic and the repository passwords, to restore the backups in /var/backups/xpanel)")
 		}
 	}
 
@@ -166,23 +166,23 @@ func (in *Installer) uninstallFirewall(ctx context.Context, note func(string)) {
 		}
 	}
 	if restored {
-		_ = in.systemctl(ctx, "disable", "--now", "bpanel-firewall")
-		_ = os.Remove("/etc/systemd/system/bpanel-firewall.service")
-		_ = os.Remove("/etc/systemd/system/bpanel-firewall.service.bpanel-orig")
-		_ = os.Remove("/etc/bpanel/nftables.conf")
+		_ = in.systemctl(ctx, "disable", "--now", "xpanel-firewall")
+		_ = os.Remove("/etc/systemd/system/xpanel-firewall.service")
+		_ = os.Remove("/etc/systemd/system/xpanel-firewall.service.xpanel-orig")
+		_ = os.Remove("/etc/xpanel/nftables.conf")
 		note(in.S.Prev["firewall"] + " re-enabled with ports " + strings.Join(ports, ","))
 		return
 	}
-	if _, err := os.Stat("/etc/bpanel/nftables.conf"); err != nil {
+	if _, err := os.Stat("/etc/xpanel/nftables.conf"); err != nil {
 		return
 	}
 	rules := firewallRules(ports, in.web())
-	if err := os.WriteFile("/etc/bpanel/nftables.conf", []byte(rules), 0o600); err == nil {
-		if in.sh(ctx, "nft", "-c", "-f", "/etc/bpanel/nftables.conf") == nil {
-			_ = in.systemctl(ctx, "reload-or-restart", "bpanel-firewall")
+	if err := os.WriteFile("/etc/xpanel/nftables.conf", []byte(rules), 0o600); err == nil {
+		if in.sh(ctx, "nft", "-c", "-f", "/etc/xpanel/nftables.conf") == nil {
+			_ = in.systemctl(ctx, "reload-or-restart", "xpanel-firewall")
 		}
 	}
-	note("firewall bpanel-firewall.service (/etc/bpanel/nftables.conf) stays active without the panel ports; replace it with your own before disabling it")
+	note("firewall xpanel-firewall.service (/etc/xpanel/nftables.conf) stays active without the panel ports; replace it with your own before disabling it")
 }
 
 func (in *Installer) uninstallFail2ban(ctx context.Context) {
@@ -197,7 +197,7 @@ func (in *Installer) uninstallFail2ban(ctx context.Context) {
 }
 
 func (in *Installer) uninstallResolved(ctx context.Context, note func(string)) {
-	const dropIn = "/etc/systemd/resolved.conf.d/bpanel.conf"
+	const dropIn = "/etc/systemd/resolved.conf.d/xpanel.conf"
 	if _, err := os.Stat(dropIn); err != nil {
 		return
 	}
@@ -208,7 +208,7 @@ func (in *Installer) uninstallResolved(ctx context.Context, note func(string)) {
 	_ = os.Remove(dropIn)
 	switch prev := in.S.Prev["resolv.conf"]; {
 	case strings.HasPrefix(prev, "link:"):
-		tmp := resolvConf + ".bpanel-new"
+		tmp := resolvConf + ".xpanel-new"
 		_ = os.Remove(tmp)
 		if os.Symlink(strings.TrimPrefix(prev, "link:"), tmp) == nil {
 			_ = os.Rename(tmp, resolvConf)
@@ -224,11 +224,11 @@ func (in *Installer) uninstallResolved(ctx context.Context, note func(string)) {
 // uninstallSFTP keeps the SFTP jail while hosting accounts exist (removing it
 // would hand them an unjailed SFTP/SSH session).
 func (in *Installer) uninstallSFTP(ctx context.Context, note func(string)) {
-	const p = "/etc/ssh/sshd_config.d/50-bpanel.conf"
+	const p = "/etc/ssh/sshd_config.d/50-xpanel.conf"
 	if _, err := os.Stat(p); err != nil {
 		return
 	}
-	if groupHasMembers("bpanel-sftp") {
+	if groupHasMembers("xpanel-sftp") {
 		note(p + " (SFTP jail for the hosting accounts that still exist)")
 		return
 	}
@@ -240,7 +240,7 @@ func (in *Installer) uninstallSFTP(ctx context.Context, note func(string)) {
 
 // uninstallPMA removes phpMyAdmin, whose sign-on needs the panel API.
 func (in *Installer) uninstallPMA(ctx context.Context) {
-	const conf = "/etc/nginx/bpanel-apps.d/apps.conf"
+	const conf = "/etc/nginx/xpanel-apps.d/apps.conf"
 	if _, err := os.Stat(conf); err != nil {
 		return
 	}

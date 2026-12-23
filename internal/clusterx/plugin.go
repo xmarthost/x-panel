@@ -19,7 +19,7 @@ import (
 	"sort"
 	"strings"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // Plugin archive limits.
@@ -30,7 +30,7 @@ const (
 	MaxFiles          = 512
 	ManifestFile      = "plugin.json"
 	SignatureFile     = "plugin.sig"
-	signaturePreamble = "bpanel-plugin-v1\n"
+	signaturePreamble = "xpanel-plugin-v1\n"
 )
 
 // Permissions a plugin may request. Anything else is rejected at install.

@@ -30,7 +30,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 type fakeKV struct {
@@ -103,8 +103,8 @@ func (f *fakeBao) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "auth/token/renew-self":
 		f.renews++
 		wj(200, map[string]any{"auth": map[string]any{"client_token": tok, "lease_duration": f.lease, "renewable": true}})
-	case strings.HasPrefix(p, "secret/data/bpanel/"):
-		k := strings.TrimPrefix(p, "secret/data/bpanel/")
+	case strings.HasPrefix(p, "secret/data/xpanel/"):
+		k := strings.TrimPrefix(p, "secret/data/xpanel/")
 		switch r.Method {
 		case http.MethodPost:
 			d, _ := in["data"].(map[string]any)
@@ -125,8 +125,8 @@ func (f *fakeBao) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			wj(200, map[string]any{"data": map[string]any{"data": e.val}})
 		}
-	case strings.HasPrefix(p, "secret/metadata/bpanel"):
-		k := strings.TrimPrefix(strings.TrimPrefix(p, "secret/metadata/bpanel"), "/")
+	case strings.HasPrefix(p, "secret/metadata/xpanel"):
+		k := strings.TrimPrefix(strings.TrimPrefix(p, "secret/metadata/xpanel"), "/")
 		switch r.Method {
 		case "LIST":
 			pre := k
@@ -165,12 +165,12 @@ func (f *fakeBao) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			delete(f.kv, k)
 			w.WriteHeader(204)
 		}
-	case p == "transit/encrypt/bpanel":
+	case p == "transit/encrypt/xpanel":
 		pt, _ := in["plaintext"].(string)
 		c, _ := in["context"].(string)
 		ct := "vault:v" + strconv.Itoa(f.tver) + ":" + base64.StdEncoding.EncodeToString([]byte(c+"|"+pt))
 		wj(200, map[string]any{"data": map[string]any{"ciphertext": ct}})
-	case p == "transit/decrypt/bpanel":
+	case p == "transit/decrypt/xpanel":
 		ct, _ := in["ciphertext"].(string)
 		c, _ := in["context"].(string)
 		parts := strings.SplitN(ct, ":", 3)
@@ -181,7 +181,7 @@ func (f *fakeBao) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		wj(200, map[string]any{"data": map[string]any{"plaintext": pt}})
-	case p == "transit/keys/bpanel/rotate":
+	case p == "transit/keys/xpanel/rotate":
 		f.tver++
 		wj(200, map[string]any{"data": map[string]any{"latest_version": f.tver}})
 	default:
@@ -290,7 +290,7 @@ func runProviderSuite(t *testing.T, ob *OpenBao) {
 func fakeClient(t *testing.T, f *fakeBao) *OpenBao {
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	ob, err := NewOpenBao(OpenBaoConfig{Addr: srv.URL, RoleID: "role-1", SecretID: "s3cr3t-id", TransitKey: "bpanel", AllowInsecureHTTP: true})
+	ob, err := NewOpenBao(OpenBaoConfig{Addr: srv.URL, RoleID: "role-1", SecretID: "s3cr3t-id", TransitKey: "xpanel", AllowInsecureHTTP: true})
 	if err != nil {
 		t.Fatal(err)
 	}

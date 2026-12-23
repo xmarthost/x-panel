@@ -4,7 +4,7 @@ about: Something does not work as documented
 labels: bug
 ---
 
-**Version** (`bpanel version`):
+**Version** (`xpanel version`):
 **OS** (Ubuntu 24.04 / AlmaLinux 9, arch):
 **Install profile** (minimal / web / full):
 
@@ -14,6 +14,6 @@ labels: bug
 
 **Steps to reproduce**
 
-**Logs** (`/var/log/bpanel/install.log`, `journalctl -u bpanel-api -u bpanel-agent`, redact secrets)
+**Logs** (`/var/log/xpanel/install.log`, `journalctl -u xpanel-api -u xpanel-agent`, redact secrets)
 
 > Security problem? Do not file it here — see SECURITY.md.

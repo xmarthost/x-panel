@@ -14,7 +14,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/cumabozkurt/bpanel/internal/providers"
+	"github.com/xmarthost/x-panel/internal/providers"
 )
 
 const integrationsTTL = 30 * time.Second

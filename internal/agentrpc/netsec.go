@@ -5,10 +5,10 @@ package agentrpc
 import (
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/netsec"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
-// v0.4 network security (part A): host firewall in table inet bpanel.
+// v0.4 network security (part A): host firewall in table inet xpanel.
 // All methods are server-level (no tenant account).
 const (
 	MNetsecFwApply   = "netsec.fw.apply"   // apply with confirm timer + automatic rollback

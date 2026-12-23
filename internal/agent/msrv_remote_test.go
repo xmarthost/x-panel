@@ -20,10 +20,10 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/msrv"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/msrv"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 type memKV struct {
@@ -275,7 +275,7 @@ func TestMsrvTokenSingleUseAndExpiry(t *testing.T) {
 		t.Fatalf("expired token: %v", err)
 	}
 	e.mgr.Store.Now = nil
-	if _, err := e.mgr.Store.Enroll(ctx, ca, "bpj_garbage", csr); !errors.Is(err, msrv.ErrTokenInvalid) {
+	if _, err := e.mgr.Store.Enroll(ctx, ca, "xpj_garbage", csr); !errors.Is(err, msrv.ErrTokenInvalid) {
 		t.Fatal("garbage token accepted")
 	}
 	// rotation: new cert, old serial revoked, node keeps working with the new one
@@ -315,7 +315,7 @@ func pemOf(der []byte) []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 }
 
-// `bpanel-agent join` against an HTTPS panel pinned by fingerprint.
+// `xpanel-agent join` against an HTTPS panel pinned by fingerprint.
 func TestMsrvJoinCommand(t *testing.T) {
 	base := t.TempDir()
 	st, err := store.Open(filepath.Join(base, "panel.db"))

@@ -254,7 +254,7 @@ func SealWithToken(token, secret string) (string, error) {
 	if _, err := rand.Read(nonce); err != nil {
 		return "", err
 	}
-	return "v1:" + base64.RawStdEncoding.EncodeToString(gcm.Seal(nonce, nonce, []byte(secret), []byte("bpanel-pma"))), nil
+	return "v1:" + base64.RawStdEncoding.EncodeToString(gcm.Seal(nonce, nonce, []byte(secret), []byte("xpanel-pma"))), nil
 }
 
 // OpenWithToken reverses SealWithToken.
@@ -274,7 +274,7 @@ func OpenWithToken(token, sealed string) (string, error) {
 	if len(raw) < gcm.NonceSize() {
 		return "", errors.New("short ciphertext")
 	}
-	pt, err := gcm.Open(nil, raw[:gcm.NonceSize()], raw[gcm.NonceSize():], []byte("bpanel-pma"))
+	pt, err := gcm.Open(nil, raw[:gcm.NonceSize()], raw[gcm.NonceSize():], []byte("xpanel-pma"))
 	if err != nil {
 		return "", err
 	}
@@ -282,7 +282,7 @@ func OpenWithToken(token, sealed string) (string, error) {
 }
 
 func tokenAEAD(token string) (cipher.AEAD, error) {
-	k := sha256.Sum256([]byte("bpanel-seal-key\x00" + token)) // domain-separated from SHA256Hex(token)
+	k := sha256.Sum256([]byte("xpanel-seal-key\x00" + token)) // domain-separated from SHA256Hex(token)
 	blk, err := aes.NewCipher(k[:])
 	if err != nil {
 		return nil, err

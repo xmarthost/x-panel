@@ -1,6 +1,6 @@
-# Contributing to BOZKURT PANEL
+# Contributing to xPanel
 
-Thank you for helping! BPANEL is Apache-2.0 licensed; by sending a contribution you agree that it is
+Thank you for helping! XPANEL is Apache-2.0 licensed; by sending a contribution you agree that it is
 licensed under the same terms.
 
 ## Ground rules
@@ -22,12 +22,12 @@ Requirements: Go 1.27+ (the toolchain in `go.mod` is fetched automatically with 
 Node 20+, pnpm 10.
 
 ```bash
-git clone https://github.com/cumabozkurt/bpanel.git && cd bpanel
+git clone https://github.com/xmarthost/x-panel.git && cd xpanel
 make web embed       # build the SvelteKit SPA into internal/webui/dist
 make dev             # API + mock agent on http://127.0.0.1:2083 (user) and :2087 (admin)
 ```
 
-Dev logins: admin `bpadmin` / `Demo-Pass-2026` (2087), user `demo` / `Demo-User-2026` (2083).
+Dev logins: admin `xpadmin` / `Demo-Pass-2026` (2087), user `demo` / `Demo-User-2026` (2083).
 For UI work run `cd web && pnpm dev` next to `make dev` (Vite proxies `/api` to :2083).
 
 ## Before you open a pull request
@@ -50,7 +50,7 @@ make web embed                        # when you changed web/ (commit internal/w
 ## Release process (maintainers)
 
 1. Bump `internal/version/version.go`, `Makefile` `VERSION`, `installer/install.sh`
-   `BPANEL_DEFAULT_VERSION`, `web/package.json`; add the CHANGELOG section; `make openapi`.
+   `XPANEL_DEFAULT_VERSION`, `web/package.json`; add the CHANGELOG section; `make openapi`.
 2. `make web embed vet test test-installer`.
 3. `make release VERSION=x.y.z` (signs with the offline minisign key) and `make verify-release`.
-4. Tag `vx.y.z`, upload `dist/bpanel-x.y.z-linux-*.tar.gz*` to the GitHub release.
+4. Tag `vx.y.z`, upload `dist/xpanel-x.y.z-linux-*.tar.gz*` to the GitHub release.

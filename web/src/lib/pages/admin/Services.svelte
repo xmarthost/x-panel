@@ -32,7 +32,7 @@
 					<td><div class="actions">
 						{#if s.active === 'active'}
 							<button class="btn sm" disabled={!!busy} onclick={() => act(s, 'restart')} aria-label={$t('svc.restart') + ': ' + s.name}><RotateCw size={13} class={busy === s.unit + 'restart' ? 'spin' : ''} /> {$t('svc.restart')}</button>
-							{#if s.unit !== 'bpanel-api'}<button class="btn sm danger" disabled={!!busy} onclick={() => act(s, 'stop')} aria-label={$t('svc.stop') + ': ' + s.name}><Square size={13} /> {$t('svc.stop')}</button>{/if}
+							{#if s.unit !== 'xpanel-api'}<button class="btn sm danger" disabled={!!busy} onclick={() => act(s, 'stop')} aria-label={$t('svc.stop') + ': ' + s.name}><Square size={13} /> {$t('svc.stop')}</button>{/if}
 						{:else}
 							<button class="btn sm" disabled={!!busy} onclick={() => act(s, 'start')} aria-label={$t('svc.start') + ': ' + s.name}><Play size={13} /> {$t('svc.start')}</button>
 						{/if}

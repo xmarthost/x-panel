@@ -1,7 +1,7 @@
 //go:build dev
 
-// Package mockagent is an in-process stand-in for bpanel-agent used by
-// `bpanel-api --dev`. It keeps state in memory, runs the real File Manager
+// Package mockagent is an in-process stand-in for xpanel-agent used by
+// `xpanel-api --dev`. It keeps state in memory, runs the real File Manager
 // code against a sandbox directory, and never touches the system.
 package mockagent
 
@@ -18,10 +18,10 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/fileops"
-	"github.com/cumabozkurt/bpanel/internal/sysinfo"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/fileops"
+	"github.com/xmarthost/x-panel/internal/sysinfo"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 type Mock struct {
@@ -41,7 +41,7 @@ func New(base string) *Mock {
 	m.services = map[string]rpc.ServiceState{}
 	for _, s := range [][2]string{{"nginx", "Nginx"}, {"apache2", "Apache"}, {"mariadb", "MariaDB"}, {"pdns", "PowerDNS"},
 		{"postfix", "Postfix"}, {"dovecot", "Dovecot"}, {"rspamd", "Rspamd"}, {"redis-server", "Redis"}, {"pure-ftpd", "Pure-FTPd"},
-		{"ssh", "OpenSSH"}, {"cron", "Cron"}, {"bpanel-api", "xPanel API"}, {"php8.2-fpm", "PHP 8.2 FPM"},
+		{"ssh", "OpenSSH"}, {"cron", "Cron"}, {"xpanel-api", "xPanel API"}, {"php8.2-fpm", "PHP 8.2 FPM"},
 		{"php8.3-fpm", "PHP 8.3 FPM"}, {"php8.4-fpm", "PHP 8.4 FPM"}} {
 		m.services[s[0]] = rpc.ServiceState{Unit: s[0], Name: s[1], Active: "active", Sub: "running", Enabled: "enabled",
 			MemoryBytes: uint64(20+len(s[0])*7) << 20, SinceUnix: now}
@@ -87,7 +87,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			{Component: "php-fpm", Present: true, Binary: "/usr/sbin/php-fpm8.3", Version: "8.3.6", Unit: "php8.3-fpm", UnitState: "active", Configured: true},
 			{Component: "postfix", Present: true, Binary: "/usr/sbin/postconf", Version: "3.8.6", Unit: "postfix", UnitState: "active", Configured: true},
 			{Component: "powerdns", Present: true, Binary: "/usr/sbin/pdns_server", Version: "4.8.3", Unit: "pdns", UnitState: "active", Configured: true},
-			{Component: "restic", Present: true, Binary: "/usr/local/lib/bpanel/bin/restic", Version: "0.17.3"},
+			{Component: "restic", Present: true, Binary: "/usr/local/lib/xpanel/bin/restic", Version: "0.17.3"},
 			{Component: "rspamd", Present: true, Binary: "/usr/bin/rspamd", Version: "3.8.1", Unit: "rspamd", UnitState: "inactive", Configured: true},
 		}}
 	case rpc.MAccountCreate:
@@ -97,7 +97,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return &rpc.Error{Code: err.Error(), Message: p.User}
 		}
 		h := m.home(p.User)
-		for _, d := range []string{"public_html", "logs", "tmp", "mail", "etc", "backups", ".bpanel"} {
+		for _, d := range []string{"public_html", "logs", "tmp", "mail", "etc", "backups", ".xpanel"} {
 			os.MkdirAll(filepath.Join(h, d), 0o755)
 		}
 		idx := filepath.Join(h, "public_html", "index.html")
@@ -194,7 +194,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 	case rpc.MMailDomainOn:
 		b := make([]byte, 270)
 		rand.Read(b)
-		out = rpc.MailDomainResult{DKIMSelector: "bpanel", DKIMRecord: "v=DKIM1; k=rsa; p=" + base64.StdEncoding.EncodeToString(b)}
+		out = rpc.MailDomainResult{DKIMSelector: "xpanel", DKIMRecord: "v=DKIM1; k=rsa; p=" + base64.StdEncoding.EncodeToString(b)}
 	case rpc.MMailUsage:
 		var p rpc.MailUsageReq
 		conv(params, &p)

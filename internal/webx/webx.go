@@ -21,7 +21,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // Limits keep the include small and the config test fast.

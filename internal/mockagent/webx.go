@@ -9,9 +9,9 @@ package mockagent
 // written and no web server is touched.
 
 import (
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/validate"
-	"github.com/cumabozkurt/bpanel/internal/webx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/webx"
 )
 
 func mockWebx(params any) (any, error) {

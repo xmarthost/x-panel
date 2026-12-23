@@ -3,12 +3,12 @@
 package agent
 
 // v0.4 network security, part A: host firewall in the dedicated nftables
-// table `inet bpanel` with safe apply + automatic rollback.
+// table `inet xpanel` with safe apply + automatic rollback.
 //
 // netsec.fw.apply:
 //  1. validates + renders the ruleset (internal/netsec, lockout guard),
 //  2. `nft -c -f <file>` (check only),
-//  3. snapshots the current table (`nft list table inet bpanel`),
+//  3. snapshots the current table (`nft list table inet xpanel`),
 //  4. persists {token, snapshot, deadline} to <NetsecDir>/pending.json,
 //  5. `nft -f <file>` and arms a confirm timer (default 60 s).
 //
@@ -33,8 +33,8 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/netsec"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
 var (
@@ -49,7 +49,7 @@ var (
 	fwConfirmMin = 10 * time.Second
 )
 
-const defaultNetsecDir = "/var/lib/bpanel/netsec"
+const defaultNetsecDir = "/var/lib/xpanel/netsec"
 
 type fwPending struct {
 	Token    string    `json:"token"`
@@ -66,7 +66,7 @@ type fwState struct {
 
 func init() {
 	for m, why := range map[string]string{
-		rpc.MNetsecFwApply:   "server (host firewall, table inet bpanel only)",
+		rpc.MNetsecFwApply:   "server (host firewall, table inet xpanel only)",
 		rpc.MNetsecFwConfirm: "server (confirms a pending firewall change)",
 		rpc.MNetsecFwStatus:  "server (read-only probe)",
 		rpc.MNetsecFwBlock:   "server (temporary IP block)",
@@ -151,12 +151,12 @@ func (a *Agent) fwSetLastRollback(reason string) {
 
 // fwSnapshot returns the current table text, "" when it does not exist.
 func (a *Agent) fwSnapshot(ctx context.Context) (string, error) {
-	out, err := a.nft(ctx, "list", "table", "inet", "bpanel")
+	out, err := a.nft(ctx, "list", "table", "inet", "xpanel")
 	if err != nil {
 		if strings.Contains(out, "No such file or directory") || strings.Contains(err.Error(), "No such file or directory") {
 			return "", nil
 		}
-		return "", errf("fw_snapshot", "cannot snapshot table inet bpanel")
+		return "", errf("fw_snapshot", "cannot snapshot table inet xpanel")
 	}
 	return out, nil
 }
@@ -331,7 +331,7 @@ func (a *Agent) fwBlock(ctx context.Context, p rpc.NetsecFwBlockParams) (rpc.Net
 	if nftBin() == "" {
 		return rpc.NetsecFwBlockResult{Status: "unsupported", Reason: "nft_not_installed"}, nil
 	}
-	if _, err := a.nft(ctx, "add", "element", "inet", "bpanel", set, "{ "+el+" }"); err != nil {
+	if _, err := a.nft(ctx, "add", "element", "inet", "xpanel", set, "{ "+el+" }"); err != nil {
 		return rpc.NetsecFwBlockResult{}, errf("fw_block_failed", "nft could not add the block (is the firewall applied?)")
 	}
 	a.Log.Info("netsec block added", "set", set)
@@ -346,7 +346,7 @@ func (a *Agent) fwUnblock(ctx context.Context, p rpc.NetsecFwUnblockParams) (rpc
 	if nftBin() == "" {
 		return rpc.NetsecFwBlockResult{Status: "unsupported", Reason: "nft_not_installed"}, nil
 	}
-	if out, err := a.nft(ctx, "delete", "element", "inet", "bpanel", set, "{ "+el+" }"); err != nil {
+	if out, err := a.nft(ctx, "delete", "element", "inet", "xpanel", set, "{ "+el+" }"); err != nil {
 		if strings.Contains(out+err.Error(), "No such file or directory") {
 			return rpc.NetsecFwBlockResult{Status: "ok"}, nil // already gone (expired)
 		}
@@ -363,7 +363,7 @@ func (a *Agent) fwList(ctx context.Context, _ rpc.NetsecFwListParams) (rpc.Netse
 	}
 	now := time.Now()
 	for _, set := range []string{"block4", "block6"} {
-		out, err := a.nft(ctx, "-j", "list", "set", "inet", "bpanel", set)
+		out, err := a.nft(ctx, "-j", "list", "set", "inet", "xpanel", set)
 		if err != nil {
 			if strings.Contains(out+err.Error(), "No such file or directory") {
 				continue

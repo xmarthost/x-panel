@@ -17,9 +17,9 @@ import (
 	"time"
 )
 
-// BuiltinYaraRules is rules/bpanel.yar, embedded.
+// BuiltinYaraRules is rules/xpanel.yar, embedded.
 //
-//go:embed rules/bpanel.yar
+//go:embed rules/xpanel.yar
 var BuiltinYaraRules []byte
 
 // Yara drives the `yara` command-line tool (BSD-3-Clause, separate
@@ -39,7 +39,7 @@ func WriteBuiltinRules(dir string) (string, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
-	p := filepath.Join(dir, "bpanel.yar")
+	p := filepath.Join(dir, "xpanel.yar")
 	return p, os.WriteFile(p, BuiltinYaraRules, 0o640)
 }
 

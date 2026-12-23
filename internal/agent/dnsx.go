@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/dnsx"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/dnsx"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // v0.4 dnsx. DNSSEC is driven with pdnsutil (PowerDNS, GPL-2.0, invoked as
@@ -26,7 +26,7 @@ import (
 
 var (
 	MlmmjSpool       = "/var/spool/mlmmj"
-	MlmmjTransport   = "" // "" = <postfix dir>/bpanel_mlmmj_transport
+	MlmmjTransport   = "" // "" = <postfix dir>/xpanel_mlmmj_transport
 	dnsxHave         = have
 	dnsxRun          = run
 	dnsxTimeout      = 60 * time.Second
@@ -130,7 +130,7 @@ func (a *Agent) mlmmjTransport() string {
 	if MlmmjTransport != "" {
 		return MlmmjTransport
 	}
-	return filepath.Join(a.postfixDir(), "bpanel_mlmmj_transport")
+	return filepath.Join(a.postfixDir(), "xpanel_mlmmj_transport")
 }
 
 // mlmmjBin resolves an mlmmj tool to its absolute path: mlmmj refuses to run
@@ -204,7 +204,7 @@ func (a *Agent) writeTransport(ctx context.Context) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return errf("mlist_failed", "transport dir")
 	}
-	tmp := path + ".bpanel-tmp"
+	tmp := path + ".xpanel-tmp"
 	if err := os.WriteFile(tmp, []byte(dnsx.TransportMap(scanLists())+a.routingLines()), 0o644); err != nil {
 		return errf("mlist_failed", "write transport")
 	}

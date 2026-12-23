@@ -33,7 +33,7 @@ func mkToken(t *testing.T, s *sess, body map[string]any) (string, int64) {
 		t.Fatalf("create token: %d %v", code, m)
 	}
 	tok, _ := m["token"].(string)
-	if !strings.HasPrefix(tok, "bpt_") || len(tok) != 68 {
+	if !strings.HasPrefix(tok, "xpt_") || len(tok) != 68 {
 		t.Fatalf("token shape %q", tok)
 	}
 	return tok, int64(m["id"].(float64))
@@ -72,7 +72,7 @@ func TestSecTokenBearerScopes(t *testing.T) {
 		t.Fatalf("wrong ip: %d %v", code, m)
 	}
 	// garbage
-	if code, _ := e.bearer("GET", "/api/v1/admin/accounts", "bpt_nope", "198.51.100.9", nil); code != 401 {
+	if code, _ := e.bearer("GET", "/api/v1/admin/accounts", "xpt_nope", "198.51.100.9", nil); code != 401 {
 		t.Fatalf("unknown token: %d", code)
 	}
 	var last int64

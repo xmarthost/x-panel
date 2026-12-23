@@ -13,13 +13,13 @@ import (
 	"regexp"
 	"sort"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/xfer"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // XferDir is the mock's transfer directory (drop cpmove/xPanel archives here
-// to try the Transfer Tool with `bpanel-api --dev`).
-var XferDir = filepath.Join(os.TempDir(), "bpanel-mock-xfer")
+// to try the Transfer Tool with `xpanel-api --dev`).
+var XferDir = filepath.Join(os.TempDir(), "xpanel-mock-xfer")
 
 var mockXferName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`)
 

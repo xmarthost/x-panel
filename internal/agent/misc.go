@@ -14,10 +14,10 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/backup"
-	"github.com/cumabozkurt/bpanel/internal/fileops"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/backup"
+	"github.com/xmarthost/x-panel/internal/fileops"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // ---- FTP (Pure-FTPd virtual users mapped to the account uid) ----------------
@@ -198,7 +198,7 @@ func (a *Agent) files(ctx context.Context, p rpc.FileOp) (rpc.FileResult, error)
 	return hr.Result, nil
 }
 
-// RunFileHelper is the entry point of `bpanel-agent files-helper` (already running as the user).
+// RunFileHelper is the entry point of `xpanel-agent files-helper` (already running as the user).
 func RunFileHelper() int {
 	var req helperReq
 	enc := json.NewEncoder(os.Stdout)
@@ -507,8 +507,8 @@ func (a *Agent) backupRestore(ctx context.Context, p rpc.BackupRestore) (rpc.Bac
 func (a *Agent) swapRestore(ctx context.Context, e passwdEntry, restored, dest string) error {
 	parent := filepath.Dir(dest)
 	tag := fmt.Sprintf("%d", time.Now().UnixNano())
-	tmp := filepath.Join(parent, ".bpanel-restore-"+tag)
-	old := filepath.Join(parent, ".bpanel-old-"+tag)
+	tmp := filepath.Join(parent, ".xpanel-restore-"+tag)
+	old := filepath.Join(parent, ".xpanel-old-"+tag)
 	cleanup := func(p string) {
 		if _, err := runAs(context.WithoutCancel(ctx), e, "rm", "-rf", "--", p); err != nil {
 			a.Log.Warn("restore: cleanup", "path", p, "err", err)

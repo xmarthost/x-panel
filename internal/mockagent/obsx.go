@@ -7,8 +7,8 @@ package mockagent
 import (
 	"sync"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/obsx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/obsx"
 )
 
 // mockObsx answers the obsx probes for the dev/test mock agent. Health
@@ -35,7 +35,7 @@ func (m *Mock) mockObsx(method string) any {
 		defer obsxMu.Unlock()
 		e, ok := obsxFIM[m]
 		if !ok {
-			e = []obsx.FIMEntry{{Path: "/etc/bpanel/bpanel.toml", Mode: obsx.FIMHash, SHA256: "0000000000000000000000000000000000000000000000000000000000000000", Size: 10}}
+			e = []obsx.FIMEntry{{Path: "/etc/xpanel/xpanel.toml", Mode: obsx.FIMHash, SHA256: "0000000000000000000000000000000000000000000000000000000000000000", Size: 10}}
 		}
 		return rpc.ObsxFIMResult{Entries: append([]obsx.FIMEntry{}, e...), Missing: []string{}, Errors: []string{}, Reason: mockWhy}
 	default:

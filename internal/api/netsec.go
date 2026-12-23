@@ -22,11 +22,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/events"
-	"github.com/cumabozkurt/bpanel/internal/netsec"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/events"
+	"github.com/xmarthost/x-panel/internal/netsec"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 // FwApplyReq optionally sets the confirm window (10..600 s, default 60).

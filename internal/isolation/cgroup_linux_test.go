@@ -7,7 +7,7 @@
 //	go test -c -tags cgrouptest -o isolation.test ./internal/isolation
 //	sudo -n ./isolation.test -test.v -test.run Kernel
 //
-// They only create a throwaway child cgroup /sys/fs/cgroup/bpanel-test-<rand>
+// They only create a throwaway child cgroup /sys/fs/cgroup/xpanel-test-<rand>
 // and remove it afterwards.
 package isolation
 
@@ -27,7 +27,7 @@ import (
 const cgRoot = "/sys/fs/cgroup"
 
 func TestMain(m *testing.M) {
-	switch os.Getenv("BPANEL_CG_HELPER") {
+	switch os.Getenv("XPANEL_CG_HELPER") {
 	case "alloc": // allocate and touch 100 MiB
 		b := make([]byte, 100<<20)
 		for i := 0; i < len(b); i += 4096 {
@@ -81,7 +81,7 @@ func mkTestCgroup(t *testing.T) (string, *os.File) {
 	}
 	rb := make([]byte, 4)
 	rand.Read(rb)
-	dir := filepath.Join(cgRoot, "bpanel-test-"+hex.EncodeToString(rb))
+	dir := filepath.Join(cgRoot, "xpanel-test-"+hex.EncodeToString(rb))
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func write(t *testing.T, dir, f, v string) {
 func helper(t *testing.T, fd *os.File, mode string) (string, error) {
 	self, _ := os.Executable()
 	c := exec.Command(self, "-test.run=^$")
-	c.Env = append(os.Environ(), "BPANEL_CG_HELPER="+mode, "GOMAXPROCS=1")
+	c.Env = append(os.Environ(), "XPANEL_CG_HELPER="+mode, "GOMAXPROCS=1")
 	c.SysProcAttr = &syscall.SysProcAttr{UseCgroupFD: true, CgroupFD: int(fd.Fd())}
 	out, err := c.CombinedOutput()
 	return strings.TrimSpace(string(out)), err

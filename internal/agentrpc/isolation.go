@@ -2,10 +2,10 @@
 
 package agentrpc
 
-import "github.com/cumabozkurt/bpanel/internal/isolation"
+import "github.com/xmarthost/x-panel/internal/isolation"
 
 // Per-account resource isolation (v0.4): one systemd slice per account,
-// bpanel-u-<user>.slice under bpanel.slice.
+// xpanel-u-<user>.slice under xpanel.slice.
 const (
 	MIsolationApply  = "isolation.apply"  // write the account slice unit (+ daemon-reload)
 	MIsolationStatus = "isolation.status" // cgroup v2 probe (+ slice file state for one account)

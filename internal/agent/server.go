@@ -1,5 +1,5 @@
 // Package agent is the root-privileged half of xPanel. It listens only on a
-// unix socket, accepts connections only from the bpanel API uid
+// unix socket, accepts connections only from the xpanel API uid
 // (SO_PEERCRED), and executes a fixed set of typed actions. No action
 // accepts a shell string; external programs are run with argv.
 package agent
@@ -20,11 +20,11 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
-// Config is read from /etc/bpanel/agent.json.
+// Config is read from /etc/xpanel/agent.json.
 type Config struct {
 	Socket          string   `json:"socket"`
 	AllowedUIDs     []int    `json:"allowed_uids"`
@@ -46,21 +46,21 @@ type Config struct {
 	RestoreDir      string   `json:"restore_dir"`  // root-owned staging area for restic restores
 	OwnersDir       string   `json:"owners_dir"`   // root-owned domain/zone/mail-domain ownership registry (CODE-27)
 	ResticPassDir   string   `json:"restic_pass_dir"`
-	// DovecotSyntax is "2.3" or "2.4"; empty = read /etc/bpanel/capabilities.json,
+	// DovecotSyntax is "2.3" or "2.4"; empty = read /etc/xpanel/capabilities.json,
 	// then ask `dovecot --version` (R2-E2E-3 handoff).
 	DovecotSyntax  string `json:"dovecot_syntax,omitempty"`
-	NetsecDir      string `json:"netsec_dir,omitempty"`      // v0.4 firewall state (pending change, snapshots); default /var/lib/bpanel/netsec
-	ShieldDir      string `json:"shield_dir,omitempty"`      // v0.4 Shield state (quarantine, journal, staging); default /var/lib/bpanel/shield
+	NetsecDir      string `json:"netsec_dir,omitempty"`      // v0.4 firewall state (pending change, snapshots); default /var/lib/xpanel/netsec
+	ShieldDir      string `json:"shield_dir,omitempty"`      // v0.4 Shield state (quarantine, journal, staging); default /var/lib/xpanel/shield
 	ShieldRealtime *bool  `json:"shield_realtime,omitempty"` // v0.4 Shield real-time watcher; default on
 	RemoteListen   string `json:"remote_listen,omitempty"`   // v0.4 msrv: opt-in mTLS listener, e.g. ":8445"; empty = unix socket only
-	RemoteDir      string `json:"remote_dir,omitempty"`      // v0.4 msrv: node.key/node.crt/ca.crt/revoked.json; default /etc/bpanel/node
+	RemoteDir      string `json:"remote_dir,omitempty"`      // v0.4 msrv: node.key/node.crt/ca.crt/revoked.json; default /etc/xpanel/node
 }
 
 func DefaultConfig() Config {
-	return Config{Socket: "/run/bpanel/agent.sock", HomeBase: "/home", PDNSURL: "http://127.0.0.1:8081",
-		BackupRepo: "/var/backups/bpanel", ResticBin: "/usr/local/lib/bpanel/bin/restic", ACMEDir: "/etc/bpanel/acme",
-		SSLDir: "/etc/bpanel/ssl", Profile: "full", AccountsDir: "/etc/bpanel/accounts", RestoreDir: "/var/lib/bpanel/restore",
-		ResticPassDir: "/etc/bpanel/restic", OwnersDir: "/etc/bpanel/owners"}
+	return Config{Socket: "/run/xpanel/agent.sock", HomeBase: "/home", PDNSURL: "http://127.0.0.1:8081",
+		BackupRepo: "/var/backups/xpanel", ResticBin: "/usr/local/lib/xpanel/bin/restic", ACMEDir: "/etc/xpanel/acme",
+		SSLDir: "/etc/xpanel/ssl", Profile: "full", AccountsDir: "/etc/xpanel/accounts", RestoreDir: "/var/lib/xpanel/restore",
+		ResticPassDir: "/etc/xpanel/restic", OwnersDir: "/etc/xpanel/owners"}
 }
 
 func LoadConfig(path string) (Config, error) {
@@ -72,7 +72,7 @@ func LoadConfig(path string) (Config, error) {
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, err
 	}
-	if os.Getenv("BPANEL_NO_SYSTEMD") == "1" {
+	if os.Getenv("XPANEL_NO_SYSTEMD") == "1" {
 		c.NoSystemd = true
 	}
 	return c, nil
@@ -160,8 +160,8 @@ func (a *Agent) readRequest(br *bufio.Reader) ([]byte, error) {
 type handler func(ctx context.Context, raw json.RawMessage) (any, error)
 
 func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
-	a := &Agent{Cfg: cfg, L: l, Log: log, domlogDir: "/var/log/bpanel/domlogs", acmeDir: acmeWebroot,
-		resticCache: "/var/cache/bpanel/restic-cache"}
+	a := &Agent{Cfg: cfg, L: l, Log: log, domlogDir: "/var/log/xpanel/domlogs", acmeDir: acmeWebroot,
+		resticCache: "/var/cache/xpanel/restic-cache"}
 	a.routes = a.register()
 	mergeRoutes(a.routes, a.isolationRoutes()) // v0.4 isolation
 	mergeRoutes(a.routes, a.netsecRoutes())    // v0.4 netsec firewall
@@ -339,7 +339,7 @@ func (a *Agent) Serve(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// The directory is group-owned by bpanel; the socket itself is 0660.
+	// The directory is group-owned by xpanel; the socket itself is 0660.
 	if err := os.Chmod(sock, 0o660); err != nil {
 		return err
 	}

@@ -10,16 +10,16 @@ import (
 
 // SSH jail for accounts with shell access.
 //
-//	SSHModeSFTP: ChrootDirectory /var/lib/bpanel/jail/%u + ForceCommand internal-sftp
+//	SSHModeSFTP: ChrootDirectory /var/lib/xpanel/jail/%u + ForceCommand internal-sftp
 //	            (sshd requires the chroot path root-owned and not group/world writable).
 //	SSHModeCage: ForceCommand CageShellBin, which runs the session (or
 //	            $SSH_ORIGINAL_COMMAND) inside bwrap with only the account home writable.
 const (
 	SSHModeSFTP  = "sftp"
 	SSHModeCage  = "cage"
-	CageShellBin = "/usr/local/lib/bpanel/bpanel-cage-shell"
-	JailRoot     = "/var/lib/bpanel/jail"
-	SSHJailConf  = "/etc/ssh/sshd_config.d/60-bpanel-jail.conf"
+	CageShellBin = "/usr/local/lib/xpanel/xpanel-cage-shell"
+	JailRoot     = "/var/lib/xpanel/jail"
+	SSHJailConf  = "/etc/ssh/sshd_config.d/60-xpanel-jail.conf"
 )
 
 // RenderSSHJail renders one Match User block per jailed account (sorted,
@@ -68,9 +68,9 @@ func RenderCageShell() string {
 # Managed by xPanel. SSH ForceCommand cage for jailed accounts.
 set -eu
 BW=/usr/bin/bwrap
-[ -x "$BW" ] || { echo "bpanel: shell jail unavailable (bubblewrap not installed)" >&2; exit 126; }
+[ -x "$BW" ] || { echo "xpanel: shell jail unavailable (bubblewrap not installed)" >&2; exit 126; }
 H="$HOME"
-case "$H" in /home/*) ;; *) echo "bpanel: refusing home $H" >&2; exit 126;; esac
+case "$H" in /home/*) ;; *) echo "xpanel: refusing home $H" >&2; exit 126;; esac
 set -- --die-with-parent --unshare-pid --unshare-ipc --unshare-uts --new-session \
   --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/bin /bin --symlink usr/lib /lib \
   --symlink usr/lib64 /lib64 --symlink usr/sbin /sbin --proc /proc --dev /dev \

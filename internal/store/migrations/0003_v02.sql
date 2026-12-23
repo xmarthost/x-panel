@@ -1,4 +1,4 @@
--- BPANEL schema v3 (v0.2 integration)
+-- XPANEL schema v3 (v0.2 integration)
 -- handoff-ui H-3: dashboard favorites stored per user (JSON array of tool ids)
 ALTER TABLE users ADD COLUMN favorites TEXT NOT NULL DEFAULT '';
 -- SEC-8: pma_tokens.password now holds a token-sealed value; drop any

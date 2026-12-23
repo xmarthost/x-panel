@@ -1,12 +1,12 @@
 # WHMCS and other billing systems
 
-BPANEL ships no billing system of its own. It integrates with WHMCS (and
+XPANEL ships no billing system of its own. It integrates with WHMCS (and
 anything that can call a REST API and receive webhooks — Blesta, HostBill,
 FOSSBilling, custom code) through two free mechanisms:
 
-1. **Provisioning** — the billing system calls the BPANEL admin API with an
+1. **Provisioning** — the billing system calls the XPANEL admin API with an
    API token (`Authorization: Bearer …`, admin port 2087).
-2. **Lifecycle events** — BPANEL publishes account events that a webhook
+2. **Lifecycle events** — XPANEL publishes account events that a webhook
    subscription delivers, signed, to the billing side.
 
 `GET /api/v1/admin/billing` (Billing (WHMCS) page in the admin panel) lists
@@ -32,7 +32,7 @@ for its own customers) holds `accounts.create`, `accounts.write`,
 **Termination** is a step-up action (`requireRecentAuth`): API tokens cannot
 terminate accounts. This is deliberate — a leaked billing token must not be
 able to delete every site. The example module suspends the account and tells
-staff to finish the termination in BPANEL.
+staff to finish the termination in XPANEL.
 
 ## Lifecycle events (webhooks)
 
@@ -44,17 +44,17 @@ Create a webhook (admin → Webhooks) with the event filter `account.*`.
 Deliveries are retried with backoff and signed:
 
 ```
-X-BPanel-Event: account.suspended
-X-BPanel-Timestamp: 1767225600
-X-BPanel-Signature: sha256=HEX(HMAC-SHA256(secret, timestamp + "." + body))
+X-XPanel-Event: account.suspended
+X-XPanel-Timestamp: 1767225600
+X-XPanel-Signature: sha256=HEX(HMAC-SHA256(secret, timestamp + "." + body))
 ```
 
 ## Example code (Apache-2.0)
 
-- `examples/whmcs/modules/servers/bpanel/bpanel.php` — a WHMCS server module
+- `examples/whmcs/modules/servers/xpanel/xpanel.php` — a WHMCS server module
   (CreateAccount, Suspend/Unsuspend, Terminate (suspend + notice),
   ChangePackage, ChangePassword, single sign-on, TestConnection).
-- `examples/whmcs/webhook-receiver/bpanel_webhook.php` — verifies the webhook
+- `examples/whmcs/webhook-receiver/xpanel_webhook.php` — verifies the webhook
   signature and dispatches events.
 
 These are **examples**: they are syntax-checked (`php -l`) in the release E2E

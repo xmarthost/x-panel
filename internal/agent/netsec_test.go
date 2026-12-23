@@ -14,19 +14,19 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/netsec"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
-// fakeNft records argv and keeps "table inet bpanel" in a file.
+// fakeNft records argv and keeps "table inet xpanel" in a file.
 const fakeNft = `#!/bin/sh
 D=$(dirname "$0")
 echo "$*" >> "$D/argv.log"
 case "$1" in
   -c) [ -f "$D/fail_check" ] && { echo "Error: syntax error" >&2; exit 1; }; exit 0;;
   -f) [ -f "$D/fail_apply" ] && { echo "Error: kernel" >&2; exit 1; }
-      grep -v -e '^#' -e '^table inet bpanel {}$' -e '^delete table inet bpanel$' "$2" > "$D/table.tmp"
+      grep -v -e '^#' -e '^table inet xpanel {}$' -e '^delete table inet xpanel$' "$2" > "$D/table.tmp"
       if [ -s "$D/table.tmp" ]; then mv "$D/table.tmp" "$D/table"; else rm -f "$D/table" "$D/table.tmp"; fi
       exit 0;;
   list) if [ -s "$D/table" ]; then cat "$D/table"; exit 0; fi
@@ -78,7 +78,7 @@ func (e *fwEnv) table(t *testing.T) string {
 	return string(b)
 }
 
-const oldTable = "table inet bpanel {\n\tchain input {\n\t\ttype filter hook input priority 0; policy accept;\n\t}\n}\n"
+const oldTable = "table inet xpanel {\n\tchain input {\n\t\ttype filter hook input priority 0; policy accept;\n\t}\n}\n"
 
 func TestNetsecApplyNoConfirmRollsBack(t *testing.T) {
 	e := newFwEnv(t)
@@ -109,7 +109,7 @@ func TestNetsecApplyNoConfirmRollsBack(t *testing.T) {
 		t.Fatal("confirm after rollback must fail")
 	}
 	log, _ := os.ReadFile(filepath.Join(e.dir, "argv.log"))
-	for _, want := range []string{"-c -f " + filepath.Join(e.state, "next.nft"), "list table inet bpanel", "-f " + filepath.Join(e.state, "rollback.nft")} {
+	for _, want := range []string{"-c -f " + filepath.Join(e.state, "next.nft"), "list table inet xpanel", "-f " + filepath.Join(e.state, "rollback.nft")} {
 		if !strings.Contains(string(log), want) {
 			t.Errorf("argv log lacks %q:\n%s", want, log)
 		}
@@ -202,7 +202,7 @@ func TestNetsecBlocks(t *testing.T) {
 		t.Fatalf("%+v %v", l, err)
 	}
 	log, _ := os.ReadFile(filepath.Join(e.dir, "argv.log"))
-	for _, want := range []string{"add element inet bpanel block4 { 192.0.2.50 timeout 3600s }", "delete element inet bpanel block6 { 2001:db8::1 }", "-j list set inet bpanel block4"} {
+	for _, want := range []string{"add element inet xpanel block4 { 192.0.2.50 timeout 3600s }", "delete element inet xpanel block6 { 2001:db8::1 }", "-j list set inet xpanel block4"} {
 		if !strings.Contains(string(log), want) {
 			t.Errorf("argv log lacks %q:\n%s", want, log)
 		}
@@ -272,16 +272,16 @@ func TestNetsecRealKernelNetns(t *testing.T) {
 	if _, err := a.fwConfirm(ctx, rpc.NetsecFwConfirmParams{Token: r1.Token}); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := a.nft(ctx, "list", "table", "inet", "bpanel")
+	before, _ := a.nft(ctx, "list", "table", "inet", "xpanel")
 	if _, err := a.fwApply(ctx, rpc.NetsecFwApplyParams{Ruleset: fwRuleset(), ConfirmSeconds: 1}); err != nil {
 		t.Fatal(err)
 	}
-	mid, _ := a.nft(ctx, "list", "table", "inet", "bpanel")
+	mid, _ := a.nft(ctx, "list", "table", "inet", "xpanel")
 	if !strings.Contains(mid, "198.51.100.0/24") {
 		t.Fatalf("not applied in netns:\n%s", mid)
 	}
 	time.Sleep(2 * time.Second)
-	after, _ := a.nft(ctx, "list", "table", "inet", "bpanel")
+	after, _ := a.nft(ctx, "list", "table", "inet", "xpanel")
 	if after != before {
 		t.Fatalf("rollback mismatch:\nbefore=%s\nafter=%s", before, after)
 	}

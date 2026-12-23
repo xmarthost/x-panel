@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 func TestV11LogStatsAndLeech(t *testing.T) {
@@ -234,7 +234,7 @@ func TestV11MailRoutingAndDav(t *testing.T) {
 	t.Cleanup(func() {
 		MlmmjTransport, DavDir, DavUsersFile, DavConfig, v11Have = oldT, oldDir, oldUsers, oldConf, oldHave
 	})
-	MlmmjTransport = filepath.Join(e.base, "postfix", "bpanel", "transport")
+	MlmmjTransport = filepath.Join(e.base, "postfix", "xpanel", "transport")
 	if err := e.a.claim(kindMail, "mail.test", "tenant", ""); err != nil {
 		t.Fatal(err)
 	}

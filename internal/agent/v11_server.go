@@ -22,9 +22,9 @@ import (
 	"syscall"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 var (
@@ -35,14 +35,14 @@ var (
 		return run(ctx, stdin, argv...)
 	}
 	// IPsConf persists panel-added addresses ("ip/prefix dev" lines);
-	// bpanel-ips.service re-adds them at boot.
-	IPsConf      = "/etc/bpanel/ips.conf"
-	ipsUnitPath  = "/etc/systemd/system/bpanel-ips.service"
+	// xpanel-ips.service re-adds them at boot.
+	IPsConf      = "/etc/xpanel/ips.conf"
+	ipsUnitPath  = "/etc/systemd/system/xpanel-ips.service"
 	hostsFile    = "/etc/hosts"
 	hostnameFile = "/etc/hostname"
 	sethostname  = func(h string) error { return syscall.Sethostname([]byte(h)) }
 	// APIConfigPath is the API configuration whose "hostname" follows a change.
-	APIConfigPath = "/etc/bpanel/api.json"
+	APIConfigPath = "/etc/xpanel/api.json"
 )
 
 func init() {
@@ -490,7 +490,7 @@ func ValidIPParams(p rpc.NetIPParams) (netip.Prefix, error) {
 	return netip.PrefixFrom(ip, p.Prefix), nil
 }
 
-const ipsUnit = `# Managed by xPanel — re-adds the addresses of /etc/bpanel/ips.conf at boot.
+const ipsUnit = `# Managed by xPanel — re-adds the addresses of /etc/xpanel/ips.conf at boot.
 [Unit]
 Description=xPanel additional IP addresses
 After=network-online.target
@@ -499,7 +499,7 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'grep -v "^#" /etc/bpanel/ips.conf | while read a d; do [ -n "$d" ] && ip addr replace "$a" dev "$d"; done; true'
+ExecStart=/bin/sh -c 'grep -v "^#" /etc/xpanel/ips.conf | while read a d; do [ -n "$d" ] && ip addr replace "$a" dev "$d"; done; true'
 
 [Install]
 WantedBy=multi-user.target
@@ -532,7 +532,7 @@ func (a *Agent) netIPAdd(ctx context.Context, p rpc.NetIPParams) (rpc.Empty, err
 		if _, err := os.Stat(ipsUnitPath); err != nil {
 			_ = writeAtomic(ipsUnitPath, []byte(ipsUnit), 0o644, -1, -1)
 			_, _ = v11Cmd(ctx, nil, "systemctl", "daemon-reload")
-			_, _ = v11Cmd(ctx, nil, "systemctl", "enable", "bpanel-ips.service")
+			_, _ = v11Cmd(ctx, nil, "systemctl", "enable", "xpanel-ips.service")
 		}
 	}
 	return rpc.Empty{}, nil

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/dnsx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/dnsx"
 )
 
 // fakeDnsx gives a fakeAgent a stateful zone store, DNSSEC and mailing

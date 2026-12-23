@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 func ubuntu(t *testing.T) *distro.Layout {
@@ -30,22 +30,22 @@ func alma(t *testing.T) *distro.Layout {
 // packagedFiles maps packaging/<name> to what the installer writes.
 func packagedFiles() map[string]string {
 	return map[string]string{
-		"systemd/bpanel-agent.service":           UnitAgent,
-		"systemd/bpanel-api.service":             UnitAPI,
-		"systemd/bpanel-firewall.service":        UnitFirewall,
-		"systemd/php-fpm.service.d/bpanel.conf":  PHPFPMDropIn,
-		"systemd/bpanel-php.slice":               UnitPHPSlice,
-		"systemd/resolved.conf.d/bpanel.conf":    ResolvedDropIn,
-		"systemd/journald.conf.d/50-bpanel.conf": JournaldDropIn,
-		"tmpfiles.d/bpanel.conf":                 Tmpfiles,
-		"logrotate/bpanel":                       Logrotate("apache2"),
-		"logrotate/bpanel.minimal":               Logrotate(""),
-		"fail2ban/filter.d/bpanel.conf":          Fail2banPanelFilter,
-		"fail2ban/jail.d/bpanel.local":           Fail2banJail([]string{"22"}, true, true),
+		"systemd/xpanel-agent.service":           UnitAgent,
+		"systemd/xpanel-api.service":             UnitAPI,
+		"systemd/xpanel-firewall.service":        UnitFirewall,
+		"systemd/php-fpm.service.d/xpanel.conf":  PHPFPMDropIn,
+		"systemd/xpanel-php.slice":               UnitPHPSlice,
+		"systemd/resolved.conf.d/xpanel.conf":    ResolvedDropIn,
+		"systemd/journald.conf.d/50-xpanel.conf": JournaldDropIn,
+		"tmpfiles.d/xpanel.conf":                 Tmpfiles,
+		"logrotate/xpanel":                       Logrotate("apache2"),
+		"logrotate/xpanel.minimal":               Logrotate(""),
+		"fail2ban/filter.d/xpanel.conf":          Fail2banPanelFilter,
+		"fail2ban/jail.d/xpanel.local":           Fail2banJail([]string{"22"}, true, true),
 		"apache/ports.conf":                      ApachePortsDebian,
-		"apache/bpanel.conf.debian":              ApacheBase("/etc/apache2/bpanel.d"),
-		"apache/bpanel.conf.rhel":                ApacheBase("/etc/httpd/bpanel.d"),
-		"ssh/50-bpanel.conf":                     SSHDSnippet,
+		"apache/xpanel.conf.debian":              ApacheBase("/etc/apache2/xpanel.d"),
+		"apache/xpanel.conf.rhel":                ApacheBase("/etc/httpd/xpanel.d"),
+		"ssh/50-xpanel.conf":                     SSHDSnippet,
 	}
 }
 
@@ -54,7 +54,7 @@ func TestPackagedFilesMatchInstaller(t *testing.T) {
 	for name, want := range packagedFiles() {
 		b, err := os.ReadFile(filepath.Join("..", "..", "packaging", name))
 		if err != nil {
-			t.Fatalf("%s: %v (regenerate with BPANEL_WRITE_PACKAGING=1 go test -run TestWritePackaging)", name, err)
+			t.Fatalf("%s: %v (regenerate with XPANEL_WRITE_PACKAGING=1 go test -run TestWritePackaging)", name, err)
 		}
 		if string(b) != want {
 			t.Errorf("packaging/%s differs from the installer's copy", name)
@@ -120,7 +120,7 @@ http {
 
 // SYS-1: Ubuntu's nginx.conf already has `gzip on;`; repeating it fails nginx -t.
 func TestNginxBaseDoesNotDuplicateStockDirectives(t *testing.T) {
-	u := NginxBase(NginxBaseOpts{Hostname: "panel.example.com", VhostsDir: "/etc/nginx/bpanel.d", Stock: ubuntuNginx})
+	u := NginxBase(NginxBaseOpts{Hostname: "panel.example.com", VhostsDir: "/etc/nginx/xpanel.d", Stock: ubuntuNginx})
 	if strings.Contains(u, "\ngzip on;") {
 		t.Errorf("gzip duplicated on Ubuntu:\n%s", u)
 	}
@@ -129,7 +129,7 @@ func TestNginxBaseDoesNotDuplicateStockDirectives(t *testing.T) {
 			t.Errorf("Ubuntu: %q missing (only commented out in stock)", want)
 		}
 	}
-	a := NginxBase(NginxBaseOpts{Hostname: "panel.example.com", VhostsDir: "/etc/nginx/bpanel.d", Stock: almaNginx})
+	a := NginxBase(NginxBaseOpts{Hostname: "panel.example.com", VhostsDir: "/etc/nginx/xpanel.d", Stock: almaNginx})
 	if !strings.Contains(a, "\ngzip on;") {
 		t.Error("AlmaLinux stock has no gzip: the panel must enable it")
 	}
@@ -227,7 +227,7 @@ func TestAliasesWithRoot(t *testing.T) {
 
 func TestFail2banJail(t *testing.T) {
 	j := Fail2banJail([]string{"22", "2222"}, false, true)
-	for _, want := range []string{"[sshd]", "port = 22,2222", "[bpanel]", "sshd-session", "nftables-multiport"} {
+	for _, want := range []string{"[sshd]", "port = 22,2222", "[xpanel]", "sshd-session", "nftables-multiport"} {
 		if !strings.Contains(j, want) {
 			t.Errorf("%q missing", want)
 		}
@@ -235,31 +235,31 @@ func TestFail2banJail(t *testing.T) {
 	if strings.Contains(j, "[dovecot]") {
 		t.Error("mail jails without the full profile")
 	}
-	if strings.Contains(Fail2banJail([]string{"22"}, true, false), "[bpanel]") {
+	if strings.Contains(Fail2banJail([]string{"22"}, true, false), "[xpanel]") {
 		t.Error("panel jail kept after uninstall")
 	}
 }
 
-// SYS-3: /var/lib/bpanel is traversable but not listable, and root-owned.
+// SYS-3: /var/lib/xpanel is traversable but not listable, and root-owned.
 func TestDirs(t *testing.T) {
 	m := map[string]Dir{}
 	for _, d := range Dirs(ubuntu(t), "full") {
 		m[d.Path] = d
 	}
-	if d := m["/var/lib/bpanel"]; d.Mode != 0o751 || d.Owner != "root:bpanel" {
-		t.Errorf("/var/lib/bpanel = %o %s", d.Mode, d.Owner)
+	if d := m["/var/lib/xpanel"]; d.Mode != 0o751 || d.Owner != "root:xpanel" {
+		t.Errorf("/var/lib/xpanel = %o %s", d.Mode, d.Owner)
 	}
-	if d := m["/var/lib/bpanel/acme/.well-known/acme-challenge"]; d.Mode&0o005 != 0o005 {
+	if d := m["/var/lib/xpanel/acme/.well-known/acme-challenge"]; d.Mode&0o005 != 0o005 {
 		t.Error("acme challenges must be readable by the web server")
 	}
-	if d := m["/var/lib/bpanel/apps"]; d.Owner != "bpanel-apps:bpanel-apps" {
+	if d := m["/var/lib/xpanel/apps"]; d.Owner != "xpanel-apps:xpanel-apps" {
 		t.Error("apps dir must belong to the apps pool user")
 	}
-	if d := m["/var/lib/bpanel/db"]; d.Owner != "bpanel:bpanel" || d.Mode != 0o700 {
+	if d := m["/var/lib/xpanel/db"]; d.Owner != "xpanel:xpanel" || d.Mode != 0o700 {
 		t.Error("db dir must be private to the API user")
 	}
-	if d := m["/var/log/bpanel"]; !strings.HasPrefix(d.Owner, "root:") {
-		t.Error("/var/log/bpanel must be root-owned (install.log is written by root)")
+	if d := m["/var/log/xpanel"]; !strings.HasPrefix(d.Owner, "root:") {
+		t.Error("/var/log/xpanel must be root-owned (install.log is written by root)")
 	}
 	for _, d := range Dirs(ubuntu(t), "minimal") {
 		if strings.HasPrefix(d.Path, "/etc/apache2") {
@@ -274,9 +274,12 @@ func TestSELinuxPlan(t *testing.T) {
 	for _, f := range p.FContexts {
 		specs[f.Spec] = f.Type
 	}
-	if specs["/var/lib/bpanel/acme(/.*)?"] != "httpd_sys_content_t" || specs["/var/lib/bpanel/apps(/.*)?"] != "httpd_sys_rw_content_t" ||
+	if specs["/var/lib/xpanel/acme(/.*)?"] != "httpd_sys_content_t" || specs["/var/lib/xpanel/apps(/.*)?"] != "httpd_sys_rw_content_t" ||
 		specs["/home/[^/]+/mail(/.*)?"] != "mail_home_rw_t" {
 		t.Errorf("fcontexts %v", specs)
+	}
+	if specs["/var/lib/xpanel/webx(/.*)?"] != "httpd_sys_content_t" || !strings.Contains(strings.Join(p.Ports, " "), "8999") {
+		t.Error("web extras folder or the nginx status port is not labelled")
 	}
 	joined := strings.Join(p.Booleans, " ")
 	for _, b := range []string{"httpd_can_network_connect", "httpd_enable_homedirs", "ftpd_full_access", "httpd_can_sendmail"} {
@@ -337,12 +340,12 @@ func TestRenderProfiles(t *testing.T) {
 		if apache != (prof != "minimal") {
 			t.Errorf("%s: apache files rendered=%v", prof, apache)
 		}
-		_, resolved := m["/etc/systemd/resolved.conf.d/bpanel.conf"]
+		_, resolved := m["/etc/systemd/resolved.conf.d/xpanel.conf"]
 		if resolved != (prof != "minimal") {
 			t.Errorf("%s: resolved drop-in rendered=%v", prof, resolved)
 		}
 		for p, c := range m {
-			if !strings.Contains(c, "xPanel") && !strings.HasPrefix(p, "/etc/systemd/journald") && !strings.HasPrefix(p, "/etc/systemd/system/bpanel") {
+			if !strings.Contains(c, "xPanel") && !strings.HasPrefix(p, "/etc/systemd/journald") && !strings.HasPrefix(p, "/etc/systemd/system/xpanel") {
 				t.Errorf("%s has no 'Managed by xPanel' marker", p)
 			}
 		}

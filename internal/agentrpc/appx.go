@@ -2,7 +2,7 @@
 
 package agentrpc
 
-import "github.com/cumabozkurt/bpanel/internal/appx"
+import "github.com/xmarthost/x-panel/internal/appx"
 
 // v0.4 appx: Application Manager (Node.js / Python), app installer and
 // WordPress toolkit.

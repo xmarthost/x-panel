@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/isolation"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/isolation"
 )
 
 func isoEnv(t *testing.T) (*testEnv, string, string) {
@@ -40,10 +40,10 @@ func TestIsolationApplyFilesOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := out.(rpc.IsolationApplyResult)
-	if r.Status != "applied_files_only" || r.Unit != "bpanel-u-tenant.slice" {
+	if r.Status != "applied_files_only" || r.Unit != "xpanel-u-tenant.slice" {
 		t.Fatalf("%+v", r)
 	}
-	b, err := os.ReadFile(filepath.Join(units, "bpanel-u-tenant.slice"))
+	b, err := os.ReadFile(filepath.Join(units, "xpanel-u-tenant.slice"))
 	if err != nil || !strings.Contains(string(b), "MemoryMax=256M") || !strings.Contains(string(b), "TasksMax=50") {
 		t.Fatalf("unit: %v\n%s", err, b)
 	}

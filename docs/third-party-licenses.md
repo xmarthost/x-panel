@@ -1,14 +1,14 @@
-# Third-party licenses (BPANEL v0.4)
+# Third-party licenses (xPanel v0.4)
 
-BPANEL itself is Apache-2.0 (`LICENSE`, `NOTICE`). This file lists every third-party component the
+xPanel itself is Apache-2.0 (`LICENSE`, `NOTICE`). This file lists every third-party component the
 product links, bundles, installs, downloads, or may integrate with, and how it is shipped.
 
 **Policy (master spec §24, BRIEF):** no GPL/AGPL code is linked into the Go binaries. GPL/AGPL programs
 are only ever run as **separate processes** installed from the OS/vendor repository or downloaded at
-install time, never redistributed inside the BPANEL release archive. Every optional integration must
+install time, never redistributed inside the xPanel release archive. Every optional integration must
 report `not_installed`/`unsupported` when absent.
 
-Legend — **Shipped:** `linked` = compiled into bpanel binaries · `bundled` = embedded in the web UI
+Legend — **Shipped:** `linked` = compiled into xpanel binaries · `bundled` = embedded in the web UI
 bundle · `pkg` = installed by the installer from distro/vendor repos as a separate process ·
 `download` = fetched at install time, pinned by SHA-256 · `candidate` = not installed by v0.3; optional
 future integration. **Verified:** `yes` = licence text read from the module cache / node_modules / the
@@ -16,7 +16,7 @@ official repository on 2026-10-10; `no` = taken from metadata or not fetched.
 
 ## 1. Go modules linked into the binaries
 
-Source: `bpanel/go.mod`; licence files read from `work/toolchain/gomod/<module>@<version>/LICENSE`.
+Source: `xpanel/go.mod`; licence files read from `work/toolchain/gomod/<module>@<version>/LICENSE`.
 
 | Component | Version | Use | License | Shipped | Notes | Verified |
 |---|---|---|---|---|---|---|
@@ -63,7 +63,7 @@ Runtime deps from `web/package.json`; licence from `node_modules/<pkg>/package.j
 
 Package names from `internal/installer/packages.go` (Debian/Ubuntu ↔ EL9). Installed from distro repos,
 plus vendor repos for PowerDNS (`auth-50`), Rspamd (`rspamd-stable`), Remi (extra PHP on EL). Not
-redistributed by BPANEL. Licences are the upstream project licences (not re-fetched this round).
+redistributed by xPanel. Licences are the upstream project licences (not re-fetched this round).
 
 | Component | Packages | Use | License | Shipped | Notes | Verified |
 |---|---|---|---|---|---|---|
@@ -100,12 +100,12 @@ redistributed by BPANEL. Licences are the upstream project licences (not re-fetc
 | bubblewrap | per-account sandbox (isolation) | LGPL-2.0-or-later (COPYING = LGPL 2.1 text) | https://github.com/containers/bubblewrap | pkg, `bwrap` argv | — | yes |
 | Coraza | WAF engine | Apache-2.0 | https://github.com/corazawaf/coraza | could be linked (Go) or separate proxy | Linking allowed (Apache-2.0) — would be a new dep to justify | yes |
 | OWASP CRS | WAF rules | Apache-2.0 | https://github.com/coreruleset/coreruleset | download | — | yes |
-| CrowdSec | behaviour detection + bouncers | MIT (engine) | https://github.com/crowdsecurity/crowdsec | pkg, separate process | By default pushes signal meta-data (scenario, timestamp, machine_id, offending IP+geo) and component versions to Central API; opt-out documented. Console enrollment / CTI API / blocklists are SaaS under CrowdSec Terms (https://crowdsec.net/terms), CTI needs API key with quotas. BPANEL must default to **CAPI off** or ask the admin | yes (licence + CAPI doc) |
+| CrowdSec | behaviour detection + bouncers | MIT (engine) | https://github.com/crowdsecurity/crowdsec | pkg, separate process | By default pushes signal meta-data (scenario, timestamp, machine_id, offending IP+geo) and component versions to Central API; opt-out documented. Console enrollment / CTI API / blocklists are SaaS under CrowdSec Terms (https://crowdsec.net/terms), CTI needs API key with quotas. xPanel must default to **CAPI off** or ask the admin | yes (licence + CAPI doc) |
 | Wazuh | HIDS/SIEM agent | GPL-2.0 | https://github.com/wazuh/wazuh | separate process / external manager | — | yes |
 | Tetragon | eBPF runtime security | Apache-2.0 (BPF parts GPL-2.0) | https://github.com/cilium/tetragon | separate process | needs BTF kernel | yes |
 | Falco | runtime threat detection | Apache-2.0 | https://github.com/falcosecurity/falco | separate process | rules Apache-2.0 | yes |
-| Prometheus | metrics | Apache-2.0 | https://github.com/prometheus/prometheus | separate process | BPANEL may expose `/metrics` | yes |
-| Grafana | dashboards | AGPL-3.0 | https://github.com/grafana/grafana | optional, **not bundled**, separate process | AGPL: never link/modify-and-serve inside BPANEL; Grafana has usage-reporting on by default (`reporting_enabled`) | yes |
+| Prometheus | metrics | Apache-2.0 | https://github.com/prometheus/prometheus | separate process | xPanel may expose `/metrics` | yes |
+| Grafana | dashboards | AGPL-3.0 | https://github.com/grafana/grafana | optional, **not bundled**, separate process | AGPL: never link/modify-and-serve inside xPanel; Grafana has usage-reporting on by default (`reporting_enabled`) | yes |
 | Loki | log store | AGPL-3.0 | https://github.com/grafana/loki | optional, not bundled | same AGPL rule | yes |
 | OpenTelemetry Collector | telemetry pipeline | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-collector | separate process; Go SDK linkable | — | yes |
 | OpenBao | secrets store | MPL-2.0 | https://github.com/openbao/openbao | separate process | Vault fork; HashiCorp Vault itself is BUSL-1.1 → avoid | yes |
@@ -113,7 +113,7 @@ redistributed by BPANEL. Licences are the upstream project licences (not re-fetc
 | BIND 9 | DNS (alt. to PowerDNS) | MPL-2.0 | https://gitlab.isc.org/isc-projects/bind9 | pkg | — | yes |
 | Imunify360 | commercial malware/WAF | Proprietary (paid licence) | https://www.imunify360.com | optional, admin-supplied licence | Never bundled; detect only | no |
 | Monarx | commercial malware agent | Proprietary | https://www.monarx.com | optional | Never bundled; agent reports to vendor cloud | no |
-| MaxMind GeoLite2 | GeoIP | CC BY-SA 4.0 data **plus** GeoLite2 EULA | https://www.maxmind.com/en/geolite2/eula | download by admin | Requires free MaxMind account + licence key; EULA terms (incl. updating/deleting old DBs). Cannot be redistributed in BPANEL release | no (EULA page not parsed) |
+| MaxMind GeoLite2 | GeoIP | CC BY-SA 4.0 data **plus** GeoLite2 EULA | https://www.maxmind.com/en/geolite2/eula | download by admin | Requires free MaxMind account + licence key; EULA terms (incl. updating/deleting old DBs). Cannot be redistributed in xPanel release | no (EULA page not parsed) |
 | DB-IP IP-to-Country Lite | GeoIP (default choice) | CC BY 4.0 | https://db-ip.com/db/download/ip-to-country-lite | download (monthly MMDB/CSV), no account | Attribution required: UI pages using it must link "IP Geolocation by DB-IP" to https://db-ip.com | yes |
 
 ## 6. Module additions (v0.4)
@@ -126,37 +126,37 @@ rbac / isolation / shield / providers / events (they use stdlib + existing deps)
 
 ### Shield (malware protection, v0.4)
 
-No new Go or npm dependency. Scanners are optional external programs, detected at run time; when absent Shield reports them `not_installed` and the fail-closed policy applies. Nothing from them is linked into the BPanel binaries.
+No new Go or npm dependency. Scanners are optional external programs, detected at run time; when absent Shield reports them `not_installed` and the fail-closed policy applies. Nothing from them is linked into the XPanel binaries.
 
-| Component | Version | Use | License | How BPanel uses it | Maintenance | Telemetry | Verified |
+| Component | Version | Use | License | How XPanel uses it | Maintenance | Telemetry | Verified |
 |---|---|---|---|---|---|---|---|
 | ClamAV (clamd + freshclam) | distro package (1.0 LTS / 1.4 at time of writing) | signature scan of uploads, on-demand and real-time queue | GPL-2.0 (libclamunrar: UnRAR licence) | separate daemon; the agent speaks the clamd INSTREAM protocol over its unix socket (own client code in internal/shield/clamd.go, no ClamAV code copied or linked) | Cisco Talos, active | freshclam downloads signatures from the ClamAV CDN (database.clamav.net); no scan data is sent. Fleets should use a private mirror | protocol tested against a fake clamd only; real clamd not installed in the build sandbox |
-| YARA (`yara` CLI) | distro package 4.x | rule scan with the embedded BPanel rules (internal/shield/rules/bpanel.yar, Apache-2.0, ours) | BSD-3-Clause | separate process, exec with argv and timeout | VirusTotal, maintenance mode (YARA-X is the successor) | none | rules compiled and matched with libyara 4.x via yara-python in a throwaway venv; `yara` CLI not installed here |
+| YARA (`yara` CLI) | distro package 4.x | rule scan with the embedded XPanel rules (internal/shield/rules/xpanel.yar, Apache-2.0, ours) | BSD-3-Clause | separate process, exec with argv and timeout | VirusTotal, maintenance mode (YARA-X is the successor) | none | rules compiled and matched with libyara 4.x via yara-python in a throwaway venv; `yara` CLI not installed here |
 
 ### appx — Application Manager, App Installer, WordPress Toolkit (v0.4)
 
-No new Go or npm dependency (stdlib only: archive/tar, compress/gzip, compress/bzip2, crypto/sha1/sha256/sha512, os.Root). Everything below is downloaded at the tenant's/admin's request from the project's official URL, checked against a pinned or published checksum, and runs as a separate PHP/Node/Python process — nothing is linked into the BPanel binaries.
+No new Go or npm dependency (stdlib only: archive/tar, compress/gzip, compress/bzip2, crypto/sha1/sha256/sha512, os.Root). Everything below is downloaded at the tenant's/admin's request from the project's official URL, checked against a pinned or published checksum, and runs as a separate PHP/Node/Python process — nothing is linked into the XPanel binaries.
 
-| Component | Version | Use | License | How BPanel uses it | Maintenance | Telemetry | Verified |
+| Component | Version | Use | License | How XPanel uses it | Maintenance | Telemetry | Verified |
 |---|---|---|---|---|---|---|---|
-| WordPress | 7.1.3 (pinned) | App Installer / WordPress Toolkit | GPL-2.0-or-later | tarball from wordpress.org, sha1 (published) + sha256 pinned in internal/appx/catalog.go; extracted into the tenant's docroot as the tenant | WordPress.org, active | WordPress core contacts api.wordpress.org for updates (the site's own behaviour, not BPanel's) | checksum matched the real download 2026-10-10 |
+| WordPress | 7.1.3 (pinned) | App Installer / WordPress Toolkit | GPL-2.0-or-later | tarball from wordpress.org, sha1 (published) + sha256 pinned in internal/appx/catalog.go; extracted into the tenant's docroot as the tenant | WordPress.org, active | WordPress core contacts api.wordpress.org for updates (the site's own behaviour, not XPanel's) | checksum matched the real download 2026-10-10 |
 | Joomla! | 6.1.4 (pinned) | App Installer | GPL-2.0-or-later | GitHub release tarball, sha256 from the release notes | Open Source Matters, active | Joomla's own update checks | checksum matched 2026-10-10 |
 | Drupal | 11.4.9 (pinned) | App Installer | GPL-2.0-or-later | ftp.drupal.org tarball; md5 published in release-history XML matched, sha256 pinned | Drupal Association, active | Drupal's optional update module | md5 + sha256 matched 2026-10-10 |
 | Nextcloud Server | 35.0.1 (pinned) | App Installer | AGPL-3.0-or-later | download.nextcloud.com tar.bz2, sha256 from the published .sha256 file | Nextcloud GmbH, active | Nextcloud's own update/app-store checks | published sha256 pinned; archive not downloaded in the sandbox (250 MB) |
-| Matomo | 5.14.1 (pinned) | App Installer | GPL-3.0-or-later | GitHub release tar.gz; GPG signature verified, sha256 = release asset digest | Matomo / InnoCraft, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| phpBB | 3.3.19 (pinned) | App Installer | GPL-2.0-only | download.phpbb.com tar.bz2, sha256 from the published .sha256 file | phpBB Limited, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| MediaWiki | 1.46.2 (pinned) | App Installer | GPL-2.0-or-later | releases.wikimedia.org tarball; GPG signature verified, sha256 pinned | Wikimedia Foundation, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| DokuWiki | 2026-07-14c (pinned) | App Installer | GPL-2.0-only | GitHub release tgz, sha256 = release asset digest | DokuWiki community, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| Grav (+Admin) | 2.2.6 (pinned) | App Installer | MIT | GitHub release zip, sha256 = release asset digest | Trilby Media, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| Backdrop CMS | 1.35.1 (pinned) | App Installer | GPL-2.0-or-later | GitHub release zip, sha256 = release asset digest | Backdrop CMS community, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| WonderCMS | 3.6.0 (pinned) | App Installer | MIT | GitHub release zip, sha256 = release asset digest | WonderCMS community, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| MyBB | 1.8.41 (pinned) | App Installer | LGPL-3.0-only | GitHub release zip, sha256 = release asset digest | MyBB Group, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| OpenCart | 4.1.0.4 (pinned) | App Installer | GPL-3.0-only | GitHub release zip, sha256 = release asset digest | OpenCart Ltd, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| Mautic | 7.2.1 (pinned) | App Installer | GPL-3.0-or-later | GitHub release zip, sha256 = release asset digest | Mautic community, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| Omeka S | 4.2.1 (pinned) | App Installer | GPL-3.0-or-later | GitHub release zip, sha256 = release asset digest | Digital Scholar, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
-| FOSSBilling | 0.8.8 (pinned) | App Installer | Apache-2.0 | GitHub release zip, sha256 = release asset digest | FOSSBilling community, active | the application's own update/usage checks, if any (not BPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| Matomo | 5.14.1 (pinned) | App Installer | GPL-3.0-or-later | GitHub release tar.gz; GPG signature verified, sha256 = release asset digest | Matomo / InnoCraft, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| phpBB | 3.3.19 (pinned) | App Installer | GPL-2.0-only | download.phpbb.com tar.bz2, sha256 from the published .sha256 file | phpBB Limited, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| MediaWiki | 1.46.2 (pinned) | App Installer | GPL-2.0-or-later | releases.wikimedia.org tarball; GPG signature verified, sha256 pinned | Wikimedia Foundation, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| DokuWiki | 2026-07-14c (pinned) | App Installer | GPL-2.0-only | GitHub release tgz, sha256 = release asset digest | DokuWiki community, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| Grav (+Admin) | 2.2.6 (pinned) | App Installer | MIT | GitHub release zip, sha256 = release asset digest | Trilby Media, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| Backdrop CMS | 1.35.1 (pinned) | App Installer | GPL-2.0-or-later | GitHub release zip, sha256 = release asset digest | Backdrop CMS community, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| WonderCMS | 3.6.0 (pinned) | App Installer | MIT | GitHub release zip, sha256 = release asset digest | WonderCMS community, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| MyBB | 1.8.41 (pinned) | App Installer | LGPL-3.0-only | GitHub release zip, sha256 = release asset digest | MyBB Group, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| OpenCart | 4.1.0.4 (pinned) | App Installer | GPL-3.0-only | GitHub release zip, sha256 = release asset digest | OpenCart Ltd, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| Mautic | 7.2.1 (pinned) | App Installer | GPL-3.0-or-later | GitHub release zip, sha256 = release asset digest | Mautic community, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| Omeka S | 4.2.1 (pinned) | App Installer | GPL-3.0-or-later | GitHub release zip, sha256 = release asset digest | Digital Scholar, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
+| FOSSBilling | 0.8.8 (pinned) | App Installer | Apache-2.0 | GitHub release zip, sha256 = release asset digest | FOSSBilling community, active | the application's own update/usage checks, if any (not XPanel's) | checksum verified, full extraction in TestCatalogArchives; installed + served in the E2E container 2026-10-11 |
 | WP-CLI | latest official phar | WordPress core update | MIT | admin installs it via POST /admin/apps/wpcli: phar + published .sha512 from github.com/wp-cli/builds; run as the tenant with php | WP-CLI team, active | none | checksum logic unit-tested with a fake download |
-| Node.js / Python | whatever the admin installed (detected) | Application Manager runtimes | MIT / PSF-2.0 | detected binaries only; BPanel never downloads runtimes | upstream | npm/pip contact their registries during `npm install` / `pip install` | detection unit-tested with a fake binary |
+| Node.js / Python | whatever the admin installed (detected) | Application Manager runtimes | MIT / PSF-2.0 | detected binaries only; XPanel never downloads runtimes | upstream | npm/pip contact their registries during `npm install` / `pip install` | detection unit-tested with a fake binary |
 
 ## v0.4 dnsx (DNSSEC, zone import/export, mailing lists)
 
@@ -199,7 +199,7 @@ No new Go modules were added (SCRAM uses stdlib `crypto/pbkdf2`, `crypto/hmac`, 
 No new Go dependencies (metrics writer, SMTP client and webhooks use the Go standard library).
 External programs probed as separate processes when installed (never linked): smartmontools `smartctl`
 (GPL-2.0), chrony `chronyc` (GPL-2.0), systemd `timedatectl`/`systemctl` (LGPL-2.1+), logrotate (GPL-2.0).
-Optional, not installed by BPANEL: Prometheus (Apache-2.0), Grafana OSS (AGPL-3.0, separate service).
+Optional, not installed by xPanel: Prometheus (Apache-2.0), Grafana OSS (AGPL-3.0, separate service).
 Notification services used only if the admin configures them, all free: Telegram Bot API, Slack incoming
 webhooks, Discord webhooks. No telemetry.
 
@@ -215,7 +215,7 @@ project's well-known licence without re-reading the file (`known`).
 | ModSecurity v2 (`mod_security2`) | netsec WAF | Apache WAF engine | Apache-2.0 | distro pkg, admin opt-in | none | known |
 | libmodsecurity v3 + ModSecurity-nginx connector | netsec WAF | nginx WAF engine | Apache-2.0 | distro pkg (`libnginx-mod-http-modsecurity`) | none | known |
 | OWASP CoreRuleSet | netsec WAF | WAF rules | Apache-2.0 | distro pkg (`modsecurity-crs`) | none | yes (§5) |
-| CrowdSec engine + `crowdsec-firewall-bouncer` | netsec / installer `--with-crowdsec` | behaviour bans | MIT / MIT | distro/vendor pkg, opt-in (Debian family) | Central API signal sharing: BPANEL leaves CAPI enrolment to the admin; no paid console, blocklist subscription or CTI key is used | yes (§5) |
+| CrowdSec engine + `crowdsec-firewall-bouncer` | netsec / installer `--with-crowdsec` | behaviour bans | MIT / MIT | distro/vendor pkg, opt-in (Debian family) | Central API signal sharing: xPanel leaves CAPI enrolment to the admin; no paid console, blocklist subscription or CTI key is used | yes (§5) |
 | Dovecot Pigeonhole (Sieve, ManageSieve) | mailx | autoresponders, filters | LGPL-2.1 | distro pkg | none | known |
 | Rspamd | mailx | spam filters | Apache-2.0 | vendor pkg | see §3 (fuzzy/URL checks to rspamd.com can be disabled) | known |
 | bubblewrap (`bwrap`) | isolation | per-account cage | LGPL-2.0-or-later | distro pkg | none | yes (§5) |
@@ -233,7 +233,7 @@ AGPL-3.0 (OSI). If a distribution ships the 7.4 line (RSALv2/SSPL only, not OSI)
 
 **Commercial products:** Imunify360 and Monarx appear only in the provider registry as
 `commercial_optional`, **detect-only** entries (`internal/providers/builtin.go`, `internal/agent/providers.go`):
-if an admin already runs one, the Integrations page shows it as present. BPANEL never installs,
+if an admin already runs one, the Integrations page shows it as present. xPanel never installs,
 configures, requires or calls them, and every feature they would cover has a free built-in path
 (Shield + ClamAV/YARA). No CloudLinux, LiteSpeed Enterprise, Softaculous, KernelCare, JetBackup, cPanel
 licence, paid DNS/registrar API or paid threat feed is referenced by the code (grep, 2026-10-10).

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 func TestPasswordHash(t *testing.T) {

@@ -21,10 +21,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/events"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/events"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 type MailQueueActionReq struct {
@@ -435,7 +435,7 @@ func (s *Server) hostnameSet(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	events.Publish(r.Context(), events.Event{Type: "server.hostname_changed", Severity: events.Warning, Data: map[string]any{"from": out.Previous, "to": h}})
 	return map[string]any{"previous": out.Previous, "hostname": out.Hostname, "steps": out.Steps,
-		"restart_required": true, "note": "restart bpanel-api (and reissue the panel certificate) to serve the new name"}, nil
+		"restart_required": true, "note": "restart xpanel-api (and reissue the panel certificate) to serve the new name"}, nil
 }
 
 // ---- tweak settings ---------------------------------------------------------------------
@@ -563,7 +563,7 @@ func (s *Server) billingInfo(w http.ResponseWriter, r *http.Request) (any, error
 			{"action": "UsageUpdate", "method": "GET", "path": "/api/v1/admin/accounts"},
 		},
 		"docs":    "docs/integrations/whmcs.md",
-		"example": "examples/whmcs/modules/servers/bpanel/bpanel.php",
+		"example": "examples/whmcs/modules/servers/xpanel/xpanel.php",
 	}, nil
 }
 

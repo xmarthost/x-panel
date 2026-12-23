@@ -9,8 +9,8 @@ import (
 	"errors"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/appx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/appx"
 )
 
 func TestMockAppx(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 func newLocal(t *testing.T) (*Local, *store.Store, string) {

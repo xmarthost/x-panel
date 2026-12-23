@@ -1,20 +1,20 @@
 package installer
 
 // Pure configuration generators. Everything the installer writes is rendered
-// here from explicit inputs so that tests (and `bpanel-installer render`) can
+// here from explicit inputs so that tests (and `xpanel-installer render`) can
 // produce the exact files and check them with the real tools (nginx -t,
 // apache2ctl configtest, php-fpm -t, postfix check, sshd -t, fail2ban-client -t,
 // logrotate -d, systemd-analyze verify/security).
 
 import (
 	"fmt"
-	"github.com/cumabozkurt/bpanel/internal/agent"
+	"github.com/xmarthost/x-panel/internal/agent"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // ---------------------------------------------------------------- nginx ----
@@ -72,14 +72,14 @@ func NginxHTTP2On(versionOutput string) bool {
 	return a > 1 || (a == 1 && (b > 25 || (b == 25 && c >= 1)))
 }
 
-// NginxBaseOpts are the inputs of the main panel snippet (conf.d/bpanel.conf).
+// NginxBaseOpts are the inputs of the main panel snippet (conf.d/xpanel.conf).
 type NginxBaseOpts struct {
 	Hostname  string
 	VhostsDir string
 	Stock     string // concatenated nginx.conf + other conf.d/*.conf
 }
 
-// NginxBase renders /etc/nginx/conf.d/bpanel.conf.
+// NginxBase renders /etc/nginx/conf.d/xpanel.conf.
 func NginxBase(o NginxBaseOpts) string {
 	have := nginxDirectives(o.Stock)
 	var b strings.Builder
@@ -91,24 +91,24 @@ func NginxBase(o NginxBaseOpts) string {
 		}
 		b.WriteString(d.Line + "\n")
 	}
-	fmt.Fprintf(&b, `log_format bpanel '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent"';
+	fmt.Fprintf(&b, `log_format xpanel '$remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent "$http_referer" "$http_user_agent"';
 
 # Hostname / catch-all: answers ACME challenges for the panel certificate.
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
     server_name %[1]s _;
-    location ^~ /.well-known/acme-challenge/ { root /var/lib/bpanel/acme; default_type text/plain; }
+    location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
     location / { return 302 https://%[1]s:2083/; }
 }
 
 include %[2]s/*.conf;
-include /etc/nginx/bpanel-apps.d/*.conf;
+include /etc/nginx/xpanel-apps.d/*.conf;
 `, o.Hostname, o.VhostsDir)
 	return b.String()
 }
 
-// AppsNginxOpts are the inputs of bpanel-apps.d/apps.conf.
+// AppsNginxOpts are the inputs of xpanel-apps.d/apps.conf.
 type AppsNginxOpts struct {
 	Socket, PMADir, RCDir, Cert, Key string
 	Webmail                          bool // full profile: Roundcube on 2095/2096
@@ -178,7 +178,7 @@ server {
 // ApachePortsDebian replaces /etc/apache2/ports.conf: Apache is only a backend.
 const ApachePortsDebian = "# Managed by xPanel: Apache is the backend behind Nginx\nListen 127.0.0.1:8080\n"
 
-// ApacheBase is conf-available/bpanel.conf (Debian) or conf.d/bpanel.conf (RHEL).
+// ApacheBase is conf-available/xpanel.conf (Debian) or conf.d/xpanel.conf (RHEL).
 func ApacheBase(vhostsDir string) string {
 	return `# Managed by xPanel
 ServerTokens Prod
@@ -237,7 +237,7 @@ func phpAtLeast(v string, maj, min int) bool {
 const PHPFPMDropIn = `# Managed by xPanel
 [Service]
 PrivateTmp=yes
-Slice=bpanel-php.slice
+Slice=xpanel-php.slice
 `
 
 // UnitPHPSlice groups every PHP-FPM master: PHP of all tenants together can
@@ -263,7 +263,7 @@ const ResolvedDropIn = "# Managed by xPanel: PowerDNS answers on port 53\n[Resol
 
 // Tmpfiles creates the root-only download cache used instead of /tmp and
 // the agent's restic cache (R2-SYS-6: never the path of a file).
-const Tmpfiles = "# Managed by xPanel\nd /var/cache/bpanel 0700 root root -\nd /var/cache/bpanel/restic-cache 0700 root root -\n"
+const Tmpfiles = "# Managed by xPanel\nd /var/cache/xpanel 0700 root root -\nd /var/cache/xpanel/restic-cache 0700 root root -\n"
 
 // JournaldDropIn caps the journal.
 const JournaldDropIn = "[Journal]\nSystemMaxUse=500M\n"
@@ -272,7 +272,7 @@ const JournaldDropIn = "[Journal]\nSystemMaxUse=500M\n"
 
 // SSHDSnippet jails hosting accounts to SFTP.
 const SSHDSnippet = `# Managed by xPanel: hosting accounts get SFTP only, jailed to /home
-Match Group bpanel-sftp
+Match Group xpanel-sftp
     ChrootDirectory /home
     ForceCommand internal-sftp -d /%u
     AllowTcpForwarding no
@@ -347,7 +347,7 @@ func AliasesWithRoot(orig, email string) string { return agent.AliasesWithRoot(o
 //	level=WARN msg="auth failure" realm=admin user=bob ip=203.0.113.9 reason="bad credentials"
 //
 // The API must emit this line (see audit/handoff-installer.md).
-const Fail2banPanelFilter = `# Managed by xPanel: failed panel logins (bpanel-api journal)
+const Fail2banPanelFilter = `# Managed by xPanel: failed panel logins (xpanel-api journal)
 [INCLUDES]
 before = common.conf
 
@@ -359,10 +359,10 @@ before = common.conf
 # never supply the ip field.
 failregex = (?:^|\s)msg="auth failure" realm=(?:"(?:[^"\\]|\\.)*"|[^\s"]*) user=(?:"(?:[^"\\]|\\.)*"|[^\s"]*) ip=<HOST>(?:\s|$)
 ignoreregex =
-journalmatch = _SYSTEMD_UNIT=bpanel-api.service
+journalmatch = _SYSTEMD_UNIT=xpanel-api.service
 `
 
-// Fail2banJail renders /etc/fail2ban/jail.d/bpanel.local (panel=false after
+// Fail2banJail renders /etc/fail2ban/jail.d/xpanel.local (panel=false after
 // uninstall: SSH and mail jails stay, the panel jail goes).
 func Fail2banJail(sshPorts []string, full, panel bool) string {
 	s := fmt.Sprintf(`# Managed by xPanel
@@ -382,10 +382,10 @@ journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=ss
 `, strings.Join(sshPorts, ","))
 	if panel {
 		s += `
-[bpanel]
+[xpanel]
 enabled = true
 backend = systemd
-filter = bpanel
+filter = xpanel
 port = 2082,2083,2086,2087,2095,2096
 maxretry = 8
 `
@@ -414,8 +414,8 @@ port = smtp,465,submission,imap,imaps,pop3,pop3s
 
 // ------------------------------------------------------------ logrotate ----
 
-// Logrotate renders /etc/logrotate.d/bpanel. /var/log/bpanel is root-owned
-// (root:bpanel 0750), so no `su` is needed; domain logs are written by the
+// Logrotate renders /etc/logrotate.d/xpanel. /var/log/xpanel is root-owned
+// (root:xpanel 0750), so no `su` is needed; domain logs are written by the
 // root nginx/Apache masters, which reopen them on USR1 / graceful reload.
 func Logrotate(apacheUnit string) string {
 	reload := "        [ ! -s /run/nginx.pid ] || kill -USR1 \"$(cat /run/nginx.pid)\" 2>/dev/null || true\n"
@@ -423,7 +423,7 @@ func Logrotate(apacheUnit string) string {
 		reload += "        systemctl try-reload-or-restart " + apacheUnit + " >/dev/null 2>&1 || true\n"
 	}
 	return `# Managed by xPanel
-/var/log/bpanel/install.log {
+/var/log/xpanel/install.log {
     monthly
     rotate 3
     missingok
@@ -432,7 +432,7 @@ func Logrotate(apacheUnit string) string {
     nocreate
 }
 
-/var/log/bpanel/domlogs/*.log {
+/var/log/xpanel/domlogs/*.log {
     daily
     rotate 14
     missingok
@@ -440,7 +440,7 @@ func Logrotate(apacheUnit string) string {
     compress
     delaycompress
     sharedscripts
-    create 0640 root bpanel
+    create 0640 root xpanel
     postrotate
 ` + reload + `    endscript
 }
@@ -473,16 +473,17 @@ func SELinux(full, web bool) SELinuxPlan {
 			"httpd_setrlimit",
 		},
 		FContexts: []FContext{
-			{"httpd_sys_content_t", "/var/lib/bpanel/acme(/.*)?"},
-			{"httpd_sys_content_t", "/usr/share/bpanel(/.*)?"},
-			{"httpd_sys_rw_content_t", "/var/lib/bpanel/apps(/.*)?"},
-			{"httpd_log_t", "/var/log/bpanel/domlogs(/.*)?"},
-			{"cert_t", "/etc/bpanel/ssl(/.*)?"},
+			{"httpd_sys_content_t", "/var/lib/xpanel/acme(/.*)?"},
+			{"httpd_sys_content_t", "/usr/share/xpanel(/.*)?"},
+			{"httpd_sys_rw_content_t", "/var/lib/xpanel/apps(/.*)?"},
+			{"httpd_sys_content_t", "/var/lib/xpanel/webx(/.*)?"}, // error pages, htpasswd
+			{"httpd_log_t", "/var/log/xpanel/domlogs(/.*)?"},
+			{"cert_t", "/etc/xpanel/ssl(/.*)?"},
 			{"httpd_user_rw_content_t", "/home/[^/]+/public_html(/.*)?"},
 			{"httpd_user_rw_content_t", "/home/[^/]+/tmp(/.*)?"},
 		},
-		Ports:   []string{"2090", "8080"},
-		Relabel: []string{"/var/lib/bpanel", "/usr/share/bpanel", "/var/log/bpanel", "/etc/bpanel/ssl", "/home"},
+		Ports:   []string{"2090", "8080", "8999"}, // 8999: nginx status for the panel
+		Relabel: []string{"/var/lib/xpanel", "/usr/share/xpanel", "/var/log/xpanel", "/etc/xpanel/ssl", "/home"},
 	}
 	if web {
 		p.Booleans = append(p.Booleans, "ftpd_full_access") // Pure-FTPd virtual users write into /home/<user>
@@ -526,9 +527,9 @@ func firewallRules(tcp []string, web bool) string {
 	}
 	return fmt.Sprintf(`#!/usr/sbin/nft -f
 # Managed by xPanel
-table inet bpanel
-delete table inet bpanel
-table inet bpanel {
+table inet xpanel
+delete table inet xpanel
+table inet xpanel {
     set blocklist4 { type ipv4_addr; flags interval; }
     set blocklist6 { type ipv6_addr; flags interval; }
     chain input {
@@ -572,7 +573,7 @@ type RenderOpts struct {
 }
 
 // Render returns every static file the installer writes for a profile,
-// keyed by target path (`bpanel-installer render` and the config tests use
+// keyed by target path (`xpanel-installer render` and the config tests use
 // it to check the files with the real tools).
 func Render(l *distro.Layout, o RenderOpts) map[string]string {
 	full, web := o.Profile == "full", o.Profile != "minimal"
@@ -580,9 +581,9 @@ func Render(l *distro.Layout, o RenderOpts) map[string]string {
 		o.SSHPorts = []string{"22"}
 	}
 	if o.AppsSocket == "" {
-		o.AppsSocket = "/run/php/bpanel-apps.sock"
+		o.AppsSocket = "/run/php/xpanel-apps.sock"
 		if l.Family == distro.RHEL {
-			o.AppsSocket = "/run/php-fpm/bpanel-apps.sock"
+			o.AppsSocket = "/run/php-fpm/xpanel-apps.sock"
 		}
 	}
 	apache := ""
@@ -591,29 +592,29 @@ func Render(l *distro.Layout, o RenderOpts) map[string]string {
 	}
 	ph := l.PHPFor(l.DefaultPHP)
 	m := map[string]string{
-		"/etc/nginx/conf.d/bpanel.conf":                             NginxBase(NginxBaseOpts{Hostname: o.Hostname, VhostsDir: l.NginxVhosts, Stock: o.NginxStock}),
-		"/etc/nginx/bpanel-apps.d/apps.conf":                        AppsNginx(AppsNginxOpts{Socket: o.AppsSocket, PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey, Webmail: full, HTTP2On: o.NginxHTTP2}),
-		ph.PoolDir + "/bpanel-apps.conf":                            AppsPool(o.AppsSocket),
-		"/etc/systemd/system/" + ph.Unit + ".service.d/bpanel.conf": PHPFPMDropIn,
-		"/etc/systemd/system/bpanel-php.slice":                      UnitPHPSlice,
-		"/etc/ssh/sshd_config.d/50-bpanel.conf":                     SSHDSnippet,
-		"/etc/bpanel/nftables.conf":                                 FirewallRules(o.SSHPorts, full, web),
-		"/etc/fail2ban/jail.d/bpanel.local":                         Fail2banJail(o.SSHPorts, full, true),
-		"/etc/fail2ban/filter.d/bpanel.conf":                        Fail2banPanelFilter,
-		"/etc/logrotate.d/bpanel":                                   Logrotate(apache),
-		"/etc/tmpfiles.d/bpanel.conf":                               Tmpfiles,
-		"/etc/systemd/journald.conf.d/50-bpanel.conf":               JournaldDropIn,
-		"/etc/systemd/system/bpanel-agent.service":                  UnitAgent,
-		"/etc/systemd/system/bpanel-api.service":                    UnitAPI,
-		"/etc/systemd/system/bpanel-firewall.service":               UnitFirewall,
+		"/etc/nginx/conf.d/xpanel.conf":                             NginxBase(NginxBaseOpts{Hostname: o.Hostname, VhostsDir: l.NginxVhosts, Stock: o.NginxStock}),
+		"/etc/nginx/xpanel-apps.d/apps.conf":                        AppsNginx(AppsNginxOpts{Socket: o.AppsSocket, PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey, Webmail: full, HTTP2On: o.NginxHTTP2}),
+		ph.PoolDir + "/xpanel-apps.conf":                            AppsPool(o.AppsSocket),
+		"/etc/systemd/system/" + ph.Unit + ".service.d/xpanel.conf": PHPFPMDropIn,
+		"/etc/systemd/system/xpanel-php.slice":                      UnitPHPSlice,
+		"/etc/ssh/sshd_config.d/50-xpanel.conf":                     SSHDSnippet,
+		"/etc/xpanel/nftables.conf":                                 FirewallRules(o.SSHPorts, full, web),
+		"/etc/fail2ban/jail.d/xpanel.local":                         Fail2banJail(o.SSHPorts, full, true),
+		"/etc/fail2ban/filter.d/xpanel.conf":                        Fail2banPanelFilter,
+		"/etc/logrotate.d/xpanel":                                   Logrotate(apache),
+		"/etc/tmpfiles.d/xpanel.conf":                               Tmpfiles,
+		"/etc/systemd/journald.conf.d/50-xpanel.conf":               JournaldDropIn,
+		"/etc/systemd/system/xpanel-agent.service":                  UnitAgent,
+		"/etc/systemd/system/xpanel-api.service":                    UnitAPI,
+		"/etc/systemd/system/xpanel-firewall.service":               UnitFirewall,
 	}
 	if web {
-		m["/etc/systemd/resolved.conf.d/bpanel.conf"] = ResolvedDropIn
+		m["/etc/systemd/resolved.conf.d/xpanel.conf"] = ResolvedDropIn
 		if l.Family == distro.Debian {
 			m["/etc/apache2/ports.conf"] = ApachePortsDebian
-			m["/etc/apache2/conf-available/bpanel.conf"] = ApacheBase(l.ApacheVhosts)
+			m["/etc/apache2/conf-available/xpanel.conf"] = ApacheBase(l.ApacheVhosts)
 		} else {
-			m["/etc/httpd/conf.d/bpanel.conf"] = ApacheBase(l.ApacheVhosts)
+			m["/etc/httpd/conf.d/xpanel.conf"] = ApacheBase(l.ApacheVhosts)
 		}
 	}
 	if full && o.Email != "" {
@@ -647,7 +648,7 @@ func DovecotVersion24(versionOutput string) bool {
 	return maj > 2 || (maj == 2 && min >= 4)
 }
 
-// DovecotConf renders conf.d/99-bpanel.conf: virtual users from a
+// DovecotConf renders conf.d/99-xpanel.conf: virtual users from a
 // passwd-file (written by the agent), Maildir in the mailbox home, LMTP and
 // SASL sockets for Postfix, quota and Sieve.
 //
@@ -656,7 +657,7 @@ func DovecotVersion24(versionOutput string) bool {
 // (2.4 silently ignores quota_rule: verified with doveadm quota get).
 // DovecotHomeDir is Dovecot's home inside a mailbox directory (see the
 // userdb blocks below and agent.DovecotHomeDir).
-const DovecotHomeDir = "bpanel-home"
+const DovecotHomeDir = "xpanel-home"
 
 func DovecotConf(v24 bool, cert, key, passwd, hostname string) string {
 	if !v24 {

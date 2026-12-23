@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/isolation"
+	"github.com/xmarthost/x-panel/internal/isolation"
 )
 
 func TestHidepidFstabIdempotent(t *testing.T) {
@@ -32,7 +32,7 @@ func TestHidepidFstabIdempotent(t *testing.T) {
 	if isolation.ValidateFstab(string(b), 4321) != nil || !strings.Contains(string(b), "hidepid=2,gid=4321") {
 		t.Fatal(string(b))
 	}
-	if bk, err := os.ReadFile(p + ".bpanel-orig"); err != nil || string(bk) != orig {
+	if bk, err := os.ReadFile(p + ".xpanel-orig"); err != nil || string(bk) != orig {
 		t.Fatalf("backup: %v %q", err, bk)
 	}
 	ch, err = in.writeHidepidFstab(context.Background(), 4321)

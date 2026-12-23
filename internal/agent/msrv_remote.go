@@ -3,7 +3,7 @@ package agent
 // v0.4 msrv (spec §16): opt-in remote listener. It speaks exactly the same
 // typed, allowlisted JSON protocol as the unix socket, over TLS 1.3 with a
 // mandatory client certificate signed by the panel CA (and only the panel's
-// identity, bpanel://panel, with a non-revoked serial). On top of the normal
+// identity, xpanel://panel, with a non-revoked serial). On top of the normal
 // method table a REMOTE allowlist applies: only the methods below may be
 // called over the network, and role-bound methods only when this node's own
 // certificate carries that role. Without remote_listen nothing changes.
@@ -22,11 +22,11 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/msrv"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/msrv"
 )
 
-const defaultRemoteDir = "/etc/bpanel/node"
+const defaultRemoteDir = "/etc/xpanel/node"
 
 // remoteMethods: method → required node role ("" = any enrolled node).
 var remoteMethods = map[string]string{

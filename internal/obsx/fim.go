@@ -54,7 +54,7 @@ const (
 // DefaultFIMTargets is the agent's allowlist (only these are ever scanned).
 func DefaultFIMTargets(panelBin []string) []FIMTarget {
 	t := []FIMTarget{
-		{"/etc/bpanel", FIMHash},
+		{"/etc/xpanel", FIMHash},
 		{"/etc/ssh/sshd_config", FIMHash},
 		{"/etc/ssh/sshd_config.d", FIMHash},
 		{"/etc/nginx", FIMHash},

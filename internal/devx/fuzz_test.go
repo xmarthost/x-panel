@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // FuzzHostAndToken covers DDNS/hostname-shaped inputs: lookup targets,
 // DDNS tokens, clone URLs, repo paths and the shared domain validator.
 func FuzzHostAndToken(f *testing.F) {
-	for _, s := range []string{"example.test", "-oProxyCommand=x", "1.2.3.4", "a..b", "https://github.com/a/b.git", "git@github.com:a/b.git", "ext::sh -c x", "sub.example.test.", "bpt_x"} {
+	for _, s := range []string{"example.test", "-oProxyCommand=x", "1.2.3.4", "a..b", "https://github.com/a/b.git", "git@github.com:a/b.git", "ext::sh -c x", "sub.example.test.", "xpt_x"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {

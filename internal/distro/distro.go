@@ -34,6 +34,8 @@ type Layout struct {
 	MariaDBUnit  string
 	MySQLSocket  string
 	PDNSUnit     string
+	PDNSDir      string // PowerDNS configuration
+	PDNSData     string // PowerDNS database folder
 	PostfixDir   string
 	DovecotDir   string
 	RspamdUnit   string
@@ -80,9 +82,9 @@ func ForRelease(m map[string]string) (*Layout, error) {
 	var l *Layout
 	switch {
 	case id == "ubuntu" || id == "debian" || strings.Contains(like, " debian "):
-		l = &Layout{Family: Debian, DefaultPHP: "8.3", NginxUnit: "nginx", NginxVhosts: "/etc/nginx/bpanel.d",
-			ApacheUnit: "apache2", ApacheVhosts: "/etc/apache2/bpanel.d", ApacheUser: "www-data", WebGroup: "bpanel-web",
-			MariaDBUnit: "mariadb", MySQLSocket: "/run/mysqld/mysqld.sock", PDNSUnit: "pdns", PostfixDir: "/etc/postfix",
+		l = &Layout{Family: Debian, DefaultPHP: "8.3", NginxUnit: "nginx", NginxVhosts: "/etc/nginx/xpanel.d",
+			ApacheUnit: "apache2", ApacheVhosts: "/etc/apache2/xpanel.d", ApacheUser: "www-data", WebGroup: "xpanel-web",
+			MariaDBUnit: "mariadb", MySQLSocket: "/run/mysqld/mysqld.sock", PDNSUnit: "pdns", PDNSDir: "/etc/powerdns", PDNSData: "/var/lib/powerdns", PostfixDir: "/etc/postfix",
 			DovecotDir: "/etc/dovecot", RspamdUnit: "rspamd", RedisUnit: "redis-server", FTPUnit: "pure-ftpd",
 			FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb", SSHUnit: "ssh",
 			CronDir: "/var/spool/cron/crontabs"}
@@ -90,9 +92,9 @@ func ForRelease(m map[string]string) (*Layout, error) {
 			l.DefaultPHP = "8.4"
 		}
 	case id == "almalinux" || id == "rocky" || id == "rhel" || strings.Contains(like, " rhel "):
-		l = &Layout{Family: RHEL, DefaultPHP: "8.3", NginxUnit: "nginx", NginxVhosts: "/etc/nginx/bpanel.d",
-			ApacheUnit: "httpd", ApacheVhosts: "/etc/httpd/bpanel.d", ApacheUser: "apache", WebGroup: "bpanel-web",
-			MariaDBUnit: "mariadb", MySQLSocket: "/var/lib/mysql/mysql.sock", PDNSUnit: "pdns", PostfixDir: "/etc/postfix",
+		l = &Layout{Family: RHEL, DefaultPHP: "8.3", NginxUnit: "nginx", NginxVhosts: "/etc/nginx/xpanel.d",
+			ApacheUnit: "httpd", ApacheVhosts: "/etc/httpd/xpanel.d", ApacheUser: "apache", WebGroup: "xpanel-web",
+			MariaDBUnit: "mariadb", MySQLSocket: "/var/lib/mysql/mysql.sock", PDNSUnit: "pdns", PDNSDir: "/etc/pdns", PDNSData: "/var/lib/pdns", PostfixDir: "/etc/postfix",
 			DovecotDir: "/etc/dovecot", RspamdUnit: "rspamd", RedisUnit: "redis", FTPUnit: "pure-ftpd",
 			FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb", SSHUnit: "sshd",
 			CronDir: "/var/spool/cron"}
@@ -132,16 +134,16 @@ func (l *Layout) PHPFor(v string) PHP {
 	if l.Family == Debian {
 		return PHP{Version: v, Unit: "php" + v + "-fpm", Binary: "/usr/sbin/php-fpm" + v,
 			PoolDir: "/etc/php/" + v + "/fpm/pool.d",
-			Socket:  func(u string) string { return "/run/php/bpanel-" + u + "-" + nodot(v) + ".sock" }}
+			Socket:  func(u string) string { return "/run/php/xpanel-" + u + "-" + nodot(v) + ".sock" }}
 	}
 	if v == l.DefaultPHP {
 		return PHP{Version: v, Unit: "php-fpm", Binary: "/usr/sbin/php-fpm", PoolDir: "/etc/php-fpm.d",
-			Socket: func(u string) string { return "/run/php-fpm/bpanel-" + u + "-" + nodot(v) + ".sock" }}
+			Socket: func(u string) string { return "/run/php-fpm/xpanel-" + u + "-" + nodot(v) + ".sock" }}
 	}
 	n := nodot(v)
 	return PHP{Version: v, Unit: "php" + n + "-php-fpm", Binary: "/opt/remi/php" + n + "/root/usr/sbin/php-fpm",
 		PoolDir: "/etc/opt/remi/php" + n + "/php-fpm.d",
-		Socket:  func(u string) string { return "/var/opt/remi/php" + n + "/run/php-fpm/bpanel-" + u + ".sock" }}
+		Socket:  func(u string) string { return "/var/opt/remi/php" + n + "/run/php-fpm/xpanel-" + u + ".sock" }}
 }
 
 // PHPPackages returns the packages that install one FPM version.
@@ -199,7 +201,7 @@ func phpAtLeast(v string, maj, min int) bool {
 // (minimal: nginx + PHP + MariaDB; web: + Apache, PowerDNS, Pure-FTPd;
 // full: + Postfix, Dovecot, Rspamd, Redis).
 func (l *Layout) ProfileUnits(profile string) []string {
-	u := []string{l.NginxUnit, l.MariaDBUnit, l.PHPFor(l.DefaultPHP).Unit, l.SSHUnit, "bpanel-api"}
+	u := []string{l.NginxUnit, l.MariaDBUnit, l.PHPFor(l.DefaultPHP).Unit, l.SSHUnit, "xpanel-api"}
 	if profile != "minimal" {
 		u = append(u, l.ApacheUnit, l.PDNSUnit, l.FTPUnit)
 	}

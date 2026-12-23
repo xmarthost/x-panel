@@ -18,9 +18,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/isolation"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/isolation"
+	"github.com/xmarthost/x-panel/internal/rbac"
 )
 
 // LimitProfileReq is a limit profile (zero = unlimited).

@@ -7,8 +7,8 @@ package mockagent
 import (
 	"errors"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/mailx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/mailx"
 )
 
 // mockMailx validates like the real agent but never pretends Sieve, Rspamd

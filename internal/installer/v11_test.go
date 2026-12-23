@@ -13,7 +13,7 @@ func TestMigrateSieveActive(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(box, "sieve"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("sieve/bpanel.sieve", filepath.Join(box, ".dovecot.sieve")); err != nil {
+	if err := os.Symlink("sieve/xpanel.sieve", filepath.Join(box, ".dovecot.sieve")); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(box, ".dovecot.svbin"), []byte("x"), 0o600)
@@ -32,7 +32,7 @@ func TestMigrateSieveActive(t *testing.T) {
 	if n := migrateSieveActive(root); n != 1 {
 		t.Fatalf("migrated %d, want 1", n)
 	}
-	if l, err := os.Readlink(filepath.Join(box, "dovecot.sieve")); err != nil || l != "sieve/bpanel.sieve" {
+	if l, err := os.Readlink(filepath.Join(box, "dovecot.sieve")); err != nil || l != "sieve/xpanel.sieve" {
 		t.Fatalf("new link: %q %v", l, err)
 	}
 	if _, err := os.Lstat(filepath.Join(box, ".dovecot.svbin")); !os.IsNotExist(err) {
@@ -58,7 +58,7 @@ func TestDovecotSieveActiveNotDotPrefixed(t *testing.T) {
 func TestDovecotHomeOutsideMaildirRoot(t *testing.T) {
 	for _, v24 := range []bool{false, true} {
 		c := DovecotConf(v24, "c", "k", "p", "h.example")
-		if !strings.Contains(c, "home=%{userdb:home}/bpanel-home") && !strings.Contains(c, "home = %{userdb:home}/bpanel-home") {
+		if !strings.Contains(c, "home=%{userdb:home}/xpanel-home") && !strings.Contains(c, "home = %{userdb:home}/xpanel-home") {
 			t.Fatalf("v24=%v: Dovecot home not moved out of the Maildir root:\n%s", v24, c)
 		}
 		// the mail path must be bound before home is replaced
@@ -66,7 +66,7 @@ func TestDovecotHomeOutsideMaildirRoot(t *testing.T) {
 		if !v24 {
 			mi = strings.Index(c, "mail=maildir:%{userdb:home}")
 		}
-		hi := strings.Index(c, "/bpanel-home")
+		hi := strings.Index(c, "/xpanel-home")
 		if mi < 0 || mi > hi {
 			t.Fatalf("v24=%v: mail path must precede the home override", v24)
 		}
@@ -79,7 +79,7 @@ func TestMigrateDovecotHome(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(box, ".dovecot.lda-dupes"), []byte("d"), 0o600)
 	_ = os.Symlink("/etc/passwd", filepath.Join(box, "x"))
 	migrateDovecotHome(box)
-	if b, err := os.ReadFile(filepath.Join(box, "bpanel-home", ".dovecot.lda-dupes")); err != nil || string(b) != "d" {
+	if b, err := os.ReadFile(filepath.Join(box, "xpanel-home", ".dovecot.lda-dupes")); err != nil || string(b) != "d" {
 		t.Fatalf("dupes not moved: %v", err)
 	}
 	for _, n := range []string{".dovecot.lda-dupes", ".dovecot.lda-dupes.locks"} {
@@ -87,7 +87,7 @@ func TestMigrateDovecotHome(t *testing.T) {
 			t.Errorf("%s left in the Maildir root", n)
 		}
 	}
-	if fi, err := os.Stat(filepath.Join(box, "bpanel-home")); err != nil || fi.Mode().Perm() != 0o700 {
+	if fi, err := os.Stat(filepath.Join(box, "xpanel-home")); err != nil || fi.Mode().Perm() != 0o700 {
 		t.Fatalf("home dir: %v %v", fi, err)
 	}
 	migrateDovecotHome(box) // idempotent

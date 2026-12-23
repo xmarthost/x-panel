@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/netsec"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
 // PanelRenewBefore: the panel client certificate is re-issued when it has
@@ -208,7 +208,7 @@ type PushPayload struct {
 const JobPush = "msrv.push"
 
 // Push executes one bundle on one node. It is safe to re-run: the firewall
-// bundle replaces the node's bpanel table as a whole, the revocation list is
+// bundle replaces the node's xpanel table as a whole, the revocation list is
 // replaced as a whole.
 func (m *Manager) Push(ctx context.Context, p PushPayload) (map[string]any, error) {
 	c, _, err := m.CallerFor(ctx, p.NodeID, nil)

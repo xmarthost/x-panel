@@ -5,7 +5,7 @@
 package mockagent
 
 import (
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // F2B makes the mock report fail2ban as installed with these jails (nil = not_installed).

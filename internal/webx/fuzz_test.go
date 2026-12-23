@@ -69,7 +69,7 @@ func FuzzRender(f *testing.F) {
 			rc := ctx(mode)
 			rc.HtpasswdPaths = nil
 			for i := range c.Privacy {
-				rc.HtpasswdPaths = append(rc.HtpasswdPaths, "/var/lib/bpanel/webx/x/htpasswd/"+string(rune('0'+i%10)))
+				rc.HtpasswdPaths = append(rc.HtpasswdPaths, "/var/lib/xpanel/webx/x/htpasswd/"+string(rune('0'+i%10)))
 			}
 			if out, err := RenderNginx(&c, rc); err == nil && !balanced(string(out)) {
 				t.Fatalf("nginx unbalanced:\n%s", out)

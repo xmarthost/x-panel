@@ -2,24 +2,22 @@
 # xPanel bootstrap installer.
 # SPDX-License-Identifier: Apache-2.0
 #
-#   curl -fsSL https://github.com/cumabozkurt/bpanel/releases/latest/download/install.sh | sudo bash
-#   curl -fsSL https://github.com/cumabozkurt/bpanel/releases/latest/download/install.sh | sudo bash -s -- \
+#   curl -fsSL https://github.com/xmarthost/x-panel/releases/latest/download/install.sh | sudo bash
+#   curl -fsSL https://github.com/xmarthost/x-panel/releases/latest/download/install.sh | sudo bash -s -- \
 #        --hostname panel.example.com --email admin@example.com --profile full --lang en --yes
-#   curl -fsSL https://github.com/cumabozkurt/bpanel/releases/latest/download/install.sh | sudo bash -s -- upgrade     # existing server
-#
-# (https://get.bozkurtpanel.com will serve the same script once that host is online.)
+#   curl -fsSL https://github.com/xmarthost/x-panel/releases/latest/download/install.sh | sudo bash -s -- upgrade     # existing server
 #
 # Running the installer on a server with an older xPanel upgrades it
 # (binaries, hardening, configuration, database migrations); `upgrade` does
 # the same explicitly and re-applies an up-to-date installation.
 #
 # This script only downloads and VERIFIES the static Go installer, then hands
-# over to it (`bpanel-installer install "$@"`). All real work, which is staged
-# and resumable, happens in bpanel-installer.
+# over to it (`xpanel-installer install "$@"`). All real work, which is staged
+# and resumable, happens in xpanel-installer.
 #
-# Trust model (SEC-10): this script is served from get.bozkurtpanel.com (or
+# Trust model (SEC-10): this script is served from GitHub Releases (or
 # the git repository) and carries the release public key below. The release
-# archives come from a different origin (GitHub Releases or a mirror). Every
+# archives may come from a different origin (XPANEL_BASE_URL, a mirror). Every
 # archive has a detached minisign signature made with the offline release key;
 # its trusted comment names the file and the version, so a mirror can neither
 # alter an archive nor pass off an older signed release as a newer one.
@@ -29,23 +27,23 @@
 # Ubuntu 24.04 and AlmaLinux 9): Ed25519 over the file, or over its BLAKE2b-512
 # hash for prehashed ("ED") signatures, plus the trusted-comment signature.
 #
-# If bpanel-installer, bpanel-api, bpanel-agent and bpanel already sit next to
+# If xpanel-installer, xpanel-api, xpanel-agent and xpanel already sit next to
 # this script (an unpacked release archive), they are used after checking
 # SHA256SUMS against SHA256SUMS.minisig; nothing is downloaded.
 #
 # Environment overrides:
-#   BPANEL_VERSION      release to install (default below)
-#   BPANEL_BASE_URL     where release archives live; <base>/<version>/<file>
-#                       (default: GitHub Releases, https://github.com/cumabozkurt/bpanel/releases/download/v<version>)
-#   BPANEL_PUBKEY       a different minisign public key (own builds/mirrors)
-#   BPANEL_ALLOW_UNSIGNED=1  run an UNSIGNED local build (development only)
+#   XPANEL_VERSION      release to install (default below)
+#   XPANEL_BASE_URL     where release archives live; <base>/<version>/<file>
+#                       (default: GitHub Releases, https://github.com/xmarthost/x-panel/releases/download/v<version>)
+#   XPANEL_PUBKEY       a different minisign public key (own builds/mirrors)
+#   XPANEL_ALLOW_UNSIGNED=1  run an UNSIGNED local build (development only)
 set -euo pipefail
 
-BPANEL_DEFAULT_VERSION="1.2.1"
+XPANEL_DEFAULT_VERSION="1.2.1"
 # Release signing public key (minisign). Set by `make release-keygen`; the
 # private key never enters the repository. "UNSET" makes this script refuse
 # to install anything (fail closed).
-BPANEL_RELEASE_PUBKEY="RWRYNqiQUKrmEa/dZKHRQ5gTv0kDzO3ftQbvQS4RyllwlLS0C/vbPMWx"
+XPANEL_RELEASE_PUBKEY="UNSET"
 
 say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33mWARNING:\033[0m %s\n' "$*" >&2; }
@@ -68,7 +66,7 @@ minisign_verify() {
   [ "${tc#trusted comment: }" != "$tc" ] || { echo "signature has no trusted comment" >&2; return 1; }
   tc="${tc#trusted comment: }"
 
-  if [ -z "${BPANEL_VERIFY_WITH_OPENSSL:-}" ] && command -v minisign >/dev/null 2>&1; then
+  if [ -z "${XPANEL_VERIFY_WITH_OPENSSL:-}" ] && command -v minisign >/dev/null 2>&1; then
     minisign -V -q -P "$pubkey" -m "$file" -x "$sigfile" >/dev/null || return 1
   else
     command -v openssl >/dev/null 2>&1 || { echo "neither minisign nor openssl is available" >&2; return 1; }
@@ -110,7 +108,7 @@ minisign_verify() {
 }
 
 pubkey() {
-  local k="${BPANEL_PUBKEY:-$BPANEL_RELEASE_PUBKEY}"
+  local k="${XPANEL_PUBKEY:-$XPANEL_RELEASE_PUBKEY}"
   if [ "$k" = "UNSET" ] || [ -z "$k" ]; then
     return 1
   fi
@@ -120,8 +118,8 @@ pubkey() {
 # ----------------------------------------------------------------- main ----
 
 main() {
-  local BPANEL_VERSION="${BPANEL_VERSION:-$BPANEL_DEFAULT_VERSION}"
-  local BPANEL_BASE_URL="${BPANEL_BASE_URL:-https://github.com/cumabozkurt/bpanel/releases/download/v$BPANEL_VERSION}"
+  local XPANEL_VERSION="${XPANEL_VERSION:-$XPANEL_DEFAULT_VERSION}"
+  local XPANEL_BASE_URL="${XPANEL_BASE_URL:-https://github.com/xmarthost/x-panel/releases/download/v$XPANEL_VERSION}"
   local ARCH HERE NAME WORK KEY SUB=install
   case "${1:-}" in
     install|upgrade) SUB="$1"; shift ;;
@@ -151,28 +149,28 @@ main() {
 
   # --- local release archive? -----------------------------------------------
   HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || echo /nonexistent)"
-  if [ -x "$HERE/bpanel-installer" ] && [ -x "$HERE/bpanel-api" ] && [ -x "$HERE/bpanel-agent" ] && [ -x "$HERE/bpanel" ]; then
+  if [ -x "$HERE/xpanel-installer" ] && [ -x "$HERE/xpanel-api" ] && [ -x "$HERE/xpanel-agent" ] && [ -x "$HERE/xpanel" ]; then
     if [ -s "$HERE/SHA256SUMS.minisig" ] && KEY="$(pubkey)"; then
       minisign_verify "$HERE/SHA256SUMS" "$HERE/SHA256SUMS.minisig" "$KEY" "file:SHA256SUMS" >/dev/null \
         || die "SHA256SUMS signature check failed; refusing to run these binaries"
       ( cd "$HERE" && sha256sum -c --status SHA256SUMS ) || die "binary checksum mismatch; refusing to continue"
       say "signature and checksums verified; using binaries in $HERE"
-    elif [ "${BPANEL_ALLOW_UNSIGNED:-}" = 1 ]; then
-      warn "running UNSIGNED binaries from $HERE (BPANEL_ALLOW_UNSIGNED=1)"
+    elif [ "${XPANEL_ALLOW_UNSIGNED:-}" = 1 ]; then
+      warn "running UNSIGNED binaries from $HERE (XPANEL_ALLOW_UNSIGNED=1)"
     else
-      die "the binaries in $HERE are not signed (no SHA256SUMS.minisig or no release key in this script). Set BPANEL_ALLOW_UNSIGNED=1 only for your own development builds."
+      die "the binaries in $HERE are not signed (no SHA256SUMS.minisig or no release key in this script). Set XPANEL_ALLOW_UNSIGNED=1 only for your own development builds."
     fi
     # Keep a copy so upgrade/uninstall work without this archive (R2-SYS-17).
-    install -d -m 0755 /usr/local/lib/bpanel
+    install -d -m 0755 /usr/local/lib/xpanel
     local b
-    for b in bpanel-installer bpanel-api bpanel-agent bpanel; do
-      [ "$HERE/$b" -ef "/usr/local/lib/bpanel/$b" ] || install -m 0755 "$HERE/$b" /usr/local/lib/bpanel/
+    for b in xpanel-installer xpanel-api xpanel-agent xpanel; do
+      [ "$HERE/$b" -ef "/usr/local/lib/xpanel/$b" ] || install -m 0755 "$HERE/$b" /usr/local/lib/xpanel/
     done
-    ln -sfn /usr/local/lib/bpanel/bpanel-installer /usr/local/sbin/bpanel-installer
-    exec /usr/local/lib/bpanel/bpanel-installer "$SUB" --bin-dir /usr/local/lib/bpanel "$@"
+    ln -sfn /usr/local/lib/xpanel/xpanel-installer /usr/local/sbin/xpanel-installer
+    exec /usr/local/lib/xpanel/xpanel-installer "$SUB" --bin-dir /usr/local/lib/xpanel "$@"
   fi
 
-  KEY="$(pubkey)" || die "this install.sh carries no release public key (BPANEL_RELEASE_PUBKEY is UNSET); download the official script from https://github.com/cumabozkurt/bpanel/releases/latest/download/install.sh"
+  KEY="$(pubkey)" || die "this install.sh carries no release public key (XPANEL_RELEASE_PUBKEY is UNSET); download the official script from https://github.com/xmarthost/x-panel/releases/latest/download/install.sh"
 
   # --- prerequisites --------------------------------------------------------
   if ! command -v curl >/dev/null 2>&1 || ! command -v sha256sum >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1 \
@@ -187,30 +185,30 @@ main() {
   fi
 
   # --- download and verify --------------------------------------------------
-  NAME="bpanel-${BPANEL_VERSION}-linux-${ARCH}"
-  WORK="$(mktemp -d /tmp/bpanel-install.XXXXXX)"
+  NAME="xpanel-${XPANEL_VERSION}-linux-${ARCH}"
+  WORK="$(mktemp -d /tmp/xpanel-install.XXXXXX)"
   # shellcheck disable=SC2064
   trap "rm -rf '$WORK'" EXIT
-  say "downloading xPanel ${BPANEL_VERSION} (linux-${ARCH})"
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz"         "$BPANEL_BASE_URL/$NAME.tar.gz"
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz.minisig" "$BPANEL_BASE_URL/$NAME.tar.gz.minisig"
+  say "downloading xPanel ${XPANEL_VERSION} (linux-${ARCH})"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz"         "$XPANEL_BASE_URL/$NAME.tar.gz"
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz.minisig" "$XPANEL_BASE_URL/$NAME.tar.gz.minisig"
   say "verifying the release signature"
-  minisign_verify "$WORK/$NAME.tar.gz" "$WORK/$NAME.tar.gz.minisig" "$KEY" "file:$NAME.tar.gz" "version:$BPANEL_VERSION" >/dev/null \
+  minisign_verify "$WORK/$NAME.tar.gz" "$WORK/$NAME.tar.gz.minisig" "$KEY" "file:$NAME.tar.gz" "version:$XPANEL_VERSION" >/dev/null \
     || die "signature check failed for $NAME.tar.gz; refusing to continue"
   tar -xzf "$WORK/$NAME.tar.gz" -C "$WORK" --no-same-owner
   ( cd "$WORK/$NAME" && sha256sum -c --status SHA256SUMS ) || die "binary checksum mismatch; refusing to continue"
 
-  # Keep the binaries in a stable place so `bpanel-installer uninstall` can be run later.
-  install -d -m 0755 /usr/local/lib/bpanel
-  install -m 0755 "$WORK/$NAME"/bpanel-installer "$WORK/$NAME"/bpanel-api "$WORK/$NAME"/bpanel-agent "$WORK/$NAME"/bpanel /usr/local/lib/bpanel/
-  ln -sfn /usr/local/lib/bpanel/bpanel-installer /usr/local/sbin/bpanel-installer
+  # Keep the binaries in a stable place so `xpanel-installer uninstall` can be run later.
+  install -d -m 0755 /usr/local/lib/xpanel
+  install -m 0755 "$WORK/$NAME"/xpanel-installer "$WORK/$NAME"/xpanel-api "$WORK/$NAME"/xpanel-agent "$WORK/$NAME"/xpanel /usr/local/lib/xpanel/
+  ln -sfn /usr/local/lib/xpanel/xpanel-installer /usr/local/sbin/xpanel-installer
 
-  exec /usr/local/lib/bpanel/bpanel-installer "$SUB" --bin-dir /usr/local/lib/bpanel "$@"
+  exec /usr/local/lib/xpanel/xpanel-installer "$SUB" --bin-dir /usr/local/lib/xpanel "$@"
 }
 
 # The whole script is parsed before anything runs, so a truncated download
 # (curl | bash) cannot execute half a script. Tests source it with
-# BPANEL_INSTALL_SH_LIB=1 to call minisign_verify directly.
-if [ "${BPANEL_INSTALL_SH_LIB:-}" != 1 ]; then
+# XPANEL_INSTALL_SH_LIB=1 to call minisign_verify directly.
+if [ "${XPANEL_INSTALL_SH_LIB:-}" != 1 ]; then
   main "$@"
 fi

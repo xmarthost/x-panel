@@ -4,7 +4,7 @@ OUT = sys.argv[2]
 class H(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         b = self.rfile.read(int(self.headers.get('Content-Length', 0)))
-        rec = {k: v for k, v in self.headers.items() if k.lower().startswith('x-bpanel')}
+        rec = {k: v for k, v in self.headers.items() if k.lower().startswith('x-xpanel')}
         rec['body'] = b.decode()
         with open(OUT, 'a') as f: f.write(json.dumps(rec) + '\n')
         self.send_response(200); self.end_headers(); self.wfile.write(b'ok')

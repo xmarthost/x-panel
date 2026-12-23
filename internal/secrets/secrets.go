@@ -1,7 +1,7 @@
 // Package secrets is xPanel's secret store (v0.4 security foundation).
 //
 // The local provider encrypts every value with AES-256-GCM under a 32-byte
-// master key kept in a 0600 file (default /etc/bpanel/secret.key). Every
+// master key kept in a 0600 file (default /etc/xpanel/secret.key). Every
 // record carries the key_id it was sealed with; Rotate re-encrypts all rows
 // under a fresh key. While a rotation runs, every key that may still be
 // referenced is kept in a keyring file (<key>.ring, 0600) so a crash during
@@ -18,7 +18,7 @@ import (
 )
 
 // DefaultKeyPath is the master key file used when the config names none.
-const DefaultKeyPath = "/etc/bpanel/secret.key"
+const DefaultKeyPath = "/etc/xpanel/secret.key"
 
 var (
 	ErrNotFound      = errors.New("secret_not_found")
@@ -54,7 +54,7 @@ type SecretStore interface {
 }
 
 // SealedPrefix starts every string produced by Seal.
-const SealedPrefix = "bpsec:v1:"
+const SealedPrefix = "xpsec:v1:"
 
 // IsSealed reports whether s looks like a Seal output.
 func IsSealed(s string) bool { return strings.HasPrefix(s, SealedPrefix) }

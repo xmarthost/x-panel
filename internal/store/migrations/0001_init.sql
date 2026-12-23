@@ -1,4 +1,4 @@
--- BPANEL schema v1
+-- XPANEL schema v1
 CREATE TABLE settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL

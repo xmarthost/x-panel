@@ -1,10 +1,10 @@
 package agent
 
-// `bpanel-agent join --panel https://panel.example:2083 --token bpj_...`
+// `xpanel-agent join --panel https://panel.example:2083 --token xpj_...`
 // (/msrv/join is served on the user-realm port 2083; there is no port 8443).
 // generates this node's key (never leaves the node) and a CSR, posts the CSR
 // with the one-time token to the panel's /msrv/join endpoint and stores the
-// signed certificate and the panel CA under --dir (default /etc/bpanel/node).
+// signed certificate and the panel CA under --dir (default /etc/xpanel/node).
 // The panel's own HTTPS certificate is verified with the system roots, or a
 // given --panel-ca file, or pinned with --panel-fingerprint (sha256 hex of
 // the panel's TLS leaf certificate) for self-signed panels.
@@ -28,7 +28,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/msrv"
+	"github.com/xmarthost/x-panel/internal/msrv"
 )
 
 // JoinRequest is the body of POST /msrv/join.
@@ -48,14 +48,14 @@ func RunJoin(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if tok := os.Getenv("BPANEL_JOIN_TOKEN"); *token == "" && tok != "" {
+	if tok := os.Getenv("XPANEL_JOIN_TOKEN"); *token == "" && tok != "" {
 		*token = tok // keeps the token out of the process list
 	}
 	if err := Join(*panel, *token, *dir, *panelCA, *fp); err != nil {
 		fmt.Fprintln(os.Stderr, "join failed:", err)
 		return 1
 	}
-	fmt.Println("joined; certificate written to", *dir, "- set remote_listen in agent.json and restart bpanel-agent")
+	fmt.Println("joined; certificate written to", *dir, "- set remote_listen in agent.json and restart xpanel-agent")
 	return 0
 }
 

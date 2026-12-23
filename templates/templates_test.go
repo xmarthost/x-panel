@@ -106,21 +106,21 @@ func TestWAFIncludeConditional(t *testing.T) {
 	// mode off or module missing → agent leaves the fields empty → no directive
 	n, _ := Render("nginx-vhost.conf.tmpl", base)
 	ap, _ := Render("apache-vhost.conf.tmpl", base)
-	if strings.Contains(string(n), "bpanel-waf.d") || strings.Contains(string(n), "modsecurity") || strings.Contains(string(ap), "IncludeOptional") {
+	if strings.Contains(string(n), "xpanel-waf.d") || strings.Contains(string(n), "modsecurity") || strings.Contains(string(ap), "IncludeOptional") {
 		t.Fatalf("WAF directive rendered while off:\n%s\n%s", n, ap)
 	}
 	// audit/block → include present (both SSL and plain)
 	for _, ssl := range []bool{false, true} {
 		v := base
 		v.SSL = ssl
-		v.WAFInclude = "/etc/nginx/bpanel-waf.d/d.test.conf"
-		v.ApacheWAFInclude = "/etc/apache2/bpanel-waf.d/d.test.conf"
+		v.WAFInclude = "/etc/nginx/xpanel-waf.d/d.test.conf"
+		v.ApacheWAFInclude = "/etc/apache2/xpanel-waf.d/d.test.conf"
 		n, err := Render("nginx-vhost.conf.tmpl", v)
-		if err != nil || strings.Count(string(n), `include "/etc/nginx/bpanel-waf.d/d.test.conf";`) != 1 {
+		if err != nil || strings.Count(string(n), `include "/etc/nginx/xpanel-waf.d/d.test.conf";`) != 1 {
 			t.Fatalf("nginx ssl=%v: %v\n%s", ssl, err, n)
 		}
 		ap, err := Render("apache-vhost.conf.tmpl", v)
-		if err != nil || !strings.Contains(string(ap), `IncludeOptional "/etc/apache2/bpanel-waf.d/d.test.conf"`) {
+		if err != nil || !strings.Contains(string(ap), `IncludeOptional "/etc/apache2/xpanel-waf.d/d.test.conf"`) {
 			t.Fatalf("apache: %v\n%s", err, ap)
 		}
 	}
@@ -138,17 +138,17 @@ func TestWebXIncludeConditional(t *testing.T) {
 		CertFile: "/c", KeyFile: "/k", Mode: "nginx-apache", Names: []string{"d.test"}}
 	n, _ := Render("nginx-vhost.conf.tmpl", v)
 	ap, _ := Render("apache-vhost.conf.tmpl", v)
-	if strings.Contains(string(n), "bpanel-webx") || strings.Contains(string(ap), "bpanel-webx") {
+	if strings.Contains(string(n), "xpanel-webx") || strings.Contains(string(ap), "xpanel-webx") {
 		t.Fatalf("webx include rendered while empty:\n%s\n%s", n, ap)
 	}
-	v.WebXInclude = "/etc/nginx/bpanel-webx.d/d.test.conf"
-	v.ApacheWebXInclude = "/etc/apache2/bpanel-webx.d/d.test.conf"
+	v.WebXInclude = "/etc/nginx/xpanel-webx.d/d.test.conf"
+	v.ApacheWebXInclude = "/etc/apache2/xpanel-webx.d/d.test.conf"
 	n, err := Render("nginx-vhost.conf.tmpl", v)
-	if err != nil || !strings.Contains(string(n), `    include "/etc/nginx/bpanel-webx.d/d.test.conf";`) {
+	if err != nil || !strings.Contains(string(n), `    include "/etc/nginx/xpanel-webx.d/d.test.conf";`) {
 		t.Fatalf("nginx include missing: %v\n%s", err, n)
 	}
 	ap, err = Render("apache-vhost.conf.tmpl", v)
-	if err != nil || !strings.Contains(string(ap), `    Include "/etc/apache2/bpanel-webx.d/d.test.conf"`) {
+	if err != nil || !strings.Contains(string(ap), `    Include "/etc/apache2/xpanel-webx.d/d.test.conf"`) {
 		t.Fatalf("apache include missing: %v\n%s", err, ap)
 	}
 	for _, bad := range []string{"/etc/x;\nevil", "/etc/x}", "/etc/x y", `/etc/"x`} {
@@ -168,12 +168,12 @@ func TestAppXProxyConditional(t *testing.T) {
 	v := vh{TemplateVersion: Version, User: "u", Domain: "d.test", DocRoot: "/home/u/public_html", PHPSocket: "/run/php/x.sock",
 		CertFile: "/c", KeyFile: "/k", Mode: "nginx", Names: []string{"d.test"}}
 	n, err := Render("nginx-vhost.conf.tmpl", v)
-	if err != nil || strings.Contains(string(n), "bpanel-appx") || strings.Contains(string(n), "Application Manager") {
+	if err != nil || strings.Contains(string(n), "xpanel-appx") || strings.Contains(string(n), "Application Manager") {
 		t.Fatalf("appx rendered while empty: %v\n%s", err, n)
 	}
-	v.AppXInclude = "/etc/nginx/bpanel-appx.d/d.test.conf"
+	v.AppXInclude = "/etc/nginx/xpanel-appx.d/d.test.conf"
 	n, err = Render("nginx-vhost.conf.tmpl", v)
-	if err != nil || !strings.Contains(string(n), `    include "/etc/nginx/bpanel-appx.d/d.test.conf";`) || !strings.Contains(string(n), "fastcgi_pass") {
+	if err != nil || !strings.Contains(string(n), `    include "/etc/nginx/xpanel-appx.d/d.test.conf";`) || !strings.Contains(string(n), "fastcgi_pass") {
 		t.Fatalf("include missing: %v\n%s", err, n)
 	}
 	v.AppXRootPort = 30001

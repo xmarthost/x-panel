@@ -17,7 +17,7 @@ import (
 
 	"golang.org/x/net/websocket"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 func devxFakeDNS(e *env) {

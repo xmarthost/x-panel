@@ -11,10 +11,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
-	"github.com/cumabozkurt/bpanel/internal/validate"
-	"github.com/cumabozkurt/bpanel/templates"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/validate"
+	"github.com/xmarthost/x-panel/templates"
 )
 
 type vhostData struct {
@@ -151,6 +151,9 @@ func (a *Agent) vhostApply(ctx context.Context, p rpc.Vhost) (rpc.Empty, error) 
 		return rpc.Empty{}, err
 	}
 	err = mkdirOwned(root, p.DocRoot, 0o750, e.uid, webGID, false)
+	if err == nil { // folders outside public_html need the web label too
+		err = labelTree(root, p.DocRoot, webLabel, e.uid)
+	}
 	root.Close()
 	if err != nil {
 		return rpc.Empty{}, err
@@ -375,7 +378,7 @@ func (a *Agent) phpPoolApply(ctx context.Context, p rpc.PHPPool) (rpc.Empty, err
 	}
 	defer a.lock("php-" + p.Version)()
 	tx := newTx()
-	if err := tx.write(filepath.Join(ph.PoolDir, "bpanel-"+p.User+".conf"), b, 0o644); err != nil {
+	if err := tx.write(filepath.Join(ph.PoolDir, "xpanel-"+p.User+".conf"), b, 0o644); err != nil {
 		tx.rollback()
 		return rpc.Empty{}, err
 	}
@@ -431,7 +434,7 @@ func (a *Agent) phpPoolRemove(ctx context.Context, p rpc.PHPPoolRef) (rpc.Empty,
 	}
 	ph := a.L.PHPFor(p.Version)
 	defer a.lock("php-" + p.Version)()
-	err := os.Remove(filepath.Join(ph.PoolDir, "bpanel-"+p.User+".conf"))
+	err := os.Remove(filepath.Join(ph.PoolDir, "xpanel-"+p.User+".conf"))
 	if os.IsNotExist(err) {
 		return rpc.Empty{}, nil // nothing to do: no reload storm on cleanup paths (SYS-9)
 	}
@@ -453,8 +456,8 @@ func poolsInUse(ph distro.PHP) []string {
 	var out []string
 	for _, e := range ents {
 		n := e.Name()
-		if strings.HasPrefix(n, "bpanel-") && strings.HasSuffix(n, ".conf") {
-			out = append(out, strings.TrimSuffix(strings.TrimPrefix(n, "bpanel-"), ".conf"))
+		if strings.HasPrefix(n, "xpanel-") && strings.HasSuffix(n, ".conf") {
+			out = append(out, strings.TrimSuffix(strings.TrimPrefix(n, "xpanel-"), ".conf"))
 		}
 	}
 	return out
@@ -483,7 +486,7 @@ func (a *Agent) phpVersions(ctx context.Context, _ rpc.Empty) (rpc.PHPVersionsRe
 func placeholderPool(ph distro.PHP) string {
 	sock := ph.Socket("placeholder")
 	return fmt.Sprintf(`; Managed by xPanel: idle placeholder so PHP-FPM can start with no accounts.
-[bpanel-placeholder]
+[xpanel-placeholder]
 user = nobody
 group = nogroup
 listen = %s
@@ -502,7 +505,7 @@ func EnsurePHPBase(l *distro.Layout, v string) error {
 	}
 	www := filepath.Join(ph.PoolDir, "www.conf")
 	if _, err := os.Stat(www); err == nil {
-		if err := os.Rename(www, www+".bpanel-disabled"); err != nil {
+		if err := os.Rename(www, www+".xpanel-disabled"); err != nil {
 			return err
 		}
 	}
@@ -510,7 +513,7 @@ func EnsurePHPBase(l *distro.Layout, v string) error {
 	if l.Family == distro.RHEL {
 		pp = strings.Replace(pp, "group = nogroup", "group = nobody", 1)
 	}
-	return writeAtomic(filepath.Join(ph.PoolDir, "00-bpanel-placeholder.conf"), []byte(pp), 0o644, -1, -1)
+	return writeAtomic(filepath.Join(ph.PoolDir, "00-xpanel-placeholder.conf"), []byte(pp), 0o644, -1, -1)
 }
 
 func (a *Agent) phpInstall(ctx context.Context, p rpc.PHPInstall) (rpc.Empty, error) {

@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // v0.4 dbx: optional PostgreSQL engine (PostgreSQL License, run as an

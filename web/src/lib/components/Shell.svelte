@@ -29,13 +29,13 @@
 	let sideQ = $state('');
 	let entities = $state(null); // accounts (admin) or domains (user) for the top-bar search
 	let theme = $state(typeof document !== 'undefined' ? document.documentElement.dataset.theme || 'light' : 'light');
-	let openCats = $state(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('bp_admin_cats')) || '["account_functions","account_info"]'));
+	let openCats = $state(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('xp_admin_cats')) || '["account_functions","account_info"]'));
 
 	// notifications (recent audit events; hidden where the API offers none)
 	let notifOpen = $state(false);
 	let notif = $state(null); // null = not loaded, [] = loaded
 	let notifAvailable = $state(false);
-	let seenId = $state(Number((typeof localStorage !== 'undefined' && localStorage.getItem('bp_notif_seen')) || 0));
+	let seenId = $state(Number((typeof localStorage !== 'undefined' && localStorage.getItem('xp_notif_seen')) || 0));
 	let unread = $derived((notif ?? []).filter((n) => n.id > seenId).length);
 
 	const userNav = [
@@ -116,11 +116,11 @@
 
 	function toggleCat(id) {
 		openCats = openCats.includes(id) ? openCats.filter((x) => x !== id) : [...openCats, id];
-		localStorage.setItem('bp_admin_cats', JSON.stringify(openCats));
+		localStorage.setItem('xp_admin_cats', JSON.stringify(openCats));
 	}
 	function expandAll(v) {
 		openCats = v ? groups.map((g) => g.id) : [];
-		localStorage.setItem('bp_admin_cats', JSON.stringify(openCats));
+		localStorage.setItem('xp_admin_cats', JSON.stringify(openCats));
 	}
 	async function toggleTheme() {
 		theme = theme === 'dark' ? 'light' : 'dark';
@@ -178,7 +178,7 @@
 			loadNotif().then(() => {
 				const max = Math.max(seenId, ...(notif ?? []).map((n) => n.id));
 				seenId = max;
-				localStorage.setItem('bp_notif_seen', String(max));
+				localStorage.setItem('xp_notif_seen', String(max));
 			});
 		}
 	}

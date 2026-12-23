@@ -42,11 +42,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/jobs"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/jobs"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // WarnSSHJailNotApplied: shell access was saved but the sshd jail could not be re-rendered.
@@ -723,7 +723,7 @@ func (s *Server) getUpdatesStatus(w http.ResponseWriter, r *http.Request) (any, 
 	if err := s.Agent.Call(ctx, rpc.MUpdatesStatus, rpc.UpdatesStatusReq{SecurityOnly: s.updatePrefs().Policy == "security"}, &st); err != nil {
 		var re *rpc.Error
 		if errors.As(err, &re) && re.Code == "unknown_method" {
-			return rpc.UpdatesStatus{Status: "unsupported", Reason: "agent does not support update status (upgrade bpanel-agent)"}, nil
+			return rpc.UpdatesStatus{Status: "unsupported", Reason: "agent does not support update status (upgrade xpanel-agent)"}, nil
 		}
 		return nil, err
 	}

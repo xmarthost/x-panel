@@ -1,4 +1,4 @@
-# BPANEL architecture
+# xPanel architecture
 
 Snapshot: 2026-10-10. The current state is v1.0.0 (the v0.4.0 feature set — v0.3.0 base plus the v0.4 modules — after the v1.0.0 release audit; no architectural change). The target is the master spec §16–§19 design.
 
@@ -8,19 +8,19 @@ Snapshot: 2026-10-10. The current state is v1.0.0 (the v0.4.0 feature set — v0
  Browser (SvelteKit SPA, EN/TR)
    │ HTTPS  :2083 user realm   :2087 admin realm   :2096 webmail
    ▼
-┌──────────────────────────── bpanel-api (user "bpanel", unprivileged) ─────────────────────────┐
+┌──────────────────────────── xpanel-api (user "xpanel", unprivileged) ─────────────────────────┐
 │ chi router per realm: requestIDs → compress → realm → securityHeaders → loadSession → csrf    │
 │   /api/v1/auth/*, /account/*         requireAuth                                              │
 │   /api/v1/user/*   (user realm)      ownership checks in handlers                             │
 │   /api/v1/admin/*  (admin realm)     requireRole(admin,reseller) + permGuard (v0.4 RBAC)      │
 │   /3rdparty/phpMyAdmin/* → reverse proxy 127.0.0.1:2090 (one-time pma tokens)                 │
-│ store: SQLite (modernc, pure Go) /var/lib/bpanel/db/bpanel.db, migrations 0001–0005           │
+│ store: SQLite (modernc, pure Go) /var/lib/xpanel/db/xpanel.db, migrations 0001–0005           │
 │ loops: housekeeping (10 min: provisioning rollback, PMA user prune, AutoSSL, hostname cert)   │
 │        probeAgent (5 s: circuit breaker → 503 agent_unreachable)                              │
 └───────────────┬──────────────────────────────────────────────────────────────────────────────┘
-                │ unix socket /run/bpanel/agent.sock  (typed JSON RPC, internal/agentrpc)
+                │ unix socket /run/xpanel/agent.sock  (typed JSON RPC, internal/agentrpc)
                 ▼
-┌──────────────────────────── bpanel-agent (root) ─────────────────────────────────────────────┐
+┌──────────────────────────── xpanel-agent (root) ─────────────────────────────────────────────┐
 │ allowlisted typed methods only (server.go dispatch)                                            │
 │ gate.go / owners.go: every tenant method requires a panel-managed account (R2-WB-1)            │
 │ safefs.go: canonical paths under allowed roots, no symlink following                           │
@@ -36,10 +36,10 @@ Snapshot: 2026-10-10. The current state is v1.0.0 (the v0.4.0 feature set — v0
 
 | Binary | Runs as | Role |
 |---|---|---|
-| `bpanel-api` | `bpanel` | HTTP API and embedded UI (`internal/webui/dist`), both realms, background loops. `--dev` is only available in dev builds |
-| `bpanel-agent` | root | Privileged executor on a unix socket; the only component that changes the system |
-| `bpanel` | root | Admin CLI on the server |
-| `bpanel-installer` | root | Installs and upgrades profiles (minimal/web/full); writes `capabilities.json` and `feature_*` settings |
+| `xpanel-api` | `xpanel` | HTTP API and embedded UI (`internal/webui/dist`), both realms, background loops. `--dev` is only available in dev builds |
+| `xpanel-agent` | root | Privileged executor on a unix socket; the only component that changes the system |
+| `xpanel` | root | Admin CLI on the server |
+| `xpanel-installer` | root | Installs and upgrades profiles (minimal/web/full); writes `capabilities.json` and `feature_*` settings |
 
 ### Packages (`internal/`)
 
@@ -56,13 +56,13 @@ Snapshot: 2026-10-10. The current state is v1.0.0 (the v0.4.0 feature set — v0
 
 ### Realms and trust boundaries
 - **User realm** (:2083) and **admin realm** (:2087) are separate listeners on the same router code. Admin routes are mounted only on the admin realm.
-- API ↔ agent: local unix socket, owned by the `bpanel` group. The agent re-validates every argument and checks account ownership itself, so it does not trust the API.
+- API ↔ agent: local unix socket, owned by the `xpanel` group. The agent re-validates every argument and checks account ownership itself, so it does not trust the API.
 - Settings and feature flags come from SQLite `settings`. Missing features return `409 feature_not_installed`.
 
 ## 2. Target (v0.4 → v1.0)
 
 ```
-                         ┌───────────────── Control plane (bpanel-api) ─────────────────┐
+                         ┌───────────────── Control plane (xpanel-api) ─────────────────┐
  UI / API clients ──────▶│ RBAC (perm per route + object-level canManageAccount)        │
  (tokens, webhooks)      │ step-up reauth · idempotency keys · OpenAPI                  │
                          │                                                              │
@@ -106,21 +106,21 @@ Rules that stay fixed: the API never runs privileged commands. Every agent actio
 
 ## 3. Free software only
 
-BPANEL is completely free: no paid component, licence, API, tier or "pro" feature (user rule,
+xPanel is completely free: no paid component, licence, API, tier or "pro" feature (user rule,
 2026-10-10). Every feature is built on free/open-source software or free public services that need no
 payment. Commercial hosting add-ons are replaced as follows:
 
-| Commercial product (cPanel ecosystem) | BPANEL free alternative | Where |
+| Commercial product (cPanel ecosystem) | xPanel free alternative | Where |
 |---|---|---|
-| cPanel/WHM licence | BPANEL itself (Apache-2.0) | whole repo |
+| cPanel/WHM licence | xPanel itself (Apache-2.0) | whole repo |
 | CloudLinux LVE / CageFS | cgroup v2 slice per account + bubblewrap cage + hardened systemd FPM units | `internal/isolation`, `/limits`, `/usage` |
-| Imunify360 / Monarx / ImunifyAV+ | BPanel Shield: ClamAV, YARA, native heuristics, fanotify/inotify watcher, quarantine | `internal/shield`, `/shield`, `/malware-scans` |
+| Imunify360 / Monarx / ImunifyAV+ | XPanel Shield: ClamAV, YARA, native heuristics, fanotify/inotify watcher, quarantine | `internal/shield`, `/shield`, `/malware-scans` |
 | Imunify WAF / commercial ModSecurity vendors | ModSecurity (v2 / libmodsecurity v3) + OWASP CRS | `internal/netsec`, `/modsecurity`, `/firewall` |
-| CSF/LFD (free but unmaintained) / cPHulk | nftables `table inet bpanel` + fail2ban, optional CrowdSec (community, CAPI off by default) | `/firewall`, `/brute-force` |
+| CSF/LFD (free but unmaintained) / cPHulk | nftables `table inet xpanel` + fail2ban, optional CrowdSec (community, CAPI off by default) | `/firewall`, `/brute-force` |
 | LiteSpeed Enterprise | nginx front + Apache httpd backend, PHP-FPM | installer |
 | Softaculous | checksum-pinned App Installer (16 apps: WordPress, Joomla, Drupal, Nextcloud, Matomo, phpBB, MediaWiki, DokuWiki, Grav, Backdrop, WonderCMS, MyBB, OpenCart, Mautic, Omeka S, FOSSBilling) + WP-CLI toolkit | `internal/appx` |
 | JetBackup / Acronis | restic (local, SFTP, S3-compatible) with restore verification | `internal/backup` |
-| KernelCare (live patching) | none bundled: distro security updates via Update Preferences (`/update-prefs`); Ubuntu Livepatch / kpatch are optional OS features outside BPANEL | adminx |
+| KernelCare (live patching) | none bundled: distro security updates via Update Preferences (`/update-prefs`); Ubuntu Livepatch / kpatch are optional OS features outside xPanel | adminx |
 | Paid DNS / registrar APIs | PowerDNS authoritative + DNS cluster (AXFR/NOTIFY), Dynamic DNS | `internal/dnsx`, `internal/clusterx` |
 | Paid GeoIP / threat feeds | DB-IP Lite (CC BY 4.0) when GeoIP is needed; no paid feed | third-party-licenses §5 |
 | Paid monitoring (e.g. hosted APM) | built-in health + `/metrics` (Prometheus format), optional self-hosted Prometheus/Grafana OSS | `internal/obsx` |

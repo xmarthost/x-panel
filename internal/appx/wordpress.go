@@ -20,7 +20,7 @@ var (
 const (
 	WPCLIPharURL   = "https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar"
 	WPCLISHA512URL = "https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar.sha512"
-	WPCLIPath      = "/usr/local/lib/bpanel/wp-cli.phar"
+	WPCLIPath      = "/usr/local/lib/xpanel/wp-cli.phar"
 )
 
 // saltChars are the characters WordPress' own secret-key service uses,

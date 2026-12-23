@@ -7,9 +7,9 @@ package agent
 // libmodsecurity v3 connector (libnginx-mod-http-modsecurity), Apache uses
 // mod_security2; both load the OWASP CRS from the distribution package.
 //
-// netsec.waf.apply writes /etc/bpanel/waf/<domain>.conf (SecLang rules) and a
-// server-level snippet (nginx: /etc/nginx/bpanel-waf.d/<domain>.conf, Apache:
-// <apache conf dir>/bpanel-waf.d/<domain>.conf), runs the web server config
+// netsec.waf.apply writes /etc/xpanel/waf/<domain>.conf (SecLang rules) and a
+// server-level snippet (nginx: /etc/nginx/xpanel-waf.d/<domain>.conf, Apache:
+// <apache conf dir>/xpanel-waf.d/<domain>.conf), runs the web server config
 // test with a fixed argv (nginx -t / apachectl configtest) and restores the
 // previous files when the test fails. Without the module/CRS packages the
 // action answers not_installed and writes nothing.
@@ -21,8 +21,8 @@ import (
 	"strings"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/netsec"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
 var (
@@ -37,8 +37,8 @@ var (
 	wafModSecConfs   = []string{"/etc/nginx/modsec/modsecurity.conf", "/etc/modsecurity/modsecurity.conf"}
 	wafCRSSetups     = []string{"/etc/modsecurity/crs/crs-setup.conf", "/usr/share/modsecurity-crs/crs-setup.conf", "/etc/httpd/modsecurity.d/crs-setup.conf"}
 	wafCRSRuleDirs   = []string{"/usr/share/modsecurity-crs/rules", "/usr/share/mod_modsecurity_crs/rules"}
-	wafRulesDir      = "/etc/bpanel/waf"
-	wafNginxSnippets = "/etc/nginx/bpanel-waf.d"
+	wafRulesDir      = "/etc/xpanel/waf"
+	wafNginxSnippets = "/etc/nginx/xpanel-waf.d"
 	// wafReload reloads the web server after a successful wired apply.
 	wafReload = func(a *Agent, ctx context.Context, unit string) error { return a.systemctl(ctx, "reload", unit) }
 )
@@ -85,7 +85,7 @@ func firstDirWithConf(ps []string) string {
 }
 
 func (a *Agent) apacheWafDir() string {
-	return filepath.Join(filepath.Dir(a.L.ApacheVhosts), "bpanel-waf.d")
+	return filepath.Join(filepath.Dir(a.L.ApacheVhosts), "xpanel-waf.d")
 }
 
 // wafProbe never fakes: every reported path exists on the host.
@@ -190,7 +190,11 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 		return res, nil
 	}
 	rulesFile := filepath.Join(wafRulesDir, c.Domain+".conf")
-	rules, err := netsec.RenderModSec(c, pr.Paths, p.Version)
+	paths := pr.Paths
+	if pr.Server == "apache" && crsLoadedGlobally() {
+		paths.CRSSetup, paths.CRSRules = "", "" // loading them twice would double every score
+	}
+	rules, err := netsec.RenderModSec(c, paths, p.Version)
 	if err != nil {
 		return res, errf("waf_invalid", "%v", err)
 	}
@@ -222,7 +226,10 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 	}
 	if pr.Server == "apache" && c.Mode != netsec.WAFOff {
 		bk = append(bk, backupFile(wp(wafApacheBaseConf)))
-		if err := ensureApacheModSecBase(); err != nil {
+		if b := backupFile(wp(wafApacheBaseRHEL)); b.had {
+			bk = append(bk, b)
+		}
+		if err := EnsureApacheModSecBase(); err != nil {
 			rollback()
 			return res, errf("waf_write_failed", "cannot write the ModSecurity base config")
 		}
@@ -281,15 +288,48 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 // modsecurity.conf-recommended, which security2.conf does not load: without
 // it there is no audit log (SecAuditLog) and no request-body inspection.
 var (
+	// AlmaLinux: the package config is active as soon as it is installed, with
+	// the engine On and the CRS loaded for every site
+	wafApacheBaseRHEL = "/etc/httpd/conf.d/mod_security.conf"
+	wafRHELActiveCRS  = "/etc/httpd/modsecurity.d/activated_rules/REQUEST-901-INITIALIZATION.conf"
+	wafRHELMarker     = "# xPanel: engine Off here, switched on per domain by /etc/xpanel/waf/<domain>.conf\n"
+
 	wafApacheBaseConf        = "/etc/modsecurity/modsecurity.conf"
 	wafApacheBaseRecommended = "/etc/modsecurity/modsecurity.conf-recommended"
 )
 
-// ensureApacheModSecBase installs the recommended base config when none
+// crsLoadedGlobally reports whether the distribution's own config loads the CRS.
+func crsLoadedGlobally() bool {
+	return firstFile([]string{wafApacheBaseRHEL}) != "" && firstFile([]string{wafRHELActiveCRS}) != ""
+}
+
+// modSecGlobalOff turns the engine off and inspects the first part of large
+// uploads instead of refusing them.
+func modSecGlobalOff(conf string) string {
+	lines := strings.Split(conf, "\n")
+	for i, l := range lines {
+		ind := l[:len(l)-len(strings.TrimLeft(l, " \t"))]
+		switch t := strings.TrimSpace(l); {
+		case strings.HasPrefix(t, "SecRuleEngine "):
+			lines[i] = ind + "SecRuleEngine Off"
+		case strings.HasPrefix(t, "SecRequestBodyLimitAction "):
+			lines[i] = ind + "SecRequestBodyLimitAction ProcessPartial"
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// EnsureApacheModSecBase installs the recommended base config when none
 // exists, with the engine Off globally: every domain's mode comes from its
 // own include (SecRuleEngine On / DetectionOnly), so sites without a WAF
 // setting are not inspected. An existing modsecurity.conf is never touched.
-func ensureApacheModSecBase() error {
+func EnsureApacheModSecBase() error {
+	if b, err := os.ReadFile(wp(wafApacheBaseRHEL)); err == nil {
+		if strings.Contains(string(b), wafRHELMarker) {
+			return nil // later edits by an administrator are kept
+		}
+		return wafWriteAtomic(wp(wafApacheBaseRHEL), []byte(wafRHELMarker+modSecGlobalOff(string(b))))
+	}
 	if _, err := os.Stat(wp(wafApacheBaseConf)); err == nil {
 		return nil
 	}
@@ -297,18 +337,8 @@ func ensureApacheModSecBase() error {
 	if err != nil {
 		return nil // no recommended file (e.g. AlmaLinux ships its own base config)
 	}
-	lines := strings.Split(string(rec), "\n")
-	for i, l := range lines {
-		switch t := strings.TrimSpace(l); {
-		case strings.HasPrefix(t, "SecRuleEngine "):
-			lines[i] = "SecRuleEngine Off"
-		case strings.HasPrefix(t, "SecRequestBodyLimitAction "):
-			// inspect the first 13 MB of large uploads instead of refusing them
-			lines[i] = "SecRequestBodyLimitAction ProcessPartial"
-		}
-	}
 	body := "# Installed by xPanel from modsecurity.conf-recommended; the engine is\n" +
-		"# Off here and switched on per domain by /etc/bpanel/waf/<domain>.conf.\n" + strings.Join(lines, "\n")
+		"# Off here and switched on per domain by /etc/xpanel/waf/<domain>.conf.\n" + modSecGlobalOff(string(rec))
 	return wafWriteAtomic(wp(wafApacheBaseConf), []byte(body))
 }
 

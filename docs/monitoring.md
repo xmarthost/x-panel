@@ -14,7 +14,7 @@ services. No paid component, licence or API.
 | Migration | `internal/store/migrations/0021_obsx.sql` (obsx_rules, obsx_channels, obsx_incidents, obsx_incident_history, obsx_fim_baseline) |
 | UI | `web/src/lib/pages/admin/Monitoring.svelte` (`/monitoring`), `Alerts.svelte` (`/alerts`), keys `obsx.*` EN/TR |
 | Mock agent | `internal/mockagent/obsx.go` (every health check reports `unsupported: simulated by the mock agent`) |
-| Examples | `examples/prometheus/bpanel-scrape.yml`, `examples/grafana/bpanel-dashboard.json` |
+| Examples | `examples/prometheus/xpanel-scrape.yml`, `examples/grafana/xpanel-dashboard.json` |
 
 ## Prometheus `/metrics`
 Served on the **admin realm only** (the user realm answers 404). Access: an admin session or admin API token
@@ -24,17 +24,17 @@ Format: Prometheus text exposition 0.0.4 written with the stdlib (no client libr
 
 | Metric | Type | Labels | Source |
 |---|---|---|---|
-| `bpanel_http_requests_total` | counter | method, route (chi pattern, bounded), code (2xx…) | middleware `obsxHTTP` |
-| `bpanel_http_request_duration_seconds` | histogram | method, route | middleware |
-| `bpanel_agent_calls_total` | counter | method, result ok/error | `agentCall` / `agentCallCtx` |
-| `bpanel_jobs` | gauge | status | `jobs` table |
-| `bpanel_backup_last_success_timestamp_seconds` | gauge | account | `backup_runs` |
-| `bpanel_shield_detections` | gauge | kind | `shield_detections` |
-| `bpanel_cert_expiry_days` | gauge | domain | `domains.ssl_expires` (active certs) |
-| `bpanel_disk_used_ratio`, `bpanel_inode_used_ratio` | gauge | mount (/, /home, /var; deduplicated) | agent `obsx.os.health` (cached 60 s) |
-| `bpanel_account_cpu_usec`, `bpanel_account_memory_bytes` | gauge | account | newest `usage_samples` bucket (isolation sampler) |
-| `bpanel_incidents` | gauge | severity | unresolved incidents |
-| `bpanel_events_dropped_total` | counter | – | event bus |
+| `xpanel_http_requests_total` | counter | method, route (chi pattern, bounded), code (2xx…) | middleware `obsxHTTP` |
+| `xpanel_http_request_duration_seconds` | histogram | method, route | middleware |
+| `xpanel_agent_calls_total` | counter | method, result ok/error | `agentCall` / `agentCallCtx` |
+| `xpanel_jobs` | gauge | status | `jobs` table |
+| `xpanel_backup_last_success_timestamp_seconds` | gauge | account | `backup_runs` |
+| `xpanel_shield_detections` | gauge | kind | `shield_detections` |
+| `xpanel_cert_expiry_days` | gauge | domain | `domains.ssl_expires` (active certs) |
+| `xpanel_disk_used_ratio`, `xpanel_inode_used_ratio` | gauge | mount (/, /home, /var; deduplicated) | agent `obsx.os.health` (cached 60 s) |
+| `xpanel_account_cpu_usec`, `xpanel_account_memory_bytes` | gauge | account | newest `usage_samples` bucket (isolation sampler) |
+| `xpanel_incidents` | gauge | severity | unresolved incidents |
+| `xpanel_events_dropped_total` | counter | – | event bus |
 
 Counters are in-process and reset on panel restart (Prometheus `rate()` handles resets).
 Installing Prometheus/Grafana is **not** done by the installer; use the example scrape config and import the dashboard JSON.
@@ -66,7 +66,7 @@ State changes are optimistic (`UPDATE … WHERE status=<read>`); a concurrent ch
 
 ## File integrity monitoring
 The agent fingerprints a fixed allowlist (the API cannot pass paths): panel binaries
-(`/usr/local/bin/bpanel*`, `/usr/bin/bpanel*`, `/opt/bpanel/bin`), `/etc/bpanel`, `/etc/ssh/sshd_config(.d)`,
+(`/usr/local/bin/xpanel*`, `/usr/bin/xpanel*`, `/opt/xpanel/bin`), `/etc/xpanel`, `/etc/ssh/sshd_config(.d)`,
 `/etc/nginx`, `/etc/php` (php-fpm pool.d), `/etc/opt/remi`, `/etc/php-fpm.d` by SHA-256; `/etc/passwd`,
 `/etc/shadow`, `/etc/group`, `/etc/sudoers` by metadata only (size, mtime, owner, mode — never read).
 Max 5000 files, files > 256 MiB are metadata-only. `POST /admin/obsx/fim/baseline` stores the baseline;

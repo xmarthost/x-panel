@@ -23,7 +23,7 @@ import (
 	"context"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // Kind groups providers by the role they play (spec §19 interface list).

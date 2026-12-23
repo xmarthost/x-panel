@@ -20,7 +20,7 @@ export function toast(message, kind = 'ok', ms = 4200) {
 export function applyTheme(theme) {
 	const t = theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme || 'light';
 	document.documentElement.dataset.theme = t;
-	localStorage.setItem('bp_theme', theme || 'light');
+	localStorage.setItem('xp_theme', theme || 'light');
 }
 
 export async function loadMeta() {
@@ -28,7 +28,7 @@ export async function loadMeta() {
 	meta.set(m);
 	applyServerLimits(m.limits);
 	noteMeta(m);
-	if (!localStorage.getItem('bp_lang')) setLocale(m.default_lang, false);
+	if (!localStorage.getItem('xp_lang')) setLocale(m.default_lang, false);
 	return m;
 }
 
@@ -38,7 +38,7 @@ export async function loadSession() {
 		setCSRF(me.csrf);
 		session.set(me);
 		const m = get(meta);
-		setLocale(resolveLang(me.user.lang, localStorage.getItem('bp_lang'), me.default_lang, m?.default_lang), false);
+		setLocale(resolveLang(me.user.lang, localStorage.getItem('xp_lang'), me.default_lang, m?.default_lang), false);
 		applyTheme(me.user.theme);
 		return me;
 	} catch {

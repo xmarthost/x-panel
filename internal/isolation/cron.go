@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-// Cron cage: an account's cron jobs run inside its slice (bpanel-u-<user>.slice)
+// Cron cage: an account's cron jobs run inside its slice (xpanel-u-<user>.slice)
 // so they share the account's CPU/memory/pids limits with PHP-FPM.
 //
 // The user's command text is never placed on a root-owned command line. The
@@ -21,11 +21,11 @@ import (
 // a crontab line is.
 
 // CronRoot holds the per-account job scripts.
-const CronRoot = "/var/lib/bpanel/cron"
+const CronRoot = "/var/lib/xpanel/cron"
 
 // CageExecBin + "cage-exec" is the no-systemd fallback (CageExec): it joins
 // the account cgroup, drops to uid/gid with no_new_privs and execs argv.
-const CageExecBin = "/usr/local/bin/bpanel-agent"
+const CageExecBin = "/usr/local/bin/xpanel-agent"
 
 var (
 	cronFieldRe = regexp.MustCompile(`^[0-9A-Za-z*/,\-]{1,64}$`)
@@ -72,7 +72,7 @@ func CronScriptPath(user, id string) string {
 
 // RenderCronScript is the job script body (executed by /bin/sh as the user).
 func RenderCronScript(j CronJob) string {
-	return "# bpanel cron job " + j.ID + " (managed; edit in the panel)\n" + j.Command + "\n"
+	return "# xpanel cron job " + j.ID + " (managed; edit in the panel)\n" + j.Command + "\n"
 }
 
 // CronCommandArgv builds the argv that runs one job inside the account's
@@ -92,7 +92,7 @@ func CronCommandArgv(user string, uid, gid int, id string, systemd bool, cgroupR
 	if systemd {
 		return []string{"/usr/bin/systemd-run", "--quiet", "--collect", "--wait",
 			"--slice=" + SliceName(user),
-			"--unit=bpanel-cron-" + user + "-" + id,
+			"--unit=xpanel-cron-" + user + "-" + id,
 			"--uid=" + strconv.Itoa(uid), "--gid=" + strconv.Itoa(gid),
 			"--property=NoNewPrivileges=yes", "--property=PrivateTmp=yes",
 			"--working-directory=/home/" + user,
@@ -103,7 +103,7 @@ func CronCommandArgv(user string, uid, gid int, id string, systemd bool, cgroupR
 		"--chdir", "/home/" + user, "--", "/bin/sh", script}, nil
 }
 
-// RenderCronD renders /etc/cron.d/bpanel-<user>: one root entry per job, all
+// RenderCronD renders /etc/cron.d/xpanel-<user>: one root entry per job, all
 // command tokens matching a no-metacharacter allowlist (cron hands the
 // command to sh, so this keeps it a plain word list; '%' is refused because
 // cron turns it into a newline).

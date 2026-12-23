@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 func TestWebxAPI(t *testing.T) {

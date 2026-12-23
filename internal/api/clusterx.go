@@ -31,13 +31,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/clusterx"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/clusterx"
+	"github.com/xmarthost/x-panel/internal/rbac"
 )
 
 // PluginRoot is where the agent installs plugins (read-only for the API).
-var PluginRoot = "/usr/local/bpanel/plugins"
+var PluginRoot = "/usr/local/xpanel/plugins"
 
 // clusterSOATimeout bounds one SOA query; clusterMaxZones bounds a status run.
 var (

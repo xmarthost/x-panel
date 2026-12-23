@@ -3,7 +3,7 @@
 package backup
 
 // Real end-to-end test against the restic binary.
-//   BPANEL_RESTIC=/path/to/restic go test -tags restictest -v ./internal/backup
+//   XPANEL_RESTIC=/path/to/restic go test -tags restictest -v ./internal/backup
 // Skips when no binary is found.
 
 import (
@@ -19,7 +19,7 @@ import (
 )
 
 func findRestic(t *testing.T) string {
-	for _, p := range []string{os.Getenv("BPANEL_RESTIC"), "/tmp/restic/restic", "/usr/local/lib/bpanel/bin/restic"} {
+	for _, p := range []string{os.Getenv("XPANEL_RESTIC"), "/tmp/restic/restic", "/usr/local/lib/xpanel/bin/restic"} {
 		if p == "" {
 			continue
 		}

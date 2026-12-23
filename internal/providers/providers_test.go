@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 func TestRegistryDuplicateAndInvalid(t *testing.T) {
@@ -80,7 +80,7 @@ func TestFromProbe(t *testing.T) {
 		{"problem", &rpc.ProviderProbe{Present: true, Configured: true, Problem: "version_check_failed"}, nil, HealthFailed, "version_check_failed"},
 		{"failed", &rpc.ProviderProbe{Present: true, Configured: true, Unit: "nginx", UnitState: "failed"}, nil, HealthFailed, "service_failed"},
 		{"inactive", &rpc.ProviderProbe{Present: true, Configured: true, UnitState: "inactive"}, nil, HealthFailed, "service_inactive"},
-		{"unconfigured", &rpc.ProviderProbe{Present: true}, nil, NotConfigured, "bpanel_config_missing"},
+		{"unconfigured", &rpc.ProviderProbe{Present: true}, nil, NotConfigured, "xpanel_config_missing"},
 		{"ok", &rpc.ProviderProbe{Present: true, Configured: true, Version: "1.26.2", UnitState: "active"}, nil, Installed, ""},
 	}
 	for _, c := range cases {

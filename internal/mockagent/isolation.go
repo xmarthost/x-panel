@@ -8,8 +8,8 @@ import (
 	"math/rand/v2"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/isolation"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/isolation"
 )
 
 var mockStart = time.Now()

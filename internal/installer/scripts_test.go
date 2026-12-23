@@ -36,11 +36,11 @@ func TestInstallShSyntax(t *testing.T) {
 // php-fpm -t, postfix check, sshd -t, fail2ban, logrotate, systemd-analyze).
 // It changes /etc (and restores it), so it only runs when asked:
 //
-//	sudo BPANEL_VALIDATE_CONFIGS=/path/to/bpanel-installer go test ./internal/installer -run TestValidateConfigsWithRealTools
+//	sudo XPANEL_VALIDATE_CONFIGS=/path/to/xpanel-installer go test ./internal/installer -run TestValidateConfigsWithRealTools
 func TestValidateConfigsWithRealTools(t *testing.T) {
-	bin := os.Getenv("BPANEL_VALIDATE_CONFIGS")
+	bin := os.Getenv("XPANEL_VALIDATE_CONFIGS")
 	if bin == "" || os.Geteuid() != 0 {
-		t.Skip("set BPANEL_VALIDATE_CONFIGS=<bpanel-installer binary> and run as root on a scratch machine")
+		t.Skip("set XPANEL_VALIDATE_CONFIGS=<xpanel-installer binary> and run as root on a scratch machine")
 	}
 	out, err := exec.Command("bash", filepath.Join("..", "..", "installer", "test", "validate-configs.sh"), bin).CombinedOutput()
 	t.Logf("%s", out)

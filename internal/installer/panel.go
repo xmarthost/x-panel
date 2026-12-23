@@ -13,25 +13,25 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/agent"
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/api"
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/templates"
+	"github.com/xmarthost/x-panel/internal/agent"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/api"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/templates"
 )
 
 const (
-	apiConfigPath = "/etc/bpanel/api.json"
+	apiConfigPath = "/etc/xpanel/api.json"
 	// DBPath is where new installs keep the panel database: a directory owned
-	// by the API user inside the root-owned /var/lib/bpanel.
-	DBPath       = "/var/lib/bpanel/db/bpanel.db"
-	legacyDBPath = "/var/lib/bpanel/bpanel.db"
-	// SecretKeyPath is the secret-store master key. bpanel-api runs with
+	// by the API user inside the root-owned /var/lib/xpanel.
+	DBPath       = "/var/lib/xpanel/db/xpanel.db"
+	legacyDBPath = "/var/lib/xpanel/xpanel.db"
+	// SecretKeyPath is the secret-store master key. xpanel-api runs with
 	// ProtectSystem=strict, so it cannot create (or rotate) a key under
-	// /etc/bpanel; the key lives in a directory owned by the API user.
-	SecretKeyPath       = "/var/lib/bpanel/keys/secret.key"
-	legacySecretKeyPath = "/etc/bpanel/secret.key"
+	// /etc/xpanel; the key lives in a directory owned by the API user.
+	SecretKeyPath       = "/var/lib/xpanel/keys/secret.key"
+	legacySecretKeyPath = "/etc/xpanel/secret.key"
 )
 
 // apiConfig returns the installed API configuration (defaults if missing).
@@ -43,7 +43,7 @@ func apiConfig() api.Config {
 	return cfg
 }
 
-// migrateDB moves a v0.1 database (/var/lib/bpanel/bpanel.db) into db/.
+// migrateDB moves a v0.1 database (/var/lib/xpanel/xpanel.db) into db/.
 func (in *Installer) migrateDB(ctx context.Context, dst string) error {
 	if dst == legacyDBPath {
 		return nil
@@ -54,7 +54,7 @@ func (in *Installer) migrateDB(ctx context.Context, dst string) error {
 	if _, err := os.Stat(dst); err == nil {
 		return nil
 	}
-	_ = in.systemctl(ctx, "stop", "bpanel-api")
+	_ = in.systemctl(ctx, "stop", "xpanel-api")
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func (in *Installer) panel(ctx context.Context) error {
 		exe, _ := os.Executable()
 		src = filepath.Dir(exe)
 	}
-	for _, b := range []string{"bpanel-api", "bpanel-agent", "bpanel"} {
+	for _, b := range []string{"xpanel-api", "xpanel-agent", "xpanel"} {
 		p := filepath.Join(src, b)
 		if _, err := os.Stat(p); err != nil {
 			return fmt.Errorf("binary %s not found next to the installer (%s)", b, src)
@@ -115,11 +115,11 @@ func (in *Installer) panel(ctx context.Context) error {
 		return err
 	}
 	// suspended page
-	if err := os.MkdirAll("/usr/share/bpanel/suspended", 0o755); err != nil {
+	if err := os.MkdirAll("/usr/share/xpanel/suspended", 0o755); err != nil {
 		return err
 	}
 	if b, err := fs.ReadFile(templates.FS, "suspended/index.html"); err == nil {
-		if err := os.WriteFile("/usr/share/bpanel/suspended/index.html", b, 0o644); err != nil {
+		if err := os.WriteFile("/usr/share/xpanel/suspended/index.html", b, 0o644); err != nil {
 			return err
 		}
 	}
@@ -129,10 +129,10 @@ func (in *Installer) panel(ctx context.Context) error {
 		return err
 	}
 	acfg := agent.DefaultConfig()
-	if b, err := os.ReadFile("/etc/bpanel/agent.json"); err == nil {
+	if b, err := os.ReadFile("/etc/xpanel/agent.json"); err == nil {
 		_ = json.Unmarshal(b, &acfg) // keep settings made after a previous install
 	}
-	acfg.AllowedUIDs = []int{lookupUID("bpanel")}
+	acfg.AllowedUIDs = []int{lookupUID("xpanel")}
 	acfg.PDNSKey = pdnsKey
 	if in.O.Hostname != "" {
 		acfg.Hostname = in.O.Hostname
@@ -147,7 +147,7 @@ func (in *Installer) panel(ctx context.Context) error {
 		acfg.ResticBin = ResticBin
 	}
 	ab, _ := json.MarshalIndent(acfg, "", "  ")
-	if err := in.writeFile("/etc/bpanel/agent.json", string(ab)+"\n", 0o600); err != nil {
+	if err := in.writeFile("/etc/xpanel/agent.json", string(ab)+"\n", 0o600); err != nil {
 		return err
 	}
 
@@ -170,7 +170,7 @@ func (in *Installer) panel(ctx context.Context) error {
 	if err := in.writeFile(apiConfigPath, string(pb)+"\n", 0o640); err != nil {
 		return err
 	}
-	if err := in.sh(ctx, "chown", "root:bpanel", apiConfigPath); err != nil {
+	if err := in.sh(ctx, "chown", "root:xpanel", apiConfigPath); err != nil {
 		return err
 	}
 	if err := in.migrateDB(ctx, pcfg.DBPath); err != nil {
@@ -245,18 +245,18 @@ func (in *Installer) panel(ctx context.Context) error {
 		}
 	}
 	// Only the database directory belongs to the API user (SYS-3).
-	if err := in.sh(ctx, "chown", "-R", "bpanel:bpanel", filepath.Dir(pcfg.DBPath)); err != nil {
+	if err := in.sh(ctx, "chown", "-R", "xpanel:xpanel", filepath.Dir(pcfg.DBPath)); err != nil {
 		return err
 	}
-	if err := in.sh(ctx, "chmod", "0751", "/var/lib/bpanel"); err != nil {
+	if err := in.sh(ctx, "chmod", "0751", "/var/lib/xpanel"); err != nil {
 		return err
 	}
 
 	// units
-	if err := in.writeFile("/etc/systemd/system/bpanel-agent.service", UnitAgent, 0o644); err != nil {
+	if err := in.writeFile("/etc/systemd/system/xpanel-agent.service", UnitAgent, 0o644); err != nil {
 		return err
 	}
-	if err := in.writeFile("/etc/systemd/system/bpanel-api.service", UnitAPI, 0o644); err != nil {
+	if err := in.writeFile("/etc/systemd/system/xpanel-api.service", UnitAPI, 0o644); err != nil {
 		return err
 	}
 	if err := in.systemctl(ctx, "daemon-reload"); err != nil {
@@ -264,7 +264,7 @@ func (in *Installer) panel(ctx context.Context) error {
 	}
 	// restart, not only start: an upgrade has just replaced the binaries
 	// and the unit files (R2-SYS-10)
-	for _, u := range []string{"bpanel-agent", "bpanel-api"} {
+	for _, u := range []string{"xpanel-agent", "xpanel-api"} {
 		if err := in.systemctl(ctx, "enable", u); err != nil {
 			return err
 		}
@@ -316,7 +316,7 @@ func (in *Installer) hostnameSSL(ctx context.Context) error {
 		in.warn(fmt.Sprintf("hostname %s does not point to %s yet: keeping the self-signed certificate; run AutoSSL later", in.O.Hostname, in.S.ServerIP))
 		return nil
 	}
-	cl := rpc.NewClient("/run/bpanel/agent.sock")
+	cl := rpc.NewClient("/run/xpanel/agent.sock")
 	cctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	var info rpc.SSLInfo
@@ -325,7 +325,7 @@ func (in *Installer) hostnameSSL(ctx context.Context) error {
 		return nil
 	}
 	// the agent stores it under ssl/<hostname>; the services use ssl/panel
-	srcDir := "/etc/bpanel/ssl/" + in.O.Hostname
+	srcDir := "/etc/xpanel/ssl/" + in.O.Hostname
 	for _, f := range []string{"fullchain.pem", "privkey.pem"} {
 		b, err := os.ReadFile(filepath.Join(srcDir, f))
 		if err != nil {
@@ -335,17 +335,17 @@ func (in *Installer) hostnameSSL(ctx context.Context) error {
 		if f == "privkey.pem" {
 			mode = 0o640
 		}
-		if err := os.WriteFile("/etc/bpanel/ssl/panel/"+f+".new", b, mode); err != nil {
+		if err := os.WriteFile("/etc/xpanel/ssl/panel/"+f+".new", b, mode); err != nil {
 			return err
 		}
-		if err := os.Rename("/etc/bpanel/ssl/panel/"+f+".new", "/etc/bpanel/ssl/panel/"+f); err != nil {
+		if err := os.Rename("/etc/xpanel/ssl/panel/"+f+".new", "/etc/xpanel/ssl/panel/"+f); err != nil {
 			return err
 		}
 	}
-	if err := in.sh(ctx, "chown", "root:bpanel", panelKey, panelCert); err != nil {
+	if err := in.sh(ctx, "chown", "root:xpanel", panelKey, panelCert); err != nil {
 		return err
 	}
-	units := []string{"nginx", "bpanel-api"}
+	units := []string{"nginx", "xpanel-api"}
 	if in.web() {
 		if err := in.writeFTPCert(); err != nil {
 			return err
@@ -394,5 +394,5 @@ func (in *Installer) ensureSecretKey(ctx context.Context, path, legacy string) e
 	if err := os.Chmod(path, 0o600); err != nil {
 		return err
 	}
-	return in.sh(ctx, "chown", "-R", "bpanel:bpanel", dir)
+	return in.sh(ctx, "chown", "-R", "xpanel:xpanel", dir)
 }

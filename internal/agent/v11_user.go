@@ -31,16 +31,16 @@ import (
 
 	"golang.org/x/crypto/ssh"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/logstat"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/logstat"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 var (
 	// DavDir holds one JSON file of DAV logins per account; DavUsersFile is the
 	// Radicale htpasswd file rendered from them.
-	DavDir       = "/var/lib/bpanel/dav"
-	DavUsersFile = "/etc/radicale/bpanel-users"
+	DavDir       = "/var/lib/xpanel/dav"
+	DavUsersFile = "/etc/radicale/xpanel-users"
 	DavConfig    = "/etc/radicale/config"
 	DavStorage   = "/var/lib/radicale/collections"
 	// gpgBin / v11Have are variables for tests.
@@ -229,7 +229,7 @@ func (a *Agent) mailRoutingSet(ctx context.Context, p rpc.MailRoutingParams) (rp
 
 func davMissing() string {
 	if !v11Have("radicale") && !regularFile("/usr/bin/radicale") {
-		return "Radicale is not installed (apt install radicale python3-bcrypt; RHEL: pip install radicale bcrypt)"
+		return "Radicale is not installed (apt install radicale python3-bcrypt; AlmaLinux: dnf install radicale3 radicale3-selinux python3-bcrypt)"
 	}
 	return ""
 }
@@ -279,7 +279,7 @@ hosts = 127.0.0.1:5232
 
 [auth]
 type = htpasswd
-htpasswd_filename = /etc/radicale/bpanel-users
+htpasswd_filename = /etc/radicale/xpanel-users
 htpasswd_encryption = bcrypt
 delay = 1
 
@@ -611,7 +611,7 @@ func readSmall(root *os.Root, rel string) ([]byte, error) {
 
 // replaceOwned atomically replaces rel with data (tmp + rename, owned by the account).
 func replaceOwned(root *os.Root, rel string, data []byte, mode os.FileMode, uid, gid int) error {
-	tmp := filepath.Join(filepath.Dir(rel), ".bpanel-"+filepath.Base(rel)+".tmp")
+	tmp := filepath.Join(filepath.Dir(rel), ".xpanel-"+filepath.Base(rel)+".tmp")
 	_ = root.Remove(tmp)
 	if err := createFileOwned(root, tmp, data, mode, uid, gid); err != nil {
 		return err
@@ -796,7 +796,7 @@ func (a *Agent) sshKeyGenerate(ctx context.Context, p rpc.SSHKeyGenerateParams) 
 	default:
 		return rpc.SSHKeyGenerateResult{}, errf("bad_params", "type must be ed25519 or rsa")
 	}
-	comment := p.User + "@bpanel"
+	comment := p.User + "@xpanel"
 	var blk *pem.Block
 	var err error
 	if p.Passphrase != "" {

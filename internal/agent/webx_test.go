@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/webx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/webx"
 )
 
 const webxHash = "$2y$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234"
@@ -47,7 +47,7 @@ func TestWebxApplyWiresVhostAndRollsBack(t *testing.T) {
 		t.Fatalf("snippet:\n%s", snip)
 	}
 	ap, _ := os.ReadFile(filepath.Join(e.base, "apache", "t.test.conf"))
-	if !strings.Contains(string(ap), "bpanel-webx.d/t.test.conf") {
+	if !strings.Contains(string(ap), "xpanel-webx.d/t.test.conf") {
 		t.Fatalf("apache vhost lacks include:\n%s", ap)
 	}
 	hp := filepath.Join(webxStateDir, "t.test", "htpasswd", "0")
@@ -81,7 +81,7 @@ func TestWebxApplyWiresVhostAndRollsBack(t *testing.T) {
 	if _, err := e.a.webxApply(ctx, rpc.WebxApplyParams{User: "other", Config: cfg, Vhost: rpc.Vhost{User: "other", Domain: "t.test", DocRoot: "public_html"}}); code(err) != "owned_by_another_account" {
 		t.Fatalf("takeover: %v", err)
 	}
-	if ng, _, err := e.a.RenderVhost(rpc.Vhost{User: "other", Domain: "t.test", DocRoot: "public_html"}, e.home); err != nil || strings.Contains(string(ng), "bpanel-webx") {
+	if ng, _, err := e.a.RenderVhost(rpc.Vhost{User: "other", Domain: "t.test", DocRoot: "public_html"}, e.home); err != nil || strings.Contains(string(ng), "xpanel-webx") {
 		t.Fatalf("other account inherited webx state: %v\n%s", err, ng)
 	}
 	// mismatched vhost refused
@@ -97,7 +97,7 @@ func TestWebxApplyWiresVhostAndRollsBack(t *testing.T) {
 	// suspended vhost renders no extras
 	sv := vh
 	sv.Suspended = true
-	if ng, _, _ := e.a.RenderVhost(sv, e.home); strings.Contains(string(ng), "bpanel-webx") {
+	if ng, _, _ := e.a.RenderVhost(sv, e.home); strings.Contains(string(ng), "xpanel-webx") {
 		t.Fatal("suspended vhost includes web extras")
 	}
 	// clearing everything removes the include and the state
@@ -108,7 +108,7 @@ func TestWebxApplyWiresVhostAndRollsBack(t *testing.T) {
 		t.Fatal("include/state left after clearing")
 	}
 	ng, _ = os.ReadFile(filepath.Join(e.base, "nginx", "t.test.conf"))
-	if strings.Contains(string(ng), "bpanel-webx") {
+	if strings.Contains(string(ng), "xpanel-webx") {
 		t.Fatal("vhost still includes cleared extras")
 	}
 }

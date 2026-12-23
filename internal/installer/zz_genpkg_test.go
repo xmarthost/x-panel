@@ -8,8 +8,8 @@ import (
 
 // go test -run TestWritePackaging -args -write  (regenerates packaging/)
 func TestWritePackaging(t *testing.T) {
-	if os.Getenv("BPANEL_WRITE_PACKAGING") != "1" {
-		t.Skip("set BPANEL_WRITE_PACKAGING=1 to regenerate packaging/")
+	if os.Getenv("XPANEL_WRITE_PACKAGING") != "1" {
+		t.Skip("set XPANEL_WRITE_PACKAGING=1 to regenerate packaging/")
 	}
 	for name, content := range packagedFiles() {
 		p := filepath.Join("..", "..", "packaging", name)

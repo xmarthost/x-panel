@@ -10,10 +10,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 const userSelect = `SELECT u.*, COALESCE(p.name,'') AS package_name, COALESCE(o.username,'') AS owner_name
@@ -104,7 +104,7 @@ func (s *Server) recentFailures(ip, user string) (byIP, byUserIP, byUser int, er
 	return
 }
 
-// authFailure writes the line the fail2ban [bpanel] filter matches
+// authFailure writes the line the fail2ban [xpanel] filter matches
 // (msg="auth failure" ... ip=<addr>); never the password (H-1).
 func (s *Server) authFailure(r *http.Request, user, ip, reason string) {
 	s.Log.Warn("auth failure", "realm", realmOf(r), "user", truncLog(user), "ip", ip, "reason", reason)

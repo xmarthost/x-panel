@@ -39,7 +39,7 @@ type Store struct {
 // ErrDatabaseMissing is returned when the database file is gone although
 // this server was initialised before (R2-PERF-12): starting with a fresh,
 // empty database would silently lose every account.
-var ErrDatabaseMissing = errors.New("database file is missing but the server was initialised before (marker present); restore it from a backup or set BPANEL_ALLOW_NEW_DB=1 to start empty")
+var ErrDatabaseMissing = errors.New("database file is missing but the server was initialised before (marker present); restore it from a backup or set XPANEL_ALLOW_NEW_DB=1 to start empty")
 
 // ErrSchemaTooNew is returned when the database was migrated by a newer
 // release than this binary (downgrade guard, R2-PERF-12).
@@ -53,7 +53,7 @@ func Open(path string) (*Store, error) {
 	var dsn, rdsn string
 	if path != ":memory:" {
 		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			if _, merr := os.Stat(MarkerPath(path)); merr == nil && os.Getenv("BPANEL_ALLOW_NEW_DB") != "1" {
+			if _, merr := os.Stat(MarkerPath(path)); merr == nil && os.Getenv("XPANEL_ALLOW_NEW_DB") != "1" {
 				return nil, ErrDatabaseMissing
 			}
 		}
@@ -91,7 +91,7 @@ func Open(path string) (*Store, error) {
 		s.R = r
 		if _, err := os.Stat(MarkerPath(path)); errors.Is(err, os.ErrNotExist) {
 			// best effort: only the missing-database guard depends on it
-			_ = os.WriteFile(MarkerPath(path), []byte("created-by=bpanel\n"), 0o600)
+			_ = os.WriteFile(MarkerPath(path), []byte("created-by=xpanel\n"), 0o600)
 		}
 	}
 	return s, nil

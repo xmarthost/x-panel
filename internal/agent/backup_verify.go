@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/backup"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/backup"
 )
 
 func (a *Agent) backupEngine(user string) (*backup.Engine, error) {

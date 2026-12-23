@@ -4,10 +4,10 @@ package agent
 
 // v0.4 webx: per-domain web extras. webx.apply validates the config,
 // stores it with its password files and error pages under
-// /var/lib/bpanel/webx/<domain>/ (outside every docroot, root-owned), then
+// /var/lib/xpanel/webx/<domain>/ (outside every docroot, root-owned), then
 // re-applies the vhost through vhostApply. vhostApply renders ONE nginx
-// include (/etc/nginx/bpanel-webx.d/<domain>.conf) and ONE Apache include
-// (<apache conf>/bpanel-webx.d/<domain>.conf) from that state in the same
+// include (/etc/nginx/xpanel-webx.d/<domain>.conf) and ONE Apache include
+// (<apache conf>/xpanel-webx.d/<domain>.conf) from that state in the same
 // transaction as the vhost, runs the config test and rolls everything back on
 // failure; webx.apply then also restores the previous state directory.
 
@@ -18,13 +18,13 @@ import (
 	"path/filepath"
 	"strconv"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/webx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/webx"
 )
 
 var (
-	webxStateDir = "/var/lib/bpanel/webx"
-	webxNginxDir = "/etc/nginx/bpanel-webx.d"
+	webxStateDir = "/var/lib/xpanel/webx"
+	webxNginxDir = "/etc/nginx/xpanel-webx.d"
 )
 
 // webxState is what is stored per domain; User binds it to the account so a
@@ -46,7 +46,7 @@ func init() {
 }
 
 func (a *Agent) apacheWebxDir() string {
-	return filepath.Join(filepath.Dir(a.L.ApacheVhosts), "bpanel-webx.d")
+	return filepath.Join(filepath.Dir(a.L.ApacheVhosts), "xpanel-webx.d")
 }
 
 func webxDomainDir(domain string) string { return filepath.Join(webxStateDir, domain) }

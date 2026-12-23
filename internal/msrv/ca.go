@@ -37,7 +37,7 @@ const (
 	SecretPanelCert  = "msrv/panel.crt"
 	CAValidity       = 10 * 365 * 24 * time.Hour
 	NodeCertValidity = 90 * 24 * time.Hour
-	PanelURI         = "bpanel://panel"
+	PanelURI         = "xpanel://panel"
 )
 
 // Roles a node may carry.
@@ -222,7 +222,7 @@ func (ca *CA) Fingerprint() string {
 
 // NodeURI is the identity URI SAN of a node certificate.
 func NodeURI(nodeID int64, roles []string) string {
-	return "bpanel://node/" + strconv.FormatInt(nodeID, 10) + "?roles=" + strings.Join(roles, ",")
+	return "xpanel://node/" + strconv.FormatInt(nodeID, 10) + "?roles=" + strings.Join(roles, ",")
 }
 
 // Identity is what a verified peer certificate says about the peer.
@@ -237,7 +237,7 @@ type Identity struct {
 func IdentityOf(c *x509.Certificate) (Identity, error) {
 	id := Identity{Serial: SerialHex(c.SerialNumber)}
 	for _, u := range c.URIs {
-		if u.Scheme != "bpanel" {
+		if u.Scheme != "xpanel" {
 			continue
 		}
 		if u.Host == "panel" {
@@ -280,7 +280,7 @@ func (ca *CA) SignNodeCSR(csrPEM []byte, nodeID int64, roles []string, now time.
 		return nil, nil, ErrBadCSR
 	}
 	u, _ := url.Parse(NodeURI(nodeID, roles))
-	return ca.issue(csr.PublicKey, pkix.Name{CommonName: "bpanel-node-" + strconv.FormatInt(nodeID, 10)}, u, NodeCertValidity, now)
+	return ca.issue(csr.PublicKey, pkix.Name{CommonName: "xpanel-node-" + strconv.FormatInt(nodeID, 10)}, u, NodeCertValidity, now)
 }
 
 // IssuePanel issues the panel's own client certificate for a fresh key.
@@ -290,7 +290,7 @@ func (ca *CA) IssuePanel(now time.Time) (certPEM, keyPEM []byte, err error) {
 		return nil, nil, err
 	}
 	u, _ := url.Parse(PanelURI)
-	_, certPEM, err = ca.issue(&k.PublicKey, pkix.Name{CommonName: "bpanel-panel"}, u, NodeCertValidity, now)
+	_, certPEM, err = ca.issue(&k.PublicKey, pkix.Name{CommonName: "xpanel-panel"}, u, NodeCertValidity, now)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -327,7 +327,7 @@ func (ca *CA) issue(pub crypto.PublicKey, subj pkix.Name, u *url.URL, validity t
 	return c, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), nil
 }
 
-// NewNodeKeyAndCSR is used by `bpanel-agent join`: a fresh P-256 key and a CSR.
+// NewNodeKeyAndCSR is used by `xpanel-agent join`: a fresh P-256 key and a CSR.
 func NewNodeKeyAndCSR(hostname string) (keyPEM, csrPEM []byte, err error) {
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

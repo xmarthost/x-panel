@@ -2,7 +2,7 @@
 
 package agentrpc
 
-import "github.com/cumabozkurt/bpanel/internal/mailx"
+import "github.com/xmarthost/x-panel/internal/mailx"
 
 // v0.4 user mail tools (autoresponders, filters, spam filters, track delivery).
 const (

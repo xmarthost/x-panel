@@ -21,7 +21,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/cumabozkurt/bpanel/internal/clusterx"
+	"github.com/xmarthost/x-panel/internal/clusterx"
 )
 
 func die(f string, a ...any) {

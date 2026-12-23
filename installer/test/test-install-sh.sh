@@ -17,18 +17,18 @@ bad() { printf '  FAIL %s\n' "$*"; FAILS=$((FAILS+1)); }
 minisign -G -W -f -p "$T/k.pub" -s "$T/k.key" >/dev/null 2>&1
 minisign -G -W -f -p "$T/other.pub" -s "$T/other.key" >/dev/null 2>&1
 PUB="$(sed -n 2p "$T/k.pub")"; OTHER="$(sed -n 2p "$T/other.pub")"
-head -c 300000 /dev/urandom > "$T/bpanel-9.9.9-linux-amd64.tar.gz"
-F="$T/bpanel-9.9.9-linux-amd64.tar.gz"
-minisign -S -s "$T/k.key" -m "$F" -x "$F.minisig" -t "bpanel-release file:bpanel-9.9.9-linux-amd64.tar.gz version:9.9.9" >/dev/null 2>&1
+head -c 300000 /dev/urandom > "$T/xpanel-9.9.9-linux-amd64.tar.gz"
+F="$T/xpanel-9.9.9-linux-amd64.tar.gz"
+minisign -S -s "$T/k.key" -m "$F" -x "$F.minisig" -t "xpanel-release file:xpanel-9.9.9-linux-amd64.tar.gz version:9.9.9" >/dev/null 2>&1
 cp "$F" "$T/legacy.bin"
-minisign -S -l -s "$T/k.key" -m "$T/legacy.bin" -x "$T/legacy.bin.minisig" -t "bpanel-release file:legacy.bin version:9.9.9" >/dev/null 2>&1
+minisign -S -l -s "$T/k.key" -m "$T/legacy.bin" -x "$T/legacy.bin.minisig" -t "xpanel-release file:legacy.bin version:9.9.9" >/dev/null 2>&1
 
 # shellcheck disable=SC1090
-BPANEL_INSTALL_SH_LIB=1 . "$SCRIPT"
+XPANEL_INSTALL_SH_LIB=1 . "$SCRIPT"
 set +e  # install.sh enables errexit; the tests expect failures
 for mode in minisign openssl; do
-  if [ "$mode" = openssl ]; then export BPANEL_VERIFY_WITH_OPENSSL=1; else unset BPANEL_VERIFY_WITH_OPENSSL; fi
-  minisign_verify "$F" "$F.minisig" "$PUB" file:bpanel-9.9.9-linux-amd64.tar.gz version:9.9.9 >/dev/null 2>&1 && ok "$mode: valid prehashed signature" || bad "$mode: valid prehashed signature rejected"
+  if [ "$mode" = openssl ]; then export XPANEL_VERIFY_WITH_OPENSSL=1; else unset XPANEL_VERIFY_WITH_OPENSSL; fi
+  minisign_verify "$F" "$F.minisig" "$PUB" file:xpanel-9.9.9-linux-amd64.tar.gz version:9.9.9 >/dev/null 2>&1 && ok "$mode: valid prehashed signature" || bad "$mode: valid prehashed signature rejected"
   minisign_verify "$T/legacy.bin" "$T/legacy.bin.minisig" "$PUB" file:legacy.bin >/dev/null 2>&1 && ok "$mode: valid legacy signature" || bad "$mode: legacy signature rejected"
   cp "$F" "$T/tampered"; printf 'x' | dd of="$T/tampered" bs=1 seek=1000 conv=notrunc 2>/dev/null
   minisign_verify "$T/tampered" "$F.minisig" "$PUB" >/dev/null 2>&1 && bad "$mode: tampered file accepted" || ok "$mode: tampered file rejected"
@@ -40,30 +40,30 @@ for mode in minisign openssl; do
   printf 'garbage\n' > "$T/garbage.minisig"
   minisign_verify "$F" "$T/garbage.minisig" "$PUB" >/dev/null 2>&1 && bad "$mode: garbage signature accepted" || ok "$mode: garbage signature rejected"
 done
-unset BPANEL_VERIFY_WITH_OPENSSL
+unset XPANEL_VERIFY_WITH_OPENSSL
 
-if grep -q '^BPANEL_RELEASE_PUBKEY="UNSET"' "$SCRIPT"; then
-  ( unset BPANEL_PUBKEY; pubkey >/dev/null ) && bad "UNSET key accepted" || ok "UNSET release key fails closed"
+if grep -q '^XPANEL_RELEASE_PUBKEY="UNSET"' "$SCRIPT"; then
+  ( unset XPANEL_PUBKEY; pubkey >/dev/null ) && bad "UNSET key accepted" || ok "UNSET release key fails closed"
 fi
 
 # End-to-end on a fake unpacked release (needs root: install.sh insists on it).
 if [ "$(id -u)" -eq 0 ]; then
   R="$T/rel"; mkdir -p "$R"
-  for b in bpanel-installer bpanel-api bpanel-agent bpanel; do printf '#!/bin/sh\necho "RAN %s $*"\n' "$b" > "$R/$b"; chmod +x "$R/$b"; done
+  for b in xpanel-installer xpanel-api xpanel-agent xpanel; do printf '#!/bin/sh\necho "RAN %s $*"\n' "$b" > "$R/$b"; chmod +x "$R/$b"; done
   cp "$SCRIPT" "$R/install.sh"
-  (cd "$R" && sha256sum bpanel bpanel-api bpanel-agent bpanel-installer > SHA256SUMS)
-  out="$(BPANEL_PUBKEY="$PUB" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
+  (cd "$R" && sha256sum xpanel xpanel-api xpanel-agent xpanel-installer > SHA256SUMS)
+  out="$(XPANEL_PUBKEY="$PUB" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
   echo "$out" | grep -q "not signed" && ok "local archive without signature refused" || bad "unsigned local archive ran: $out"
-  minisign -S -s "$T/k.key" -m "$R/SHA256SUMS" -x "$R/SHA256SUMS.minisig" -t "bpanel-release file:SHA256SUMS version:9.9.9" >/dev/null 2>&1
-  out="$(BPANEL_PUBKEY="$PUB" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
-  # R2-SYS-17: install.sh copies the verified binaries to /usr/local/lib/bpanel
+  minisign -S -s "$T/k.key" -m "$R/SHA256SUMS" -x "$R/SHA256SUMS.minisig" -t "xpanel-release file:SHA256SUMS version:9.9.9" >/dev/null 2>&1
+  out="$(XPANEL_PUBKEY="$PUB" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
+  # R2-SYS-17: install.sh copies the verified binaries to /usr/local/lib/xpanel
   # and runs the installer from there, so upgrade/uninstall work without the archive.
-  echo "$out" | grep -q "RAN bpanel-installer install --bin-dir /usr/local/lib/bpanel --allow-unsupported --yes" && ok "signed local archive runs bpanel-installer" || bad "signed local archive: $out"
-  cmp -s "$R/bpanel-installer" /usr/local/lib/bpanel/bpanel-installer && ok "verified binaries copied to /usr/local/lib/bpanel" || bad "binaries not copied to /usr/local/lib/bpanel"
-  printf '\n# evil\n' >> "$R/bpanel-agent"
-  out="$(BPANEL_PUBKEY="$PUB" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
+  echo "$out" | grep -q "RAN xpanel-installer install --bin-dir /usr/local/lib/xpanel --allow-unsupported --yes" && ok "signed local archive runs xpanel-installer" || bad "signed local archive: $out"
+  cmp -s "$R/xpanel-installer" /usr/local/lib/xpanel/xpanel-installer && ok "verified binaries copied to /usr/local/lib/xpanel" || bad "binaries not copied to /usr/local/lib/xpanel"
+  printf '\n# evil\n' >> "$R/xpanel-agent"
+  out="$(XPANEL_PUBKEY="$PUB" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
   echo "$out" | grep -q "checksum mismatch" && ok "modified binary refused" || bad "modified binary ran: $out"
-  out="$(BPANEL_PUBKEY="$OTHER" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
+  out="$(XPANEL_PUBKEY="$OTHER" bash "$R/install.sh" --allow-unsupported --yes 2>&1)"
   echo "$out" | grep -q "signature check failed" && ok "archive signed by another key refused" || bad "wrong key: $out"
 else
   echo "  (not root: skipping the end-to-end local archive checks)"

@@ -253,7 +253,7 @@ func (s *Server) OpenAPI() map[string]any {
 		"paths":   paths,
 		"components": map[string]any{
 			"securitySchemes": map[string]any{
-				"session": map[string]any{"type": "apiKey", "in": "cookie", "name": "bp_user_session", "description": "bp_user_session on 2083, bp_admin_session on 2087"},
+				"session": map[string]any{"type": "apiKey", "in": "cookie", "name": "xp_user_session", "description": "xp_user_session on 2083, xp_admin_session on 2087"},
 				"csrf":    map[string]any{"type": "apiKey", "in": "header", "name": "X-CSRF-Token"},
 			},
 			"schemas": map[string]any{

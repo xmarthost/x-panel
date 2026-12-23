@@ -17,7 +17,7 @@ function lucideDirect() {
 	}
 	const re = /import\s*\{([^}]+)\}\s*from\s*['"]@lucide\/svelte['"];?/g;
 	return {
-		name: 'bpanel-lucide-direct',
+		name: 'xpanel-lucide-direct',
 		enforce: 'pre',
 		transform(code, id) {
 			if (!map.size || id.includes('node_modules') || !/\.(svelte|js)$/.test(id) || !code.includes('@lucide/svelte')) return null;

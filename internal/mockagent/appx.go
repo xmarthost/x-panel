@@ -11,8 +11,8 @@ package mockagent
 import (
 	"sync"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/appx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/appx"
 )
 
 var mockAppx = struct {
@@ -84,7 +84,7 @@ func mockAppxCall(method string, params any) (any, error) {
 		}
 		return rpc.AppxCtlResult{Active: st, Sub: map[string]string{"active": "running", "inactive": "dead"}[st], PID: pid}, nil
 	case rpc.MAppxAppLogs:
-		return rpc.AppxOutput{Output: "2026-10-10T12:00:00+0000 dev bpanel-app: (dev mode: no journal)\n"}, nil
+		return rpc.AppxOutput{Output: "2026-10-10T12:00:00+0000 dev xpanel-app: (dev mode: no journal)\n"}, nil
 	case rpc.MAppxAppDeps:
 		return rpc.AppxOutput{Output: "(dev mode: dependencies are not installed)\n"}, nil
 	case rpc.MAppxInstall:

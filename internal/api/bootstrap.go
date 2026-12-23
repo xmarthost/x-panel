@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/store"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // Bootstrap makes sure the database has a default package and settings.
@@ -30,7 +30,7 @@ func Bootstrap(st *store.Store) error {
 }
 
 // EnsureAdmin creates (or resets the password of) a panel administrator that
-// is not a system account. Used by the installer and `bpanel admin`.
+// is not a system account. Used by the installer and `xpanel admin`.
 func EnsureAdmin(ctx context.Context, st *store.Store, username, password, email string) (int64, error) {
 	if err := validate.Password(password); err != nil {
 		return 0, err

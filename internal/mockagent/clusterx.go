@@ -13,8 +13,8 @@ import (
 	"errors"
 	"sync"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/clusterx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/clusterx"
 )
 
 var mockPlugins = struct {
@@ -44,7 +44,7 @@ func mockClusterx(method string, params any) (any, error) {
 		if len(p.Secondaries) > 0 {
 			n = len(p.Zones)
 		}
-		return rpc.ClusterApplyResult{Status: "ok", Reason: "mock agent: nothing written", ConfPath: "/etc/powerdns/pdns.d/bpanel-cluster.conf", Notified: n}, nil
+		return rpc.ClusterApplyResult{Status: "ok", Reason: "mock agent: nothing written", ConfPath: "/etc/powerdns/pdns.d/xpanel-cluster.conf", Notified: n}, nil
 	case rpc.MPluginInstall:
 		var p rpc.PluginInstallReq
 		if err := conv(params, &p); err != nil {
@@ -60,7 +60,7 @@ func mockClusterx(method string, params any) (any, error) {
 		mockPlugins.Lock()
 		mockPlugins.files[m.Name] = len(files)
 		mockPlugins.Unlock()
-		return rpc.PluginResult{Path: "/usr/local/bpanel/plugins/" + m.Name, Files: len(files)}, nil
+		return rpc.PluginResult{Path: "/usr/local/xpanel/plugins/" + m.Name, Files: len(files)}, nil
 	case rpc.MPluginRemove:
 		var p rpc.PluginRemoveReq
 		if err := conv(params, &p); err != nil {

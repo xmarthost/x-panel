@@ -203,7 +203,7 @@ func TestExtractRejectsUnsafeEntries(t *testing.T) {
 }
 
 const goodManifest = `{"name":"hello","version":"1.0.0","author":"Example","license":"Apache-2.0","permissions":["ui.page","events.subscribe","agent.read"],
-"ui_entry":"index.html","agent_actions":["system.info"],"hooks":[{"events":["account.*"],"url":"https://hooks.example.com/bpanel"}]}`
+"ui_entry":"index.html","agent_actions":["system.info"],"hooks":[{"events":["account.*"],"url":"https://hooks.example.com/xpanel"}]}`
 
 func signed(t *testing.T, manifest string, priv ed25519.PrivateKey) map[string][]byte {
 	files := map[string][]byte{"plugin.json": []byte(manifest), "ui/index.html": []byte("<h1>hi</h1>")}
@@ -232,7 +232,7 @@ func TestManifestAllowlists(t *testing.T) {
 	}
 	repl := map[string]string{"permissions": `"permissions":["ui.page","events.subscribe","agent.read"]`, "agent_actions": `"agent_actions":["system.info"]`,
 		"name": `"name":"hello"`, "version": `"version":"1.0.0"`, "ui_entry": `"ui_entry":"index.html"`,
-		"hooks": `"hooks":[{"events":["account.*"],"url":"https://hooks.example.com/bpanel"}]`}
+		"hooks": `"hooks":[{"events":["account.*"],"url":"https://hooks.example.com/xpanel"}]`}
 	for frag, want := range bad {
 		key := strings.Trim(strings.SplitN(frag, ":", 2)[0], `"`)
 		js := strings.Replace(goodManifest, repl[key], frag, 1)

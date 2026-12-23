@@ -16,3 +16,11 @@ func TestPostgresPackagesOptional(t *testing.T) {
 		t.Errorf("debian: %s", got)
 	}
 }
+
+func TestPgHBAPasswords(t *testing.T) {
+	in := "# host all all 0.0.0.0/0 ident\nlocal   all   all   peer\nhost    all             all             127.0.0.1/32            ident\nhost    all  all  ::1/128  ident  \nhost all all 10.0.0.0/8 md5\n"
+	want := "# host all all 0.0.0.0/0 ident\nlocal   all   all   peer\nhost    all             all             127.0.0.1/32            scram-sha-256\nhost    all  all  ::1/128  scram-sha-256\nhost all all 10.0.0.0/8 md5\n"
+	if got := PgHBAPasswords(in); got != want {
+		t.Fatalf("got %q", got)
+	}
+}

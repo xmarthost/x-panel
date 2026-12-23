@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/validate"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // v0.4 dbx (MariaDB side): remote hosts, MAX_USER_CONNECTIONS, process list

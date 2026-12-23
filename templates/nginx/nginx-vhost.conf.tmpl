@@ -1,12 +1,12 @@
-# Managed by BOZKURT PANEL (template v{{.TemplateVersion}}) — changes are overwritten.
+# Managed by xPanel (template v{{.TemplateVersion}}) — changes are overwritten.
 # account: {{safe .User}}  domain: {{safe .Domain}}
 {{- define "body"}}
     root "{{safe .DocRoot}}";
     # never follow a symlink to a file owned by someone else (shared-hosting symlink attacks)
     disable_symlinks if_not_owner from=$document_root;
     index index.php index.html index.htm;
-    access_log "/var/log/bpanel/domlogs/{{safe .Domain}}.access.log" combined;
-    error_log  "/var/log/bpanel/domlogs/{{safe .Domain}}.error.log" warn;
+    access_log "/var/log/xpanel/domlogs/{{safe .Domain}}.access.log" combined;
+    error_log  "/var/log/xpanel/domlogs/{{safe .Domain}}.error.log" warn;
     client_max_body_size 256m;
 {{- if .WAFInclude}}
     # per-domain WAF (ModSecurity v3); rendered only when the module is installed and WAF mode != off
@@ -21,10 +21,10 @@
     include "{{safe .AppXInclude}}";
 {{- end}}
 
-    location ^~ /.well-known/acme-challenge/ { root /var/lib/bpanel/acme; default_type text/plain; }
+    location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
     location ~ /\.(ht|git|svn|env) { deny all; }
 {{- if .Suspended}}
-    location / { root /usr/share/bpanel/suspended; try_files /index.html =503; }
+    location / { root /usr/share/xpanel/suspended; try_files /index.html =503; }
 {{- else if .Redirect}}
     location / { return 301 "{{safe .Redirect}}$request_uri"; }
 {{- else if .AppXRootPort}}
@@ -78,7 +78,7 @@ server {
     listen [::]:80;
     server_name{{range .Names}} {{safe .}}{{end}};
 {{- if .SSL}}
-    location ^~ /.well-known/acme-challenge/ { root /var/lib/bpanel/acme; default_type text/plain; }
+    location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
     location / { return 301 https://$host$request_uri; }
 }
 
@@ -95,7 +95,7 @@ server {
     ssl_certificate     "{{safe .CertFile}}";
     ssl_certificate_key "{{safe .KeyFile}}";
     ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_session_cache shared:bpanel:10m;
+    ssl_session_cache shared:xpanel:10m;
     add_header Strict-Transport-Security "max-age=31536000" always;
 {{- end}}
 {{- template "body" .}}

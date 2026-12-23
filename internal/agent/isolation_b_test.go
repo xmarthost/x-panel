@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // fakeSSHD installs an sshd that fails when the jail file contains marker.
@@ -44,7 +44,7 @@ func stubLoginShell(t *testing.T) *[]string {
 func TestIsolationSSHApplyValidateRollback(t *testing.T) {
 	e, _, _ := isoEnv(t)
 	stubLoginShell(t)
-	conf := filepath.Join(t.TempDir(), "60-bpanel-jail.conf")
+	conf := filepath.Join(t.TempDir(), "60-xpanel-jail.conf")
 	old := sshJailConf
 	sshJailConf = conf
 	t.Cleanup(func() { sshJailConf = old })
@@ -89,7 +89,7 @@ func TestIsolationHidepidStatus(t *testing.T) {
 	hidepidMountinfo, hidepidFstabPath = mi, fs
 	t.Cleanup(func() { hidepidMountinfo, hidepidFstabPath = oldM, oldF })
 	gr, _ := os.ReadFile(groupFile)
-	os.WriteFile(groupFile, append(gr, []byte("bpanel-proc:x:4100:bpanel\n")...), 0o644)
+	os.WriteFile(groupFile, append(gr, []byte("xpanel-proc:x:4100:xpanel\n")...), 0o644)
 
 	check := func(mount, fstab, want string) {
 		t.Helper()
@@ -117,7 +117,7 @@ func TestIsolationHidepidStatus(t *testing.T) {
 func TestIsolationSSHApplyLoginShells(t *testing.T) {
 	e, _, _ := isoEnv(t)
 	calls := stubLoginShell(t)
-	conf := filepath.Join(t.TempDir(), "60-bpanel-jail.conf")
+	conf := filepath.Join(t.TempDir(), "60-xpanel-jail.conf")
 	old := sshJailConf
 	sshJailConf = conf
 	t.Cleanup(func() { sshJailConf = old })

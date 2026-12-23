@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 const bwLines = `1.2.3.4 - - [10/Oct/2026:13:55:36 +0300] "GET / HTTP/1.1" 200 1000 "-" "curl"

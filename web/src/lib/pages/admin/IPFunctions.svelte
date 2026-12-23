@@ -1,5 +1,5 @@
 <script>
-	// v1.1: IP Functions — server addresses (persistent, bpanel-ips.service) and dedicated IPs per account.
+	// v1.1: IP Functions — server addresses (persistent, xpanel-ips.service) and dedicated IPs per account.
 	import { Network, Plus, Trash2 } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';

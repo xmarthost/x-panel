@@ -31,7 +31,7 @@ async function request(method, path, body, opts = {}) {
 	if (ct.includes('application/json')) { try { data = await res.json(); } catch { data = null; } }
 	if (!res.ok) {
 		if (res.status === 401 && !opts.noRedirect && typeof window !== 'undefined' && !location.pathname.startsWith('/login')) {
-			window.dispatchEvent(new CustomEvent('bp:unauthenticated'));
+			window.dispatchEvent(new CustomEvent('xp:unauthenticated'));
 		}
 		throw new ApiError(res.status, data?.error ?? 'http_' + res.status, data?.message, data);
 	}

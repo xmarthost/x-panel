@@ -8,7 +8,7 @@
 	import ToolIcon from '$lib/components/ToolIcon.svelte';
 
 	let sum = $state(null);
-	let hideSteps = $state(localStorage.getItem('bp_hide_steps') === '1');
+	let hideSteps = $state(localStorage.getItem('xp_hide_steps') === '1');
 	let open = $state([]);
 	api.get('/admin/summary').then((s) => (sum = s)).catch(() => {});
 	$effect(() => { pageTitle.set($t('adash.title')); return () => pageTitle.set(''); });
@@ -23,7 +23,7 @@
 	const ADMIN_FAVS = ['create_account', 'list_accounts', 'packages', 'service_manager', 'php_versions', 'server_info'];
 	const RESELLER_FAVS = ['create_account', 'list_accounts', 'packages', 'add_package'];
 	let DEFAULT_FAVS = $derived($session?.user?.role === 'admin' ? ADMIN_FAVS : RESELLER_FAVS);
-	const FAV_KEY = 'bp_admin_favs';
+	const FAV_KEY = 'xp_admin_favs';
 	const MAX_FAVS = 24;
 	function legacyFavs() { try { const v = JSON.parse(localStorage.getItem(FAV_KEY) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } }
 	function initialFavs() {
@@ -64,7 +64,7 @@
 
 {#if sum?.next_steps?.length && !hideSteps}
 	<section class="steps">
-		<div class="row sh"><h2 class="grow">{$t('adash.next_steps')}</h2><button class="linkbtn" onclick={() => { hideSteps = true; localStorage.setItem('bp_hide_steps', '1'); }}><X size={13} /> {$t('adash.dismiss')}</button></div>
+		<div class="row sh"><h2 class="grow">{$t('adash.next_steps')}</h2><button class="linkbtn" onclick={() => { hideSteps = true; localStorage.setItem('xp_hide_steps', '1'); }}><X size={13} /> {$t('adash.dismiss')}</button></div>
 		<div class="grid2">
 			{#each sum.next_steps as s}
 				<a class="card step" href={stepTool[s.key]}>

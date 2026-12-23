@@ -2,7 +2,7 @@
 
 package agentrpc
 
-import "github.com/cumabozkurt/bpanel/internal/obsx"
+import "github.com/xmarthost/x-panel/internal/obsx"
 
 // v0.4 obsx: file-integrity scan of a fixed allowlist and OS health probes.
 const (

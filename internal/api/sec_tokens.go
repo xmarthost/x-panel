@@ -3,14 +3,14 @@ package api
 // v0.4 security foundation (part C): personal API tokens, MFA recovery codes,
 // session management.
 //
-// API tokens: `Authorization: Bearer bpt_<64 hex>`. Only sha256(token) is
+// API tokens: `Authorization: Bearer xpt_<64 hex>`. Only sha256(token) is
 // stored; the plaintext is returned once at creation. A token carries a
 // permission subset of its owner's role; every check intersects the two
 // (hasPerm). Token requests are CSRF-exempt (no ambient credential), never
 // count as "recent authentication", and may not use /auth/* or /account/*
 // except GET /auth/me (so a token can neither mint tokens nor manage
 // sessions). The plaintext token is never logged: rejections log the 12-char
-// prefix only, and redact.String covers the bpt_ class.
+// prefix only, and redact.String covers the xpt_ class.
 
 import (
 	"context"
@@ -24,13 +24,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 const (
-	apiTokenPrefix    = "bpt_"
+	apiTokenPrefix    = "xpt_"
 	maxTokensPerUser  = 50
 	recoveryCodeCount = 10
 	tokenTouchEvery   = 60 // seconds between last_used_at writes
@@ -104,7 +104,7 @@ func ipAllowed(list, ip string) bool {
 }
 
 func tokenUnauthorized(w http.ResponseWriter) {
-	w.Header().Set("WWW-Authenticate", `Bearer realm="bpanel"`)
+	w.Header().Set("WWW-Authenticate", `Bearer realm="xpanel"`)
 	writeJSON(w, 401, apiError{Code: "invalid_api_token"})
 }
 
@@ -117,7 +117,7 @@ func tokenRouteAllowed(r *http.Request) bool {
 	return !strings.HasPrefix(p, "/auth/") && !strings.HasPrefix(p, "/account/") && p != "/auth" && p != "/account"
 }
 
-// loadBearer authenticates `Authorization: Bearer bpt_...` (installed right
+// loadBearer authenticates `Authorization: Bearer xpt_...` (installed right
 // after loadSession). A request carrying a bearer header never falls back to
 // the cookie.
 func (s *Server) loadBearer(next http.Handler) http.Handler {
@@ -360,7 +360,7 @@ func normRecovery(c string) string {
 }
 
 func recoveryHash(userID int64, code string) string {
-	return auth.SHA256Hex("bprc:" + itoa64(userID) + ":" + normRecovery(code))
+	return auth.SHA256Hex("xprc:" + itoa64(userID) + ":" + normRecovery(code))
 }
 
 func itoa64(n int64) string {

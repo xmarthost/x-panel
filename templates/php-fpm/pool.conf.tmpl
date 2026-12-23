@@ -1,10 +1,10 @@
-; Managed by BOZKURT PANEL (template v{{.TemplateVersion}}) — changes are overwritten.
-[bpanel-{{safe .User}}]
+; Managed by xPanel (template v{{.TemplateVersion}}) — changes are overwritten.
+[xpanel-{{safe .User}}]
 user = {{safe .User}}
 group = {{safe .User}}
 listen = {{safe .Socket}}
 listen.owner = {{safe .User}}
-listen.group = bpanel-web
+listen.group = xpanel-web
 listen.mode = 0660
 pm = ondemand
 pm.max_children = {{safe .MaxChildren}}

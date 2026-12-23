@@ -4,9 +4,9 @@ package agentrpc
 
 // v0.4 clusterx: PowerDNS primary/secondary cluster and signed plugins.
 const (
-	MClusterApply  = "cluster.apply"  // write pdns.d/bpanel-cluster.conf (backup, restart, health check, rollback) + zones kind Master + notify
-	MPluginInstall = "plugin.install" // re-validate a plugin archive and install it under /usr/local/bpanel/plugins/<name>
-	MPluginRemove  = "plugin.remove"  // delete /usr/local/bpanel/plugins/<name>
+	MClusterApply  = "cluster.apply"  // write pdns.d/xpanel-cluster.conf (backup, restart, health check, rollback) + zones kind Master + notify
+	MPluginInstall = "plugin.install" // re-validate a plugin archive and install it under /usr/local/xpanel/plugins/<name>
+	MPluginRemove  = "plugin.remove"  // delete /usr/local/xpanel/plugins/<name>
 )
 
 type ClusterApplyReq struct {

@@ -180,12 +180,12 @@ func (r *Recorder) ObserveAgent(method string, err error) {
 func (r *Recorder) Families() []Family {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	req := Family{Name: "bpanel_http_requests_total", Help: "HTTP requests by method, route pattern and status class.", Type: "counter"}
+	req := Family{Name: "xpanel_http_requests_total", Help: "HTTP requests by method, route pattern and status class.", Type: "counter"}
 	for k, v := range r.reqs {
 		req.Samples = append(req.Samples, Sample{L("method", k[0], "route", k[1], "code", k[2]), float64(v)})
 	}
 	sortSamples(req.Samples)
-	lat := Family{Name: "bpanel_http_request_duration_seconds", Help: "HTTP request latency.", Type: "histogram"}
+	lat := Family{Name: "xpanel_http_request_duration_seconds", Help: "HTTP request latency.", Type: "histogram"}
 	keys := make([][2]string, 0, len(r.lat))
 	for k := range r.lat {
 		keys = append(keys, k)
@@ -196,7 +196,7 @@ func (r *Recorder) Families() []Family {
 		lat.Hist = append(lat.Hist, HistSample{Labels: L("method", k[0], "route", k[1]), Buckets: r.buckets,
 			Counts: append([]uint64{}, h.counts...), Count: h.count, Sum: h.sum})
 	}
-	ag := Family{Name: "bpanel_agent_calls_total", Help: "Root agent RPC calls by method and result.", Type: "counter"}
+	ag := Family{Name: "xpanel_agent_calls_total", Help: "Root agent RPC calls by method and result.", Type: "counter"}
 	for k, v := range r.agent {
 		ag.Samples = append(ag.Samples, Sample{L("method", k[0], "result", k[1]), float64(v)})
 	}

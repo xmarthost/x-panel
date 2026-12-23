@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/distro"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 type dnsxFake struct {
@@ -39,7 +39,7 @@ func newDnsxEnv(t *testing.T, installed bool) (*Agent, *dnsxFake, string) {
 	}
 	dnsxReloadPostfx = func(a *Agent, ctx context.Context) error { return f.fail["reload"] }
 	MlmmjSpool = filepath.Join(d, "spool")
-	MlmmjTransport = filepath.Join(d, "postfix", "bpanel_mlmmj_transport")
+	MlmmjTransport = filepath.Join(d, "postfix", "xpanel_mlmmj_transport")
 	a := New(Config{OwnersDir: filepath.Join(d, "owners"), NetsecDir: filepath.Join(d, "ns"), NoSystemd: true}, &distro.Layout{PostfixDir: filepath.Join(d, "postfix")}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return a, f, d
 }

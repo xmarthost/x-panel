@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/rbac"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/rbac"
 )
 
 // fakeV11 answers the v1.1 server-scope agent methods.
@@ -450,7 +450,7 @@ func TestV11DavProxy(t *testing.T) {
 	h := e.srv.Handler(RealmUser)
 	r := httptest.NewRequest("PROPFIND", "/dav/a@x.test/", nil)
 	r.SetBasicAuth("a@x.test", "pw")
-	r.Header.Set("Cookie", "bp_session=secret")
+	r.Header.Set("Cookie", "xp_session=secret")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 207 || gotPath != "/a@x.test/" || gotAuth == "" || gotCookie != "" || gotScript != "/dav" {

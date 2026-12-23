@@ -166,9 +166,9 @@ func AllocPort(used map[int]bool, lo, hi int) (int, error) {
 }
 
 // UnitName is the systemd instance of an app.
-func UnitName(id int64) string { return "bpanel-app@" + strconv.FormatInt(id, 10) + ".service" }
+func UnitName(id int64) string { return "xpanel-app@" + strconv.FormatInt(id, 10) + ".service" }
 
-// UnitTemplate is /etc/systemd/system/bpanel-app@.service: the hardening
+// UnitTemplate is /etc/systemd/system/xpanel-app@.service: the hardening
 // shared by every app. The per-app drop-in adds User/Slice/ExecStart.
 const UnitTemplate = `# Managed by xPanel — changes are overwritten.
 [Unit]
@@ -209,7 +209,7 @@ func unitQuote(s string) (string, error) {
 	return s, nil
 }
 
-// RenderDropIn renders /etc/systemd/system/bpanel-app@<id>.service.d/bpanel.conf.
+// RenderDropIn renders /etc/systemd/system/xpanel-app@<id>.service.d/xpanel.conf.
 // home/bin/startup are absolute paths checked by the caller; they are
 // still refused here when they carry unit-file metacharacters.
 func RenderDropIn(a App, home, slice, bin, envFile string) (string, error) {

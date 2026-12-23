@@ -5,7 +5,7 @@ package agentrpc
 // v0.4 usagex: bandwidth accounting from nginx domain logs and the
 // fail2ban (brute-force protection) bridge.
 const (
-	MUsageBandwidthScan = "usage.bandwidth.scan" // bounded incremental parse of /var/log/bpanel/domlogs/<domain>.access.log
+	MUsageBandwidthScan = "usage.bandwidth.scan" // bounded incremental parse of /var/log/xpanel/domlogs/<domain>.access.log
 	MF2BStatus          = "f2b.status"           // fail2ban-client status (+ per-jail banned IPs)
 	MF2BUnban           = "f2b.unban"            // fail2ban-client set <jail> unbanip <ip>
 	MF2BIgnore          = "f2b.ignore"           // fail2ban-client set <jail> addignoreip|delignoreip <ip>

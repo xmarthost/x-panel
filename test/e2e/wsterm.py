@@ -55,15 +55,15 @@ def frames():
         yield payload
 
 send({'t': 'r', 'c': 100, 'r': 30})
-send({'t': 'i', 'd': 'id -un; echo BPWS-$((6*7)); pwd\n'})
+send({'t': 'i', 'd': 'id -un; echo XPWS-$((6*7)); pwd\n'})
 out, deadline = b'', time.time() + 20
 for p in frames():
     out += p
-    if b'BPWS-42' in out.replace(b'BPWS-$((6*7))', b'') or time.time() > deadline:
+    if b'XPWS-42' in out.replace(b'XPWS-$((6*7))', b'') or time.time() > deadline:
         break
 time.sleep(0.5)
 text = out.decode('utf-8', 'replace')
 print(text[-600:])
-ok = 'BPWS-42' in text.replace('BPWS-$((6*7))', '') and want in text
+ok = 'XPWS-42' in text.replace('XPWS-$((6*7))', '') and want in text
 send({'t': 'i', 'd': 'exit\n'})
 sys.exit(0 if ok else 1)

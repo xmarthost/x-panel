@@ -1,6 +1,6 @@
 # Plugins (v0.4, clusterx)
 
-BPanel plugins are **signed, declarative bundles**. A plugin can ship static web
+XPanel plugins are **signed, declarative bundles**. A plugin can ship static web
 pages and subscribe to internal events via webhooks. It can **not** run code on
 the server, add agent actions or touch the filesystem outside its own directory.
 Everything is free software (Go stdlib `crypto/ed25519`, `archive/tar`).
@@ -19,7 +19,7 @@ directories only — symlinks, hard links, devices and FIFOs are rejected, as ar
 absolute paths, `..`, backslashes, NUL bytes and characters outside
 `[A-Za-z0-9._-]` in each path segment. The agent re-runs the same checks before
 writing (defence in depth) and installs atomically into
-`/usr/local/bpanel/plugins/<name>` (staging dir + rename, `O_EXCL|O_NOFOLLOW`).
+`/usr/local/xpanel/plugins/<name>` (staging dir + rename, `O_EXCL|O_NOFOLLOW`).
 
 ## Manifest
 
@@ -46,7 +46,7 @@ Permissions (fixed, `internal/clusterx/plugin.go`):
 ## Signature
 
 `plugin.sig` = base64(ed25519.Sign(priv, payload)) where payload is
-`"bpanel-plugin-v1\n"` followed by `"<sha256 hex>  <path>\n"` for every file
+`"xpanel-plugin-v1\n"` followed by `"<sha256 hex>  <path>\n"` for every file
 except `plugin.sig`, sorted by path. Adding, removing or changing any file
 invalidates the signature. The admin manages the **trusted keys** list
 (Plugins → Trusted signing keys); with no key nothing can be installed.
@@ -72,4 +72,4 @@ Every install / enable / disable / remove / key change is audited.
 ## Verified / not verified
 
 * Verified by tests (`internal/clusterx`, `internal/agent`, `internal/api`): tar traversal, absolute paths, symlink, hard link, device, FIFO rejection; size limits; bad / untrusted / tampered / missing signatures; permission outside the allowlist; unknown agent action; atomic install + upgrade + removal in a temp root; hook registration and removal; sandbox headers; disabled plugins not served.
-* Not verified: rendering inside a real browser (CSP behaviour relies on standard browser semantics); installation under the real `/usr/local/bpanel/plugins` (tests use a temp root).
+* Not verified: rendering inside a real browser (CSP behaviour relies on standard browser semantics); installation under the real `/usr/local/xpanel/plugins` (tests use a temp root).

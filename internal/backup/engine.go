@@ -183,7 +183,7 @@ func (e *Engine) env(account string) ([]string, error) {
 	if e.CacheDir != "" {
 		env = append(env, "RESTIC_CACHE_DIR="+e.CacheDir)
 	} else {
-		env = append(env, "RESTIC_CACHE_DIR="+filepath.Join(os.TempDir(), "bpanel-restic-cache"))
+		env = append(env, "RESTIC_CACHE_DIR="+filepath.Join(os.TempDir(), "xpanel-restic-cache"))
 	}
 	return append(env, e.Target.Env(e.Creds)...), nil
 }

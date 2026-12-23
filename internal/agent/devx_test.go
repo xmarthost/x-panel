@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // devxEnv runs caged commands directly as the test user (the cage itself is
@@ -156,7 +156,7 @@ func TestDevxTraceRouteValidation(t *testing.T) {
 		}
 	}
 	old := traceTools
-	traceTools = []string{"bpanel-no-such-traceroute"}
+	traceTools = []string{"xpanel-no-such-traceroute"}
 	defer func() { traceTools = old }()
 	r, err := e.a.traceRoute(context.Background(), rpc.TraceRoute{Host: "example.com"})
 	if err != nil || r.Status != "not_installed" {

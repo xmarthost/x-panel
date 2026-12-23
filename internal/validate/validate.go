@@ -47,7 +47,7 @@ var reservedUsers = map[string]bool{
 	"root": true, "bin": true, "daemon": true, "adm": true, "lp": true, "sync": true, "shutdown": true,
 	"halt": true, "mail": true, "news": true, "uucp": true, "operator": true, "games": true, "ftp": true,
 	"nobody": true, "www": true, "wwwdata": true, "apache": true, "nginx": true, "mysql": true, "postfix": true,
-	"dovecot": true, "pdns": true, "redis": true, "rspamd": true, "bpanel": true, "bpadmin": true, "admin": true,
+	"dovecot": true, "pdns": true, "redis": true, "rspamd": true, "xpanel": true, "xpadmin": true, "admin": true,
 	"sshd": true, "systemd": true, "messagebus": true, "syslog": true, "test": true, "all": true, "virtfs": true,
 	"vmail": true, "clamav": true, "postgres": true, "named": true, "polkitd": true, "chrony": true,
 	// common cloud-image / operator login accounts (SEC-5 / CODE-2): never adopt them
@@ -57,8 +57,8 @@ var reservedUsers = map[string]bool{
 	"list": true, "irc": true, "gnats": true, "proxy": true, "man": true, "tss": true, "uuidd": true, "tcpdump": true,
 	"landscape": true, "pollinate": true, "lxd": true, "dnsmasq": true, "sssd": true, "unbound": true, "memcache": true,
 	"opendkim": true, "spamd": true, "amavis": true, "dovenull": true, "postdrop": true, "roundcube": true,
-	"phpmyadmin": true, "restic": true, "acme": true, "webmail": true, "cpanel": true, "whm": true, "bpanelapi": true,
-	"bpanelagent": true, "hostmaster": true, "postmaster": true, "abuse": true, "webmaster": true,
+	"phpmyadmin": true, "restic": true, "acme": true, "webmail": true, "cpanel": true, "whm": true, "xpanelapi": true,
+	"xpanelagent": true, "hostmaster": true, "postmaster": true, "abuse": true, "webmaster": true,
 }
 
 // ReservedUsernames returns the sorted reserved list (exported for /meta so the UI can mirror it).
@@ -75,7 +75,7 @@ func Username(s string) error {
 	if !reUser.MatchString(s) {
 		return errors.New("invalid_username")
 	}
-	if reservedUsers[s] || strings.HasPrefix(s, "bp") && len(s) <= 3 {
+	if reservedUsers[s] || strings.HasPrefix(s, "xp") && len(s) <= 3 {
 		return errors.New("reserved_username")
 	}
 	return nil

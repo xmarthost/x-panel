@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 func fakeBackupVerify(method string, b []byte) (any, bool) {

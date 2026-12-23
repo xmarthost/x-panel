@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/obsx"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/obsx"
 )
 
 // obsxFakeCaller wraps the test agent and answers the obsx methods.
@@ -59,8 +59,8 @@ func TestObsxMetricsEndpoint(t *testing.T) {
 		t.Fatalf("metrics: %d %s", w.Code, w.Header().Get("Content-Type"))
 	}
 	body := w.Body.String()
-	for _, want := range []string{`bpanel_http_requests_total{method="GET",route="/api/v1/admin/obsx/rules",code="2xx"}`, "# TYPE bpanel_http_request_duration_seconds histogram",
-		`bpanel_disk_used_ratio{mount="/"} 0.5`, "bpanel_agent_calls_total"} {
+	for _, want := range []string{`xpanel_http_requests_total{method="GET",route="/api/v1/admin/obsx/rules",code="2xx"}`, "# TYPE xpanel_http_request_duration_seconds histogram",
+		`xpanel_disk_used_ratio{mount="/"} 0.5`, "xpanel_agent_calls_total"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)
 		}

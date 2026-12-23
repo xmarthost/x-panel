@@ -26,10 +26,10 @@ import (
 	"github.com/miekg/dns"
 	"golang.org/x/net/websocket"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/auth"
-	"github.com/cumabozkurt/bpanel/internal/devx"
-	"github.com/cumabozkurt/bpanel/internal/store"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/devx"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 const (

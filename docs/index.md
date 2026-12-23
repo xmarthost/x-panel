@@ -1,12 +1,12 @@
-# BPANEL documentation (v1.1.0)
+# xPanel documentation (v1.1.0)
 
-Project website: <https://cumabozkurt.github.io/bpanel/> · Release notes: [v1.1.0](release-notes/v1.1.0.md) · [v1.0.0](release-notes/v1.0.0.md)
+Upstream BPanel release notes: [v1.1.0](release-notes/v1.1.0.md) · [v1.0.0](release-notes/v1.0.0.md)
 
 Start with the repository [README](../README.md) and the [CHANGELOG](../CHANGELOG.md).
 
 ## Overview
 - [Architecture](architecture.md): API, root agent, trust boundaries, v0.4 components, **free software only** (§3)
-- [Feature matrix](feature-matrix.md): every cPanel/WHM feature vs. BPANEL, status and parity %
+- [Feature matrix](feature-matrix.md): every cPanel/WHM feature vs. xPanel, status and parity %
 - [Capabilities](capabilities.md): install profiles and feature flags (`capabilities.json`, `/auth/me`)
 - [Security model](security.md)
 - [Third-party licenses](third-party-licenses.md): every bundled, installed or optional component and its free licence
@@ -17,13 +17,13 @@ Start with the repository [README](../README.md) and the [CHANGELOG](../CHANGELO
 - [Upgrade v0.4 → v1.0.0 (and v0.3 → v0.4)](upgrade.md)
 - [Operations runbook](operations-runbook.md)
 - [Backup and restore](backup-and-restore.md)
-- [Migration / Transfer Tool](migration.md): cPanel `cpmove`, BPANEL and remote transfers
-- [Multi-server](multi-server.md): mTLS remote agents, `bpanel-agent join`
+- [Migration / Transfer Tool](migration.md): cPanel `cpmove`, xPanel and remote transfers
+- [Multi-server](multi-server.md): mTLS remote agents, `xpanel-agent join`
 - [Monitoring and alerts](monitoring.md): health, `/metrics`, alerts, FIM
 
 ## Security modules
 - [Isolation](isolation.md): cgroup v2 limits, bwrap cage, hardened PHP-FPM units
-- [Malware protection (BPanel Shield)](malware-protection.md): ClamAV, YARA, heuristics, quarantine
+- [Malware protection (XPanel Shield)](malware-protection.md): ClamAV, YARA, heuristics, quarantine
 - Firewall, brute force and WAF: see [security.md](security.md) and [usage-extras.md](usage-extras.md)
 
 ## Hosting features
@@ -47,4 +47,3 @@ Start with the repository [README](../README.md) and the [CHANGELOG](../CHANGELO
 - [Release notes v1.1.0](release-notes/v1.1.0.md) · [v1.0.0](release-notes/v1.0.0.md)
 - [Feature matrix](feature-matrix.md) · [E2E evidence](evidence/e2e-v1/SUMMARY.md) · [E2E suites](../test/e2e/)
 - [Contributing](../CONTRIBUTING.md) · [Security policy](../SECURITY.md)
-- The project website is the static `index.html` in this directory (GitHub Pages, `/docs` on `main`); it is bilingual (EN/TR), follows the browser language and remembers the choice made with the EN | TR switch (`localStorage` key `bpanel-lang`, or `?lang=tr` / `?lang=en`).

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
-	"github.com/cumabozkurt/bpanel/internal/netsec"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
 // v0.4 netsec C: the vhost carries the WAF include only for audit/block with
@@ -25,10 +25,10 @@ func TestWafVhostWiring(t *testing.T) {
 		}
 		return string(ng)
 	}
-	const inc = `include "/etc/nginx/bpanel-waf.d/a.test.conf";`
+	const inc = `include "/etc/nginx/xpanel-waf.d/a.test.conf";`
 
 	a, root := wafEnv(t, true)
-	if s := render(a); strings.Contains(s, "bpanel-waf.d") {
+	if s := render(a); strings.Contains(s, "xpanel-waf.d") {
 		t.Fatalf("include before any WAF config:\n%s", s)
 	}
 	res, err := a.wafApply(ctx, rpc.NetsecWafApplyParams{Config: netsec.WAFConfig{Domain: "a.test", Mode: "audit"}, Version: 1})
@@ -48,7 +48,7 @@ func TestWafVhostWiring(t *testing.T) {
 	if err := os.Remove(root + "/usr/lib/nginx/modules/ngx_http_modsecurity_module.so"); err != nil {
 		t.Fatal(err)
 	}
-	if s := render(a); strings.Contains(s, "bpanel-waf.d") {
+	if s := render(a); strings.Contains(s, "xpanel-waf.d") {
 		t.Fatalf("include rendered without module:\n%s", s)
 	}
 	if err := os.WriteFile(root+"/usr/lib/nginx/modules/ngx_http_modsecurity_module.so", nil, 0o644); err != nil {
@@ -58,17 +58,17 @@ func TestWafVhostWiring(t *testing.T) {
 	if _, err := a.wafApply(ctx, rpc.NetsecWafApplyParams{Config: netsec.WAFConfig{Domain: "a.test", Mode: "off"}, Version: 2}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(root + "/etc/nginx/bpanel-waf.d/a.test.conf"); err == nil {
+	if _, err := os.Stat(root + "/etc/nginx/xpanel-waf.d/a.test.conf"); err == nil {
 		t.Fatal("snippet left for mode off")
 	}
-	if s := render(a); strings.Contains(s, "bpanel-waf.d") || strings.Contains(s, "modsecurity") {
+	if s := render(a); strings.Contains(s, "xpanel-waf.d") || strings.Contains(s, "modsecurity") {
 		t.Fatalf("off: directive rendered:\n%s", s)
 	}
 	// existing vhost file already including the snippet → wired:true without re-apply
-	if err := os.MkdirAll(root+"/etc/nginx/bpanel.d", 0o755); err != nil {
+	if err := os.MkdirAll(root+"/etc/nginx/xpanel.d", 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(root+"/etc/nginx/bpanel.d/a.test.conf", []byte("server { "+inc+" }\n"), 0o644); err != nil {
+	if err := os.WriteFile(root+"/etc/nginx/xpanel.d/a.test.conf", []byte("server { "+inc+" }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	res, err = a.wafApply(ctx, rpc.NetsecWafApplyParams{Config: netsec.WAFConfig{Domain: "a.test", Mode: "block"}, Version: 3})

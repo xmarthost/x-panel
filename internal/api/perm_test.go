@@ -11,7 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/cumabozkurt/bpanel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/rbac"
 )
 
 // superAdminOnly lists mutating admin routes that deliberately have NO table

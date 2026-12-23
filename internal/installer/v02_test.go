@@ -8,10 +8,10 @@ import (
 
 // handoff-backend I-2: ":fail:" forwarders are rejected before any permit.
 func TestPostfixRejectMapFirst(t *testing.T) {
-	for _, s := range PostfixSettings("h.test", "hash", "/etc/postfix/bpanel", "c", "k") {
+	for _, s := range PostfixSettings("h.test", "hash", "/etc/postfix/xpanel", "c", "k") {
 		if v, ok := strings.CutPrefix(s, "smtpd_recipient_restrictions="); ok {
 			parts := strings.Split(v, ",")
-			if parts[0] != "check_recipient_access hash:/etc/postfix/bpanel/vreject" {
+			if parts[0] != "check_recipient_access hash:/etc/postfix/xpanel/vreject" {
 				t.Fatalf("vreject not first: %s", v)
 			}
 			if parts[len(parts)-1] != "reject_unauth_destination" {
@@ -25,8 +25,8 @@ func TestPostfixRejectMapFirst(t *testing.T) {
 
 // handoff-backend I-1 / I-5 / SEC-3: agent state directories and /home.
 func TestDirsV02(t *testing.T) {
-	want := map[string]string{"/etc/bpanel/accounts": "0700 root:root", "/etc/bpanel/owners": "0700 root:root",
-		"/etc/bpanel/restic": "0700 root:root", "/var/lib/bpanel/restore": "0711 root:root", "/home": "0711 root:root"}
+	want := map[string]string{"/etc/xpanel/accounts": "0700 root:root", "/etc/xpanel/owners": "0700 root:root",
+		"/etc/xpanel/restic": "0700 root:root", "/var/lib/xpanel/restore": "0711 root:root", "/home": "0711 root:root"}
 	for _, prof := range []string{"minimal", "web", "full"} {
 		got := map[string]string{}
 		for _, d := range Dirs(ubuntu(t), prof) {
@@ -56,13 +56,13 @@ func TestCronPAMWithSystemd(t *testing.T) {
 	}
 }
 
-// handoff-backend I-4b: every FPM master runs in bpanel-php.slice.
+// handoff-backend I-4b: every FPM master runs in xpanel-php.slice.
 func TestPHPSlice(t *testing.T) {
-	if !strings.Contains(PHPFPMDropIn, "Slice=bpanel-php.slice") || !strings.Contains(UnitPHPSlice, "[Slice]") {
+	if !strings.Contains(PHPFPMDropIn, "Slice=xpanel-php.slice") || !strings.Contains(UnitPHPSlice, "[Slice]") {
 		t.Fatal("php slice missing")
 	}
 	m := Render(ubuntu(t), RenderOpts{Profile: "minimal", Hostname: "h.test"})
-	if m["/etc/systemd/system/bpanel-php.slice"] != UnitPHPSlice {
+	if m["/etc/systemd/system/xpanel-php.slice"] != UnitPHPSlice {
 		t.Fatal("slice not rendered")
 	}
 }

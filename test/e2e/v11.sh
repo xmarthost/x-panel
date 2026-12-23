@@ -1,33 +1,33 @@
 #!/bin/bash
 # xPanel v1.1.0 end-to-end suite (runs INSIDE a disposable server/container as root).
 # Drives the v1.1 routes over HTTPS as admin and user and checks the real system effect.
-#   BP_ADMIN_PASS=… ./v11.sh [section ...]
+#   XP_ADMIN_PASS=… ./v11.sh [section ...]
 cd "$(dirname "$0")"
 source ./lib.sh
-STATE="$BP_OUT/state.env"; touch "$STATE"; source "$STATE"
+STATE="$XP_OUT/state.env"; touch "$STATE"; source "$STATE"
 save() { for v in "$@"; do sed -i "/^$v=/d" "$STATE"; printf '%s=%q\n' "$v" "${!v}" >> "$STATE"; done; }
-: "${U:=u${BP_TAG}}"; : "${DOM:=${U}.${BP_TLD}}"; : "${UPASS:=UserPass${RANDOM}x9}"; : "${MPASS:=MailPass${RANDOM}y7}"; save U DOM UPASS MPASS
-ev() { cat > "$BP_OUT/ev/$1"; }
-redact() { sed -e "s/$BP_ADMIN_PASS/<REDACTED>/g" -e "s/$UPASS/<REDACTED>/g" -e "s/$MPASS/<REDACTED>/g"; }
+: "${U:=u${XP_TAG}}"; : "${DOM:=${U}.${XP_TLD}}"; : "${UPASS:=UserPass${RANDOM}x9}"; : "${MPASS:=MailPass${RANDOM}y7}"; save U DOM UPASS MPASS
+ev() { cat > "$XP_OUT/ev/$1"; }
+redact() { sed -e "s/$XP_ADMIN_PASS/<REDACTED>/g" -e "s/$UPASS/<REDACTED>/g" -e "s/$MPASS/<REDACTED>/g"; }
 HOME_=/home/$U; PH=$HOME_/public_html
 asuser() { runuser -u "$U" -- "$@"; }
 hcurl() { curl -s --noproxy '*' -H "Host: $DOM" "$@"; }
-reauth() { api admin POST /api/v1/account/reauth /api/v1/account/reauth "$(jq -nc --arg p "$BP_ADMIN_PASS" '{password:$p}')"; }
+reauth() { api admin POST /api/v1/account/reauth /api/v1/account/reauth "$(jq -nc --arg p "$XP_ADMIN_PASS" '{password:$p}')"; }
 SECTIONS=(setup visitors routing boxtrapper gpg dav sshkeys sitepub images pg cloudflare webx mailqueue trouble ips hostname tweak phpext billing whmcs)
 [ $# -gt 0 ] && SECTIONS=("$@")
 
 s_setup() {
-  ROLE_OF_SESSION=admin login admin admin "$BP_ADMIN_USER" "$BP_ADMIN_PASS"; check setup "admin login" code_is 200
+  ROLE_OF_SESSION=admin login admin admin "$XP_ADMIN_USER" "$XP_ADMIN_PASS"; check setup "admin login" code_is 200
   reauth; check setup "admin step-up reauth" code_2xx
   # webhook receiver first so account.created is captured (billing section checks it)
-  pkill -f hook.py; : > "$BP_OUT/ev/webhooks.jsonl"; (python3 hook.py 9911 "$BP_OUT/ev/webhooks.jsonl" &>/dev/null &)
+  pkill -f hook.py; : > "$XP_OUT/ev/webhooks.jsonl"; (python3 hook.py 9911 "$XP_OUT/ev/webhooks.jsonl" &>/dev/null &)
   api admin PUT /api/v1/admin/webhooks/settings /api/v1/admin/webhooks/settings '{"allow_private":true}'; check setup "webhook settings allow_private (local receiver)" code_2xx
   HSECRET="whsec-e2e-${RANDOM}${RANDOM}abcdef"; save HSECRET
   api admin GET /api/v1/admin/webhooks /api/v1/admin/webhooks; for h in $(echo "$BODY" | jq -r '.. | objects | select(.name? == "whmcs-e2e") | .id'); do api admin DELETE '/api/v1/admin/webhooks/{id}' "/api/v1/admin/webhooks/$h"; done
   api admin POST /api/v1/admin/webhooks /api/v1/admin/webhooks "{\"name\":\"whmcs-e2e\",\"url\":\"http://127.0.0.1:9911/hook\",\"events\":[\"account.*\"],\"secret\":\"$HSECRET\"}"
   check setup "billing webhook created (account.*)" code_2xx; HID=$(jqb '.id // .webhook.id'); save HID
   api admin GET /api/v1/admin/packages /api/v1/admin/packages; PKG=$(jqb '[.. | objects | select(.disk_mb? != null)][0].id'); save PKG
-  api admin POST /api/v1/admin/accounts /api/v1/admin/accounts "{\"username\":\"$U\",\"domain\":\"$DOM\",\"email\":\"owner@$BP_TLD\",\"password\":\"$UPASS\",\"package_id\":$PKG,\"role\":\"user\"}"
+  api admin POST /api/v1/admin/accounts /api/v1/admin/accounts "{\"username\":\"$U\",\"domain\":\"$DOM\",\"email\":\"owner@$XP_TLD\",\"password\":\"$UPASS\",\"package_id\":$PKG,\"role\":\"user\"}"
   check setup "create hosting account $U" code_is 200; UID_=$(jqb '.account.id'); save UID_
   ROLE_OF_SESSION=user login user user "$U" "$UPASS"; check setup "user login" code_is 200
   api user GET /api/v1/user/domains /api/v1/user/domains; DID=$(echo "$BODY" | jq -r --arg n "$DOM" '[.. | objects | select(.name? == $n)][0].id'); save DID
@@ -39,10 +39,10 @@ s_setup() {
 s_visitors() {
   for i in 1 2 3 4 5; do hcurl -A "Mozilla/5.0 (E2E $i) Firefox/120" -o /dev/null "http://127.0.0.1/?p=$i"; done
   hcurl -A "Googlebot/2.1" -o /dev/null http://127.0.0.1/robots.txt; hcurl -o /dev/null http://127.0.0.1/nope-404
-  check visitors "nginx wrote the domain access log" bash -c "ls /var/log/nginx/ /var/log/bpanel/domlogs/ 2>/dev/null | grep -q '$DOM'; find / -xdev -name '$DOM.access.log' -size +0 2>/dev/null | grep ."
+  check visitors "nginx wrote the domain access log" bash -c "ls /var/log/nginx/ /var/log/xpanel/domlogs/ 2>/dev/null | grep -q '$DOM'; find / -xdev -name '$DOM.access.log' -size +0 2>/dev/null | grep ."
   api user GET /api/v1/user/stats/visitors /api/v1/user/stats/visitors; check visitors "domain list" code_is 200
   api user GET /api/v1/user/stats/visitors "/api/v1/user/stats/visitors?domain=$DOM"; check visitors "stats of $DOM" code_is 200; echo "$BODY" | ev visitors.json
-  check visitors "real hits counted (>=7 requests, 404 seen, bot seen)" bash -c "jq -e '([.. | objects | .hits? // empty] | add // 0) >= 7 or (tostring | test(\"nope-404\"))' $BP_OUT/ev/visitors.json"
+  check visitors "real hits counted (>=7 requests, 404 seen, bot seen)" bash -c "jq -e '([.. | objects | .hits? // empty] | add // 0) >= 7 or (tostring | test(\"nope-404\"))' $XP_OUT/ev/visitors.json"
   api user GET /api/v1/user/stats/visitors "/api/v1/user/stats/visitors?domain=other.example"; check visitors "foreign domain refused" code_4xx
 }
 
@@ -50,15 +50,15 @@ s_routing() {
   api user GET /api/v1/user/email/routing /api/v1/user/email/routing; check routing "list routing" code_is 200; echo "$BODY" | ev routing-before.json
   api user PUT '/api/v1/user/email/routing/{domain}' "/api/v1/user/email/routing/$DOM" '{"mode":"remote"}'; check routing "set remote" code_2xx
   tq() { local m; m=$(postconf -h transport_maps | tr ', ' '\n' | grep ':' | head -1); echo "transport_maps=$m"; postmap -q "$DOM" "$m"; }
-  { echo "## remote"; tq; } > "$BP_OUT/ev/routing-postfix.txt" 2>&1
-  check routing "postfix transport_maps resolves $DOM -> smtp: (remote MX)" bash -c "grep -qx 'smtp:' $BP_OUT/ev/routing-postfix.txt"
+  { echo "## remote"; tq; } > "$XP_OUT/ev/routing-postfix.txt" 2>&1
+  check routing "postfix transport_maps resolves $DOM -> smtp: (remote MX)" bash -c "grep -qx 'smtp:' $XP_OUT/ev/routing-postfix.txt"
   swaks -s 127.0.0.1 -t "info@$DOM" -f probe@example.org --h-Subject routing-remote-e2e >/dev/null 2>&1; sleep 4
   check routing "remote mode: mail not delivered locally, handed to smtp (queued/deferred)" bash -c "! grep -rqs routing-remote-e2e /home/$U/mail && postqueue -j | jq -r 'select(.recipients[].address==\"info@$DOM\") | .queue_id' | grep -q ."
   postqueue -j | jq -r "select(.recipients[].address==\"info@$DOM\") | .queue_id" | while read -r q; do postsuper -d "$q" >/dev/null 2>&1; done
   api user GET /api/v1/user/email/routing /api/v1/user/email/routing; check routing "mode persisted = remote" bash -c "echo '$BODY' | jq -e '[.. | objects | select(.domain? == \"$DOM\")][0].mode == \"remote\"'"
   api user PUT '/api/v1/user/email/routing/{domain}' "/api/v1/user/email/routing/$DOM" '{"mode":"bogus"}'; check routing "invalid mode refused" code_4xx
   api user PUT '/api/v1/user/email/routing/{domain}' "/api/v1/user/email/routing/$DOM" '{"mode":"local"}'; check routing "back to local" code_2xx
-  { echo "## local"; tq; echo "(empty = default virtual transport)"; } >> "$BP_OUT/ev/routing-postfix.txt" 2>&1
+  { echo "## local"; tq; echo "(empty = default virtual transport)"; } >> "$XP_OUT/ev/routing-postfix.txt" 2>&1
   check routing "transport entry removed again" bash -c "[ -z \"\$(postmap -q $DOM \$(postconf -h transport_maps | tr ', ' '\\n' | grep : | head -1))\" ]"
   check routing "local delivery works after switching back (swaks -> Maildir)" bash -c "swaks -s 127.0.0.1 -t info@$DOM -f probe@example.org --h-Subject routing-e2e >/dev/null 2>&1; sleep 4; grep -rl 'routing-e2e' /var/vmail /home/$U/mail 2>/dev/null | grep -q ."
 }
@@ -67,7 +67,7 @@ s_boxtrapper() {
   api user GET /api/v1/user/email/boxtrapper /api/v1/user/email/boxtrapper; check boxtrapper "list" code_is 200
   api user PUT '/api/v1/user/email/boxtrapper/{id}' "/api/v1/user/email/boxtrapper/$MBID" '{"enabled":true,"whitelist":["friend@example.org"],"blacklist":["spam@example.net"],"folder":"BoxTrapper"}'
   check boxtrapper "enable with lists" code_2xx
-  check boxtrapper "sieve script installed for the mailbox" bash -c "f=\$(grep -rl 'friend@example.org' /home/$U/mail 2>/dev/null | grep '\.sieve\$' | head -1); [ -n \"\$f\" ] && cp \"\$f\" $BP_OUT/ev/boxtrapper.sieve && echo \$f"
+  check boxtrapper "sieve script installed for the mailbox" bash -c "f=\$(grep -rl 'friend@example.org' /home/$U/mail 2>/dev/null | grep '\.sieve\$' | head -1); [ -n \"\$f\" ] && cp \"\$f\" $XP_OUT/ev/boxtrapper.sieve && echo \$f"
   check boxtrapper "active link is ~/dovecot.sieve (not a Maildir++ folder name)" bash -c "readlink /home/$U/mail/$DOM/info/dovecot.sieve && [ ! -e /home/$U/mail/$DOM/info/.dovecot.sieve ]"
   swaks -s 127.0.0.1 -t "info@$DOM" -f stranger@example.com --h-Subject bt-unknown-e2e >/dev/null 2>&1
   swaks -s 127.0.0.1 -t "info@$DOM" -f friend@example.org --h-Subject bt-friend-e2e >/dev/null 2>&1
@@ -80,7 +80,7 @@ s_boxtrapper() {
 s_gpg() {
   api user POST /api/v1/user/gpg/generate /api/v1/user/gpg/generate "{\"name\":\"E2E User\",\"email\":\"info@$DOM\",\"algo\":\"ed25519\",\"expire\":\"1y\"}"; check gpg "generate ed25519 key" code_2xx
   api user GET /api/v1/user/gpg /api/v1/user/gpg; check gpg "list keys" code_is 200; echo "$BODY" | ev gpg-list.json
-  FPR=$(jq -r '[.. | objects | .fingerprint? // empty][0]' "$BP_OUT/ev/gpg-list.json"); save FPR
+  FPR=$(jq -r '[.. | objects | .fingerprint? // empty][0]' "$XP_OUT/ev/gpg-list.json"); save FPR
   check gpg "key in the user's real keyring (gpg --list-keys)" bash -c "asuser() { runuser -u $U -- \"\$@\"; }; asuser gpg --homedir $HOME_/.gnupg --list-keys --with-colons 2>/dev/null | grep -q '$FPR'"
   api user GET '/api/v1/user/gpg/{fpr}/export' "/api/v1/user/gpg/$FPR/export"; check gpg "export armored public key" bash -c "echo '$BODY' | grep -q 'BEGIN PGP PUBLIC KEY BLOCK'"
   local arm; arm=$(echo "$BODY" | jq -r '.armored // .key // .' 2>/dev/null)
@@ -97,11 +97,11 @@ s_dav() {
   api user PUT '/api/v1/user/calendars/{id}' "/api/v1/user/calendars/$MBID" "{\"password\":\"$DAVPW\"}"; check dav "enable DAV for info@" code_2xx
   sleep 2
   local u="info@$DOM" c
-  c=$(curl -sk --noproxy '*' -o "$BP_OUT/ev/dav-propfind.xml" -w '%{http_code}' -u "$u:$DAVPW" -X PROPFIND -H 'Depth: 1' "$USER_URL/dav/$u/"); cover PROPFIND /dav/ dav "$c"
+  c=$(curl -sk --noproxy '*' -o "$XP_OUT/ev/dav-propfind.xml" -w '%{http_code}' -u "$u:$DAVPW" -X PROPFIND -H 'Depth: 1' "$USER_URL/dav/$u/"); cover PROPFIND /dav/ dav "$c"
   check dav "PROPFIND principal via /dav proxy -> 207 (Radicale)" bash -c "[ $c = 207 ]"
   c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:$DAVPW" -X MKCOL -H 'Content-Type: application/xml' --data '<?xml version="1.0"?><D:mkcol xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype></D:prop></D:set></D:mkcol>' "$USER_URL/dav/$u/e2ecal/")
   check dav "MKCOL calendar -> 201" bash -c "[ $c = 201 ]"
-  c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:$DAVPW" -X PUT -H 'Content-Type: text/calendar' --data-binary $'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e2e//EN\r\nBEGIN:VEVENT\r\nUID:e2e-1@bpanel\r\nDTSTAMP:20261010T120000Z\r\nDTSTART:20261011T090000Z\r\nDTEND:20261011T100000Z\r\nSUMMARY:xPanel E2E event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$USER_URL/dav/$u/e2ecal/e2e-1.ics")
+  c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:$DAVPW" -X PUT -H 'Content-Type: text/calendar' --data-binary $'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e2e//EN\r\nBEGIN:VEVENT\r\nUID:e2e-1@xpanel\r\nDTSTAMP:20261010T120000Z\r\nDTSTART:20261011T090000Z\r\nDTEND:20261011T100000Z\r\nSUMMARY:xPanel E2E event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$USER_URL/dav/$u/e2ecal/e2e-1.ics")
   check dav "PUT event -> 201" bash -c "[ $c = 201 ]"
   check dav "GET event back" bash -c "curl -sk --noproxy '*' -u '$u:$DAVPW' '$USER_URL/dav/$u/e2ecal/e2e-1.ics' | grep -q 'xPanel E2E event'"
   c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:wrong-password" -X PROPFIND "$USER_URL/dav/$u/"); check dav "wrong password -> 401" bash -c "[ $c = 401 ]"
@@ -176,30 +176,30 @@ s_pg() {
 s_cloudflare() {
   api user GET /api/v1/user/cloudflare /api/v1/user/cloudflare; check cf "status (NS detection, not linked)" code_is 200; echo "$BODY" | ev cf-status.json
   CFT="cf-e2e-token-${RANDOM}${RANDOM}"
-  pkill -f cfmock.py; : > "$BP_OUT/ev/cf-mock-requests.jsonl"; (python3 cfmock.py 9922 "$CFT" "$DOM" "$BP_OUT/ev/cf-mock-requests.jsonl" &>/dev/null &); sleep 1
-  sqlite3 /var/lib/bpanel/db/bpanel.db "INSERT OR REPLACE INTO settings(key,value) VALUES('cloudflare_api_base','http://127.0.0.1:9922/client/v4')" 2>&1 || true
+  pkill -f cfmock.py; : > "$XP_OUT/ev/cf-mock-requests.jsonl"; (python3 cfmock.py 9922 "$CFT" "$DOM" "$XP_OUT/ev/cf-mock-requests.jsonl" &>/dev/null &); sleep 1
+  sqlite3 /var/lib/xpanel/db/xpanel.db "INSERT OR REPLACE INTO settings(key,value) VALUES('cloudflare_api_base','http://127.0.0.1:9922/client/v4')" 2>&1 || true
   api user PUT /api/v1/user/cloudflare /api/v1/user/cloudflare '{"token":"wrong-token"}'; check cf "invalid token refused (verify against API)" code_4xx
   api user PUT /api/v1/user/cloudflare /api/v1/user/cloudflare "{\"token\":\"$CFT\"}"; check cf "link token (verified)" code_2xx
-  check cf "token not stored in plain text in the DB" bash -c "! sqlite3 /var/lib/bpanel/db/bpanel.db .dump | grep -q '$CFT'"
+  check cf "token not stored in plain text in the DB" bash -c "! sqlite3 /var/lib/xpanel/db/xpanel.db .dump | grep -q '$CFT'"
   api user POST /api/v1/user/cloudflare/sync /api/v1/user/cloudflare/sync "{\"domain_id\":$DID,\"dry_run\":true}"; check cf "dry-run lists missing records" code_2xx; echo "$BODY" | ev cf-dryrun.json
-  local before; before=$(grep -c '"m": "POST"' "$BP_OUT/ev/cf-mock-requests.jsonl")
+  local before; before=$(grep -c '"m": "POST"' "$XP_OUT/ev/cf-mock-requests.jsonl")
   check cf "dry-run created nothing" bash -c "[ $before = 0 ]"
   api user POST /api/v1/user/cloudflare/sync /api/v1/user/cloudflare/sync "{\"domain_id\":$DID}"; check cf "sync creates the missing records" code_2xx; echo "$BODY" | ev cf-sync.json
-  check cf "mock API received record creations (MX/TXT included)" bash -c "grep '\"m\": \"POST\"' $BP_OUT/ev/cf-mock-requests.jsonl | grep -q MX && grep '\"m\": \"POST\"' $BP_OUT/ev/cf-mock-requests.jsonl | grep -q TXT"
+  check cf "mock API received record creations (MX/TXT included)" bash -c "grep '\"m\": \"POST\"' $XP_OUT/ev/cf-mock-requests.jsonl | grep -q MX && grep '\"m\": \"POST\"' $XP_OUT/ev/cf-mock-requests.jsonl | grep -q TXT"
   api user DELETE /api/v1/user/cloudflare /api/v1/user/cloudflare; check cf "unlink" code_2xx
-  sqlite3 /var/lib/bpanel/db/bpanel.db "DELETE FROM settings WHERE key='cloudflare_api_base'" 2>/dev/null; pkill -f cfmock.py
+  sqlite3 /var/lib/xpanel/db/xpanel.db "DELETE FROM settings WHERE key='cloudflare_api_base'" 2>/dev/null; pkill -f cfmock.py
 }
 
 s_webx() {
   mkdir -p "$PH/pub" "$PH/members"; echo hello > "$PH/pub/a.txt"; echo "plain body" > "$PH/pub/x.foo"; echo secret > "$PH/members/s.txt"; chown -R "$U:$U" "$PH/pub" "$PH/members"
-  local c; c=$(hcurl -o /dev/null -w '%{http_code}' http://127.0.0.1/pub/); echo "before indexes: $c" > "$BP_OUT/ev/webx.txt"
+  local c; c=$(hcurl -o /dev/null -w '%{http_code}' http://127.0.0.1/pub/); echo "before indexes: $c" > "$XP_OUT/ev/webx.txt"
   api user PUT '/api/v1/user/web/{id}/indexes' "/api/v1/user/web/$DID/indexes" '{"indexes":[{"path":"pub","mode":"on"}]}'; check webx "indexes on for /pub" code_2xx; sleep 2
-  check webx "directory listing served" bash -c "curl -s --noproxy '*' -H 'Host: $DOM' http://127.0.0.1/pub/ | tee -a $BP_OUT/ev/webx.txt | grep -q 'a.txt'"
+  check webx "directory listing served" bash -c "curl -s --noproxy '*' -H 'Host: $DOM' http://127.0.0.1/pub/ | tee -a $XP_OUT/ev/webx.txt | grep -q 'a.txt'"
   api user PUT '/api/v1/user/web/{id}/indexes' "/api/v1/user/web/$DID/indexes" '{"indexes":[{"path":"pub","mode":"off"}]}'; sleep 2
   check webx "indexes off -> 403" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $DOM' http://127.0.0.1/pub/) = 403 ]"
-  hcurl -sI http://127.0.0.1/pub/x.foo | grep -i content-type | sed 's/^/before handler: /' >> "$BP_OUT/ev/webx.txt"
+  hcurl -sI http://127.0.0.1/pub/x.foo | grep -i content-type | sed 's/^/before handler: /' >> "$XP_OUT/ev/webx.txt"
   api user PUT '/api/v1/user/web/{id}/handlers' "/api/v1/user/web/$DID/handlers" '{"handlers":[{"ext":"foo","handler":"text-plain"}]}'; check webx "handler .foo -> text-plain" code_2xx; sleep 2
-  check webx ".foo served as text/plain" bash -c "curl -sI --noproxy '*' -H 'Host: $DOM' http://127.0.0.1/pub/x.foo | tee -a $BP_OUT/ev/webx.txt | grep -i '^content-type: text/plain'"
+  check webx ".foo served as text/plain" bash -c "curl -sI --noproxy '*' -H 'Host: $DOM' http://127.0.0.1/pub/x.foo | tee -a $XP_OUT/ev/webx.txt | grep -i '^content-type: text/plain'"
   api user PUT '/api/v1/user/web/{id}/handlers' "/api/v1/user/web/$DID/handlers" '{"handlers":[{"ext":"php","handler":"cgi-script"}]}'; check webx "non-allowlisted handler refused" code_4xx
   api user PUT '/api/v1/user/web/{id}/privacy' "/api/v1/user/web/$DID/privacy" '{"dirs":[{"path":"members","realm":"Members","users":[{"name":"alice","password":"AlicePass123x"}]}]}'; check webx "protect /members (alice)" code_2xx
   api user PUT '/api/v1/user/web/{id}/leech' "/api/v1/user/web/$DID/leech" '{"path":"members","leech_max":2}'; check webx "leech limit 2 IPs" code_2xx; sleep 2
@@ -232,18 +232,18 @@ s_mailqueue() {
 
 s_trouble() {
   api admin GET /api/v1/admin/mail-troubleshooter "/api/v1/admin/mail-troubleshooter?address=info@$DOM"; check trouble "trace local mailbox" code_is 200; echo "$BODY" | ev trouble-local.json
-  check trouble "trace says local/virtual delivery" bash -c "jq -e 'tostring | test(\"virtual|lmtp|dovecot|local\";\"i\")' $BP_OUT/ev/trouble-local.json"
+  check trouble "trace says local/virtual delivery" bash -c "jq -e 'tostring | test(\"virtual|lmtp|dovecot|local\";\"i\")' $XP_OUT/ev/trouble-local.json"
   api admin GET /api/v1/admin/mail-troubleshooter "/api/v1/admin/mail-troubleshooter?address=someone@example.com"; check trouble "trace remote address" code_is 200; echo "$BODY" | ev trouble-remote.json
   api admin GET /api/v1/admin/mail-troubleshooter "/api/v1/admin/mail-troubleshooter?address=bad;address"; check trouble "invalid address refused" code_4xx
 }
 
 s_ips() {
-  local IPDEV=${BP_IP_DEV:-tap0}
-  # the container has no dummy module: use the slirp tap0 interface (BP_IP_DEV overrides it)
+  local IPDEV=${XP_IP_DEV:-tap0}
+  # the container has no dummy module: use the slirp tap0 interface (XP_IP_DEV overrides it)
   api admin GET /api/v1/admin/ips /api/v1/admin/ips; check ips "list interfaces" code_is 200; echo "$BODY" | ev ips-before.json
   reauth; api admin POST /api/v1/admin/ips /api/v1/admin/ips '{"ip":"198.51.100.77","prefix":32,"dev":"'"$IPDEV"'"}'; check ips "add 198.51.100.77/32 on $IPDEV" code_2xx
   check ips "address present on the interface" bash -c "ip -o addr show dev $IPDEV | grep -q 198.51.100.77"
-  check ips "persisted (netplan/ifcfg/bpanel unit)" bash -c "grep -rqs 198.51.100.77 /etc/netplan /etc/systemd/network /etc/bpanel /etc/NetworkManager 2>/dev/null"
+  check ips "persisted (netplan/ifcfg/xpanel unit)" bash -c "grep -rqs 198.51.100.77 /etc/netplan /etc/systemd/network /etc/xpanel /etc/NetworkManager 2>/dev/null"
   reauth; api admin POST /api/v1/admin/ips /api/v1/admin/ips '{"ip":"10.9.9.9","prefix":32,"dev":"lo"}'; check ips "dev lo refused" code_4xx
   api admin PUT '/api/v1/admin/accounts/{id}/ip' "/api/v1/admin/accounts/$UID_/ip" '{"ip":"198.51.100.77"}'; check ips "assign dedicated IP to $U" code_2xx; sleep 2
   check ips "DNS A of $DOM now 198.51.100.77 (dig @127.0.0.1)" bash -c "dig +short @127.0.0.1 $DOM A | grep -qx 198.51.100.77"
@@ -289,20 +289,20 @@ s_billing() {
   api admin POST '/api/v1/admin/accounts/{id}/suspend' "/api/v1/admin/accounts/$UID_/suspend" '{"reason":"billing e2e"}'; check billing "suspend" code_2xx
   api admin POST '/api/v1/admin/accounts/{id}/unsuspend' "/api/v1/admin/accounts/$UID_/unsuspend"; check billing "unsuspend" code_2xx
   sleep 8
-  redact < "$BP_OUT/ev/webhooks.jsonl" > "$BP_OUT/ev/webhooks-redacted.jsonl"
+  redact < "$XP_OUT/ev/webhooks.jsonl" > "$XP_OUT/ev/webhooks-redacted.jsonl"
   for e in account.created account.suspended account.unsuspended; do
-    check billing "webhook $e delivered" grep -q "\"X-Bpanel-Event\": \"$e\"" "$BP_OUT/ev/webhooks.jsonl"
+    check billing "webhook $e delivered" grep -q "\"X-Xpanel-Event\": \"$e\"" "$XP_OUT/ev/webhooks.jsonl"
   done
-  check billing "HMAC signatures valid (sha256=HMAC(secret, ts.body))" python3 - "$BP_OUT/ev/webhooks.jsonl" "$HSECRET" <<'P'
+  check billing "HMAC signatures valid (sha256=HMAC(secret, ts.body))" python3 - "$XP_OUT/ev/webhooks.jsonl" "$HSECRET" <<'P'
 import sys, json, hmac, hashlib
 # every event id must carry one delivery signed with this run's secret (other
 # deliveries belong to webhooks registered by earlier runs, with their own secrets)
 ok, ids = 0, {}
 for l in open(sys.argv[1]):
     r = {k.lower(): v for k, v in json.loads(l).items()}
-    exp = 'sha256=' + hmac.new(sys.argv[2].encode(), (r['x-bpanel-timestamp'] + '.' + r['body']).encode(), hashlib.sha256).hexdigest()
-    good = hmac.compare_digest(exp, r['x-bpanel-signature'])
-    ids[r['x-bpanel-id']] = ids.get(r['x-bpanel-id'], False) or good; ok += good
+    exp = 'sha256=' + hmac.new(sys.argv[2].encode(), (r['x-xpanel-timestamp'] + '.' + r['body']).encode(), hashlib.sha256).hexdigest()
+    good = hmac.compare_digest(exp, r['x-xpanel-signature'])
+    ids[r['x-xpanel-id']] = ids.get(r['x-xpanel-id'], False) or good; ok += good
 bad = [i for i, g in ids.items() if not g]
 assert not bad and ok >= 3, (ok, bad); print(ok, 'signatures ok for', len(ids), 'events')
 P
@@ -310,8 +310,8 @@ P
 
 s_whmcs() {
   local d=/root/e2e/whmcs
-  check whmcs "php -l server module" php -l "$d/modules/servers/bpanel/bpanel.php"
-  check whmcs "php -l webhook receiver" php -l "$d/webhook-receiver/bpanel_webhook.php"
+  check whmcs "php -l server module" php -l "$d/modules/servers/xpanel/xpanel.php"
+  check whmcs "php -l webhook receiver" php -l "$d/webhook-receiver/xpanel_webhook.php"
 }
 
 for s in "${SECTIONS[@]}"; do echo "== $s"; "s_$s"; done

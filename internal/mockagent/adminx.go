@@ -5,7 +5,7 @@ package mockagent
 import (
 	"time"
 
-	rpc "github.com/cumabozkurt/bpanel/internal/agentrpc"
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
 // mockUpdates answers the v0.4 adminx update methods with a fixed, clearly

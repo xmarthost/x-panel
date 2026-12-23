@@ -5,20 +5,20 @@ Steps: source → analyse/preview → conflicts → import job → report. Every
 OpenSSH `scp`, optional `sshpass` [GPL, external process only], MariaDB client tools).
 
 ## Sources
-- **Archive on this server**: any `*.tar.gz|*.tgz|*.tar` in the agent's transfer directory `/var/lib/bpanel/xfer`
+- **Archive on this server**: any `*.tar.gz|*.tgz|*.tar` in the agent's transfer directory `/var/lib/xpanel/xfer`
   (root, 0700). Names are basenames only (`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`); symlinked archives are refused.
 - **Remote pull** (`POST /admin/xfer/fetch`, job `xfer.fetch`): host/port/user/remote path + private key or password.
   The credential is written to the SecretStore (`xfer.fetch.<random>`) and deleted when the job ends (success or failure).
   The agent re-validates, resolves the host and refuses loopback, link-local (incl. 169.254.169.254), unspecified, multicast,
   0/8 and — unless "allow private" is ticked — RFC1918/ULA/CGNAT; it pins the checked IP and runs
-  `scp -s -P <port> -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/var/lib/bpanel/xfer/.known_hosts -o ConnectTimeout=20 -o HostKeyAlias=<host> [-o BatchMode=yes -i <0600 keyfile>] -- user@IP:/path dest`
+  `scp -s -P <port> -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/var/lib/xpanel/xfer/.known_hosts -o ConnectTimeout=20 -o HostKeyAlias=<host> [-o BatchMode=yes -i <0600 keyfile>] -- user@IP:/path dest`
   (argv, SFTP mode so the remote side never shell-expands the path; password via `sshpass -e`, env only). Max 100 GiB, 2 h timeout.
 - Browser upload: **not implemented** (large archives; use remote pull or place the file in the directory).
 
 ## Formats
-- **BPanel archive** (export): tar.gz with `homedir/…`, `mysql/<db>.sql` (mariadb-dump without `--databases`, so no
+- **XPanel archive** (export): tar.gz with `homedir/…`, `mysql/<db>.sql` (mariadb-dump without `--databases`, so no
   `CREATE DATABASE`/`USE`), `dnszones/<domain>.zone` (dnsx BIND export), `mail/mailboxes.json` (addresses/quotas; no hashes),
-  and `manifest.json` last: `{format:"bpanel-xfer", version:1, account, domains, databases, zones, forwarders, certs, files:[{path,size,sha256}]}`.
+  and `manifest.json` last: `{format:"xpanel-xfer", version:1, account, domains, databases, zones, forwarders, certs, files:[{path,size,sha256}]}`.
   On analyse every member must be listed with matching size + SHA-256; missing or extra members → `xfer_checksum_mismatch`.
   Export skips `.ssh/`, symlinks that leave the home, special files, and (as root) files not owned by the account (hard-link guard).
 - **cPanel** `cpmove-USER.tar.gz` / `backup-DATE_USER.tar.gz` (public layout): `cp/USER`, `userdata/main` + `userdata/<domain>`,
@@ -52,4 +52,4 @@ Not verified on a real host: scp/sshpass pull, mariadb-dump/mysql restore (no Ma
 
 ## Follow-ups
 HestiaCP import; mailbox password-hash import (agent action to set a crypt hash); DB users/grants from `mysql.sql`;
-browser upload; installer: create `/var/lib/bpanel/xfer` 0700 root; cPanel SSL import; per-step resume of a failed import.
+browser upload; installer: create `/var/lib/xpanel/xfer` 0700 root; cPanel SSL import; per-step resume of a failed import.

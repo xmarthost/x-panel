@@ -116,18 +116,18 @@ func RenderRspamd(account string, domains []string, p Spam) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Managed by xPanel: spam filter of account %s. Changes are overwritten.\n", account)
 	if len(p.Deny) > 0 {
-		fmt.Fprintf(&b, "bpanel_%s_deny {\n  priority = high;\n  rcpt = %s;\n  from = %s;\n  apply {\n    actions {\n      reject = 0.01;\n    }\n  }\n}\n",
+		fmt.Fprintf(&b, "xpanel_%s_deny {\n  priority = high;\n  rcpt = %s;\n  from = %s;\n  apply {\n    actions {\n      reject = 0.01;\n    }\n  }\n}\n",
 			id, uclList(rcpt), uclList(p.Deny))
 	}
 	if len(p.Allow) > 0 {
-		fmt.Fprintf(&b, "bpanel_%s_allow {\n  priority = medium;\n  rcpt = %s;\n  from = %s;\n  want_spam = yes;\n}\n", id, uclList(rcpt), uclList(p.Allow))
+		fmt.Fprintf(&b, "xpanel_%s_allow {\n  priority = medium;\n  rcpt = %s;\n  from = %s;\n  want_spam = yes;\n}\n", id, uclList(rcpt), uclList(p.Allow))
 	}
 	if !p.Enabled {
-		fmt.Fprintf(&b, "bpanel_%s {\n  priority = low;\n  rcpt = %s;\n  want_spam = yes;\n}\n", id, uclList(rcpt))
+		fmt.Fprintf(&b, "xpanel_%s {\n  priority = low;\n  rcpt = %s;\n  want_spam = yes;\n}\n", id, uclList(rcpt))
 	} else {
 		sc := strconv.FormatFloat(p.RequiredScore, 'f', 1, 64)
 		rj := strconv.FormatFloat(max(p.RequiredScore+9, 15), 'f', 1, 64)
-		fmt.Fprintf(&b, "bpanel_%s {\n  priority = low;\n  rcpt = %s;\n  apply {\n    actions {\n      \"add header\" = %s;\n      \"rewrite subject\" = null;\n      greylist = null;\n      reject = %s;\n    }\n  }\n}\n",
+		fmt.Fprintf(&b, "xpanel_%s {\n  priority = low;\n  rcpt = %s;\n  apply {\n    actions {\n      \"add header\" = %s;\n      \"rewrite subject\" = null;\n      greylist = null;\n      reject = %s;\n    }\n  }\n}\n",
 			id, uclList(rcpt), sc, rj)
 	}
 	return b.String(), nil
