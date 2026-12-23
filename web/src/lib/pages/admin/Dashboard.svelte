@@ -58,7 +58,7 @@
 	let mem = $derived(sum?.sys?.mem_total ? (sum.sys.mem_used / sum.sys.mem_total) * 100 : 0);
 	let disk = $derived(sum?.sys?.disk_total ? (sum.sys.disk_used / sum.sys.disk_total) * 100 : 0);
 	function toggle(id) { open = open.includes(id) ? open.filter((x) => x !== id) : [...open, id]; }
-	const stepTool = { nameservers: '/settings', contact: '/settings', totp: '/security', package: '/packages?new=1' };
+	const stepTool = { nameservers: '/settings', contact: '/settings', totp: '/security', package: '/packages/add' };
 </script>
 
 <h1 style="margin-bottom:16px">{$t('adash.title')}</h1>

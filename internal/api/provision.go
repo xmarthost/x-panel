@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -73,7 +75,7 @@ func (s *Server) zoneTemplate(domain, dkim string) []rpc.DNSRecord {
 // zero Package would now mean "none" for every count limit).
 func unlimitedPackage() store.Package {
 	return store.Package{DiskMB: Unlimited, BandwidthMB: Unlimited, MaxDomains: Unlimited, MaxSubdomains: Unlimited,
-		MaxAliases: Unlimited, MaxEmail: Unlimited, MaxDB: Unlimited, MaxFTP: Unlimited, MailQuotaMB: Unlimited,
+		MaxAliases: Unlimited, MaxEmail: Unlimited, MaxDB: Unlimited, MaxFTP: Unlimited, MaxLists: Unlimited, MailQuotaMB: Unlimited,
 		CPUPercent: Unlimited, MemoryMB: Unlimited, MaxTasks: Unlimited}
 }
 
@@ -188,6 +190,15 @@ type CreateAccountReq struct {
 	ResellerDiskMB Limit  `json:"reseller_disk_mb,omitempty"`
 	Lang           string `json:"lang,omitempty"`
 	WebMode        string `json:"web_mode,omitempty"`
+	// absent: what the package says
+	Shell       string `json:"shell,omitempty"` // none | jailed | normal
+	DedicatedIP *bool  `json:"dedicated_ip,omitempty"`
+	// custom limits instead of the package's (keys as in Modify Account)
+	Limits map[string]*int64 `json:"limits,omitempty"`
+	// DNS zone
+	NoDMARC     bool `json:"no_dmarc,omitempty"`
+	RegistrarNS bool `json:"registrar_ns,omitempty"` // use the name servers the domain has now
+	ReplaceZone bool `json:"replace_zone,omitempty"` // administrators: replace a zone of the server itself
 }
 
 // ---- provisioning steps (saga) ----------------------------------------------
@@ -528,6 +539,25 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	if err != nil {
 		return nil, nil, badField("invalid_package", "package_id")
 	}
+	if in.Shell == "" {
+		in.Shell = pkg.Shell
+	}
+	switch in.Shell {
+	case "none", "jailed", "normal":
+	default:
+		return nil, nil, badField("invalid_shell", "shell")
+	}
+	if in.Lang == "" {
+		in.Lang = pkg.Lang
+	}
+	if err := checkLimitOverrides(withoutDomainLimits(in.Limits), owner); err != nil {
+		return nil, nil, err
+	}
+	for _, k := range domainLimits {
+		if err := validOverride(in.Limits[k], k); err != nil {
+			return nil, nil, err
+		}
+	}
 	// R2-UX-03: a reseller assigns only its own packages
 	if owner.Role == "reseller" && (pkg.OwnerID == nil || *pkg.OwnerID != owner.ID) {
 		return nil, nil, &apiError{Status: 403, Code: "package_not_owned", Field: "package_id"}
@@ -535,6 +565,13 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	if err := s.checkResellerLimits(ctx, owner, pkg, 0); err != nil { // v0.4 adminx.go (Edit Reseller)
 		return nil, nil, err
 	}
+	custom := map[string]int64{}
+	for k, v := range withoutDomainLimits(in.Limits) {
+		if v != nil {
+			custom[k] = *v
+		}
+	}
+	setLimits(&pkg, custom)
 	// never adopt an existing Linux account (SEC-5): ask the agent first
 	var ex rpc.AccountExistsResult
 	if err := s.Agent.Call(ctx, rpc.MAccountExists, rpc.AccountRef{User: in.Username}, &ex); err != nil {
@@ -550,6 +587,17 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	hash, err := s.hashPassword(ctx, in.Password)
 	if err != nil {
 		return nil, nil, err
+	}
+	ownIP := ""
+	if (in.DedicatedIP == nil && pkg.DedicatedIP) || (in.DedicatedIP != nil && *in.DedicatedIP) {
+		if ownIP, err = s.freeIP(ctx); err != nil {
+			return nil, nil, err
+		}
+	}
+	if in.ReplaceZone && owner.Role == "admin" {
+		if err := s.dropServerZone(ctx, in.Domain); err != nil {
+			return nil, nil, err
+		}
 	}
 	now := s.Now().Unix()
 	reserved := s.reservedNames()
@@ -585,8 +633,27 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 		if uid, err = res.LastInsertId(); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO domains(user_id,name,kind,docroot,created_at) VALUES(?,?,'main','public_html',?)`, uid, in.Domain, now)
-		return err
+		if _, err = tx.ExecContext(ctx, `INSERT INTO domains(user_id,name,kind,docroot,created_at) VALUES(?,?,'main','public_html',?)`, uid, in.Domain, now); err != nil {
+			return err
+		}
+		if ownIP != "" {
+			if n, err := txCount(ctx, tx, `SELECT COUNT(*) FROM account_ips WHERE ip=?`, ownIP); err != nil {
+				return err
+			} else if n > 0 {
+				return conflict("ip_in_use")
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO account_ips(user_id,ip,updated_at) VALUES(?,?,?)`, uid, ownIP, now); err != nil {
+				return err
+			}
+		}
+		if in.Shell == "none" && len(in.Limits) == 0 {
+			return nil
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO account_overrides(user_id,shell_access,shell_jailed,max_addon_domains,max_subdomains,updated_at) VALUES(?,?,?,?,?,?)`,
+			uid, in.Shell != "none", in.Shell == "jailed", in.Limits["max_addon_domains"], in.Limits["max_subdomains"], now); err != nil {
+			return err
+		}
+		return saveLimitOverrides(ctx, tx, uid, custom)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -625,6 +692,12 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	if err := s.applyWebRec(ctx, &u, rec); err != nil {
 		return fail(err)
 	}
+	ns := s.nameservers()
+	if in.RegistrarNS {
+		if got := registrarNS(ctx, in.Domain); len(got) > 0 {
+			ns = got
+		}
+	}
 	dkim := ""
 	if s.Store.Get("feature_mail", "1") == "1" {
 		var md rpc.MailDomainResult
@@ -637,7 +710,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	}
 	if s.Store.Get("feature_dns", "1") == "1" {
 		if err := rec("zone", in.Domain, func() error {
-			return s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Domain, Records: s.zoneTemplate(in.Domain, dkim)}, nil)
+			return s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Domain, Records: s.accountZone(in, s.accountIP(ctx, uid), dkim, ns)}, nil)
 		}); err != nil {
 			return fail(err)
 		}
@@ -651,8 +724,105 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	}); err != nil {
 		return fail(err)
 	}
-	u.Status, u.Steps = "active", steps
-	return &u, nil, nil
+	var warnings []Warning
+	if ownIP != "" {
+		steps = append(steps, "ip")
+	}
+	if in.Shell != "none" {
+		if st := s.sshJail(ctx); st != "applied" {
+			warnings = append(warnings, warn(WarnSSHJailNotApplied, "ssh", st))
+		} else {
+			steps = append(steps, "shell")
+		}
+	}
+	u.Status, u.Steps, u.NS, u.Shell = "active", steps, ns, in.Shell
+	return &u, warnings, nil
+}
+
+// domainLimits are the custom limits stored in their own columns.
+var domainLimits = []string{"max_addon_domains", "max_subdomains"}
+
+func withoutDomainLimits(in map[string]*int64) map[string]*int64 {
+	out := map[string]*int64{}
+	for k, v := range in {
+		if k != domainLimits[0] && k != domainLimits[1] {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// freeIP is an address of this server no account uses and that is not the
+// shared one.
+func (s *Server) freeIP(ctx context.Context) (string, error) {
+	var nets rpc.NetIPsResult
+	if err := s.Agent.Call(ctx, rpc.MNetIPs, struct{}{}, &nets); err != nil {
+		return "", err
+	}
+	for _, ifc := range nets.Interfaces {
+		for _, ad := range ifc.Addrs {
+			a, err := netip.ParseAddr(ad.IP)
+			if err != nil || !a.Is4() || a.IsLoopback() || a.IsLinkLocalUnicast() || ad.IP == s.serverIP() {
+				continue
+			}
+			var n int
+			if s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM account_ips WHERE ip=?`, ad.IP).Scan(&n) == nil && n == 0 {
+				return ad.IP, nil
+			}
+		}
+	}
+	return "", &apiError{Status: 409, Code: "no_free_ip", Field: "dedicated_ip"}
+}
+
+// dropServerZone removes a zone that belongs to the server itself, so that a
+// new account can have the domain. Zones of accounts are never touched.
+func (s *Server) dropServerZone(ctx context.Context, name string) error {
+	var id int64
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT d.id FROM domains d JOIN users u ON u.id=d.user_id WHERE d.name=? AND u.username=?`, name, rootUser).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := s.Agent.Call(ctx, rpc.MDNSZoneDelete, rpc.ZoneRef{Owner: rootUser, Zone: name}, nil); err != nil {
+		return err
+	}
+	_, err = s.Store.DB.ExecContext(ctx, `DELETE FROM domains WHERE id=?`, id)
+	return err
+}
+
+// registrarNS asks DNS which name servers the domain has now.
+func registrarNS(ctx context.Context, domain string) []string {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	found, err := net.DefaultResolver.LookupNS(ctx, domain)
+	if err != nil {
+		return nil
+	}
+	out := []string{}
+	for _, n := range found {
+		if h := strings.ToLower(strings.TrimSuffix(n.Host, ".")); validate.Domain(h) == nil {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// accountZone is the zone of a new account: the zone template with the DNS
+// choices of the form.
+func (s *Server) accountZone(in CreateAccountReq, ip, dkim string, ns []string) []rpc.DNSRecord {
+	recs := s.zoneTemplateNS(in.Domain, ip, dkim, ns)
+	if !in.NoDMARC {
+		return recs
+	}
+	out := []rpc.DNSRecord{}
+	for _, r := range recs {
+		if r.Name != "_dmarc."+in.Domain {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // ---- terminate ---------------------------------------------------------------

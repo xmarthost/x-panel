@@ -1,1 +1,0 @@
-import{g as r}from"./Vos1H8Ve.js";const n=s=>new Promise(i=>setTimeout(i,s));async function u(s,{every:i=1500,alive:e=()=>!0}={}){for(let a=0;e();){try{const t=await r.get("/jobs/"+s);if(a=0,!["queued","running"].includes(t.status))return t}catch(t){if(t.status&&t.status<500||++a>40)throw t}await n(i)}return null}export{u as w};

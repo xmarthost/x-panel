@@ -495,6 +495,9 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 			warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", agentCode(err)))
 		}
 	}
+	if in.Kind != "sub" {
+		s.resyncSpam(ctx, u)
+	}
 	s.audit(r, "domain.create", in.Name, in.Kind, true)
 	return map[string]any{"id": id, "name": in.Name, "docroot": rel, "warnings": warnings}, nil
 }
@@ -660,6 +663,9 @@ func (s *Server) deleteDomain(w http.ResponseWriter, r *http.Request) (any, erro
 	}
 	if err := s.applyWeb(ctx, u); err != nil {
 		return nil, err
+	}
+	if d.Kind != "sub" {
+		s.resyncSpam(ctx, u)
 	}
 	s.audit(r, "domain.delete", d.Name, d.Kind, true)
 	return map[string]any{"ok": true, "warnings": warnings}, nil

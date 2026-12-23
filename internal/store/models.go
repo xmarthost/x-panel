@@ -17,14 +17,19 @@ type Package struct {
 	MaxEmail      int64  `db:"max_email" json:"max_email"`
 	MaxDB         int64  `db:"max_db" json:"max_db"`
 	MaxFTP        int64  `db:"max_ftp" json:"max_ftp"`
+	MaxLists      int64  `db:"max_lists" json:"max_lists"`
 	MailQuotaMB   int64  `db:"mail_quota_mb" json:"mail_quota_mb"`
 	CPUPercent    int64  `db:"cpu_percent" json:"cpu_percent"`
 	MemoryMB      int64  `db:"memory_mb" json:"memory_mb"`
 	MaxTasks      int64  `db:"max_tasks" json:"max_tasks"`
 	PHPVersion    string `db:"php_version" json:"php_version"`
-	CreatedAt     int64  `db:"created_at" json:"created_at"`
-	Version       int64  `db:"version" json:"version"` // optimistic locking (If-Match / "version")
-	Accounts      int64  `db:"accounts" json:"accounts"`
+	// what a new account on the package starts with
+	Shell       string `db:"shell" json:"shell"` // none | jailed | normal
+	DedicatedIP bool   `db:"dedicated_ip" json:"dedicated_ip"`
+	Lang        string `db:"lang" json:"lang"`
+	CreatedAt   int64  `db:"created_at" json:"created_at"`
+	Version     int64  `db:"version" json:"version"` // optimistic locking (If-Match / "version")
+	Accounts    int64  `db:"accounts" json:"accounts"`
 }
 
 type User struct {
@@ -60,6 +65,7 @@ type User struct {
 	Version        int64    `db:"version" json:"version"` // optimistic locking (If-Match / "version")
 	Demo           bool     `db:"demo" json:"demo"`
 	Shell          string   `db:"shell" json:"shell"` // none | jailed | normal
+	NS             []string `db:"-" json:"-"`         // name servers of the new zone (only set by account creation)
 	Steps          []string `db:"-" json:"-"`         // what CreateAccount did on the server
 	MustChange     bool     `db:"must_change_password" json:"must_change_password"`
 	PackageName    string   `db:"package_name" json:"package_name"`

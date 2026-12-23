@@ -233,6 +233,13 @@ func (a *Agent) mailSpamApply(ctx context.Context, p rpc.MailSpamReq) (rpc.Mailx
 	if err := a.systemctl(ctx, "reload", a.L.RspamdUnit); err != nil {
 		return res, errf("action_failed", "rspamd reload failed")
 	}
+	box := mailx.SpamBox{Domains: p.Domains}
+	if p.Policy.Enabled {
+		box.Off, box.Delete = p.Policy.NoBox, p.Policy.DeleteScore
+	}
+	if err := a.applySpamBox(ctx, p.User, box); err != nil {
+		return res, err
+	}
 	if content == "" {
 		return rpc.MailxStatus{Status: "inactive", Reason: "no mail domain"}, nil
 	}

@@ -31,12 +31,17 @@ type PackageReq struct {
 	MaxEmail      Limit  `json:"max_email"`
 	MaxDB         Limit  `json:"max_db"`
 	MaxFTP        Limit  `json:"max_ftp"`
+	MaxLists      Limit  `json:"max_lists"`
 	MailQuotaMB   Limit  `json:"mail_quota_mb"`
 	CPUPercent    Limit  `json:"cpu_percent"`
 	MemoryMB      Limit  `json:"memory_mb"`
 	MaxTasks      Limit  `json:"max_tasks"`
 	PHPVersion    string `json:"php_version"`
-	Version       *int64 `json:"version,omitempty"`
+	// what a new account on the package starts with
+	Shell       string `json:"shell,omitempty"` // none (default) | jailed | normal
+	DedicatedIP bool   `json:"dedicated_ip,omitempty"`
+	Lang        string `json:"lang,omitempty"`
+	Version     *int64 `json:"version,omitempty"`
 }
 
 type SuspendReq struct {
@@ -193,7 +198,7 @@ func (in *PackageReq) asPackage() store.Package {
 	return store.Package{Name: in.Name, DiskMB: in.DiskMB.or(u), BandwidthMB: in.BandwidthMB.or(u), MaxDomains: in.MaxDomains.or(u),
 		MaxSubdomains: in.MaxSubdomains.or(u), MaxAliases: in.MaxAliases.or(u), MaxEmail: in.MaxEmail.or(u), MaxDB: in.MaxDB.or(u),
 		MaxFTP: in.MaxFTP.or(u), MailQuotaMB: in.MailQuotaMB.or(u), CPUPercent: in.CPUPercent.or(u), MemoryMB: in.MemoryMB.or(u),
-		MaxTasks: in.MaxTasks.or(u), PHPVersion: in.PHPVersion}
+		MaxTasks: in.MaxTasks.or(u), PHPVersion: in.PHPVersion, MaxLists: in.MaxLists.or(u), Shell: in.Shell, DedicatedIP: in.DedicatedIP, Lang: in.Lang}
 }
 
 // validate checks the name (UX-40: a real pattern, trimmed, never cut) and
@@ -211,7 +216,7 @@ func (in *PackageReq) validate() error {
 		k string
 		v int64
 	}{{"max_domains", p.MaxDomains}, {"max_subdomains", p.MaxSubdomains}, {"max_aliases", p.MaxAliases},
-		{"max_email", p.MaxEmail}, {"max_db", p.MaxDB}, {"max_ftp", p.MaxFTP}} {
+		{"max_email", p.MaxEmail}, {"max_db", p.MaxDB}, {"max_ftp", p.MaxFTP}, {"max_lists", p.MaxLists}} {
 		if err := checkCount(c.k, c.v); err != nil {
 			return err
 		}
@@ -228,6 +233,16 @@ func (in *PackageReq) validate() error {
 	}
 	if in.PHPVersion != "" && validate.PHPVersion(in.PHPVersion) != nil {
 		return badField("invalid_php_version", "php_version")
+	}
+	switch in.Shell {
+	case "":
+		in.Shell = "none"
+	case "none", "jailed", "normal":
+	default:
+		return badField("invalid_shell", "shell")
+	}
+	if in.Lang != "" && validate.Lang(in.Lang) != nil {
+		return badField("invalid_language", "lang")
 	}
 	return nil
 }
@@ -298,9 +313,9 @@ func (s *Server) createPackage(w http.ResponseWriter, r *http.Request) (any, err
 			return nil, err
 		}
 	}
-	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,created_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
-		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, time.Now().Unix())
+	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,max_lists,shell,dedicated_ip,lang,created_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
+		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, p.MaxLists, p.Shell, p.DedicatedIP, p.Lang, time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -359,8 +374,8 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		}
 	}
 	guard, gargs := versionGuard(r, in.Version)
-	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,version=version+1 WHERE id=?`+guard,
-		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, p.ID}, gargs...)...)
+	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,max_lists=?,shell=?,dedicated_ip=?,lang=?,version=version+1 WHERE id=?`+guard,
+		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, np.MaxLists, np.Shell, np.DedicatedIP, np.Lang, p.ID}, gargs...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +492,7 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) (any, err
 	if warnings == nil {
 		warnings = []Warning{}
 	}
-	return map[string]any{"account": u, "warnings": warnings, "steps": u.Steps, "ip": s.serverIP(), "nameservers": s.nameservers()}, nil
+	return map[string]any{"account": u, "warnings": warnings, "steps": u.Steps, "ip": s.accountIP(ctx, u.ID), "nameservers": u.NS}, nil
 }
 
 func (s *Server) suspendAccount(w http.ResponseWriter, r *http.Request) (any, error) {

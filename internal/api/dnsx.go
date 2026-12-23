@@ -479,6 +479,9 @@ func (s *Server) createMailingList(w http.ResponseWriter, r *http.Request) (any,
 	if n+m > 0 {
 		return nil, conflict("already_exists")
 	}
+	if max := s.packageOf(r.Context(), userOf(r)).MaxLists; limited(max) && s.count(`SELECT COUNT(*) FROM mailing_lists WHERE user_id=?`, userOf(r).ID) >= max {
+		return nil, limitReached("mailing_lists")
+	}
 	var st rpc.ListStatus
 	if err := s.agentCall(r, rpc.MListApply, rpc.ListReq{User: userOf(r).Username, Domain: d.Name, Name: in.Name, Owner: in.Owner, Action: "create"}, &st); err != nil {
 		return nil, err

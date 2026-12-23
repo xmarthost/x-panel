@@ -20,7 +20,7 @@
 
 	const quick = $derived(
 		realm === 'admin'
-			? [{ id: 'qa_create_account', to: '/accounts/new' }, { id: 'qa_add_package', to: '/packages?new=1' }, ...($session?.user?.role === 'admin' ? [{ id: 'qa_restart_services', to: '/services' }] : [])]
+			? [{ id: 'qa_create_account', to: '/accounts/new' }, { id: 'qa_add_package', to: '/packages/add' }, ...($session?.user?.role === 'admin' ? [{ id: 'qa_restart_services', to: '/services' }] : [])]
 			: [...($session?.features?.mail === false ? [] : [{ id: 'qa_new_email', to: '/email/accounts?new=1' }]), { id: 'qa_new_db', to: '/databases?new=1' }, { id: 'qa_new_domain', to: '/domains?new=1' }, { id: 'qa_autossl', to: '/ssl' }, { id: 'qa_backup_now', to: '/backups' }]
 	);
 

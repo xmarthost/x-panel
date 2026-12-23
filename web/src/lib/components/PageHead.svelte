@@ -13,7 +13,7 @@
 	let crumbs = $derived.by(() => {
 		if (given || $meta?.realm !== 'admin') return given;
 		const at = adminToolAt(bare(page.url.pathname), page.url.search.replace(/^\?/, ''));
-		return at && { label: $t('shell.breadcrumbs'), items: [{ href: '/', text: $t('nav.home') }, { text: $t('groups.' + at.group) }] };
+		return at && { label: $t('shell.breadcrumbs'), items: [{ href: '/', text: $t('nav.home') }, { href: '/group/' + at.group, text: $t('groups.' + at.group) }] };
 	});
 	let toolId = $derived(($meta?.realm === 'admin' ? adminToolAt : userToolAt)(bare(page.url.pathname), page.url.search.replace(/^\?/, ''))?.tool ?? '');
 	// publish the heading for document.title (R2-UX-24); cleared when the page goes away
@@ -34,7 +34,7 @@
 	{#if crumbs?.items?.length && !crumbsBelow}{@render trail()}
 	{:else if back}<a class="back" href={u(back)}><ChevronLeft size={14} /> {backLabel}</a>{/if}
 	<div class="row head">
-		{#if icon && $meta?.realm === 'admin'}<span class="ic"><ToolIcon {icon} id={toolId} size={38} /></span>{/if}
+		{#if icon && $meta?.realm === 'admin'}<span class="ic"><ToolIcon {icon} id={toolId} size={40} /></span>{/if}
 		<div class="grow">
 			<h1>{title}</h1>
 			{#if desc}<p class="muted">{desc}</p>{/if}
@@ -46,6 +46,7 @@
 
 <style>
 	.ph { margin-bottom: 20px; }
+	.crumbs { font-size: 14px; margin-top: 8px; }
 	.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0; color: var(--muted); }
 	.crumbs li + li::before { content: '/'; margin-right: 4px; }
 	.back { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; margin-bottom: 6px; }

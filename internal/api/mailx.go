@@ -50,6 +50,8 @@ type SpamReq struct {
 	RequiredScore float64  `json:"required_score"`
 	Allow         []string `json:"allow"`
 	Deny          []string `json:"deny"`
+	NoBox         bool     `json:"no_box,omitempty"`       // keep spam in the inbox
+	DeleteScore   int      `json:"delete_score,omitempty"` // delete from this score on, 0 = never
 }
 
 func (s *Server) mountMailx(r chi.Router) {
@@ -435,18 +437,40 @@ func mxSplitList(s string) []string {
 	return out
 }
 
+// spamPolicy reads the saved spam settings of an account (sql.ErrNoRows: it
+// never changed them, the server's defaults apply).
+func (s *Server) spamPolicy(ctx context.Context, uid int64) (mailx.Spam, string, string, error) {
+	p := mailx.Spam{Enabled: true, RequiredScore: 6, Allow: []string{}, Deny: []string{}}
+	en, box := 1, 1
+	var allow, deny, status, reason string
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT enabled, required_score, allow_list, deny_list, status, reason, box, delete_score FROM mail_spam WHERE user_id=?`, uid).
+		Scan(&en, &p.RequiredScore, &allow, &deny, &status, &reason, &box, &p.DeleteScore)
+	if err == nil {
+		p.Enabled, p.NoBox = en == 1, box == 0
+		p.Allow, p.Deny = mxSplitList(allow), mxSplitList(deny)
+	}
+	return p, status, reason, err
+}
+
+// resyncSpam applies the saved spam settings to the domains the account has
+// now (a domain was added or removed).
+func (s *Server) resyncSpam(ctx context.Context, u *store.User) {
+	mailxMu.Lock()
+	defer mailxMu.Unlock()
+	p, _, _, err := s.spamPolicy(ctx, u.ID)
+	if err != nil {
+		return // never changed: nothing is stored per domain
+	}
+	if err := s.Agent.Call(ctx, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: s.mailDomainNames(ctx, u.ID), Policy: p}, nil); err != nil {
+		s.Log.Warn("spam settings after a domain change", "user", u.Username, "err", err)
+	}
+}
+
 func (s *Server) getSpam(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
-	p := mailx.Spam{Enabled: true, RequiredScore: 6, Allow: []string{}, Deny: []string{}}
-	var en int
-	var allow, deny, status, reason string
-	err := s.Store.DB.QueryRowContext(r.Context(), `SELECT enabled, required_score, allow_list, deny_list, status, reason FROM mail_spam WHERE user_id=?`, u.ID).
-		Scan(&en, &p.RequiredScore, &allow, &deny, &status, &reason)
+	p, status, reason, err := s.spamPolicy(r.Context(), u.ID)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, err
-	}
-	if err == nil {
-		p.Enabled, p.Allow, p.Deny = en == 1, mxSplitList(allow), mxSplitList(deny)
 	}
 	return map[string]any{"policy": p, "status": status, "reason": reason, "domains": s.mailDomainNames(r.Context(), u.ID), "configured": err == nil}, nil
 }
@@ -457,7 +481,7 @@ func (s *Server) putSpam(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	u := userOf(r)
-	p, err := mailx.Spam{Enabled: in.Enabled, RequiredScore: in.RequiredScore, Allow: in.Allow, Deny: in.Deny}.Normalize()
+	p, err := mailx.Spam{Enabled: in.Enabled, RequiredScore: in.RequiredScore, Allow: in.Allow, Deny: in.Deny, NoBox: in.NoBox, DeleteScore: in.DeleteScore}.Normalize()
 	if err != nil {
 		return nil, mailxBad(err)
 	}
@@ -468,10 +492,10 @@ func (s *Server) putSpam(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := s.agentCall(r, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: doms, Policy: p}, &st); err != nil {
 		return nil, err
 	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_spam(user_id,enabled,required_score,allow_list,deny_list,status,reason,updated_at) VALUES(?,?,?,?,?,?,?,?)
+	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_spam(user_id,enabled,required_score,allow_list,deny_list,status,reason,updated_at,box,delete_score) VALUES(?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled, required_score=excluded.required_score, allow_list=excluded.allow_list,
-		deny_list=excluded.deny_list, status=excluded.status, reason=excluded.reason, updated_at=excluded.updated_at`,
-		u.ID, boolInt(p.Enabled), p.RequiredScore, strings.Join(p.Allow, "\n"), strings.Join(p.Deny, "\n"), st.Status, st.Reason, s.Now().Unix()); err != nil {
+		deny_list=excluded.deny_list, status=excluded.status, reason=excluded.reason, updated_at=excluded.updated_at, box=excluded.box, delete_score=excluded.delete_score`,
+		u.ID, boolInt(p.Enabled), p.RequiredScore, strings.Join(p.Allow, "\n"), strings.Join(p.Deny, "\n"), st.Status, st.Reason, s.Now().Unix(), boolInt(!p.NoBox), p.DeleteScore); err != nil {
 		return nil, err
 	}
 	s.audit(r, "email.spam", u.Username, strconv.FormatBool(p.Enabled), true)

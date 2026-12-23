@@ -424,6 +424,7 @@ func (a *Agent) accountTerminate(ctx context.Context, p rpc.AccountRef) (rpc.Emp
 		a.Log.Warn("terminate: marker", "err", err)
 	}
 	a.releaseAll(p.User) // CODE-27
+	a.dropSpamRules(ctx, p.User)
 	return rpc.Empty{}, nil
 }
 

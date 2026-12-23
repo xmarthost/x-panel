@@ -170,6 +170,25 @@ func TestRenderRspamd(t *testing.T) {
 	}
 }
 
+func TestRenderSpamSieve(t *testing.T) {
+	def, err := RenderSpamSieve(nil)
+	if err != nil || !strings.Contains(def, "if header :contains \"X-Spam\" \"Yes\" {\n  fileinto :create \"Junk\";") || strings.Contains(def, "discard") {
+		t.Fatalf("default: %v\n%s", err, def)
+	}
+	s, err := RenderSpamSieve(map[string]SpamBox{"alice": {Domains: []string{"B.org", "a.com"}, Off: true}, "bob": {Domains: []string{"c.net"}, Delete: 5}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`not envelope :domain :is "to" ["a.com", "b.org"]`, `envelope :domain :is "to" ["c.net"], header :contains "X-Spam-Level" "*****"`} {
+		if !strings.Contains(s, want) {
+			t.Errorf("missing %q in\n%s", want, s)
+		}
+	}
+	if _, err := RenderSpamSieve(map[string]SpamBox{"x": {Domains: []string{`a"b`}, Off: true}}); err == nil {
+		t.Error("bad domain accepted")
+	}
+}
+
 var sampleLog = strings.Split(`Oct 10 12:00:01 mx postfix/smtpd[100]: 4A1B2C3D4E: client=mail.other.net[203.0.113.5]
 Oct 10 12:00:01 mx postfix/cleanup[101]: 4A1B2C3D4E: message-id=<abc@other.net>
 Oct 10 12:00:01 mx postfix/qmgr[102]: 4A1B2C3D4E: from=<bob@other.net>, size=1234, nrcpt=2 (queue active)

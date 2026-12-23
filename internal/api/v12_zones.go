@@ -78,10 +78,14 @@ xpanel._domainkey 3600 TXT {dkim}
 `
 
 func (s *Server) zoneTemplateIP(domain, ip, dkim string) []rpc.DNSRecord {
-	recs, err := renderZoneTemplate(s.Store.Get("dns_zone_template", defaultZoneTemplate), domain, ip, dkim, s.nameservers())
+	return s.zoneTemplateNS(domain, ip, dkim, s.nameservers())
+}
+
+func (s *Server) zoneTemplateNS(domain, ip, dkim string, ns []string) []rpc.DNSRecord {
+	recs, err := renderZoneTemplate(s.Store.Get("dns_zone_template", defaultZoneTemplate), domain, ip, dkim, ns)
 	if err != nil { // checked when it was saved; the built-in one always works
 		s.Log.Error("zone template", "err", err)
-		recs, _ = renderZoneTemplate(defaultZoneTemplate, domain, ip, dkim, s.nameservers())
+		recs, _ = renderZoneTemplate(defaultZoneTemplate, domain, ip, dkim, ns)
 	}
 	return recs
 }

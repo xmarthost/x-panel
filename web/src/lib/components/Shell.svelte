@@ -1,13 +1,8 @@
 <script>
 	import { bare, goto, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
-	import {
-		LayoutGrid, Globe, Mail, FolderOpen, Database, ShieldCheck, Archive, KeyRound, Search, Bell, Moon, Sun,
-		ChevronDown, ChevronRight, LogOut, UserCog, Menu, Command, Home, ChevronsDownUp, ChevronsUpDown, ArrowLeftCircle,
-		User, X, CheckCircle2, XCircle, Languages
-	} from '@lucide/svelte';
+	import { LayoutGrid, Globe, Mail, FolderOpen, Database, ShieldCheck, Archive, KeyRound, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, Home, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, UserRound } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
-	import LangSwitch from './LangSwitch.svelte';
 	import ToolIcon from './ToolIcon.svelte';
 	import { t, fmt, languages, locale, setLocale } from '$lib/i18n/index.js';
 	import { session, meta, paletteOpen, logout, applyTheme } from '$lib/stores.js';
@@ -212,11 +207,10 @@
 		</div>
 		{#if realm === 'admin'}
 			<div class="exp">
-				<button onclick={() => expandAll(true)}><ChevronsUpDown size={13} /> {$t('shell.expand')}</button>
-				<button onclick={() => expandAll(false)}><ChevronsDownUp size={13} /> {$t('shell.collapse')}</button>
+				<button onclick={() => expandAll(true)}><ArrowDown size={15} /> {$t('shell.expand')}</button>
+				<button onclick={() => expandAll(false)}><ArrowUp size={15} /> {$t('shell.collapse')}</button>
 			</div>
 			<div class="side-search">
-				<Search size={14} aria-hidden="true" />
 				<input id="side-search" type="search" bind:value={sideQ} placeholder={$t('shell.search_menu')} aria-label={$t('shell.search_menu')} />
 			</div>
 			<nav class="cats" aria-label={$t('shell.navigation')}>
@@ -276,13 +270,14 @@
 		<header class="topbar">
 			<button class="btn ghost sm burger" aria-label={$t('shell.menu')} aria-controls="side-nav" aria-expanded={mobileNav} onclick={(e) => { e.stopPropagation(); mobileNav = !mobileNav; }}><Menu size={18} /></button>
 			<a class="mlogo" href={u('/')} aria-label={$t('nav.home')}><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} word={false} /></a>
+			<div class="spacer"></div>
 			<div class="search">
-				<Search size={16} aria-hidden="true" />
 				<input bind:this={searchEl} type="search" bind:value={q}
 					onfocus={() => { showResults = true; loadEntities(); }} onblur={() => setTimeout(() => (showResults = false), 150)}
 					oninput={() => (showResults = true)} onkeydown={searchKey}
 					role="combobox" aria-expanded={showResults && !!q.trim()} aria-haspopup="listbox" aria-autocomplete="list" aria-controls="search-results" aria-activedescendant={showResults && results[activeIdx] ? 'sr-' + activeIdx : undefined}
 					placeholder={realm === 'admin' ? $t('shell.search_admin') : $t('shell.search_tools')} aria-label={realm === 'admin' ? $t('shell.search_admin') : $t('shell.search_tools')} />
+				<Search size={16} aria-hidden="true" />
 				{#if showResults && q.trim()}
 					<ul class="results card" id="search-results" role="listbox" aria-label={$t('shell.search_results')}>
 						{#each results as r, i}
@@ -298,12 +293,6 @@
 				{/if}
 			</div>
 			<button class="btn ghost sm msearch" onclick={() => ($paletteOpen = true)} aria-label={$t('common.search')}><Search size={18} /></button>
-			<button class="btn ghost sm kbd" onclick={() => ($paletteOpen = true)} title={$t('palette.title')}>{#if isMac}<Command size={14} aria-hidden="true" /><span class="sr-only">⌘</span>{:else}Ctrl{/if} K<span class="sr-only"> — {$t('palette.title')}</span></button>
-			<div class="spacer"></div>
-			<span class="hide-xs"><LangSwitch compact /></span>
-			<button class="btn ghost sm hide-xs" onclick={toggleTheme} aria-label={$t('prefs.theme_toggle')} title={$t('prefs.theme_toggle')}>
-				{#if theme === 'dark'}<Sun size={17} />{:else}<Moon size={17} />{/if}
-			</button>
 			{#if notifAvailable}
 				<div class="um">
 					<button class="btn ghost sm bell" onclick={toggleNotif} aria-haspopup="dialog" aria-expanded={notifOpen} title={$t('shell.notifications')}>
@@ -330,17 +319,15 @@
 			{/if}
 			<div class="um">
 				<button id="um-btn" class="btn ghost sm user" onclick={(e) => { e.stopPropagation(); notifOpen = false; userMenu = !userMenu; }} aria-haspopup="menu" aria-expanded={userMenu}>
-					<span class="avatar" aria-hidden="true">{me?.username?.[0]?.toUpperCase()}</span>
-					<span class="hide-sm" aria-hidden="true">{me?.username}</span><span class="sr-only">{$t('shell.user_menu', { user: me?.username ?? '' })}</span>
-					<ChevronDown size={14} aria-hidden="true" />
+					<UserRound size={17} aria-hidden="true" /><span class="sr-only">{$t('shell.user_menu', { user: me?.username ?? '' })}</span>
 				</button>
 				{#if userMenu}
 					<div class="menu card" role="menu" tabindex="-1" onkeydown={menuKey} onclick={(e) => e.stopPropagation()} use:focusFirstItem>
 						<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><UserCog size={15} /> {$t('nav.preferences')}</a>
 						<a href={u('/security')} role="menuitem" onclick={() => (userMenu = false)}><KeyRound size={15} /> {$t('nav.security')}</a>
-						<button role="menuitem" class="show-xs" onclick={() => { toggleTheme(); userMenu = false; }}>{#if theme === 'dark'}<Sun size={15} />{:else}<Moon size={15} />{/if} {$t('prefs.theme_toggle')}</button>
+						<button role="menuitem" onclick={() => { toggleTheme(); userMenu = false; }}>{#if theme === 'dark'}<Sun size={15} />{:else}<Moon size={15} />{/if} {$t('prefs.theme_toggle')}</button>
 						{#each languages.filter((l) => l.code !== $locale) as l}
-							<button role="menuitem" class="show-xs" onclick={() => { changeLang(l.code); userMenu = false; }}><Languages size={15} /> {l.name}</button>
+							<button role="menuitem" onclick={() => { changeLang(l.code); userMenu = false; }}><Languages size={15} /> {l.name}</button>
 						{/each}
 						<button role="menuitem" onclick={doLogout}><LogOut size={15} /> {$t('shell.logout')}</button>
 					</div>
@@ -351,6 +338,7 @@
 			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
 		</main>
+		{#if realm === 'admin'}<footer class="foot"><Logo suffix={ADMIN_SUFFIX} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a></nav></footer>{/if}
 	</div>
 </div>
 
@@ -358,7 +346,7 @@
 	.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--primary); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-weight: 600; }
 	.skip:focus { top: 8px; text-decoration: none; color: #fff; }
 	.shell { display: grid; grid-template-columns: 216px 1fr; min-height: 100vh; background: linear-gradient(to right, var(--sidebar) 216px, transparent 216px); }
-	.shell.admin { grid-template-columns: 240px 1fr; background: linear-gradient(to right, var(--sidebar) 240px, transparent 240px); }
+	.shell.admin { grid-template-columns: 241px 1fr; background: linear-gradient(to right, var(--sidebar) 241px, transparent 241px); }
 	aside { scrollbar-width: thin; scrollbar-color: var(--sidebar-active) var(--sidebar); background: var(--sidebar); color: var(--sidebar-text); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 30; }
 	.brand-row { display: flex; align-items: center; justify-content: space-between; }
 	.brand { display: block; padding: 16px 16px 18px; }
@@ -371,43 +359,45 @@
 	aside a:focus-visible, aside button:focus-visible, aside input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 	.side-foot { margin-top: auto; padding: 14px 16px; font-size: 11px; color: var(--sidebar-foot); letter-spacing: 0.04em; }
 	.side-empty { padding: 8px 12px; font-size: 12.5px; color: var(--sidebar-foot); }
-	.side-search { margin: 0 12px 8px; display: flex; align-items: center; gap: 6px; background: var(--sidebar-2); border-radius: 6px; padding: 0 8px; color: var(--sidebar-text); }
-	.side-search input { background: transparent; border: 0; color: #fff; min-height: 32px; padding: 4px 0; }
-	.side-search input::placeholder { color: var(--sidebar-foot); }
-	.exp { display: flex; gap: 6px; margin: 0 12px 10px; }
-	.exp button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: transparent; border: 1px solid var(--sidebar-2); color: var(--sidebar-text); border-radius: 5px; font: inherit; font-size: 11.5px; padding: 4px; cursor: pointer; }
+	.side-search { margin: 0 12px 12px; }
+	.side-search input { width: 100%; background: #e5e7e9; border: 1px solid #e5e7e9; border-radius: 4px; color: #1c2143; font-size: 15px; min-height: 32px; height: 32px; padding: 4px 8px; }
+	.side-search input::placeholder { color: #42475f; }
+	.exp { display: flex; gap: 10px; margin: 0 12px 13px; }
+	.exp button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; background: transparent; border: 1px solid #e5e7e9; color: var(--sidebar-text); border-radius: 4px; font: inherit; font-size: 15px; height: 34px; padding: 0; cursor: pointer; }
 	.exp button:hover { background: var(--sidebar-2); }
-	.cats { padding: 0 6px 12px; }
-	.home { display: flex; align-items: center; gap: 8px; padding: 7px 10px; color: var(--sidebar-text); border-radius: 5px; }
+	.cats { padding: 6px 6px 12px 12px; border-top: 1px solid #4b5180; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b72a8 var(--sidebar); }
+	.shell.admin aside { overflow: hidden; }
+	.shell.admin .brand { padding: 14px 12px 14px; }
+	.home { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 15px; color: var(--sidebar-text); border-radius: 5px; }
 	.home:hover, .home.active { background: var(--sidebar-active); color: #fff; text-decoration: none; }
-	.cat-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 7px 8px; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; border-radius: 5px; }
+	.cat-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 6px; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 15px; line-height: 22.5px; text-align: left; cursor: pointer; border-radius: 5px; }
 	.cat-h:hover { background: var(--sidebar-2); color: #fff; }
-	.cat ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 26px; }
-	.cat-l { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 12.5px; padding: 4px 8px; text-align: left; cursor: pointer; border-radius: 4px; }
+	.cat ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 24px; }
+	.cat-l { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 15px; line-height: 24px; padding: 4px 6px; text-align: left; cursor: pointer; border-radius: 4px; }
 	.cat-l:hover { color: #fff; background: var(--sidebar-2); }
 	.cat-l.active { color: #fff; background: var(--sidebar-active); box-shadow: inset 2px 0 0 var(--accent); }
 	.main { min-width: 0; display: flex; flex-direction: column; }
-	.metastrip { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0 24px; min-height: 36px; align-items: center; font-size: 13px; background: var(--card-2); border-bottom: 1px solid var(--border); color: var(--text); }
-	.metastrip em { font-style: normal; color: var(--muted); margin-right: 4px; }
+	.metastrip { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 24px; min-height: 39px; align-items: center; font-size: 13.5px; line-height: 18px; background: var(--card); border-bottom: 1px solid var(--border); color: var(--text); }
+	.metastrip em { display: block; font-style: normal; font-size: 11px; line-height: 14px; color: var(--muted); }
+	.metastrip .push em { text-align: right; }
 	.metastrip .push { margin-left: auto; }
 	.imp { display: flex; align-items: center; gap: 8px; padding: 7px 24px; background: var(--amber-soft); color: var(--text); border-bottom: 1px solid var(--border); font-size: 13px; flex-wrap: wrap; }
-	.topbar { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); position: sticky; top: 0; z-index: 20; }
+	.topbar { display: flex; align-items: center; gap: 8px; height: 61px; padding: 0 28px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); position: sticky; top: 0; z-index: 20; }
 	.burger, .mlogo, .msearch, .show-xs { display: none !important; }
-	.search { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 0; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0 10px; color: var(--muted); background: var(--card); }
-	.search input { border: 0; padding: 6px 0; min-height: 34px; background: transparent; min-width: 0; }
+	.search { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 388px; min-width: 0; margin-right: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0 10px; color: var(--muted); background: var(--card); }
+	.search input { border: 0; padding: 4px 0; min-height: 30px; font-size: 16px; background: transparent; min-width: 0; }
 	.search input:focus { outline: none; }
 	.search:focus-within { border-color: var(--primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent); }
 	.results { position: absolute; top: calc(100% + 6px); left: 0; right: 0; list-style: none; margin: 0; padding: 6px; box-shadow: var(--shadow-lg); z-index: 40; max-height: 70vh; overflow: auto; }
 	.results button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; background: none; border: 0; color: var(--text); font: inherit; border-radius: 5px; cursor: pointer; text-align: left; }
 	.results button.sel { background: var(--blue-soft); }
 	.noresult { padding: 8px; }
-	.kbd { color: var(--muted); border: 1px solid var(--border); }
 	.spacer { flex: 1; }
 	.um { position: relative; }
-	.user { gap: 8px; }
+	.user, .bell { width: 32px; height: 32px !important; padding: 0 !important; border: 1px solid #202654 !important; border-radius: 50% !important; color: var(--text); }
+	:global(:root[data-theme='dark']) .user, :global(:root[data-theme='dark']) .bell { border-color: var(--border-strong) !important; }
 	.bell { position: relative; }
-	.dotn { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--red-strong); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
-	.avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #062c28; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+	.dotn { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--red-strong); color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
 	.menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; padding: 6px; box-shadow: var(--shadow-lg); z-index: 40; display: flex; flex-direction: column; }
 	.menu a, .menu button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; color: var(--text); background: none; border: 0; font: inherit; text-align: left; cursor: pointer; border-radius: 5px; }
 	.menu a:hover, .menu button:hover, .menu a:focus-visible, .menu button:focus-visible { background: var(--card-2); text-decoration: none; outline: none; box-shadow: inset 0 0 0 2px var(--primary); }
@@ -419,7 +409,9 @@
 	.notif li + li { border-top: 1px solid var(--border); }
 	.notif :global(.okc) { color: var(--green); flex: none; margin-top: 2px; }
 	.notif :global(.badc) { color: var(--red); flex: none; margin-top: 2px; }
-	.content { padding: 24px 28px 48px; max-width: 1480px; width: 100%; }
+	.content { padding: 20px 28px 48px 19px; max-width: 1480px; width: 100%; }
+	.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding: 16px 28px 24px 22px; font-size: 13.5px; color: var(--text-2); }
+	.foot nav { margin-left: auto; display: flex; gap: 12px; }
 	.content:focus { outline: none; }
 	.drawer-backdrop { display: none; }
 	@media (max-width: 900px) {
@@ -432,7 +424,6 @@
 		.hide-sm { display: none; }
 		.topbar { padding: 0 12px; gap: 4px; }
 		.content { padding: 18px 14px 40px; }
-		.kbd { display: none; }
 		.metastrip { padding: 6px 14px; }
 		.imp { padding: 7px 14px; }
 	}

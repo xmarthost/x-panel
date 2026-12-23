@@ -200,8 +200,9 @@ export const adminGroups = [
 		{ id: 'transfer_tool', icon: ArrowRightLeft, to: '/transfer', kw: 'cpanel cpmove whm migration import export restore taşıma aktarım', adminOnly: true }
 	] },
 	{ id: 'packages', icon: Package, tools: [
-		{ id: 'add_package', icon: Package, to: '/packages?new=1', kw: 'new plan' },
-		{ id: 'packages', icon: Package, to: '/packages', kw: 'plan limits' },
+		{ id: 'add_package', icon: Package, to: '/packages/add', kw: 'new plan' },
+		{ id: 'delete_package', icon: Package, to: '/packages/delete', kw: 'remove plan' },
+		{ id: 'packages', icon: Package, to: '/packages', kw: 'edit plan limits' },
 		{ id: 'resource_limits', icon: Gauge, to: '/limits', kw: 'cpu memory io cgroup isolation limit profile kaynak' }
 	] },
 	{ id: 'dns_functions', icon: Globe, tools: [

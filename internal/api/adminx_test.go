@@ -326,3 +326,43 @@ func TestCreateAccountReportsSteps(t *testing.T) {
 		t.Fatalf("dns details %v %v", m["nameservers"], m["ip"])
 	}
 }
+
+// A package's settings reach a new account; the request can override them.
+func TestCreateAccountPackageSettings(t *testing.T) {
+	e := newEnv(t)
+	s := e.adminLogin(t)
+	base := map[string]any{"disk_mb": 100, "bandwidth_mb": 100, "mail_quota_mb": 10, "cpu_percent": 100, "memory_mb": 512, "max_tasks": 50}
+	mk := func(name string, more map[string]any) any {
+		b := map[string]any{"name": name}
+		for _, m := range []map[string]any{base, more} {
+			for k, v := range m {
+				b[k] = v
+			}
+		}
+		code, p := s.call("POST", "/api/v1/admin/packages", b)
+		if code != 200 {
+			t.Fatalf("package %s: %d %v", name, code, p)
+		}
+		return p["id"]
+	}
+	shell := mk("with shell", map[string]any{"shell": "jailed", "lang": "tr", "max_lists": 0})
+	code, m := s.call("POST", "/api/v1/admin/accounts", map[string]any{"username": "psone", "domain": "psone.e2e.test", "password": "Correct-Horse-77", "package_id": shell,
+		"limits": map[string]any{"disk_mb": 50, "max_subdomains": 3}})
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, m)
+	}
+	a := m["account"].(map[string]any)
+	if a["shell"] != "jailed" || a["lang"] != "tr" {
+		t.Fatalf("shell %v lang %v", a["shell"], a["lang"])
+	}
+	_, got := s.call("GET", fmt.Sprintf("/api/v1/admin/accounts/%v/modify", a["id"]), nil)
+	if eff := got["effective"].(map[string]any); eff["disk_mb"] != 50.0 || eff["max_subdomains"] != 3.0 || eff["max_lists"] != 0.0 {
+		t.Fatalf("limits %v", eff)
+	}
+	if code, m := s.call("POST", "/api/v1/admin/accounts", map[string]any{"username": "pstwo", "domain": "pstwo.e2e.test", "password": "Correct-Horse-77", "package_id": shell, "limits": map[string]any{"nope": 1}}); code != 400 {
+		t.Fatalf("unknown limit: %d %v", code, m)
+	}
+	if code, m := s.call("POST", "/api/v1/admin/packages", map[string]any{"name": "bad", "shell": "root"}); code != 400 {
+		t.Fatalf("bad shell: %d %v", code, m)
+	}
+}

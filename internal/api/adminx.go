@@ -61,6 +61,7 @@ const (
 // ---- routes -----------------------------------------------------------------
 
 func (s *Server) mountAdminx(r chi.Router) {
+	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/defaults", "accounts", "What a new account gets: address, name servers and SPF record", nil, s.h(s.accountDefaults))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/{id}/modify", "accounts", "Modify Account: current package, owner, shell access, overrides, contact email", nil, s.h(s.getModifyAccount))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/modify", "accounts", "Modify Account (package, owner [admin], shell access, domain overrides, contact email)", ModifyAccountReq{}, s.h(s.putModifyAccount))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/resellers/{id}/limits", "accounts", "Edit Reseller: limits, allowed packages, ACL", nil, s.h(s.getResellerLimits))
@@ -76,6 +77,17 @@ func (s *Server) mountAdminxUser(r chi.Router) {
 	s.op(r, "GET", "/user/contact-email", "account", "Own contact email", nil, s.h(s.getContactEmail))
 	s.op(r, "PUT", "/user/contact-email", "account", "Change own contact email", ContactEmailReq{}, s.h(s.putContactEmail))
 	s.op(r, "GET", "/user/user-manager", "account", "User Manager: mailboxes and FTP accounts of this account", nil, s.h(s.userManager))
+}
+
+func (s *Server) accountDefaults(_ http.ResponseWriter, _ *http.Request) (any, error) {
+	const example = "example.com"
+	spf := ""
+	for _, rec := range s.zoneTemplate(example, "") {
+		if c := strings.Trim(rec.Content, `"`); rec.Type == "TXT" && rec.Name == example && strings.HasPrefix(c, "v=spf1") {
+			spf = c
+		}
+	}
+	return map[string]any{"ip": s.serverIP(), "nameservers": s.nameservers(), "spf": spf}, nil
 }
 
 func adminOnly(r *http.Request) error {
@@ -410,7 +422,13 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 // shell access is jailed (mode from setting ssh_jail_mode, default sftp).
 // Returns the agent status or a reason when it could not be applied.
 func (s *Server) applySSHJail(r *http.Request) string {
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT u.username FROM users u LEFT JOIN account_overrides o ON o.user_id=u.id
+	st := s.sshJail(r.Context())
+	s.audit(r, "isolation.ssh.apply", "", st, st == "applied" || st == "not_installed")
+	return st
+}
+
+func (s *Server) sshJail(ctx context.Context) string {
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT u.username FROM users u LEFT JOIN account_overrides o ON o.user_id=u.id
 		WHERE u.system_user=1 AND u.role IN ('user','reseller') AND u.status NOT IN ('provisioning','terminating') AND COALESCE(o.shell_access,0)=0 ORDER BY u.username`)
 	if err != nil {
 		return "db_error"
@@ -431,7 +449,7 @@ func (s *Server) applySSHJail(r *http.Request) string {
 		mode = "sftp"
 	}
 	shell, cage := []string{}, []string{}
-	if rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT u.username, o.shell_jailed FROM users u JOIN account_overrides o ON o.user_id=u.id
+	if rows, err := s.Store.DB.QueryContext(ctx, `SELECT u.username, o.shell_jailed FROM users u JOIN account_overrides o ON o.user_id=u.id
 		WHERE u.system_user=1 AND u.role IN ('user','reseller') AND u.status NOT IN ('provisioning','terminating') AND o.shell_access=1 ORDER BY u.username`); err == nil {
 		for rows.Next() {
 			var n string
@@ -447,15 +465,13 @@ func (s *Server) applySSHJail(r *http.Request) string {
 		rows.Close()
 	}
 	var res rpc.IsolationSSHResult
-	if err := s.agentCall(r, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: users, Mode: mode, Shell: shell, Cage: cage}, &res); err != nil {
+	if err := s.Agent.Call(ctx, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: users, Mode: mode, Shell: shell, Cage: cage}, &res); err != nil {
 		var re *rpc.Error
 		if errors.As(err, &re) {
-			s.audit(r, "isolation.ssh.apply", "", re.Code, false)
 			return re.Code
 		}
 		return "agent_error"
 	}
-	s.audit(r, "isolation.ssh.apply", "", res.Status, true)
 	if res.Status == "" {
 		return "applied"
 	}

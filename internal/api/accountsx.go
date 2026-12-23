@@ -275,6 +275,7 @@ var limitFields = []struct {
 	{"max_email", false, func(p *store.Package) *int64 { return &p.MaxEmail }},
 	{"max_db", false, func(p *store.Package) *int64 { return &p.MaxDB }},
 	{"max_ftp", false, func(p *store.Package) *int64 { return &p.MaxFTP }},
+	{"max_lists", false, func(p *store.Package) *int64 { return &p.MaxLists }},
 	{"mail_quota_mb", true, func(p *store.Package) *int64 { return &p.MailQuotaMB }},
 }
 
@@ -656,6 +657,7 @@ func (s *Server) afterRename(ctx context.Context, u *store.User, oldName string)
 	if _, err := s.Store.DB.ExecContext(ctx, `DELETE FROM pma_users WHERE owner_id=?`, u.ID); err != nil {
 		s.Log.Warn("rename: phpMyAdmin rows", "err", err)
 	}
+	s.resyncSpam(ctx, u)
 	if err := s.applyWeb(ctx, u); err != nil {
 		s.Log.Error("rename: web configuration", "user", u.Username, "err", err)
 		warnings = append(warnings, "web_apply")

@@ -711,6 +711,8 @@ protocol imap {
 plugin {
   quota = maildir:User quota
   sieve = file:~/sieve;active=~/dovecot.sieve
+  # spam goes to Junk before the mailbox's own rules run
+  sieve_before = /etc/dovecot/xpanel-sieve/spam.sieve
 }
 `, cert, key, passwd, hostname)
 	}
@@ -778,6 +780,12 @@ protocol imap {
 }
 quota "User quota" {
   driver = maildir
+}
+# spam goes to Junk before the mailbox's own rules run
+sieve_script xpanel_spam {
+  type = before
+  driver = file
+  path = /etc/dovecot/xpanel-sieve/spam.sieve
 }
 sieve_script personal {
   driver = file

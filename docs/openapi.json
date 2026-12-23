@@ -315,6 +315,7 @@
               "msrv_token_invalid",
               "newaliases_failed",
               "nginx_config_invalid",
+              "no_free_ip",
               "no_hosting_account",
               "no_root_key",
               "no_such_user",
@@ -437,6 +438,7 @@
               "site_template_unknown",
               "site_title_required",
               "snapshot_kind_mismatch",
+              "spam_box_failed",
               "ssh_invalid_key",
               "ssh_invalid_name",
               "ssh_key_exists",
@@ -2894,6 +2896,9 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "dedicated_ip": {
+                    "type": "boolean"
+                  },
                   "domain": {
                     "type": "string"
                   },
@@ -2903,8 +2908,17 @@
                   "lang": {
                     "type": "string"
                   },
+                  "limits": {
+                    "additionalProperties": {
+                      "type": "integer"
+                    },
+                    "type": "object"
+                  },
                   "max_accounts": {
                     "$ref": "#/components/schemas/Limit"
+                  },
+                  "no_dmarc": {
+                    "type": "boolean"
                   },
                   "package_id": {
                     "type": "integer"
@@ -2912,10 +2926,19 @@
                   "password": {
                     "type": "string"
                   },
+                  "registrar_ns": {
+                    "type": "boolean"
+                  },
+                  "replace_zone": {
+                    "type": "boolean"
+                  },
                   "reseller_disk_mb": {
                     "$ref": "#/components/schemas/Limit"
                   },
                   "role": {
+                    "type": "string"
+                  },
+                  "shell": {
                     "type": "string"
                   },
                   "username": {
@@ -3080,6 +3103,143 @@
           }
         ],
         "summary": "Create a hosting account (or reseller)",
+        "tags": [
+          "accounts"
+        ]
+      },
+      "servers": [
+        {
+          "url": "https://{host}:2087",
+          "variables": {
+            "host": {
+              "default": "server.example.com"
+            }
+          }
+        }
+      ]
+    },
+    "/api/v1/admin/accounts/defaults": {
+      "get": {
+        "operationId": "get_admin_accounts_defaults",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input (error code names the field rule)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden (role, ownership, reserved name), bad Origin or CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found (or not owned by the caller)"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Method not allowed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limited or too many failed attempts"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error (message carries only a request id)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The root agent could not perform the action"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "agent_unreachable (agent down or circuit open), server_busy (password hashing / upload slots full; see Retry-After) or db_busy"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The root agent did not answer in time"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "What a new account gets: address, name servers and SPF record",
         "tags": [
           "accounts"
         ]
@@ -21538,8 +21698,14 @@
                   "cpu_percent": {
                     "$ref": "#/components/schemas/Limit"
                   },
+                  "dedicated_ip": {
+                    "type": "boolean"
+                  },
                   "disk_mb": {
                     "$ref": "#/components/schemas/Limit"
+                  },
+                  "lang": {
+                    "type": "string"
                   },
                   "mail_quota_mb": {
                     "$ref": "#/components/schemas/Limit"
@@ -21559,6 +21725,9 @@
                   "max_ftp": {
                     "$ref": "#/components/schemas/Limit"
                   },
+                  "max_lists": {
+                    "$ref": "#/components/schemas/Limit"
+                  },
                   "max_subdomains": {
                     "$ref": "#/components/schemas/Limit"
                   },
@@ -21572,6 +21741,9 @@
                     "type": "string"
                   },
                   "php_version": {
+                    "type": "string"
+                  },
+                  "shell": {
                     "type": "string"
                   },
                   "version": {
@@ -21909,8 +22081,14 @@
                   "cpu_percent": {
                     "$ref": "#/components/schemas/Limit"
                   },
+                  "dedicated_ip": {
+                    "type": "boolean"
+                  },
                   "disk_mb": {
                     "$ref": "#/components/schemas/Limit"
+                  },
+                  "lang": {
+                    "type": "string"
                   },
                   "mail_quota_mb": {
                     "$ref": "#/components/schemas/Limit"
@@ -21930,6 +22108,9 @@
                   "max_ftp": {
                     "$ref": "#/components/schemas/Limit"
                   },
+                  "max_lists": {
+                    "$ref": "#/components/schemas/Limit"
+                  },
                   "max_subdomains": {
                     "$ref": "#/components/schemas/Limit"
                   },
@@ -21943,6 +22124,9 @@
                     "type": "string"
                   },
                   "php_version": {
+                    "type": "string"
+                  },
+                  "shell": {
                     "type": "string"
                   },
                   "version": {
@@ -50131,6 +50315,9 @@
                     },
                     "type": "array"
                   },
+                  "delete_score": {
+                    "type": "integer"
+                  },
                   "deny": {
                     "items": {
                       "type": "string"
@@ -50138,6 +50325,9 @@
                     "type": "array"
                   },
                   "enabled": {
+                    "type": "boolean"
+                  },
+                  "no_box": {
                     "type": "boolean"
                   },
                   "required_score": {

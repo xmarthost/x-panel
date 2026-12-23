@@ -1,0 +1,1 @@
+import"./2V5kopqA.js";import{b as o,r as a}from"./CIP8G0P0.js";import{X as n}from"./uiaR5k1n.js";var p=new Set(["$$slots","$$events","$$legacy"]);function $(e,r){let t=a(r,p);const s={name:"square",size:24,node:[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2"}]]};n(e,o(()=>t,{get icon(){return s}}))}export{$ as S};

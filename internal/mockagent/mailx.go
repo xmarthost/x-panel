@@ -40,6 +40,9 @@ func mockMailx(method string, params any) (any, error) {
 		if _, err := mailx.RenderRspamd(p.User, p.Domains, p.Policy); err != nil {
 			return nil, verr(err)
 		}
+		if _, err := mailx.RenderSpamSieve(map[string]mailx.SpamBox{p.User: {Domains: p.Domains, Off: p.Policy.NoBox, Delete: p.Policy.DeleteScore}}); err != nil {
+			return nil, verr(err)
+		}
 		return rpc.MailxStatus{Status: "not_installed", Reason: why}, nil
 	case rpc.MMailLogSearch:
 		return rpc.MailLogResult{Status: "not_installed", Reason: why, Entries: []mailx.Delivery{}}, nil

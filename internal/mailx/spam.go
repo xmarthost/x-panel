@@ -17,6 +17,8 @@ type Spam struct {
 	RequiredScore float64  `json:"required_score"` // "add header" (mark as spam) threshold, 1..30
 	Allow         []string `json:"allow"`          // sender address or @domain: never marked
 	Deny          []string `json:"deny"`           // sender address or @domain: always rejected
+	NoBox         bool     `json:"no_box"`         // keep marked mail in the inbox instead of Junk
+	DeleteScore   int      `json:"delete_score"`   // delete from this score on, 0 = never
 }
 
 const MaxListEntries = 200
@@ -47,6 +49,9 @@ func (p Spam) Normalize() (Spam, error) {
 	}
 	if p.RequiredScore < 1 || p.RequiredScore > 30 {
 		return p, bad("invalid_spam_score", "required_score")
+	}
+	if p.DeleteScore < 0 || p.DeleteScore > 30 {
+		return p, bad("invalid_spam_score", "delete_score")
 	}
 	var err error
 	if p.Allow, err = normList(p.Allow, "allow"); err != nil {

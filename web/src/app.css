@@ -12,9 +12,9 @@
 	--text: #333333;
 	--text-2: #4b5563;
 	--muted: #6b7280;
-	--link: #003da6;
-	--link-hover: #002a73;
-	--primary: #003da6;
+	--link: #2f74b0;
+	--link-hover: #23567f;
+	--primary: #2f74b0;
 	--primary-text: #ffffff;
 	--accent: #14b8a6;
 	--accent-soft: #ccfbf1;
@@ -247,3 +247,46 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 
 /* v1.2 polish: section headings that follow a card/table get breathing room */
 :where(.card, form.card, .tabs, table) + :is(h2, h3) { margin-top: 24px; margin-bottom: 10px; }
+
+/* Page titles: small and bold in the server panel, large and light in the account panel. */
+.shell.admin h1 { font-size: 21px; font-weight: 600; letter-spacing: 0; line-height: 38px; }
+.shell:not(.admin) h1 { font-size: 30px; font-weight: 300; }
+
+/* Button and link blue of the server panel (owner: the colours an administrator is used to). */
+:root:not([data-theme='dark']) .shell.admin { --link: #0082c3; --link-hover: #005580; }
+:root:not([data-theme='dark']) .shell.admin .btn.primary { background: #428bca; border-color: #357ebd; font-weight: 400; }
+
+/* Boxed forms of the server panel: a grey frame, rows with a bold label and a line below. */
+.wform { width: 100%; max-width: 616px; }
+.wbox { border: 8px solid #ddd; margin: 0 0 16px; }
+.wbox > div { border: 1px solid #aaa; background: var(--bg); padding: 14px 16px 5px; }
+.wbox h2 { font-size: 18px; font-weight: 400; margin: 0 0 12px; line-height: 24px; }
+.wbox h2.b { font-size: 16px; font-weight: 700; }
+.wbox h2 small, .wbox .fold small { font-size: 12px; color: var(--muted); }
+.wrow { display: grid; grid-template-columns: 214px minmax(0, 1fr); gap: 0 20px; align-items: center; min-height: 44px; padding: 7px 8px; border-bottom: 2px solid #ccc; font-size: 14px; }
+.wrow.first { grid-template-columns: 193px minmax(0, 1fr); }
+.wrow:last-child { border-bottom: 0; }
+.wrow > .l { font-weight: 700; line-height: 19px; }
+.wrow small { display: block; font-size: 12px; color: var(--muted); margin-top: 3px; }
+.wrow small.field-err { color: var(--red-text); }
+.wbox input:not([type='checkbox'], [type='radio']), .wbox select { width: auto; min-height: 24px; height: 26px; padding: 1px 4px; border: 1px solid #767676; border-radius: 2px; background-color: var(--card); font-size: 14px; box-shadow: none; }
+.wbox select { min-width: 80px; max-width: 100%; padding-right: 22px; }
+.wbox input.t { width: 167px; }
+.wbox input.wide { width: 304px; max-width: 100%; }
+.wbox input[type='checkbox'], .wbox input[type='radio'] { width: 13px; height: 13px; margin: 0; flex: none; }
+.wbox input:disabled { background: #f8f8f8; color: #545454; border-color: #ccc; }
+.wlim { display: flex; align-items: center; gap: 8px; }
+.wlim input[type='number'] { width: 92px; }
+.wlim.w input[type='number'] { width: 171px; }
+.wlim label { display: inline-flex; gap: 8px; align-items: center; margin-left: 6px; }
+.wchk { display: flex; gap: 9px; align-items: flex-start; padding: 13px 8px; border-bottom: 2px solid #ccc; font-size: 14px; }
+.wchk:last-child { border-bottom: 0; }
+.wchk input { margin-top: 3px !important; }
+/* a box that is only a folded heading */
+.wbox > div:has(> .fold) { padding: 10px 16px; }
+.wbox .fold { display: flex; justify-content: space-between; align-items: center; width: 100%; border: 0; background: none; font: inherit; font-size: 18px; color: var(--text); cursor: pointer; padding: 4px 0; text-align: left; }
+.wnote { display: flex; gap: 12px; align-items: center; max-width: 618px; margin: 0 0 16px; padding: 9px 12px; border-radius: 3px; border: 1px solid #5a93b3; background: linear-gradient(#78b0d0, #5f97b8); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45); color: #fff; font-weight: 600; font-size: 13px; line-height: 18px; }
+:root[data-theme='dark'] .wbox { border-color: #2a3444; }
+:root[data-theme='dark'] .wrow, :root[data-theme='dark'] .wchk { border-color: var(--border); }
+:root[data-theme='dark'] .wbox input:disabled { background: var(--card-2); color: var(--muted); }
+@media (max-width: 600px) { .wrow, .wrow.first { grid-template-columns: 1fr; gap: 6px; } .wlim { flex-wrap: wrap; } }

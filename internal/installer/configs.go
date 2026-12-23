@@ -13,6 +13,7 @@ import (
 
 	"github.com/xmarthost/x-panel/internal/agent"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/mailx"
 )
 
 func randHex(n int) string {
@@ -507,12 +508,29 @@ func (in *Installer) cfgDovecot(ctx context.Context) error {
 			return err
 		}
 	}
+	// the script that moves spam to Junk; the agent rewrites it when an
+	// account changes what happens to its spam
+	if _, err := os.Stat(agent.SpamSieveFile); os.IsNotExist(err) {
+		script, err := mailx.RenderSpamSieve(nil)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(agent.SpamSieveFile), 0o755); err != nil {
+			return err
+		}
+		if err := in.writeFile(agent.SpamSieveFile, script, 0o644); err != nil {
+			return err
+		}
+	}
 	conf := DovecotConf(DovecotVersion24(in.dovecotVersion(ctx)), panelCert, panelKey, passwd, in.O.Hostname)
 	if err := in.writeFile(dd+"/conf.d/99-xpanel.conf", conf, 0o644); err != nil {
 		return err
 	}
 	migrateSieveActive("/home")
 	if err := in.sh(ctx, "doveconf", "-n"); err != nil {
+		return err
+	}
+	if err := in.sh(ctx, "sievec", agent.SpamSieveFile); err != nil {
 		return err
 	}
 	if err := in.systemctl(ctx, "enable", "dovecot"); err != nil {
