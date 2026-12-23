@@ -22,3 +22,28 @@ Modify Account, Change Contact Email, Edit Reseller, Update Preferences, User Ma
 ## Verified / not verified
 - Verified (unit/integration with fake agent): ownership (foreign 404, reseller owner change 403), rename 422, overrides in packageOf, ssh jail list excludes shell accounts, reseller limits on create (403/409), ACL denial, reseller blocked from edit-reseller and update endpoints, update job passes stored policy to agent, apt output parsing, not_installed path, fake-apt status + reboot flag.
 - Not verified: real apt/dnf upgrade and reboot (never run in this sandbox), real sshd reload.
+
+## List Accounts
+
+Every list operation runs on the server: search by username/domain, domain (addon domains included), username,
+reseller/owner, package or IP address; filter suspended accounts; sort by any column. The `+` of a row opens its actions.
+Disk usage is measured in the background, one account at a time, and cached (`account_usage`).
+
+| Action | Who | API |
+|---|---|---|
+| Log in as the customer (quick link) | administrator, owner reseller | `POST /admin/accounts/{id}/login` |
+| Suspend; `lock` = the reseller cannot unsuspend | `lock`: administrator only | `POST /admin/accounts/{id}/suspend` |
+| Change IP address | administrator | `PUT /admin/accounts/{id}/ip` |
+| Change disk partition | administrator | `GET /admin/partitions`, `POST /admin/accounts/{id}/move` |
+| Change quota, custom limits | administrator, owner reseller (within the pool) | `PUT /admin/accounts/{id}/modify` (`limits`) |
+| Change plan (clears custom limits) | administrator, owner reseller | `PUT /admin/accounts/{id}/package` |
+| Change username | administrator, owner reseller | `POST /admin/accounts/{id}/rename` |
+
+**Partitions.** `/home` and every root-owned filesystem mounted at `/home2`, `/home3`, … are offered. Moving copies the home
+while the account runs, stops the account for a final `rsync`, and switches. The old path becomes a link. A failure before the
+switch puts everything back; the journal in `/etc/xpanel/relocate/` does the same after a crash. Disk quota needs a filesystem
+mounted with user quota; without it the panel warns that the quota is not enforced there.
+
+**Username changes** keep database names. The former name stays reserved for the account.
+
+Test: `test/e2e/accounts.sh`.
