@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/xmarthost/x-panel/internal/distro"
@@ -250,6 +251,7 @@ func (in *Installer) setupQuota(ctx context.Context) {
 		in.warn("quota: not configured in --no-systemd test mode")
 		return
 	}
+	in.S.Reboot = false // decided again below; the state file may hold the answer of an earlier run
 	mnt, fstype := mountOf("/home")
 	in.setupQuotaOn(ctx, mnt, fstype)
 	for _, m := range extraHomeMounts() { // /home2, /home3: accounts can be moved there
@@ -304,7 +306,7 @@ func (in *Installer) setupQuotaOn(ctx context.Context, mnt, fstype string) {
 					in.warn("quota: " + err.Error())
 					return
 				}
-				in.S.Reboot = true
+				in.S.Reboot = !quotaActive(mnt)
 			} else {
 				in.warn("quota: add rootflags=uquota to the kernel command line to enable XFS quotas on /")
 			}
@@ -313,11 +315,29 @@ func (in *Installer) setupQuotaOn(ctx context.Context, mnt, fstype string) {
 				in.warn("quota: " + err.Error())
 				return
 			}
-			in.S.Reboot = true
+			in.S.Reboot = in.S.Reboot || !quotaActive(mnt)
 		}
 	default:
 		in.warn("quota: filesystem " + fstype + " on " + mnt + " is not supported; disk limits are reported but not enforced")
 	}
+}
+
+// quotaActive reports whether an XFS filesystem is mounted with user quotas,
+// which only happens at mount time (for / that means after a reboot).
+func quotaActive(mnt string) bool {
+	b, _ := os.ReadFile("/proc/mounts")
+	return parseQuotaActive(string(b), mnt)
+}
+
+func parseQuotaActive(mounts, mnt string) bool {
+	active := false
+	for _, l := range strings.Split(mounts, "\n") {
+		if f := strings.Fields(l); len(f) >= 4 && f[1] == mnt {
+			o := strings.Split(f[3], ",") // the last mount on a path is the visible one
+			active = slices.Contains(o, "usrquota") || slices.Contains(o, "uquota")
+		}
+	}
+	return active
 }
 
 func mountOf(path string) (string, string) {
