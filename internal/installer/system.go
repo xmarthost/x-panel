@@ -375,7 +375,7 @@ func CronPAMWithSystemd(orig string) string {
 	if orig != "" && !strings.HasSuffix(orig, "\n") {
 		orig += "\n"
 	}
-	return orig + "# BOZKURT PANEL: cron jobs run in the account's user slice (resource limits)\nsession    optional   pam_systemd.so\n"
+	return orig + "# xPanel: cron jobs run in the account's user slice (resource limits)\nsession    optional   pam_systemd.so\n"
 }
 
 func (in *Installer) cronPAMSystemd() error {

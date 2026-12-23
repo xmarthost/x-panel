@@ -151,7 +151,7 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 	}
 	var b strings.Builder
 	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
-	w("# Managed by BOZKURT PANEL (web extras) — changes are overwritten.")
+	w("# Managed by xPanel (web extras) — changes are overwritten.")
 	if len(c.Deny) > 0 {
 		w("# IP blocker")
 		for _, ip := range c.Deny {
@@ -296,7 +296,7 @@ func RenderApache(c *Config, r RenderCtx) ([]byte, error) {
 	}
 	var b strings.Builder
 	w := func(f string, a ...any) { fmt.Fprintf(&b, f+"\n", a...) }
-	w("# Managed by BOZKURT PANEL (web extras) — changes are overwritten.")
+	w("# Managed by xPanel (web extras) — changes are overwritten.")
 	if codes := c.SortedErrorCodes(); len(codes) > 0 {
 		w(`Alias %s "%s/"`, ErrorsURL, r.ErrorsDir)
 		w(`<Directory "%s">`, r.ErrorsDir)

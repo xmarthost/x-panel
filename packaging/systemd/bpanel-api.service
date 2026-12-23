@@ -1,5 +1,5 @@
 [Unit]
-Description=BOZKURT PANEL API and web interface (ports 2082/2083, 2086/2087)
+Description=xPanel API and web interface (ports 2082/2083, 2086/2087)
 After=network-online.target bpanel-agent.service
 Wants=network-online.target bpanel-agent.service
 

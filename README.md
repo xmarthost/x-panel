@@ -1,33 +1,22 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" width="88" alt="BOZKURT PANEL logo">
-</p>
-
-<h1 align="center">BOZKURT PANEL (BPANEL) v1.2.1</h1>
-
-<p align="center">
-  <b>Free, open-source web hosting control panel with a cPanel/WHM-style layout and the same ports,<br>
-  for Ubuntu 24.04 LTS and AlmaLinux 9.</b>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo.svg" width="260" alt="xPanel">
+  </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/cumabozkurt/bpanel/releases/tag/v1.2.1"><img alt="Release" src="https://img.shields.io/github/v/release/cumabozkurt/bpanel?label=release&color=14b8a6"></a>
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <a href="https://github.com/cumabozkurt/bpanel/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/cumabozkurt/bpanel/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="Go 1.27" src="https://img.shields.io/badge/Go-1.27-00ADD8">
-  <img alt="Svelte 5" src="https://img.shields.io/badge/SvelteKit-Svelte%205-ff3e00">
-  <img alt="Languages" src="https://img.shields.io/badge/i18n-EN%20%7C%20TR-informational">
+  <b>Web hosting control panel for AlmaLinux 9.</b>
 </p>
 
 <p align="center">
-  <a href="https://cumabozkurt.github.io/bpanel/"><b>Website</b></a> ·
-  <a href="docs/index.md">Documentation</a> ·
-  <a href="docs/installation.md">Installation</a> ·
-  <a href="docs/feature-matrix.md">Feature matrix</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="docs/release-notes/v1.2.1.md">Release notes</a> ·
-  <a href="docs/evidence/e2e-v1/SUMMARY.md">E2E evidence</a> ·
-  <a href="#türkçe">Türkçe</a>
+  <a href="docs/PLAN.md">Plan</a> ·
+  <a href="docs/test-report.md">Test report</a> ·
+  <a href="docs/index.md">Documentation</a>
 </p>
+
+> xPanel is in development and is based on BOZKURT PANEL (BPanel) 1.2.1, Apache-2.0: see [NOTICE](NOTICE).
+> The text below still describes that version. Commands, paths and services keep the name `bpanel` until the code is renamed.
 
 > **Status: v1.2.1 — signed releases and one-command install; the full cPanel/WHM feature list, 16 one-click apps, no "coming soon" left.**
 > v1.2.1 is the first **minisign-signed** release: `install.sh` carries the release public key, so the

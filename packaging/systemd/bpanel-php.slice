@@ -1,6 +1,6 @@
-# Managed by BOZKURT PANEL
+# Managed by xPanel
 [Unit]
-Description=BOZKURT PANEL: PHP-FPM of all hosting accounts
+Description=xPanel: PHP-FPM of all hosting accounts
 Before=slices.target
 
 [Slice]

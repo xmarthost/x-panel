@@ -17,7 +17,7 @@ const (
 	MXferDelete      = "xfer.delete"       // remove an archive
 	MXferRestoreHome = "xfer.restore_home" // extract the archive's home directory into the account's home
 	MXferRestoreDB   = "xfer.restore_db"   // load one SQL dump into an existing <owner>_ database
-	MXferExport      = "xfer.export"       // write a BPanel account archive
+	MXferExport      = "xfer.export"       // write an xPanel account archive
 )
 
 type XferArchiveRef struct {

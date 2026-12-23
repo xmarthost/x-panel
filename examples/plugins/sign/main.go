@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Command sign creates ed25519 key pairs and signed BPanel plugin archives.
+// Command sign creates ed25519 key pairs and signed xPanel plugin archives.
 //
 //	go run ./examples/plugins/sign keygen -out mykey          # writes mykey (private, 0600) and mykey.pub (base64)
 //	go run ./examples/plugins/sign pack -key mykey -dir examples/plugins/hello -out hello-1.0.0.tar.gz

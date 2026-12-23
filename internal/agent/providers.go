@@ -3,7 +3,7 @@
 package agent
 
 // providers.detect (v0.4 provider framework): a read-only inventory of the
-// server components BPANEL drives. For every component the agent
+// server components xPanel drives. For every component the agent
 //
 //   - stats a fixed list of absolute binary paths (no PATH lookup, no input
 //     from the request: the method takes no parameters),
@@ -11,7 +11,7 @@ package agent
 //     exec.CommandContext (argv, never a shell) with a 5 s timeout, a
 //     minimal environment and output capped at 4 KiB,
 //   - reads the ActiveState of its systemd unit (only when systemd is PID 1),
-//   - checks that BPANEL's own configuration for it exists.
+//   - checks that xPanel's own configuration for it exists.
 //
 // It never installs, starts, stops or reconfigures anything. Errors are
 // reduced to short machine reasons; command output is never returned

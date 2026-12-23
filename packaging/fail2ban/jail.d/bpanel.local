@@ -1,4 +1,4 @@
-# Managed by BOZKURT PANEL
+# Managed by xPanel
 [DEFAULT]
 banaction = nftables-multiport
 banaction_allports = nftables-allports

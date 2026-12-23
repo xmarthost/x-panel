@@ -325,7 +325,7 @@ func TransportMap(lists []ListRef) string {
 		return lists[i].Domain+"/"+lists[i].Name < lists[j].Domain+"/"+lists[j].Name
 	})
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL (mailing lists, mlmmj). Do not edit.\n")
+	b.WriteString("# Managed by xPanel (mailing lists, mlmmj). Do not edit.\n")
 	for _, l := range lists {
 		b.WriteString(l.Name + "@" + l.Domain + " mlmmj:" + l.Domain + "/" + l.Name + "\n")
 	}

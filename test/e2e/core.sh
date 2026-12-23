@@ -1,5 +1,5 @@
 #!/bin/bash
-# BPANEL E2E for the core rows (v0.1–v0.3 features: domains, files, DNS, mail, FTP, databases,
+# xPanel E2E for the core rows (v0.1–v0.3 features: domains, files, DNS, mail, FTP, databases,
 # backups, SSL, logs, PHP, cron, account security, WHM account lifecycle, services, settings).
 # Runs INSIDE a disposable server/container as root, against the real services.
 # Site checks after the ssl section follow redirects (-L): once AutoSSL has issued a certificate

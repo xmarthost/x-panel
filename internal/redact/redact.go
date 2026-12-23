@@ -37,7 +37,7 @@ var patterns = []struct {
 	// Authorization headers / bearer and basic credentials
 	{regexp.MustCompile(`(?i)\b(authorization\s*[:=]\s*)("?)(bearer|basic|token)\s+[^\s",;]+`), "$1$2$3 " + Mask},
 	{regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{8,}`), "Bearer " + Mask},
-	// BPANEL API tokens and sealed secrets
+	// xPanel API tokens and sealed secrets
 	{regexp.MustCompile(`\bbpt_[A-Za-z0-9_-]{8,}`), "bpt_" + Mask},
 	{regexp.MustCompile(`\bbpsec:v1:[A-Za-z0-9_-]+:[A-Za-z0-9+/=:_-]+`), "bpsec:" + Mask},
 	// key=value and "key":"value" forms

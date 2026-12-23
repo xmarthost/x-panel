@@ -19,7 +19,7 @@ func AliasesWithRoot(orig, email string) string {
 	var out []string
 	for _, l := range strings.Split(strings.TrimRight(orig, "\n"), "\n") {
 		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "root:") || strings.HasPrefix(t, "root ") || t == "root" || strings.HasPrefix(t, "# BOZKURT PANEL: mail for root") {
+		if strings.HasPrefix(t, "root:") || strings.HasPrefix(t, "root ") || t == "root" || strings.HasPrefix(t, "# xPanel: mail for root") {
 			continue
 		}
 		if t == "" && len(out) == 0 {
@@ -36,7 +36,7 @@ func AliasesWithRoot(orig, email string) string {
 	if !hasPostmaster {
 		out = append(out, "postmaster: root")
 	}
-	out = append(out, "# BOZKURT PANEL: mail for root goes to the administrator", "root: "+email)
+	out = append(out, "# xPanel: mail for root goes to the administrator", "root: "+email)
 	return strings.Join(out, "\n") + "\n"
 }
 

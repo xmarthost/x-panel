@@ -115,11 +115,11 @@
 		lastKey = k;
 	});
 
-	// R2-UX-24: per-route title "<page> — <panel> — BOZKURT PANEL" (PageHead publishes <page>)
+	// R2-UX-24: per-route title "<page> — <panel> — xPanel" (PageHead publishes <page>)
 	$effect(() => {
 		const name = realm === 'admin' ? $t('app.admin_title') : $t('app.user_title');
 		const pageName = isLogin || !$session ? $t('login.submit') : $pageTitle;
-		document.title = [pageName, name, 'BOZKURT PANEL'].filter(Boolean).join(' — ');
+		document.title = [pageName, name, 'xPanel'].filter(Boolean).join(' — ');
 	});
 	// R2-UX-36: "Follow system" follows later OS theme switches too
 	onMount(() => {

@@ -91,7 +91,7 @@ const page = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="generator" content="BOZKURT PANEL Site Publisher">
+<meta name="generator" content="xPanel Site Publisher">
 <title>{{.F.Title}}</title>
 <style>
 :root{--a:{{.Accent}}}

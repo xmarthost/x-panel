@@ -41,7 +41,7 @@ func New(base string) *Mock {
 	m.services = map[string]rpc.ServiceState{}
 	for _, s := range [][2]string{{"nginx", "Nginx"}, {"apache2", "Apache"}, {"mariadb", "MariaDB"}, {"pdns", "PowerDNS"},
 		{"postfix", "Postfix"}, {"dovecot", "Dovecot"}, {"rspamd", "Rspamd"}, {"redis-server", "Redis"}, {"pure-ftpd", "Pure-FTPd"},
-		{"ssh", "OpenSSH"}, {"cron", "Cron"}, {"bpanel-api", "BPANEL API"}, {"php8.2-fpm", "PHP 8.2 FPM"},
+		{"ssh", "OpenSSH"}, {"cron", "Cron"}, {"bpanel-api", "xPanel API"}, {"php8.2-fpm", "PHP 8.2 FPM"},
 		{"php8.3-fpm", "PHP 8.3 FPM"}, {"php8.4-fpm", "PHP 8.4 FPM"}} {
 		m.services[s[0]] = rpc.ServiceState{Unit: s[0], Name: s[1], Active: "active", Sub: "running", Enabled: "enabled",
 			MemoryBytes: uint64(20+len(s[0])*7) << 20, SinceUnix: now}

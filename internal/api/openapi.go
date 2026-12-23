@@ -247,7 +247,7 @@ func (s *Server) OpenAPI() map[string]any {
 		"responses":  map[string]any{"200": map[string]any{"description": "Credentials"}, "403": errResp("Not from loopback"), "404": errResp("Invalid, used or expired token")}}}
 	return map[string]any{
 		"openapi": "3.1.0",
-		"info": map[string]any{"title": "BOZKURT PANEL API", "version": s.Version, "license": map[string]any{"name": "Apache-2.0", "identifier": "Apache-2.0"},
+		"info": map[string]any{"title": "xPanel API", "version": s.Version, "license": map[string]any{"name": "Apache-2.0", "identifier": "Apache-2.0"},
 			"description": "User-panel endpoints (/user/*) are served on port 2083; admin endpoints (/admin/*) on port 2087. State-changing requests need the X-CSRF-Token header returned by /auth/login or /auth/me. Every response carries X-Request-ID; 5xx bodies contain only that id. /3rdparty/phpMyAdmin/* is a reverse proxy to phpMyAdmin (not part of the API).\n\n" + contractNotes},
 		"servers": append(append([]any{}, userSrv...), adminSrv...),
 		"paths":   paths,

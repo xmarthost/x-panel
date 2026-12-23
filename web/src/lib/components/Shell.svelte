@@ -252,7 +252,7 @@
 				{/each}
 			</nav>
 		{/if}
-		<div class="side-foot">BOZKURT PANEL {$meta?.version ?? ''}</div>
+		<div class="side-foot">xPanel {$meta?.version ?? ''}</div>
 	</aside>
 
 	<div class="main">
@@ -347,7 +347,7 @@
 			</div>
 		</header>
 		<main class="content" id="main-content" tabindex="-1">
-			<div class="printhead" aria-hidden="true">BOZKURT PANEL · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
+			<div class="printhead" aria-hidden="true">xPanel · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
 		</main>
 	</div>

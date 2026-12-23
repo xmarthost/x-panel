@@ -119,7 +119,7 @@ func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 		}
 	}
 
-	fmt.Fprintln(in.out, "BOZKURT PANEL removed. Websites, mail, DNS, databases, packages and their configuration were kept and keep running.")
+	fmt.Fprintln(in.out, "xPanel removed. Websites, mail, DNS, databases, packages and their configuration were kept and keep running.")
 	for _, k := range kept {
 		fmt.Fprintln(in.out, "  kept: "+k)
 	}
@@ -251,9 +251,9 @@ func (in *Installer) uninstallPMA(ctx context.Context) {
 	s := AppsNginx(AppsNginxOpts{Socket: in.appsSocket(), PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey,
 		Webmail: full, HTTP2On: in.nginxHTTP2On(ctx)})
 	if i := strings.Index(s, "\n# Webmail"); i >= 0 {
-		s = "# Managed by BOZKURT PANEL (panel removed; webmail kept)\n" + s[i:]
+		s = "# Managed by xPanel (panel removed; webmail kept)\n" + s[i:]
 	} else {
-		s = "# Managed by BOZKURT PANEL (panel removed)\n"
+		s = "# Managed by xPanel (panel removed)\n"
 	}
 	old, _ := os.ReadFile(conf)
 	if err := os.WriteFile(conf, []byte(s), 0o644); err != nil {

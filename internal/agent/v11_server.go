@@ -490,9 +490,9 @@ func ValidIPParams(p rpc.NetIPParams) (netip.Prefix, error) {
 	return netip.PrefixFrom(ip, p.Prefix), nil
 }
 
-const ipsUnit = `# Managed by BOZKURT PANEL — re-adds the addresses of /etc/bpanel/ips.conf at boot.
+const ipsUnit = `# Managed by xPanel — re-adds the addresses of /etc/bpanel/ips.conf at boot.
 [Unit]
-Description=BPANEL additional IP addresses
+Description=xPanel additional IP addresses
 After=network-online.target
 Wants=network-online.target
 
@@ -525,7 +525,7 @@ func (a *Agent) netIPAdd(ctx context.Context, p rpc.NetIPParams) (rpc.Empty, err
 	}
 	cur := readIPsConf()
 	cur = append(cur, line)
-	if err := writeAtomic(IPsConf, []byte("# Managed by BOZKURT PANEL — ip/prefix dev\n"+strings.Join(cur, "\n")+"\n"), 0o644, -1, -1); err != nil {
+	if err := writeAtomic(IPsConf, []byte("# Managed by xPanel — ip/prefix dev\n"+strings.Join(cur, "\n")+"\n"), 0o644, -1, -1); err != nil {
 		return rpc.Empty{}, errf("action_failed", "write %s", IPsConf)
 	}
 	if !a.Cfg.NoSystemd {
@@ -560,7 +560,7 @@ func (a *Agent) netIPRemove(ctx context.Context, p rpc.NetIPParams) (rpc.Empty, 
 	if _, err := v11Cmd(ctx, nil, "ip", "addr", "del", pf.String(), "dev", p.Dev); err != nil {
 		a.Log.Warn("ip addr del", "ip", pf.String(), "err", err)
 	}
-	body := "# Managed by BOZKURT PANEL — ip/prefix dev\n"
+	body := "# Managed by xPanel — ip/prefix dev\n"
 	if len(keep) > 0 {
 		body += strings.Join(keep, "\n") + "\n"
 	}

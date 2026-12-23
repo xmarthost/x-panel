@@ -61,7 +61,7 @@ func RenderWPConfig(c WPConfig) (string, error) {
 		return "", errf("appx_invalid", "invalid database settings for wp-config.php")
 	}
 	var b strings.Builder
-	b.WriteString("<?php\n// Written by BOZKURT PANEL App Installer. Salts generated with crypto/rand.\n")
+	b.WriteString("<?php\n// Written by xPanel App Installer. Salts generated with crypto/rand.\n")
 	fmt.Fprintf(&b, "define( 'DB_NAME', '%s' );\ndefine( 'DB_USER', '%s' );\ndefine( 'DB_PASSWORD', '%s' );\n", c.DBName, c.DBUser, c.DBPassword)
 	fmt.Fprintf(&b, "define( 'DB_HOST', '%s' );\ndefine( 'DB_CHARSET', 'utf8mb4' );\ndefine( 'DB_COLLATE', '' );\n\n", c.DBHost)
 	for _, k := range []string{"AUTH_KEY", "SECURE_AUTH_KEY", "LOGGED_IN_KEY", "NONCE_KEY", "AUTH_SALT", "SECURE_AUTH_SALT", "LOGGED_IN_SALT", "NONCE_SALT"} {

@@ -123,7 +123,7 @@ func (a *Agent) cronSet(ctx context.Context, p rpc.CronSet) (rpc.Empty, error) {
 		return rpc.Empty{}, errf("invalid_cron", "too many jobs")
 	}
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL — edit cron jobs in the panel.\nSHELL=/bin/bash\n")
+	b.WriteString("# Managed by xPanel — edit cron jobs in the panel.\nSHELL=/bin/bash\n")
 	b.WriteString("TMPDIR=" + ent.home + "/tmp\n") // per-tenant tmp (H-6)
 	if p.Email != "" {
 		if err := validate.Email(p.Email); err != nil {

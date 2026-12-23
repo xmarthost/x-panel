@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package providers is BPANEL's integration registry (master spec §19).
+// Package providers is xPanel's integration registry (master spec §19).
 //
-// Every server component BPANEL drives or can integrate with (web server,
+// Every server component xPanel drives or can integrate with (web server,
 // PHP, DNS, mail, database, malware scanner, isolation, firewall, WAF,
 // backup, monitoring, certificates, secret store …) is described by a
 // Provider: its kind, its license class, what it can do and how to find out
 // whether it is present and healthy on this server.
 //
 // Detection never pretends: a component that is absent reports
-// not_installed, one BPANEL has not been set up for reports not_configured,
+// not_installed, one xPanel has not been set up for reports not_configured,
 // one that cannot run here reports unsupported_env with a reason, and a
 // failed check reports health_failed with a reason. Detection that needs
 // root goes through the agent (typed action providers.detect, see
@@ -67,7 +67,7 @@ const (
 	// OpenSource: free and open source, usable without an extra product license.
 	OpenSource LicenseClass = "open_source"
 	// CommercialOptional: an external commercial product that needs its own
-	// license; BPANEL only integrates through its official interfaces.
+	// license; xPanel only integrates through its official interfaces.
 	CommercialOptional LicenseClass = "commercial_optional"
 )
 
@@ -76,7 +76,7 @@ type License struct {
 	Class    LicenseClass `json:"class"`
 	SPDX     string       `json:"spdx"`     // e.g. "BSD-2-Clause"; "proprietary" for commercial
 	Upstream string       `json:"upstream"` // official project or vendor URL
-	// Bundled: shipped inside BPANEL's own binaries (Go module) as opposed to
+	// Bundled: shipped inside xPanel's own binaries (Go module) as opposed to
 	// a separate program installed from the OS / vendor repository.
 	Bundled bool `json:"bundled"`
 }
@@ -110,7 +110,7 @@ type Provider interface {
 	Title() string
 	Kind() Kind
 	License() License
-	// Capabilities lists what BPANEL actually does with the component today
+	// Capabilities lists what xPanel actually does with the component today
 	// (machine codes, e.g. "vhosts", "config_test"); planned work is not listed.
 	Capabilities() []string
 	// Requirements lists OS/kernel requirements in plain words.

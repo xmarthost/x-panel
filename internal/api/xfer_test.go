@@ -176,7 +176,7 @@ func TestXferAnalyseImportExport(t *testing.T) {
 		t.Fatalf("conflicting import: %s", status)
 	}
 
-	// export carol -> BPanel archive -> analyse: round trip of the import model
+	// export carol -> xPanel archive -> analyse: round trip of the import model
 	var uid int64
 	e.srv.Store.DB.QueryRow(`SELECT id FROM users WHERE username='carol'`).Scan(&uid)
 	code, m = as.call("POST", "/api/v1/admin/accounts/"+strconv.FormatInt(uid, 10)+"/export", nil)

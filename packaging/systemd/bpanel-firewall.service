@@ -1,5 +1,5 @@
 [Unit]
-Description=BOZKURT PANEL firewall (nftables table inet bpanel)
+Description=xPanel firewall (nftables table inet bpanel)
 Wants=network-pre.target
 Before=network-pre.target shutdown.target
 After=nftables.service

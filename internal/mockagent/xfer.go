@@ -17,7 +17,7 @@ import (
 	"github.com/cumabozkurt/bpanel/internal/xfer"
 )
 
-// XferDir is the mock's transfer directory (drop cpmove/BPanel archives here
+// XferDir is the mock's transfer directory (drop cpmove/xPanel archives here
 // to try the Transfer Tool with `bpanel-api --dev`).
 var XferDir = filepath.Join(os.TempDir(), "bpanel-mock-xfer")
 

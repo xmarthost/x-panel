@@ -2,7 +2,7 @@
 
 package api
 
-// v0.4 BPanel Shield: policy API (GET/PUT /admin/shield/policies).
+// v0.4 xPanel Shield: policy API (GET/PUT /admin/shield/policies).
 //
 // Rows of shield_policies are either global (account_id NULL) or per account.
 // The effective policy of an account = shield.DefaultPolicy(), overridden by

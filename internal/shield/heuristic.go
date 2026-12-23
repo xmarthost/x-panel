@@ -155,7 +155,7 @@ func HeuristicResult(data []byte, name, entry string) EngineResult {
 	for _, id := range MatchHeuristics(data, name) {
 		r := heurRule(id)
 		res.Verdict = worst(res.Verdict, r.Verdict)
-		res.Detections = append(res.Detections, Detection{Engine: res.Engine, Signature: "BPANEL.Heur." + id, Verdict: r.Verdict, Severity: r.Severity, Detail: r.Desc, Entry: entry})
+		res.Detections = append(res.Detections, Detection{Engine: res.Engine, Signature: "xPanel.Heur." + id, Verdict: r.Verdict, Severity: r.Severity, Detail: r.Desc, Entry: entry})
 	}
 	return res
 }
@@ -170,7 +170,7 @@ func (h *Heuristic) Kind() string                            { return KindBuilti
 func (h *Heuristic) Available(context.Context) bool          { return true }
 func (h *Heuristic) SignatureVersion(context.Context) string { return HeuristicVersion }
 func (h *Heuristic) Status(context.Context) ProviderStatus {
-	return ProviderStatus{Name: h.Name(), Kind: KindBuiltin, License: "BPANEL", Status: StatusOK, Version: HeuristicVersion,
+	return ProviderStatus{Name: h.Name(), Kind: KindBuiltin, License: "xPanel", Status: StatusOK, Version: HeuristicVersion,
 		SigVersion: HeuristicVersion, RealTime: true, OnDemand: true, CheckedUnix: time.Now().Unix()}
 }
 

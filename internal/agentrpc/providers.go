@@ -23,7 +23,7 @@ type ProviderProbe struct {
 	// "inactive" …); empty when the agent runs without systemd.
 	Unit      string `json:"unit,omitempty"`
 	UnitState string `json:"unit_state,omitempty"`
-	// Configured is false when BPANEL's own configuration for the component is
+	// Configured is false when xPanel's own configuration for the component is
 	// missing (e.g. no PowerDNS API key in agent.json).
 	Configured bool `json:"configured"`
 	// Problem is a short machine reason when a check failed

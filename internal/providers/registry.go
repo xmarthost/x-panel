@@ -153,7 +153,7 @@ func nonNil(s []string) []string {
 
 // FromProbe maps an agent probe (or the error fetching it) to a Status.
 // Precedence: agent error > not probed > unsupported > absent > failed
-// check > failed/inactive unit > missing BPANEL configuration > installed.
+// check > failed/inactive unit > missing xPanel configuration > installed.
 func FromProbe(p *rpc.ProviderProbe, err error) Status {
 	if err != nil {
 		var re *rpc.Error

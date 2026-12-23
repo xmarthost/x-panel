@@ -76,7 +76,7 @@ func (s *Server) accountRoutes(r chi.Router) {
 func (s *Server) meta(w http.ResponseWriter, r *http.Request) (any, error) {
 	host := s.Cfg.Hostname
 	return map[string]any{
-		"product": "BOZKURT PANEL", "version": s.Version, "realm": realmOf(r), "hostname": host,
+		"product": "xPanel", "version": s.Version, "realm": realmOf(r), "hostname": host,
 		"default_lang": s.Store.Get("default_lang", "en"), "dev": s.Cfg.Dev,
 		"ports":  map[string]int{"user": s.Cfg.UserPort, "admin": s.Cfg.AdminPort, "webmail": s.Cfg.WebmailPort},
 		"limits": validate.Limits(), // the UI mirrors these rules (CODE-24)
@@ -402,9 +402,9 @@ func (s *Server) totpSetup(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	host := s.Cfg.Hostname
 	if host == "" {
-		host = "BPANEL"
+		host = "xPanel"
 	}
-	return map[string]string{"secret": sec, "url": auth.TOTPURL("BOZKURT PANEL ("+host+")", u.Username, sec)}, nil
+	return map[string]string{"secret": sec, "url": auth.TOTPURL("xPanel ("+host+")", u.Username, sec)}, nil
 }
 
 func (s *Server) totpEnable(w http.ResponseWriter, r *http.Request) (any, error) {

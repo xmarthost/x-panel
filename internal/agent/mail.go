@@ -72,7 +72,7 @@ func readMap(path, sep string) ([][2]string, error) {
 func writeMap(path, sep string, m [][2]string, mode os.FileMode) error {
 	sort.SliceStable(m, func(i, j int) bool { return m[i][0] < m[j][0] })
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL — changes are overwritten.\n")
+	b.WriteString("# Managed by xPanel — changes are overwritten.\n")
 	for _, kv := range m {
 		b.WriteString(kv[0] + sep + kv[1] + "\n")
 	}

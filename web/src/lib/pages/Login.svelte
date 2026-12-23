@@ -84,7 +84,7 @@
 			<span class="muted small">{$meta?.hostname ?? ''}</span>
 		</div>
 	</div>
-	<p class="legal small">BOZKURT PANEL {$meta?.version ?? ''} · Apache-2.0</p>
+	<p class="legal small">xPanel {$meta?.version ?? ''} · Apache-2.0</p>
 </div>
 
 <style>

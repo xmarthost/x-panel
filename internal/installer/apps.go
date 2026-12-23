@@ -2,6 +2,8 @@ package installer
 
 import (
 	"context"
+	_ "embed"
+	"encoding/base64"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -56,7 +58,7 @@ func (in *Installer) extract(ctx context.Context, url, sha, dest string) error {
 
 // AppsPool renders the PHP-FPM pool for Roundcube and phpMyAdmin.
 func AppsPool(socket string) string {
-	return fmt.Sprintf(`; Managed by BOZKURT PANEL — pool for Roundcube and phpMyAdmin
+	return fmt.Sprintf(`; Managed by xPanel — pool for Roundcube and phpMyAdmin
 [bpanel-apps]
 user = bpanel-apps
 group = bpanel-apps
@@ -104,7 +106,7 @@ func (in *Installer) cfgApps(ctx context.Context) error {
 		return err
 	}
 	if err := in.writeFile(pmaDir+"/config.inc.php", fmt.Sprintf(`<?php
-// Managed by BOZKURT PANEL — single sign-on from the user panel.
+// Managed by xPanel — single sign-on from the user panel.
 $cfg['blowfish_secret'] = '%s';
 $i = 1;
 $cfg['Servers'][$i]['auth_type'] = 'signon';
@@ -125,7 +127,7 @@ $cfg['ShowDatabasesNavigationAsTree'] = true;
 		userPort = 2083
 	}
 	if err := in.writeFile(pmaDir+"/bpanel-signon.php", strings.Replace(`<?php
-// Managed by BOZKURT PANEL: exchanges a one-time panel token for DB credentials.
+// Managed by xPanel: exchanges a one-time panel token for DB credentials.
 $t = isset($_GET['token']) ? $_GET['token'] : '';
 if (!preg_match('/^[a-f0-9]{48}$/', $t)) { http_response_code(400); exit('Invalid token'); }
 $ctx = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false], 'http' => ['timeout' => 5]]);
@@ -160,7 +162,7 @@ header('Location: index.php');
 			lang = "tr_TR"
 		}
 		if err := in.writeFile(rcDir+"/config/config.inc.php", fmt.Sprintf(`<?php
-// Managed by BOZKURT PANEL
+// Managed by xPanel
 $config = [];
 $config['db_dsnw'] = 'sqlite:///%[1]s/roundcube/roundcube.db?mode=0640';
 $config['imap_host'] = 'localhost:143';
@@ -169,8 +171,8 @@ $config['smtp_user'] = '%%u';
 $config['smtp_pass'] = '%%p';
 $config['smtp_conn_options'] = ['ssl' => ['verify_peer' => false, 'verify_peer_name' => false]];
 $config['support_url'] = '';
-$config['product_name'] = 'BOZKURT PANEL Webmail';
-$config['des_key'] = '%[2]s';
+$config['product_name'] = 'xPanel Webmail';
+%[4]s$config['des_key'] = '%[2]s';
 $config['plugins'] = ['archive', 'zipdownload', 'managesieve', 'markasjunk'];
 $config['managesieve_host'] = 'localhost';
 $config['language'] = '%[3]s';
@@ -183,7 +185,7 @@ $config['syslog_id'] = 'roundcube';
 $config['log_logins'] = true;
 $config['enable_installer'] = false;
 $config['use_https'] = true;
-`, appsState, des[:24], lang), 0o640); err != nil {
+`, appsState, des[:24], lang, roundcubeLogos()), 0o640); err != nil {
 			return err
 		}
 		if err := in.sh(ctx, "chown", "root:bpanel-apps", rcDir+"/config/config.inc.php"); err != nil {
@@ -251,4 +253,18 @@ func (in *Installer) roundcubeSchema(ctx context.Context) error {
 		err = fmt.Errorf("schema not found in %s after initdb.sh", rcDB)
 	}
 	return err
+}
+
+//go:embed brand/logo.svg
+var brandLogo []byte
+
+//go:embed brand/icon.svg
+var brandIcon []byte
+
+// roundcubeLogos replaces Roundcube's own logo in the webmail. The images are
+// data URIs, so a Roundcube update cannot remove them.
+func roundcubeLogos() string {
+	uri := func(b []byte) string { return "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString(b) }
+	return fmt.Sprintf("$config['skin_logo'] = [\n    'login' => '%[1]s',\n    '*' => '%[2]s',\n    '[favicon]' => '%[2]s',\n];\n",
+		uri(brandLogo), uri(brandIcon))
 }

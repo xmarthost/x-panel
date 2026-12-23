@@ -1,5 +1,5 @@
 #!/bin/bash
-# BPANEL E2E for the rows that v1.0.0 listed as "working-unverified-on-real-host" / "partial"
+# xPanel E2E for the rows that v1.0.0 listed as "working-unverified-on-real-host" / "partial"
 # (v0.4 modules). Runs INSIDE a disposable server/container as root, after v11.sh setup.
 #   BP_ADMIN_PASS=… ./v10.sh [section ...]
 cd "$(dirname "$0")"

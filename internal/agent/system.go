@@ -43,8 +43,8 @@ const defaultIndex = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>%[1]s</title><style>body{font-family:system-ui,sans-serif;background:#f7f8fa;color:#1b2333;display:grid;place-items:center;min-height:100vh;margin:0}
 main{text-align:center}small{color:#64748b}</style></head>
-<body><main><h1>%[1]s</h1><p>This site is hosted with BOZKURT PANEL. Upload your files to <code>public_html</code>.</p>
-<p><small>Bu site BOZKURT PANEL ile barındırılıyor. Dosyalarınızı <code>public_html</code> klasörüne yükleyin.</small></p></main></body></html>
+<body><main><h1>%[1]s</h1><p>This site is hosted with xPanel. Upload your files to <code>public_html</code>.</p>
+<p><small>Bu site xPanel ile barındırılıyor. Dosyalarınızı <code>public_html</code> klasörüne yükleyin.</small></p></main></body></html>
 `
 
 // accountExists tells the API whether a name is already used on the host.
@@ -313,7 +313,7 @@ func (a *Agent) applyLimitsNoReload(ctx context.Context, e passwdEntry, p rpc.Ac
 	}
 	dropDir := fmt.Sprintf("/etc/systemd/system/user-%d.slice.d", e.uid)
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL\n[Slice]\n")
+	b.WriteString("# Managed by xPanel\n[Slice]\n")
 	if p.CPUQuota > 0 {
 		fmt.Fprintf(&b, "CPUQuota=%d%%\n", p.CPUQuota)
 	}
@@ -426,7 +426,7 @@ func (a *Agent) allowedUnits() map[string]string {
 	m := map[string]string{
 		l.NginxUnit: "Nginx", l.ApacheUnit: "Apache", l.MariaDBUnit: "MariaDB", l.PDNSUnit: "PowerDNS",
 		"postfix": "Postfix", "dovecot": "Dovecot", l.RspamdUnit: "Rspamd", l.RedisUnit: "Redis",
-		l.FTPUnit: "Pure-FTPd", l.SSHUnit: "OpenSSH", "bpanel-api": "BPANEL API",
+		l.FTPUnit: "Pure-FTPd", l.SSHUnit: "OpenSSH", "bpanel-api": "xPanel API",
 	}
 	if l.Family == distro.RHEL {
 		m["crond"] = "Cron"

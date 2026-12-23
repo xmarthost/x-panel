@@ -159,7 +159,7 @@ func Unit(s string) error {
 	return nil
 }
 
-// UILanguages are the interface languages shipped with BPANEL (web/src/lib/i18n).
+// UILanguages are the interface languages shipped with xPanel (web/src/lib/i18n).
 var UILanguages = []string{"en", "tr"}
 
 // Lang accepts a language tag ("tr", "en-US") whose base language has a

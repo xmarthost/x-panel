@@ -1,6 +1,6 @@
 # Example plugin
 
-`hello/` is the smallest valid BPanel plugin (one static page). `sign/` creates
+`hello/` is the smallest valid xPanel plugin (one static page). `sign/` creates
 ed25519 keys and signed archives:
 
     go run ./examples/plugins/sign keygen -out mykey

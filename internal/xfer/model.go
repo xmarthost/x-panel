@@ -96,7 +96,7 @@ type ReportItem struct {
 	Reason string `json:"reason"`
 }
 
-// ---- BPanel manifest ----------------------------------------------------------
+// ---- xPanel manifest ----------------------------------------------------------
 
 type ManifestFile struct {
 	Path   string `json:"path"`
@@ -104,7 +104,7 @@ type ManifestFile struct {
 	SHA256 string `json:"sha256"`
 }
 
-// Manifest is manifest.json of a BPanel account archive.
+// Manifest is manifest.json of an xPanel account archive.
 type Manifest struct {
 	Format        string         `json:"format"`
 	Version       int            `json:"version"`
@@ -120,7 +120,7 @@ type Manifest struct {
 	Files         []ManifestFile `json:"files"`
 }
 
-// Writer builds a BPanel account archive: members first, manifest.json last
+// Writer builds an xPanel account archive: members first, manifest.json last
 // (with the size and SHA-256 of every member).
 type Writer struct {
 	tw    *tar.Writer
@@ -248,7 +248,7 @@ func collect(archive string, lim Limits) (*scan, error) {
 	return s, err
 }
 
-// Analyse reads an archive once and returns its import model. A BPanel
+// Analyse reads an archive once and returns its import model. An xPanel
 // archive is verified against its manifest (sizes, SHA-256, no extra or
 // missing members).
 func Analyse(archive string, lim Limits) (*Model, error) {
@@ -267,7 +267,7 @@ func Analyse(archive string, lim Limits) (*Model, error) {
 	case isHestia(s):
 		return analyseHestia(s)
 	}
-	return nil, errf(ErrFormat, "not a BPanel, cPanel or HestiaCP account backup")
+	return nil, errf(ErrFormat, "not an xPanel, cPanel or HestiaCP account backup")
 }
 
 func analyseBPanel(s *scan) (*Model, error) {

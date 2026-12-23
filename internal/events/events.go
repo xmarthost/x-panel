@@ -1,4 +1,4 @@
-// Package events is the in-process security/operations event bus of BPANEL
+// Package events is the in-process security/operations event bus of xPanel
 // (v0.4 security foundation). Any package may publish; the API process
 // installs a sink that persists events and fans them out to admin-defined
 // webhooks. Publish never blocks and never fails the caller.

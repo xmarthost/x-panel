@@ -83,7 +83,7 @@ type NginxBaseOpts struct {
 func NginxBase(o NginxBaseOpts) string {
 	have := nginxDirectives(o.Stock)
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL\n")
+	b.WriteString("# Managed by xPanel\n")
 	for _, d := range NginxHTTPDirectives {
 		if have[d.Name] {
 			fmt.Fprintf(&b, "# %s: set by the distribution configuration\n", d.Name)
@@ -117,7 +117,7 @@ type AppsNginxOpts struct {
 
 // AppsNginx renders the internal phpMyAdmin server and the webmail servers.
 func AppsNginx(o AppsNginxOpts) string {
-	s := fmt.Sprintf(`# Managed by BOZKURT PANEL — internal phpMyAdmin (proxied by the user panel on 2083)
+	s := fmt.Sprintf(`# Managed by xPanel — internal phpMyAdmin (proxied by the user panel on 2083)
 server {
     listen 127.0.0.1:2090;
     server_name _;
@@ -176,11 +176,11 @@ server {
 // --------------------------------------------------------------- apache ----
 
 // ApachePortsDebian replaces /etc/apache2/ports.conf: Apache is only a backend.
-const ApachePortsDebian = "# Managed by BOZKURT PANEL: Apache is the backend behind Nginx\nListen 127.0.0.1:8080\n"
+const ApachePortsDebian = "# Managed by xPanel: Apache is the backend behind Nginx\nListen 127.0.0.1:8080\n"
 
 // ApacheBase is conf-available/bpanel.conf (Debian) or conf.d/bpanel.conf (RHEL).
 func ApacheBase(vhostsDir string) string {
-	return `# Managed by BOZKURT PANEL
+	return `# Managed by xPanel
 ServerTokens Prod
 ServerSignature Off
 <IfModule remoteip_module>
@@ -234,7 +234,7 @@ func phpAtLeast(v string, maj, min int) bool {
 // PHPFPMDropIn gives every PHP-FPM master its own /tmp, separate from the
 // host and from other services. Per-account isolation inside FPM comes from
 // the pool's TMPDIR/upload_tmp_dir/session.save_path (= ~/tmp, mode 0700).
-const PHPFPMDropIn = `# Managed by BOZKURT PANEL
+const PHPFPMDropIn = `# Managed by xPanel
 [Service]
 PrivateTmp=yes
 Slice=bpanel-php.slice
@@ -243,9 +243,9 @@ Slice=bpanel-php.slice
 // UnitPHPSlice groups every PHP-FPM master: PHP of all tenants together can
 // never starve the panel, SSH or the database (handoff-backend I-4b).
 // Per-tenant FPM cgroups would need one FPM master per account (deferred).
-const UnitPHPSlice = `# Managed by BOZKURT PANEL
+const UnitPHPSlice = `# Managed by xPanel
 [Unit]
-Description=BOZKURT PANEL: PHP-FPM of all hosting accounts
+Description=xPanel: PHP-FPM of all hosting accounts
 Before=slices.target
 
 [Slice]
@@ -259,11 +259,11 @@ TasksMax=80%
 // --------------------------------------------------------------- systemd ---
 
 // ResolvedDropIn frees port 53 for PowerDNS (SYS-2).
-const ResolvedDropIn = "# Managed by BOZKURT PANEL: PowerDNS answers on port 53\n[Resolve]\nDNSStubListener=no\n"
+const ResolvedDropIn = "# Managed by xPanel: PowerDNS answers on port 53\n[Resolve]\nDNSStubListener=no\n"
 
 // Tmpfiles creates the root-only download cache used instead of /tmp and
 // the agent's restic cache (R2-SYS-6: never the path of a file).
-const Tmpfiles = "# Managed by BOZKURT PANEL\nd /var/cache/bpanel 0700 root root -\nd /var/cache/bpanel/restic-cache 0700 root root -\n"
+const Tmpfiles = "# Managed by xPanel\nd /var/cache/bpanel 0700 root root -\nd /var/cache/bpanel/restic-cache 0700 root root -\n"
 
 // JournaldDropIn caps the journal.
 const JournaldDropIn = "[Journal]\nSystemMaxUse=500M\n"
@@ -271,7 +271,7 @@ const JournaldDropIn = "[Journal]\nSystemMaxUse=500M\n"
 // ------------------------------------------------------------------ ssh ----
 
 // SSHDSnippet jails hosting accounts to SFTP.
-const SSHDSnippet = `# Managed by BOZKURT PANEL: hosting accounts get SFTP only, jailed to /home
+const SSHDSnippet = `# Managed by xPanel: hosting accounts get SFTP only, jailed to /home
 Match Group bpanel-sftp
     ChrootDirectory /home
     ForceCommand internal-sftp -d /%u
@@ -347,7 +347,7 @@ func AliasesWithRoot(orig, email string) string { return agent.AliasesWithRoot(o
 //	level=WARN msg="auth failure" realm=admin user=bob ip=203.0.113.9 reason="bad credentials"
 //
 // The API must emit this line (see audit/handoff-installer.md).
-const Fail2banPanelFilter = `# Managed by BOZKURT PANEL: failed panel logins (bpanel-api journal)
+const Fail2banPanelFilter = `# Managed by xPanel: failed panel logins (bpanel-api journal)
 [INCLUDES]
 before = common.conf
 
@@ -365,7 +365,7 @@ journalmatch = _SYSTEMD_UNIT=bpanel-api.service
 // Fail2banJail renders /etc/fail2ban/jail.d/bpanel.local (panel=false after
 // uninstall: SSH and mail jails stay, the panel jail goes).
 func Fail2banJail(sshPorts []string, full, panel bool) string {
-	s := fmt.Sprintf(`# Managed by BOZKURT PANEL
+	s := fmt.Sprintf(`# Managed by xPanel
 [DEFAULT]
 banaction = nftables-multiport
 banaction_allports = nftables-allports
@@ -422,7 +422,7 @@ func Logrotate(apacheUnit string) string {
 	if apacheUnit != "" {
 		reload += "        systemctl try-reload-or-restart " + apacheUnit + " >/dev/null 2>&1 || true\n"
 	}
-	return `# Managed by BOZKURT PANEL
+	return `# Managed by xPanel
 /var/log/bpanel/install.log {
     monthly
     rotate 3
@@ -525,7 +525,7 @@ func firewallRules(tcp []string, web bool) string {
 		udp = "        udp dport 53 accept\n"
 	}
 	return fmt.Sprintf(`#!/usr/sbin/nft -f
-# Managed by BOZKURT PANEL
+# Managed by xPanel
 table inet bpanel
 delete table inet bpanel
 table inet bpanel {
@@ -660,7 +660,7 @@ const DovecotHomeDir = "bpanel-home"
 
 func DovecotConf(v24 bool, cert, key, passwd, hostname string) string {
 	if !v24 {
-		return fmt.Sprintf(`# Managed by BOZKURT PANEL (Dovecot 2.3 syntax)
+		return fmt.Sprintf(`# Managed by xPanel (Dovecot 2.3 syntax)
 protocols = imap pop3 lmtp
 mail_location = maildir:~
 first_valid_uid = 1000
@@ -711,7 +711,7 @@ plugin {
 }
 `, cert, key, passwd, hostname)
 	}
-	return fmt.Sprintf(`# Managed by BOZKURT PANEL (Dovecot 2.4 syntax)
+	return fmt.Sprintf(`# Managed by xPanel (Dovecot 2.4 syntax)
 protocols = imap pop3 lmtp
 mail_driver = maildir
 mail_path = %%{home}

@@ -1,4 +1,4 @@
-// Package api is the unprivileged HTTP side of BPANEL. It serves two realms
+// Package api is the unprivileged HTTP side of xPanel. It serves two realms
 // on separate listeners, like the classic layout:
 //
 //	user panel  : HTTPS 2083 (HTTP 2082 redirects)

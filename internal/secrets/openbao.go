@@ -1,7 +1,7 @@
 package secrets
 
 // OpenBao provider (v0.4). OpenBao (https://openbao.org, MPL-2.0) is the free,
-// community-governed fork of HashiCorp Vault. BPANEL talks to it over its
+// community-governed fork of HashiCorp Vault. xPanel talks to it over its
 // HTTP API only (no SDK dependency):
 //
 //   - named secrets live in a KV v2 mount:  <kv_mount>/data/<prefix>/<name>

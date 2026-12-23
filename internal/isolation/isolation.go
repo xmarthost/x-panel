@@ -2,7 +2,7 @@
 
 // Package isolation renders per-account systemd resource slices and
 // sandboxed PHP-FPM services, reads cgroup v2 usage counters and probes
-// whether the running kernel supports the controllers BPANEL needs.
+// whether the running kernel supports the controllers xPanel needs.
 //
 // Layout (v0.4 design): every hosting account gets
 // bpanel-u-<user>.slice, a child of bpanel.slice (systemd derives the
@@ -122,7 +122,7 @@ func RenderSlice(user string, p Profile, ioPath string) (string, error) {
 		return "", fmt.Errorf("io limits need a valid device path")
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Managed by BOZKURT PANEL - do not edit\n[Unit]\nDescription=BPANEL account %s\nBefore=slices.target\n\n[Slice]\n", user)
+	fmt.Fprintf(&b, "# Managed by xPanel - do not edit\n[Unit]\nDescription=xPanel account %s\nBefore=slices.target\n\n[Slice]\n", user)
 	b.WriteString("CPUAccounting=yes\nMemoryAccounting=yes\nIOAccounting=yes\nTasksAccounting=yes\n")
 	if p.CPUPercent > 0 {
 		fmt.Fprintf(&b, "CPUQuota=%d%%\n", p.CPUPercent)
@@ -171,9 +171,9 @@ func RenderFPMService(user, phpVer string) (string, error) {
 	}
 	home := "/home/" + user
 	conf := fmt.Sprintf("/etc/bpanel/php-fpm/%s/%s.conf", phpVer, user)
-	return fmt.Sprintf(`# Managed by BOZKURT PANEL - do not edit
+	return fmt.Sprintf(`# Managed by xPanel - do not edit
 [Unit]
-Description=BPANEL PHP %[2]s FPM for %[1]s
+Description=xPanel PHP %[2]s FPM for %[1]s
 After=network.target
 
 [Service]

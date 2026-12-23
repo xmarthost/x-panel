@@ -1,7 +1,7 @@
 import "math"
 
 /*
- * BPANEL Shield built-in YARA rules (same ideas as heuristic.go).
+ * xPanel Shield built-in YARA rules (same ideas as heuristic.go).
  * meta.verdict is "infected" or "suspicious"; meta.severity low..critical.
  */
 

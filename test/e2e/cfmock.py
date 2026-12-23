@@ -1,4 +1,4 @@
-# Local stand-in for the Cloudflare v4 API (only the calls BPANEL makes).
+# Local stand-in for the Cloudflare v4 API (only the calls xPanel makes).
 # Lets the E2E exercise link/verify/detect/sync end to end without a real account.
 import http.server, json, sys, re, urllib.parse
 TOKEN = sys.argv[2]; ZONE = sys.argv[3]; LOG = sys.argv[4]

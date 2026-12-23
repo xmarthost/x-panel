@@ -1,4 +1,4 @@
-// Package secrets is BPANEL's secret store (v0.4 security foundation).
+// Package secrets is xPanel's secret store (v0.4 security foundation).
 //
 // The local provider encrypts every value with AES-256-GCM under a 32-byte
 // master key kept in a 0600 file (default /etc/bpanel/secret.key). Every

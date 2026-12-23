@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package obsx is the v0.4 observability core of BPANEL (spec §8, §14, §15):
+// Package obsx is the v0.4 observability core of xPanel (spec §8, §14, §15):
 // a stdlib Prometheus text-exposition writer, the alert dedup/cooldown and
 // incident state machine, file-integrity baselines and OS-health parsers.
 // It has no dependency on the API or the agent so it can be unit-tested

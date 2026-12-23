@@ -17,7 +17,7 @@
 			<div>{$t('srv.kernel')}</div><div class="mono">{d.sys.kernel}</div>
 			<div>{$t('srv.arch')}</div><div>{d.sys.arch}</div>
 			<div>{$t('adash.uptime')}</div><div>{$fmt.duration(d.sys.uptime_sec)}</div>
-			<div>{$t('srv.panel')}</div><div>BOZKURT PANEL {d.panel_version}</div>
+			<div>{$t('srv.panel')}</div><div>xPanel {d.panel_version}</div>
 			<div>{$t('srv.agent')}</div><div>{d.agent?.version} · {d.agent?.distro}</div>
 		</div></section>
 		<section class="card"><div class="card-head"><h2>{$t('srv.resources')}</h2></div><div class="card-body kv">

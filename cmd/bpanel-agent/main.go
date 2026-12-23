@@ -1,4 +1,4 @@
-// Command bpanel-agent is the root-privileged executor of BOZKURT PANEL. It
+// Command bpanel-agent is the root-privileged executor of xPanel. It
 // listens only on a unix socket and accepts typed requests from bpanel-api.
 package main
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# BPANEL v1.1.0 end-to-end suite (runs INSIDE a disposable server/container as root).
+# xPanel v1.1.0 end-to-end suite (runs INSIDE a disposable server/container as root).
 # Drives the v1.1 routes over HTTPS as admin and user and checks the real system effect.
 #   BP_ADMIN_PASS=… ./v11.sh [section ...]
 cd "$(dirname "$0")"
@@ -101,9 +101,9 @@ s_dav() {
   check dav "PROPFIND principal via /dav proxy -> 207 (Radicale)" bash -c "[ $c = 207 ]"
   c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:$DAVPW" -X MKCOL -H 'Content-Type: application/xml' --data '<?xml version="1.0"?><D:mkcol xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:set><D:prop><D:resourcetype><D:collection/><C:calendar/></D:resourcetype></D:prop></D:set></D:mkcol>' "$USER_URL/dav/$u/e2ecal/")
   check dav "MKCOL calendar -> 201" bash -c "[ $c = 201 ]"
-  c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:$DAVPW" -X PUT -H 'Content-Type: text/calendar' --data-binary $'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e2e//EN\r\nBEGIN:VEVENT\r\nUID:e2e-1@bpanel\r\nDTSTAMP:20261010T120000Z\r\nDTSTART:20261011T090000Z\r\nDTEND:20261011T100000Z\r\nSUMMARY:BPANEL E2E event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$USER_URL/dav/$u/e2ecal/e2e-1.ics")
+  c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:$DAVPW" -X PUT -H 'Content-Type: text/calendar' --data-binary $'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//e2e//EN\r\nBEGIN:VEVENT\r\nUID:e2e-1@bpanel\r\nDTSTAMP:20261010T120000Z\r\nDTSTART:20261011T090000Z\r\nDTEND:20261011T100000Z\r\nSUMMARY:xPanel E2E event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$USER_URL/dav/$u/e2ecal/e2e-1.ics")
   check dav "PUT event -> 201" bash -c "[ $c = 201 ]"
-  check dav "GET event back" bash -c "curl -sk --noproxy '*' -u '$u:$DAVPW' '$USER_URL/dav/$u/e2ecal/e2e-1.ics' | grep -q 'BPANEL E2E event'"
+  check dav "GET event back" bash -c "curl -sk --noproxy '*' -u '$u:$DAVPW' '$USER_URL/dav/$u/e2ecal/e2e-1.ics' | grep -q 'xPanel E2E event'"
   c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:wrong-password" -X PROPFIND "$USER_URL/dav/$u/"); check dav "wrong password -> 401" bash -c "[ $c = 401 ]"
   api user DELETE '/api/v1/user/calendars/{id}' "/api/v1/user/calendars/$MBID"; check dav "disable DAV" code_2xx; sleep 2
   c=$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' -u "$u:$DAVPW" -X PROPFIND "$USER_URL/dav/$u/"); check dav "after disable -> 401" bash -c "[ $c = 401 ]"

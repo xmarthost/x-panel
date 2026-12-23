@@ -1,5 +1,5 @@
 [Unit]
-Description=BOZKURT PANEL agent (root, unix socket only)
+Description=xPanel agent (root, unix socket only)
 After=network.target
 Before=bpanel-api.service
 

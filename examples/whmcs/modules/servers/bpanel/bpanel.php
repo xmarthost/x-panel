@@ -1,14 +1,14 @@
 <?php
 /**
- * BOZKURT PANEL (BPANEL) — example WHMCS provisioning module.
+ * xPanel — example WHMCS provisioning module.
  *
  * Copy this directory to <whmcs>/modules/servers/bpanel/ and add a server of
- * type "BPANEL" in WHMCS: Hostname = the panel hostname, Port = 2087 (admin
- * realm), Access Hash = an API token created in BPANEL (Security -> API tokens)
+ * type "xPanel" in WHMCS: Hostname = the panel hostname, Port = 2087 (admin
+ * realm), Access Hash = an API token created in xPanel (Security -> API tokens)
  * for a staff user that holds accounts.create/write/password/login_as.
- * Product module settings: "Package ID" (BPANEL package id).
+ * Product module settings: "Package ID" (xPanel package id).
  *
- * Licence: Apache-2.0, like BPANEL. This is an EXAMPLE adapter: review it
+ * Licence: Apache-2.0, like xPanel. This is an EXAMPLE adapter: review it
  * before production use. See docs/integrations/whmcs.md.
  */
 
@@ -19,23 +19,23 @@ if (!defined('WHMCS')) {
 function bpanel_MetaData()
 {
     return [
-        'DisplayName' => 'BPANEL',
+        'DisplayName' => 'xPanel',
         'APIVersion' => '1.1',
         'RequiresServer' => true,
         'DefaultSSLPort' => '2087',
-        'ServiceSingleSignOnLabel' => 'Log in to BPANEL',
+        'ServiceSingleSignOnLabel' => 'Log in to xPanel',
     ];
 }
 
 function bpanel_ConfigOptions()
 {
     return [
-        'Package ID' => ['Type' => 'text', 'Size' => '6', 'Description' => 'BPANEL package id (Packages page)'],
+        'Package ID' => ['Type' => 'text', 'Size' => '6', 'Description' => 'xPanel package id (Packages page)'],
         'Language' => ['Type' => 'dropdown', 'Options' => 'en,tr', 'Default' => 'en'],
     ];
 }
 
-/** Calls the BPANEL admin API; returns [httpCode, decodedBody]. */
+/** Calls the xPanel admin API; returns [httpCode, decodedBody]. */
 function bpanel_api(array $params, $method, $path, $body = null)
 {
     $host = $params['serverhostname'] ?: $params['serverip'];
@@ -81,7 +81,7 @@ function bpanel_result(array $r)
     return $msg;
 }
 
-/** Finds the BPANEL account id of the WHMCS service by username. */
+/** Finds the xPanel account id of the WHMCS service by username. */
 function bpanel_account_id(array $params)
 {
     list($code, $data) = bpanel_api($params, 'GET', '/admin/accounts?q=' . rawurlencode($params['username']));
@@ -126,7 +126,7 @@ function bpanel_UnsuspendAccount(array $params)
 }
 
 /**
- * Termination is a step-up (re-authenticated) action in BPANEL: an API token
+ * Termination is a step-up (re-authenticated) action in xPanel: an API token
  * cannot terminate. The module suspends the account and asks staff to finish
  * the termination in the panel (docs/integrations/whmcs.md).
  */
@@ -136,11 +136,11 @@ function bpanel_TerminateAccount(array $params)
     if (!$id) {
         return 'account_not_found';
     }
-    $r = bpanel_api($params, 'POST', '/admin/accounts/' . $id . '/suspend', ['reason' => 'Terminated in billing - remove in BPANEL']);
+    $r = bpanel_api($params, 'POST', '/admin/accounts/' . $id . '/suspend', ['reason' => 'Terminated in billing - remove in xPanel']);
     if (bpanel_result($r) !== 'success' && $r[0] !== 409) {
         return bpanel_result($r);
     }
-    return 'Suspended. BPANEL requires a re-authenticated staff session to terminate: finish it in BPANEL > List Accounts.';
+    return 'Suspended. xPanel requires a re-authenticated staff session to terminate: finish it in xPanel > List Accounts.';
 }
 
 function bpanel_ChangePackage(array $params)

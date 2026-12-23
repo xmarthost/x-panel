@@ -170,9 +170,9 @@ func UnitName(id int64) string { return "bpanel-app@" + strconv.FormatInt(id, 10
 
 // UnitTemplate is /etc/systemd/system/bpanel-app@.service: the hardening
 // shared by every app. The per-app drop-in adds User/Slice/ExecStart.
-const UnitTemplate = `# Managed by BOZKURT PANEL — changes are overwritten.
+const UnitTemplate = `# Managed by xPanel — changes are overwritten.
 [Unit]
-Description=BPANEL application %i
+Description=xPanel application %i
 After=network.target
 
 [Service]
@@ -227,7 +227,7 @@ func RenderDropIn(a App, home, slice, bin, envFile string) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Managed by BOZKURT PANEL — app %q of %s\n[Service]\n", a.Name, a.User)
+	fmt.Fprintf(&b, "# Managed by xPanel — app %q of %s\n[Service]\n", a.Name, a.User)
 	fmt.Fprintf(&b, "User=%s\nGroup=%s\nSlice=%s\n", a.User, a.User, slice)
 	fmt.Fprintf(&b, "BindPaths=%s\nReadWritePaths=%s\nWorkingDirectory=%s\n", home, root, root)
 	fmt.Fprintf(&b, "Environment=PORT=%d HOST=127.0.0.1\n", a.Port)
@@ -263,7 +263,7 @@ func RenderEnvFile(env map[string]string) string {
 func RenderProxy(entries []Proxy) (string, error) {
 	sort.Slice(entries, func(i, j int) bool { return entries[i].URLPath < entries[j].URLPath })
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL — application proxy locations.\n")
+	b.WriteString("# Managed by xPanel — application proxy locations.\n")
 	seen := map[string]bool{}
 	for _, e := range entries {
 		p, err := CleanURLPath(e.URLPath)

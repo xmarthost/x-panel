@@ -41,7 +41,7 @@ func RenderSSHJail(users []string, mode string) (string, error) {
 	}
 	sort.Strings(us)
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL (isolation). Validated with sshd -t before use.\n")
+	b.WriteString("# Managed by xPanel (isolation). Validated with sshd -t before use.\n")
 	for _, u := range us {
 		fmt.Fprintf(&b, "Match User %s\n", u)
 		b.WriteString("    AllowTcpForwarding no\n    AllowStreamLocalForwarding no\n    X11Forwarding no\n    AllowAgentForwarding no\n    PermitTunnel no\n    PermitTTY ")
@@ -65,7 +65,7 @@ func RenderSSHJail(users []string, mode string) (string, error) {
 // closed rather than giving an unjailed shell.
 func RenderCageShell() string {
 	return `#!/bin/sh
-# Managed by BOZKURT PANEL. SSH ForceCommand cage for jailed accounts.
+# Managed by xPanel. SSH ForceCommand cage for jailed accounts.
 set -eu
 BW=/usr/bin/bwrap
 [ -x "$BW" ] || { echo "bpanel: shell jail unavailable (bubblewrap not installed)" >&2; exit 126; }

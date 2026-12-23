@@ -1,5 +1,5 @@
 #!/bin/bash
-# BPANEL E2E supplement (v1.1.0): rows that the main suites did not drive yet.
+# xPanel E2E supplement (v1.1.0): rows that the main suites did not drive yet.
 #   ruby  - Application Manager with a Ruby app (cPanel "Ruby Gems / Ruby on Rails" row)
 #   nsdns - Track DNS NS lookup of the own zone, with the system resolver pointed at the
 #           server's own PowerDNS for the duration of the check (the container's upstream

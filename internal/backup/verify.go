@@ -29,7 +29,7 @@ type FileEntry struct {
 }
 
 // Manifest is the independent record of what was backed up: computed by
-// BPanel from the live files (not from restic), so a restore can be compared
+// xPanel from the live files (not from restic), so a restore can be compared
 // against it.
 type Manifest struct {
 	SnapshotID string               `json:"snapshot_id"`

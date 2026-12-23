@@ -40,7 +40,7 @@ var (
 	lookPathFn      = have // tests
 )
 
-const managedMark = "# Managed by BOZKURT PANEL"
+const managedMark = "# Managed by xPanel"
 
 func init() {
 	for _, m := range []string{rpc.MMailSieveApply, rpc.MMailSpamApply, rpc.MMailLogSearch} {

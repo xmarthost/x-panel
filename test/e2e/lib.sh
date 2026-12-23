@@ -1,5 +1,5 @@
 #!/bin/bash
-# BPANEL e2e suite — shared helpers. Source this; do not run it.
+# xPanel e2e suite — shared helpers. Source this; do not run it.
 # Requires: bash, curl, jq, sudo (root checks), dig, swaks, mysql client, lftp, sshpass, openssl, python3, zip/unzip.
 set -u
 : "${BP_HOST:=127.0.0.1}"

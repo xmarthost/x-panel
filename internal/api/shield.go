@@ -2,7 +2,7 @@
 
 package api
 
-// v0.4 BPanel Shield: admin and user endpoints, the upload staging pipeline
+// v0.4 xPanel Shield: admin and user endpoints, the upload staging pipeline
 // (uploadOne -> shield.stage.chunk/commit) and the journal poller that pulls
 // agent events into shield_detections and publishes "shield.detection".
 //

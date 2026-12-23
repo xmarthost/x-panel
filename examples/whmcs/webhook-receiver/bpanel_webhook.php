@@ -1,9 +1,9 @@
 <?php
 /**
- * Example receiver for BPANEL webhooks (account lifecycle events) — e.g. to
+ * Example receiver for xPanel webhooks (account lifecycle events) — e.g. to
  * mirror suspensions done in the panel back into WHMCS or another system.
  *
- * Configure a webhook in BPANEL (Webhooks) with the events "account.*" and
+ * Configure a webhook in xPanel (Webhooks) with the events "account.*" and
  * put its signing secret in BPANEL_WEBHOOK_SECRET. The signature is
  * X-BPanel-Signature: sha256=HEX(HMAC-SHA256(secret, timestamp + "." + body)).
  * Licence: Apache-2.0. EXAMPLE code — adapt the handle() function.

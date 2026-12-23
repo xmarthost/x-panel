@@ -229,7 +229,7 @@
 		"resource_limits": "Kaynak Limitleri",
 		"webhooks": "Webhook'lar",
 		"sec_events": "Güvenlik Olayları",
-		"bpanel_shield": "BPanel Shield",
+		"bpanel_shield": "xPanel Shield",
 		"malware_scans": "Güvenlik Taramaları",
 		"dns_tools": "DNSSEC ve Bölge Araçları",
 		"postgresql": "PostgreSQL Veritabanları",
@@ -1295,7 +1295,7 @@
 		"xfer_remote_blocked": "Bu adrese izin verilmiyor (yerel, link-local veya özel ağ).",
 		"xfer_remote_failed": "Arşiv uzak sunucudan indirilemedi.",
 		"xfer_remote_invalid": "Sunucu, port, kullanıcı, kimlik bilgisi ve arşiv yolunu (.tar.gz, .tgz veya .tar) kontrol edin.",
-		"xfer_unknown_format": "BPanel, cPanel veya HestiaCP hesap yedeği değil.",
+		"xfer_unknown_format": "xPanel, cPanel veya HestiaCP hesap yedeği değil.",
 		"cluster_duplicate": "Bu ikincil ad sunucusu zaten kümede.",
 		"cluster_invalid_ip": "Kullanılabilir bir ikincil IP değil (loopback, link-local, multicast ve yayın adresleri reddedilir).",
 		"cluster_reload_failed": "PowerDNS yeni yapılandırmayla açılmadı; önceki yapılandırma geri yüklendi.",
@@ -1475,7 +1475,7 @@
 		"no_such_user": "Böyle bir sistem kullanıcısı yok.",
 		"not_a_directory": "Bu bir klasör değil.",
 		"not_empty": "Klasör boş değil.",
-		"not_managed": "Bu öğe BOZKURT PANEL tarafından yönetilmiyor.",
+		"not_managed": "Bu öğe xPanel tarafından yönetilmiyor.",
 		"not_regular_file": "Bu normal bir dosya değil.",
 		"php_config_invalid": "PHP-FPM yapılandırma testi başarısız oldu; hiçbir şey değiştirilmedi.",
 		"php_install_failed": "PHP sürümü kurulamadı. Aracı günlüğünü kontrol edin.",
@@ -1559,7 +1559,7 @@
 		"waf_configtest_failed": "Web sunucusu yapılandırma testi başarısız oldu; önceki WAF ayarları geri yüklendi.",
 		"waf_write_failed": "WAF yapılandırması yazılamadı.",
 		"waf_unsupported": "Bu sunucuda WAF kullanılamıyor.",
-		"shield_blocked": "Dosya BPanel Shield tarafından engellendi.",
+		"shield_blocked": "Dosyan xPanel Shield tarafından engellendi.",
 		"shield_unavailable": "Sunucuda zararlı yazılım koruması kullanılamıyor.",
 		"shield_journal": "Shield olay günlüğü okunamadı.",
 		"path_outside_home": "Yol, hesabın ana dizininin dışında.",
@@ -1771,7 +1771,7 @@
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
-		"desc": "BPANEL'in yönettiği veya entegre olabildiği sunucu bileşenleri, lisansları ve algılanan durumları.",
+		"desc": "xPanel'in yönettiği veya entegre olabildiği sunucu bileşenleri, lisansları ve algılanan durumları.",
 		"refresh": "Yeniden denetle",
 		"checked": "Denetlendi: {time}",
 		"cached": "önbellek",
@@ -1790,7 +1790,7 @@
 			"version_check_failed": "Sürüm denetimi başarısız",
 			"service_failed": "Hizmet hata verdi",
 			"service_inactive": "Hizmet çalışmıyor",
-			"bpanel_config_missing": "BPANEL yapılandırması eksik",
+			"bpanel_config_missing": "xPanel yapılandırması eksik",
 			"api_unreachable": "API'ye ulaşılamıyor",
 			"no_systemd": "Bu sunucuda systemd yok"
 		},
@@ -1823,7 +1823,7 @@
 			"certificate": "Sertifikalar",
 			"secret_store": "Gizli bilgi deposu"
 		},
-		"commercial_note": "Ticari ürünler üreticiden ayrı lisans gerektirir; BPANEL yalnızca resmî arayüzleri üzerinden entegre olur.",
+		"commercial_note": "Ticari ürünler üreticiden ayrı lisans gerektirir; xPanel yalnızca resmî arayüzleri üzerinden entegre olur.",
 		"reason_col": "Neden"
 	},
 	"iso": {
@@ -2005,7 +2005,7 @@
 		"waf_saved_not_installed": "Kaydedildi. WAF kurulu olmadığından hiçbir şey uygulanmıyor."
 	},
 	"shield": {
-		"title": "BPanel Shield",
+		"title": "xPanel Shield",
 		"desc": "Yüklemelerin ve hesap dosyalarının zararlı yazılım taraması, karantina ve tespitler.",
 		"banner": "Hiçbir antivirüs her şeyi yakalayamaz. Shield riski azaltır; yazılımları güncel tutun, yedek alın ve en az yetki ilkesini uygulayın.",
 		"engines": "Tarama motorları",
@@ -2056,7 +2056,7 @@
 		"request_restore": "Geri yükleme iste",
 		"restore_request_sent": "Geri yükleme isteği yöneticiye gönderildi.",
 		"user_title": "Güvenlik Taramaları",
-		"user_desc": "Hesabınızda BPanel Shield'ın engellediği, karantinaya aldığı veya işaretlediği dosyalar.",
+		"user_desc": "Hesabınızdan xPanel Shield'ın engellediği, karantinaya aldığı veya işaretlediği dosyalar.",
 		"user_banner": "Yüklemeler kaydedilmeden önce taranır. Bir dosyanız yanlışlıkla engellendiyse geri yükleme isteyin; bir yönetici inceleyecektir.",
 		"no_detections_user": "Hesabınızda bir şey bulunmadı.",
 		"st": {
@@ -2142,7 +2142,7 @@
 		"unlimited": "Sınırsız",
 		"contact_desc": "Bir hesabın iletişim e-posta adresini değiştirin.",
 		"contact_own_desc": "Hesabınızla ilgili bildirimler için kullandığımız adres.",
-		"contact_no_notify": "BPanel'de giden posta ayarlı olmadığından eski adrese bildirim gönderilmez. Değişiklik denetim günlüğüne kaydedilir.",
+		"contact_no_notify": "xPanel'de giden posta ayarlı olmadığından eski adrese bildirim gönderilmez. Değişiklik denetim günlüğüne kaydedilir.",
 		"reseller_desc": "Bir bayi için hesap, disk ve bant genişliği limitlerini, izinli paketleri ve yetkileri belirleyin.",
 		"max_accounts": "En fazla hesap",
 		"disk_pool": "Toplam disk (MB)",
@@ -2161,7 +2161,7 @@
 		"auto_reboot": "Otomatik yeniden başlatma",
 		"reboot_never": "Asla",
 		"reboot_when_required": "Bir güncelleme gerektirdiğinde",
-		"policy_note": "Politika, Güncellemeleri kur düğmesine bastığınızda kullanılır. BPanel güncellemeleri kendiliğinden kurmaz.",
+		"policy_note": "Politika, Güncellemeleri kur düğmesine bastığınızda kullanılır. xPanel güncellemeleri kendiliğinden kurmaz.",
 		"status": "Güncelleme durumu",
 		"check": "Şimdi denetle",
 		"apply": "Güncellemeleri kur",
@@ -2321,7 +2321,7 @@
 		"bw_collect": "Şimdi topla",
 		"bw_help": "Gönderilen yanıt gövdeleri sayılır (nginx $body_bytes_sent). Günlüğü kapalı statik dosyalar ve takma adlar ana alan adı altında sayılır ya da hiç sayılmaz.",
 		"tok_title": "API Anahtarları",
-		"tok_desc": "Anahtarlar, betiklerin BPanel API'sini sizin adınıza ve yalnızca seçtiğiniz izinlerle kullanmasını sağlar.",
+		"tok_desc": "Anahtarlar, betiklerin xPanel API'sini sizin adınıza ve yalnızca seçtiğiniz izinlerle kullanmasını sağlar.",
 		"tok_once": "Anahtarı şimdi kopyalayın. Yalnızca bir kez gösterilir.",
 		"tok_copy": "Kopyala",
 		"tok_perms": "İzinler",
@@ -2382,7 +2382,7 @@
 		"bf_allowed": "{ip} tüm hapislerde izin listesine alındı",
 		"bf_allowed_db": "{ip} kaydedildi; fail2ban çalışmadığı için başladığında ve liste yeniden gönderildiğinde geçerli olur",
 		"bf_allow_del_q": "{ip} izin listesinden çıkarılsın mı?",
-		"bf_help": "İzinli adresler çalışan her hapse çalışma anında ignoreip olarak eklenir. fail2ban ayrı bir GPL programıdır; BPanel yalnızca fail2ban-client'ı çağırır."
+		"bf_help": "İzinli adresler çalışan her hapse çalışma anında ignoreip olarak eklenir. fail2ban ayrı bir GPL programıdır; xPanel yalnızca fail2ban-client'ı çağırır."
 	},
 	"dnsx": {
 		"desc": "DNSSEC, bölge dosyası içe/dışa aktarma, tutarlılık denetimleri ve bölgelerinizin değişiklik geçmişi.",
@@ -2771,7 +2771,7 @@
 		"bundle_revocations": "Sertifika iptal listesi"
 	},
 	"xfer": {
-		"desc": "Hesapları sunucular arasında taşıyın: BPanel veya cPanel yedeklerini içe aktarın, başka bir sunucudan SFTP ile arşiv çekin ya da bir hesabı dışa aktarın.",
+		"desc": "Hesapları sunucular arasında taşıyın: xPanel veya cPanel yedeklerini içe aktarın, başka bir sunucudan SFTP ile arşiv çekin ya da bir hesabı dışa aktarın.",
 		"step_source": "Kaynak",
 		"step_analyse": "Önizleme",
 		"step_conflicts": "Çakışmalar",
@@ -2779,7 +2779,7 @@
 		"step_report": "Rapor",
 		"src_local": "Bu sunucudaki arşiv",
 		"src_remote": "Uzak sunucudan çek",
-		"local_hint": "Arşivleri (cpmove-*.tar.gz, backup-*.tar.gz veya BPanel dışa aktarımları) {dir} dizinine koyun.",
+		"local_hint": "Arşivleri (cpmove-*.tar.gz, backup-*.tar.gz veyan xPanel dışa aktarımları) {dir} dizinine koyun.",
 		"no_archives": "Arşiv bulunamadı.",
 		"refresh": "Yenile",
 		"analyse": "Çözümle",
@@ -2831,7 +2831,7 @@
 		"kind_import": "İçe aktarma",
 		"kind_export": "Dışa aktarma",
 		"export": "Hesabı dışa aktar",
-		"export_hint": "Dışa aktarma, aktarım dizinine bir BPanel arşivi yazar (SHA-256 sağlama toplamlı manifest, ev dizini, SQL dökümleri, DNS bölgeleri, posta ayarları).",
+		"export_hint": "Dışa aktarma, aktarım dizinine bir xPanel arşivi yazar (SHA-256 sağlama toplamlı manifest, ev dizini, SQL dökümleri, DNS bölgeleri, posta ayarları).",
 		"export_started": "Dışa aktarma başladı.",
 		"delete_confirm": "{name} arşivi silinsin mi?",
 		"new_import": "Yeni içe aktarma",

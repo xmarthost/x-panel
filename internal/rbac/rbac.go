@@ -1,4 +1,4 @@
-// Package rbac is BPANEL's role and permission catalogue (v0.4 security
+// Package rbac is xPanel's role and permission catalogue (v0.4 security
 // foundation, master spec §9).
 //
 // The database keeps the legacy base role in users.role (admin | reseller |

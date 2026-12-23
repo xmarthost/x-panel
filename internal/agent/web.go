@@ -482,7 +482,7 @@ func (a *Agent) phpVersions(ctx context.Context, _ rpc.Empty) (rpc.PHPVersionsRe
 // (FPM refuses to start without pools) and replaces the distro "www" pool.
 func placeholderPool(ph distro.PHP) string {
 	sock := ph.Socket("placeholder")
-	return fmt.Sprintf(`; Managed by BOZKURT PANEL: idle placeholder so PHP-FPM can start with no accounts.
+	return fmt.Sprintf(`; Managed by xPanel: idle placeholder so PHP-FPM can start with no accounts.
 [bpanel-placeholder]
 user = nobody
 group = nogroup

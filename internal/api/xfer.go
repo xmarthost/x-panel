@@ -67,11 +67,11 @@ type XferFetchReq struct {
 func (s *Server) mountXfer(r chi.Router) {
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/archives", "transfer", "Transfer Tool: archives in the transfer directory", nil, s.h(s.xferArchives))
 	s.opPerm(r, rbac.XferWrite, "DELETE", "/admin/xfer/archives/{name}", "transfer", "Transfer Tool: delete an archive", nil, s.h(s.xferDeleteArchive))
-	s.opPerm(r, rbac.XferRead, "POST", "/admin/xfer/analyse", "transfer", "Transfer Tool: parse an archive (BPanel, cPanel; HestiaCP detected) and report conflicts; read-only", XferAnalyseReq{}, s.h(s.xferAnalyse))
+	s.opPerm(r, rbac.XferRead, "POST", "/admin/xfer/analyse", "transfer", "Transfer Tool: parse an archive (xPanel, cPanel; HestiaCP detected) and report conflicts; read-only", XferAnalyseReq{}, s.h(s.xferAnalyse))
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/fetch", "transfer", "Transfer Tool: pull an archive from a remote server over SFTP (job)", XferFetchReq{}, s.h(s.xferFetch))
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/import", "transfer", "Transfer Tool: import an analysed archive as a new account (job)", XferImportReq{}, s.h(s.xferImport))
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/imports", "transfer", "Transfer Tool: import/export history with reports", nil, s.h(s.xferHistory))
-	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/accounts/{id}/export", "transfer", "Export an account to a BPanel transfer archive (job)", nil, s.h(s.xferExport))
+	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/accounts/{id}/export", "transfer", "Export an account to an xPanel transfer archive (job)", nil, s.h(s.xferExport))
 	s.Jobs().Register(jobXferImport, s.runXferImport)
 	s.Jobs().Register(jobXferExport, s.runXferExport)
 	s.Jobs().Register(jobXferFetch, s.runXferFetch)
@@ -141,7 +141,7 @@ func (s *Server) xferConflicts(ctx context.Context, m *xfer.Model) []XferConflic
 	return out
 }
 
-// xferDBName is the BPanel database a dump lands in (<user>_<short>).
+// xferDBName is the xPanel database a dump lands in (<user>_<short>).
 func xferDBName(user, src string) string {
 	short := strings.TrimPrefix(src, user+"_")
 	return user + "_" + short
@@ -512,7 +512,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 		for _, mb := range m.Mailboxes {
 			local, dom, _ := strings.Cut(mb.Address, "@")
 			req := MailboxReq{Local: local, Domain: dom, Password: xferPassword()}
-			req.QuotaMB = LimitOf(1024) // BPanel's default mailbox quota
+			req.QuotaMB = LimitOf(1024) // xPanel's default mailbox quota
 			if mb.QuotaMB > 0 {
 				req.QuotaMB = LimitOf(mb.QuotaMB)
 			}

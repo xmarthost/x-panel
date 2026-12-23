@@ -109,7 +109,7 @@ func CronCommandArgv(user string, uid, gid int, id string, systemd bool, cgroupR
 // cron turns it into a newline).
 func RenderCronD(user string, uid, gid int, jobs []CronJob, systemd bool, cgroupRoot string) (string, error) {
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL. Account " + user + ". Do not edit.\n")
+	b.WriteString("# Managed by xPanel. Account " + user + ". Do not edit.\n")
 	b.WriteString("SHELL=/bin/sh\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\nMAILTO=\"\"\n")
 	for _, j := range jobs {
 		if err := j.Validate(); err != nil {

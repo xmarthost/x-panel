@@ -158,7 +158,7 @@ func rel(zone, name string) string {
 func Export(zone string, recs []rpc.DNSRecord, serial int64) string {
 	zone = strings.TrimSuffix(strings.ToLower(zone), ".")
 	var b strings.Builder
-	fmt.Fprintf(&b, "; Zone %s exported by BOZKURT PANEL (serial %d)\n", zone, serial)
+	fmt.Fprintf(&b, "; Zone %s exported by xPanel (serial %d)\n", zone, serial)
 	fmt.Fprintf(&b, "$ORIGIN %s.\n$TTL 3600\n", zone)
 	for _, s := range Group(recs) {
 		for _, c := range s.Records {

@@ -1,4 +1,4 @@
-// Package shield is BPanel Shield, the malware protection module (master
+// Package shield is xPanel Shield, the malware protection module (master
 // spec §6). It is a library used by the root agent (real-time watcher, scan
 // queue, quarantine, safe upload pipeline) and, for pure helpers such as the
 // policy engine, by the API.
@@ -7,7 +7,7 @@
 // reports not_installed / unavailable with a reason, and the policy engine
 // decides what happens to a file when an engine could not give an answer.
 // No antivirus catches everything; Shield layers several independent
-// engines (ClamAV signatures, YARA rules, BPANEL's own heuristics,
+// engines (ClamAV signatures, YARA rules, xPanel's own heuristics,
 // behaviour rules) to raise the bar, not to promise completeness.
 package shield
 
@@ -82,14 +82,14 @@ const (
 	StatusNotInstalled  = "not_installed"
 	StatusUnavailable   = "unavailable"    // installed but not answering
 	StatusDisabled      = "disabled"       // installed, switched off by the admin
-	StatusNotConfigured = "not_configured" // commercial, needs a licence/setup BPANEL cannot provide
+	StatusNotConfigured = "not_configured" // commercial, needs a licence/setup xPanel cannot provide
 	StatusDegraded      = "degraded"       // answering, but e.g. signature DB is old
 )
 
 // Provider kinds.
 const (
-	KindBuiltin    = "builtin"             // part of BPANEL, always available
-	KindExternal   = "external"            // free/open-source program BPANEL drives
+	KindBuiltin    = "builtin"             // part of xPanel, always available
+	KindExternal   = "external"            // free/open-source program xPanel drives
 	KindCommercial = "commercial_optional" // licensed product, optional integration only
 )
 

@@ -224,8 +224,8 @@ func analyseCPanel(s *scan) (*Model, error) {
 		}
 	}
 	reasons := map[string]string{
-		"mysql.sql":     "MySQL users and grants are not imported; database users are re-created on BPanel with new passwords",
-		"ssl":           "cPanel certificates are not imported; BPanel issues free Let's Encrypt certificates once DNS points here",
+		"mysql.sql":     "MySQL users and grants are not imported; database users are re-created on xPanel with new passwords",
+		"ssl":           "cPanel certificates are not imported; xPanel issues free Let's Encrypt certificates once DNS points here",
 		"cron":          "cron jobs are listed but never imported automatically (they could run arbitrary commands)",
 		"vf":            "mail filters (Exim filter syntax) are not converted",
 		"vfilters":      "mail filters (Exim filter syntax) are not converted",
@@ -236,7 +236,7 @@ func analyseCPanel(s *scan) (*Model, error) {
 		"mm":            "Mailman lists are not imported",
 		"mma":           "Mailman list archives are not imported",
 		"homedir.tar":   "nested homedir.tar (legacy layout) is not extracted; re-export with a current cPanel",
-		"domainkeys":    "DKIM keys are not imported; BPanel generates new keys (publish the new DNS record)",
+		"domainkeys":    "DKIM keys are not imported; xPanel generates new keys (publish the new DNS record)",
 		"team":          "cPanel team users are not imported",
 	}
 	keys := make([]string, 0, len(parts))
@@ -247,7 +247,7 @@ func analyseCPanel(s *scan) (*Model, error) {
 	for _, k := range keys {
 		r, ok := reasons[k]
 		if !ok {
-			r = "cPanel-specific data, not used by BPanel"
+			r = "cPanel-specific data, not used by xPanel"
 		}
 		m.Unsupported = append(m.Unsupported, ReportItem{Part: k, Reason: r})
 	}

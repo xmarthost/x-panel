@@ -23,7 +23,7 @@ package installer
 //	NET_BIND_SERVICE                                 maintainer scripts that briefly bind low ports
 //	SYS_CHROOT                                       dpkg/rpm --root helpers, sftp chroot tests
 const UnitAgent = `[Unit]
-Description=BOZKURT PANEL agent (root, unix socket only)
+Description=xPanel agent (root, unix socket only)
 After=network.target
 Before=bpanel-api.service
 
@@ -61,7 +61,7 @@ WantedBy=multi-user.target
 
 // UnitAPI runs the unprivileged API.
 const UnitAPI = `[Unit]
-Description=BOZKURT PANEL API and web interface (ports 2082/2083, 2086/2087)
+Description=xPanel API and web interface (ports 2082/2083, 2086/2087)
 After=network-online.target bpanel-agent.service
 Wants=network-online.target bpanel-agent.service
 
@@ -113,7 +113,7 @@ WantedBy=multi-user.target
 
 // UnitFirewall loads the panel nftables table at boot.
 const UnitFirewall = `[Unit]
-Description=BOZKURT PANEL firewall (nftables table inet bpanel)
+Description=xPanel firewall (nftables table inet bpanel)
 Wants=network-pre.target
 Before=network-pre.target shutdown.target
 After=nftables.service

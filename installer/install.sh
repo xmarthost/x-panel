@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# BOZKURT PANEL (BPANEL) bootstrap installer.
+# xPanel bootstrap installer.
 # SPDX-License-Identifier: Apache-2.0
 #
 #   curl -fsSL https://github.com/cumabozkurt/bpanel/releases/latest/download/install.sh | sudo bash
@@ -9,7 +9,7 @@
 #
 # (https://get.bozkurtpanel.com will serve the same script once that host is online.)
 #
-# Running the installer on a server with an older BOZKURT PANEL upgrades it
+# Running the installer on a server with an older xPanel upgrades it
 # (binaries, hardening, configuration, database migrations); `upgrade` does
 # the same explicitly and re-applies an up-to-date installation.
 #
@@ -191,7 +191,7 @@ main() {
   WORK="$(mktemp -d /tmp/bpanel-install.XXXXXX)"
   # shellcheck disable=SC2064
   trap "rm -rf '$WORK'" EXIT
-  say "downloading BOZKURT PANEL ${BPANEL_VERSION} (linux-${ARCH})"
+  say "downloading xPanel ${BPANEL_VERSION} (linux-${ARCH})"
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz"         "$BPANEL_BASE_URL/$NAME.tar.gz"
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz.minisig" "$BPANEL_BASE_URL/$NAME.tar.gz.minisig"
   say "verifying the release signature"

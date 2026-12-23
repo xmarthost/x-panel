@@ -1,4 +1,4 @@
-# Managed by BOZKURT PANEL
+# Managed by xPanel
 ServerTokens Prod
 ServerSignature Off
 <IfModule remoteip_module>

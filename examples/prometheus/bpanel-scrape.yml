@@ -1,4 +1,4 @@
-# Prometheus scrape config for BPANEL (free software: Prometheus, Apache-2.0).
+# Prometheus scrape config for xPanel (free software: Prometheus, Apache-2.0).
 # Option A (recommended): Prometheus on the panel host, loopback scrape, no token.
 #   Requires Monitoring -> Settings -> "Allow unauthenticated /metrics scrapes from localhost" (default on).
 scrape_configs:

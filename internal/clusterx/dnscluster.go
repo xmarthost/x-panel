@@ -90,7 +90,7 @@ func RenderPdnsConf(ips []string) (string, error) {
 		return "", nil
 	}
 	var b strings.Builder
-	b.WriteString("# Managed by BPanel (DNS cluster). Do not edit: changes are overwritten.\n")
+	b.WriteString("# Managed by xPanel (DNS cluster). Do not edit: changes are overwritten.\n")
 	b.WriteString("primary=yes\n")
 	b.WriteString("allow-axfr-ips=" + strings.Join(ips, ",") + "\n")
 	b.WriteString("also-notify=" + strings.Join(ips, ",") + "\n")

@@ -1,4 +1,4 @@
-// Package msrv implements BPANEL's multi-server support (spec §16): a
+// Package msrv implements xPanel's multi-server support (spec §16): a
 // panel-side certificate authority, one-time node enrolment tokens, mTLS
 // configuration for the panel ↔ remote agent channel, revocation, health
 // checks and config pushes as node-targeted jobs.
@@ -150,7 +150,7 @@ func NewCA(now time.Time) (*CA, []byte, error) {
 	}
 	tpl := &x509.Certificate{
 		SerialNumber:          sn,
-		Subject:               pkix.Name{CommonName: "BPANEL node CA", Organization: []string{"BPANEL"}},
+		Subject:               pkix.Name{CommonName: "xPanel node CA", Organization: []string{"xPanel"}},
 		NotBefore:             now.Add(-time.Hour),
 		NotAfter:              now.Add(CAValidity),
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign | x509.KeyUsageDigitalSignature,
@@ -233,7 +233,7 @@ type Identity struct {
 	Serial string
 }
 
-// IdentityOf extracts the BPANEL identity from a certificate's URI SANs.
+// IdentityOf extracts the xPanel identity from a certificate's URI SANs.
 func IdentityOf(c *x509.Certificate) (Identity, error) {
 	id := Identity{Serial: SerialHex(c.SerialNumber)}
 	for _, u := range c.URIs {
@@ -256,7 +256,7 @@ func IdentityOf(c *x509.Certificate) (Identity, error) {
 			return id, nil
 		}
 	}
-	return id, errors.New("certificate carries no BPANEL identity")
+	return id, errors.New("certificate carries no xPanel identity")
 }
 
 // SignNodeCSR signs a node CSR (PEM) and binds it to nodeID and roles. The

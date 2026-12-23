@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal stdlib WebSocket client for the BPANEL terminal (E2E only).
+"""Minimal stdlib WebSocket client for the xPanel terminal (E2E only).
 usage: wsterm.py <cookie-jar> <https://host:port> <expected-user>
 Opens /api/v1/user/terminal/ws with the session cookie, runs `id -un` and an
 arithmetic echo in the account's shell and checks both answers."""

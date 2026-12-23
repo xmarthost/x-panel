@@ -229,7 +229,7 @@ func (s *Scanner) scanOnce(ctx context.Context, path, name string, size int64) (
 			return nil
 		})
 		if aerr != nil {
-			res.Detections = append(res.Detections, Detection{Engine: "bpanel-archive", Signature: "BPANEL.Archive.Rejected",
+			res.Detections = append(res.Detections, Detection{Engine: "bpanel-archive", Signature: "xPanel.Archive.Rejected",
 				Verdict: Suspicious, Severity: SevHigh, Detail: aerr.Error()})
 		}
 	}

@@ -210,7 +210,7 @@ func (a *Agent) updatesApply(ctx context.Context, p rpc.UpdatesApply) (rpc.Updat
 	res.RebootRequired, _ = a.rebootRequired(ctx, mgr)
 	if res.RebootRequired && p.AutoReboot {
 		if sd, err := updLookPath("shutdown"); err == nil {
-			if _, code, err := updRun(ctx, 30*time.Second, sd, "-r", "+2", "BPanel: rebooting after updates"); err == nil && code == 0 {
+			if _, code, err := updRun(ctx, 30*time.Second, sd, "-r", "+2", "xPanel: rebooting after updates"); err == nil && code == 0 {
 				res.RebootStarted = true
 			}
 		}

@@ -253,7 +253,7 @@ func (in *Installer) cfgMariaDB(ctx context.Context) error {
 	} else if si > 1500 {
 		pool = 256
 	}
-	if err := in.writeFile(path, fmt.Sprintf(`# Managed by BOZKURT PANEL
+	if err := in.writeFile(path, fmt.Sprintf(`# Managed by xPanel
 [mysqld]
 bind-address = 127.0.0.1
 # No skip-name-resolve (R2-SYS-15): MariaDB only listens on loopback, so the
@@ -381,7 +381,7 @@ func (in *Installer) cfgPowerDNS(ctx context.Context) error {
 		return err
 	}
 	ns := "ns1." + parentDomain(in.O.Hostname)
-	conf := fmt.Sprintf(`# Managed by BOZKURT PANEL
+	conf := fmt.Sprintf(`# Managed by xPanel
 launch=gsqlite3
 gsqlite3-database=%s
 gsqlite3-dnssec=yes
@@ -435,7 +435,7 @@ func (in *Installer) cfgPostfix(ctx context.Context) error {
 	for _, n := range []string{"vdomains", "vmailbox", "valias", "vreject"} {
 		p := pd + "/" + n
 		if _, err := os.Stat(p); os.IsNotExist(err) {
-			if err := os.WriteFile(p, []byte("# Managed by BOZKURT PANEL — changes are overwritten.\n"), 0o644); err != nil {
+			if err := os.WriteFile(p, []byte("# Managed by xPanel — changes are overwritten.\n"), 0o644); err != nil {
 				return err
 			}
 		}
@@ -536,7 +536,7 @@ func (in *Installer) cfgRspamd(ctx context.Context) error {
 		return err
 	}
 	files := map[string]string{
-		"/etc/rspamd/local.d/dkim_signing.conf": fmt.Sprintf(`# Managed by BOZKURT PANEL
+		"/etc/rspamd/local.d/dkim_signing.conf": fmt.Sprintf(`# Managed by xPanel
 enabled = true;
 path = "%s/$domain.$selector.key";
 selector = "%s";

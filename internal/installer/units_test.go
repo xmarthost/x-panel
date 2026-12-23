@@ -342,8 +342,8 @@ func TestRenderProfiles(t *testing.T) {
 			t.Errorf("%s: resolved drop-in rendered=%v", prof, resolved)
 		}
 		for p, c := range m {
-			if !strings.Contains(c, "BOZKURT PANEL") && !strings.HasPrefix(p, "/etc/systemd/journald") && !strings.HasPrefix(p, "/etc/systemd/system/bpanel") {
-				t.Errorf("%s has no 'Managed by BOZKURT PANEL' marker", p)
+			if !strings.Contains(c, "xPanel") && !strings.HasPrefix(p, "/etc/systemd/journald") && !strings.HasPrefix(p, "/etc/systemd/system/bpanel") {
+				t.Errorf("%s has no 'Managed by xPanel' marker", p)
 			}
 		}
 	}

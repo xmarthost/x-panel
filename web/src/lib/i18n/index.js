@@ -1,4 +1,4 @@
-// BOZKURT PANEL i18n.
+// xPanel i18n.
 // Every JSON file in ./locales is a language; its "_meta" block names it.
 // To add a language: copy en.json to xx.json, translate the values, rebuild.
 // Lookup order: active language -> English -> the key itself.

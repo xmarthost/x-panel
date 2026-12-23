@@ -1,4 +1,4 @@
-// Command bpanel-api is the unprivileged web/API process of BOZKURT PANEL.
+// Command bpanel-api is the unprivileged web/API process of xPanel.
 package main
 
 import (

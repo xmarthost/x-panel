@@ -2,9 +2,9 @@
 
 package netsec
 
-// v0.4 network security, part B: WAF management for the web server BPANEL
+// v0.4 network security, part B: WAF management for the web server xPanel
 // already runs (nginx + libmodsecurity v3 connector, or Apache mod_security2).
-// BPANEL does NOT link a WAF engine (Coraza is not a dependency); it renders
+// xPanel does NOT link a WAF engine (Coraza is not a dependency); it renders
 // ModSecurity-compatible per-domain includes that load the OWASP CRS from the
 // distribution package. Coraza accepts the same SecLang directives.
 
@@ -122,7 +122,7 @@ func RenderModSec(c WAFConfig, p WAFPaths, version int64) (string, error) {
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Managed by BOZKURT PANEL — WAF for %s (version %d). Do not edit.\n", c.Domain, version)
+	fmt.Fprintf(&b, "# Managed by xPanel — WAF for %s (version %d). Do not edit.\n", c.Domain, version)
 	if c.Mode != WAFOff {
 		if p.ModSecConf != "" {
 			fmt.Fprintf(&b, "Include %s\n", p.ModSecConf)
@@ -147,15 +147,15 @@ func RenderModSec(c WAFConfig, p WAFPaths, version int64) (string, error) {
 // RenderNginxSnippet is the server-level nginx include for a domain.
 func RenderNginxSnippet(domain, rulesFile string, mode string) string {
 	if mode == WAFOff {
-		return "# Managed by BOZKURT PANEL — WAF off for " + domain + "\nmodsecurity off;\n"
+		return "# Managed by xPanel — WAF off for " + domain + "\nmodsecurity off;\n"
 	}
-	return fmt.Sprintf("# Managed by BOZKURT PANEL — WAF for %s\nmodsecurity on;\nmodsecurity_rules_file %s;\n", domain, rulesFile)
+	return fmt.Sprintf("# Managed by xPanel — WAF for %s\nmodsecurity on;\nmodsecurity_rules_file %s;\n", domain, rulesFile)
 }
 
 // RenderApacheSnippet is the VirtualHost-level Apache include for a domain.
 func RenderApacheSnippet(domain, rulesFile string, mode string) string {
 	if mode == WAFOff {
-		return "# Managed by BOZKURT PANEL — WAF off for " + domain + "\n<IfModule security2_module>\n    SecRuleEngine Off\n</IfModule>\n"
+		return "# Managed by xPanel — WAF off for " + domain + "\n<IfModule security2_module>\n    SecRuleEngine Off\n</IfModule>\n"
 	}
-	return fmt.Sprintf("# Managed by BOZKURT PANEL — WAF for %s\n<IfModule security2_module>\n    Include %s\n</IfModule>\n", domain, rulesFile)
+	return fmt.Sprintf("# Managed by xPanel — WAF for %s\n<IfModule security2_module>\n    Include %s\n</IfModule>\n", domain, rulesFile)
 }

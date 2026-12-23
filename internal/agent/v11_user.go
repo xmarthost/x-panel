@@ -260,7 +260,7 @@ func renderDavUsers() ([]byte, int, error) {
 		}
 	}
 	sort.Strings(lines)
-	out := "# Managed by BOZKURT PANEL — CalDAV/CardDAV logins.\n"
+	out := "# Managed by xPanel — CalDAV/CardDAV logins.\n"
 	if len(lines) > 0 {
 		out = strings.Join(lines, "\n") + "\n"
 	}
@@ -273,7 +273,7 @@ func davLoginOK(l rpc.DavLogin) bool {
 }
 
 // DavConfigText is the Radicale configuration the panel installs.
-const DavConfigText = `# Managed by BOZKURT PANEL — Radicale (CalDAV/CardDAV) behind the panel's /dav/ proxy.
+const DavConfigText = `# Managed by xPanel — Radicale (CalDAV/CardDAV) behind the panel's /dav/ proxy.
 [server]
 hosts = 127.0.0.1:5232
 
@@ -354,7 +354,7 @@ func (a *Agent) davRender(ctx context.Context) (rpc.DavStatusResult, error) {
 			}
 		}
 	}
-	if cur, err := os.ReadFile(DavConfig); err != nil || !bytes.Contains(cur, []byte("BOZKURT PANEL")) {
+	if cur, err := os.ReadFile(DavConfig); err != nil || !bytes.Contains(cur, []byte("xPanel")) {
 		if err := writeAtomic(DavConfig, []byte(DavConfigText), 0o644, -1, -1); err != nil {
 			return rpc.DavStatusResult{}, errf("action_failed", "write %s", DavConfig)
 		}

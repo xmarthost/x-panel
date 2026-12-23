@@ -30,7 +30,7 @@ func (b *Builtin) Detect(ctx context.Context, env *Env) Status {
 	p, err := env.Probe(ctx, b.ID)
 	st := FromProbe(p, err)
 	if b.Lic.Class == CommercialOptional && st.State == NotConfigured {
-		// BPANEL keeps no own config for commercial agents: present = installed.
+		// xPanel keeps no own config for commercial agents: present = installed.
 		st.State, st.Reason = Installed, ""
 	}
 	return st
@@ -38,7 +38,7 @@ func (b *Builtin) Detect(ctx context.Context, env *Env) Status {
 
 func oss(spdx, url string) License { return License{Class: OpenSource, SPDX: spdx, Upstream: url} }
 
-// Builtins returns the components BPANEL drives directly (fresh values).
+// Builtins returns the components xPanel drives directly (fresh values).
 // nftables, ClamAV and cgroups register from their own packages.
 func Builtins() []Provider {
 	linux := []string{"Linux (Debian/Ubuntu or RHEL family)"}

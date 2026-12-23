@@ -229,7 +229,7 @@
 		"resource_limits": "Resource Limits",
 		"webhooks": "Webhooks",
 		"sec_events": "Security Events",
-		"bpanel_shield": "BPanel Shield",
+		"bpanel_shield": "xPanel Shield",
 		"malware_scans": "Malware Scans",
 		"dns_tools": "DNSSEC & Zone Tools",
 		"postgresql": "PostgreSQL Databases",
@@ -1295,7 +1295,7 @@
 		"xfer_remote_blocked": "This address is not allowed (local, link-local or private network).",
 		"xfer_remote_failed": "The archive could not be downloaded from the remote server.",
 		"xfer_remote_invalid": "Check the host, port, user, credential and archive path (.tar.gz, .tgz or .tar).",
-		"xfer_unknown_format": "Not a BPanel, cPanel or HestiaCP account backup.",
+		"xfer_unknown_format": "Not an xPanel, cPanel or HestiaCP account backup.",
 		"cluster_duplicate": "This secondary nameserver is already in the cluster.",
 		"cluster_invalid_ip": "Not a usable secondary IP (loopback, link-local, multicast and broadcast addresses are refused).",
 		"cluster_reload_failed": "PowerDNS did not come back with the new configuration; the previous configuration was restored.",
@@ -1475,7 +1475,7 @@
 		"no_such_user": "That system user does not exist.",
 		"not_a_directory": "That is not a folder.",
 		"not_empty": "The folder is not empty.",
-		"not_managed": "That item is not managed by BOZKURT PANEL.",
+		"not_managed": "That item is not managed by xPanel.",
 		"not_regular_file": "That is not a regular file.",
 		"php_config_invalid": "The PHP-FPM configuration test failed; nothing was changed.",
 		"php_install_failed": "The PHP version could not be installed. Check the agent log.",
@@ -1559,7 +1559,7 @@
 		"waf_configtest_failed": "The web server configuration test failed; the previous WAF settings were restored.",
 		"waf_write_failed": "Writing the WAF configuration failed.",
 		"waf_unsupported": "The WAF is not available on this server.",
-		"shield_blocked": "The file was blocked by BPanel Shield.",
+		"shield_blocked": "The file was blocked by xPanel Shield.",
 		"shield_unavailable": "Malware protection is not available on the server.",
 		"shield_journal": "The Shield event journal could not be read.",
 		"path_outside_home": "The path is outside the account's home directory.",
@@ -1771,7 +1771,7 @@
 	},
 	"prov": {
 		"title": "Integrations",
-		"desc": "Server components BPANEL drives or can integrate with, their license and detected state.",
+		"desc": "Server components xPanel drives or can integrate with, their license and detected state.",
 		"refresh": "Check again",
 		"checked": "Checked {time}",
 		"cached": "cached",
@@ -1790,7 +1790,7 @@
 			"version_check_failed": "Version check failed",
 			"service_failed": "Service failed",
 			"service_inactive": "Service not running",
-			"bpanel_config_missing": "BPANEL configuration missing",
+			"bpanel_config_missing": "xPanel configuration missing",
 			"api_unreachable": "API not reachable",
 			"no_systemd": "No systemd on this host"
 		},
@@ -1823,7 +1823,7 @@
 			"certificate": "Certificates",
 			"secret_store": "Secret store"
 		},
-		"commercial_note": "Commercial products need their own license from the vendor; BPANEL only integrates through their official interfaces.",
+		"commercial_note": "Commercial products need their own license from the vendor; xPanel only integrates through their official interfaces.",
 		"reason_col": "Reason"
 	},
 	"iso": {
@@ -2005,7 +2005,7 @@
 		"waf_saved_not_installed": "Saved. The WAF is not installed, so nothing is enforced."
 	},
 	"shield": {
-		"title": "BPanel Shield",
+		"title": "xPanel Shield",
 		"desc": "Malware scanning of uploads and account files, quarantine and detections.",
 		"banner": "No antivirus catches everything. Shield lowers the risk; keep software updated, keep backups and use least privilege.",
 		"engines": "Scan engines",
@@ -2056,7 +2056,7 @@
 		"request_restore": "Request restore",
 		"restore_request_sent": "Restore request sent to the administrator.",
 		"user_title": "Malware Scans",
-		"user_desc": "Files in your account that BPanel Shield blocked, quarantined or flagged.",
+		"user_desc": "Files in your account that xPanel Shield blocked, quarantined or flagged.",
 		"user_banner": "Uploads are scanned before they are saved. If a file of yours was blocked by mistake, ask for a restore and an administrator will review it.",
 		"no_detections_user": "Nothing was found in your account.",
 		"st": {
@@ -2142,7 +2142,7 @@
 		"unlimited": "Unlimited",
 		"contact_desc": "Change the contact email address of an account.",
 		"contact_own_desc": "The address we use for notices about your account.",
-		"contact_no_notify": "BPanel has no outgoing mail set up, so the old address is not notified. The change is recorded in the audit log.",
+		"contact_no_notify": "xPanel has no outgoing mail set up, so the old address is not notified. The change is recorded in the audit log.",
 		"reseller_desc": "Set account, disk and bandwidth limits, allowed packages and privileges for a reseller.",
 		"max_accounts": "Max accounts",
 		"disk_pool": "Total disk (MB)",
@@ -2161,7 +2161,7 @@
 		"auto_reboot": "Automatic reboot",
 		"reboot_never": "Never",
 		"reboot_when_required": "When an update requires it",
-		"policy_note": "The policy is used when you press Install updates. BPanel does not install updates on its own.",
+		"policy_note": "The policy is used when you press Install updates. xPanel does not install updates on its own.",
 		"status": "Update status",
 		"check": "Check now",
 		"apply": "Install updates",
@@ -2321,7 +2321,7 @@
 		"bw_collect": "Collect now",
 		"bw_help": "Counts response bodies sent (nginx $body_bytes_sent). Static files with logging turned off and aliases are counted under their main domain or not at all.",
 		"tok_title": "API Tokens",
-		"tok_desc": "Tokens let scripts use the BPanel API as you, with only the permissions you choose.",
+		"tok_desc": "Tokens let scripts use the xPanel API as you, with only the permissions you choose.",
 		"tok_once": "Copy the token now. It is shown only once.",
 		"tok_copy": "Copy",
 		"tok_perms": "Permissions",
@@ -2382,7 +2382,7 @@
 		"bf_allowed": "{ip} allowlisted in every jail",
 		"bf_allowed_db": "{ip} saved; fail2ban is not running, so it applies once it starts and the list is pushed again",
 		"bf_allow_del_q": "Remove {ip} from the allowlist?",
-		"bf_help": "Allowlisted addresses are added to every running jail as ignoreip at runtime. fail2ban is a separate GPL program; BPanel only calls fail2ban-client."
+		"bf_help": "Allowlisted addresses are added to every running jail as ignoreip at runtime. fail2ban is a separate GPL program; xPanel only calls fail2ban-client."
 	},
 	"dnsx": {
 		"desc": "DNSSEC, zone file import/export, consistency checks and the change history of your zones.",
@@ -2771,7 +2771,7 @@
 		"bundle_revocations": "Certificate revocation list"
 	},
 	"xfer": {
-		"desc": "Move accounts between servers: import BPanel or cPanel backups, pull an archive from another server over SFTP, or export an account.",
+		"desc": "Move accounts between servers: import xPanel or cPanel backups, pull an archive from another server over SFTP, or export an account.",
 		"step_source": "Source",
 		"step_analyse": "Preview",
 		"step_conflicts": "Conflicts",
@@ -2779,7 +2779,7 @@
 		"step_report": "Report",
 		"src_local": "Archive on this server",
 		"src_remote": "Pull from a remote server",
-		"local_hint": "Place archives (cpmove-*.tar.gz, backup-*.tar.gz or BPanel exports) in {dir}.",
+		"local_hint": "Place archives (cpmove-*.tar.gz, backup-*.tar.gz or xPanel exports) in {dir}.",
 		"no_archives": "No archives found.",
 		"refresh": "Refresh",
 		"analyse": "Analyse",
@@ -2831,7 +2831,7 @@
 		"kind_import": "Import",
 		"kind_export": "Export",
 		"export": "Export account",
-		"export_hint": "Exports write a BPanel archive (manifest with SHA-256 checksums, home directory, SQL dumps, DNS zones, mail settings) to the transfer directory.",
+		"export_hint": "Exports write an xPanel archive (manifest with SHA-256 checksums, home directory, SQL dumps, DNS zones, mail settings) to the transfer directory.",
 		"export_started": "Export started.",
 		"delete_confirm": "Delete archive {name}?",
 		"new_import": "New import",

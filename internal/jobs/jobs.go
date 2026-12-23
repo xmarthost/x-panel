@@ -1,4 +1,4 @@
-// Package jobs is BPANEL's DB-backed background job runner (v0.4).
+// Package jobs is xPanel's DB-backed background job runner (v0.4).
 //
 // Jobs live in the `jobs` table with status queued → running →
 // succeeded|failed. A bounded pool of worker goroutines claims queued jobs.

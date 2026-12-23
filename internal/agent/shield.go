@@ -2,7 +2,7 @@
 
 package agent
 
-// BPanel Shield agent actions (v0.4): on-demand scans, quarantine, the
+// xPanel Shield agent actions (v0.4): on-demand scans, quarantine, the
 // upload staging pipeline and the real-time watcher. Everything that
 // happens is appended to a JSONL journal (<ShieldDir>/journal.jsonl); the
 // panel pulls it with shield.events and stores it in its database.

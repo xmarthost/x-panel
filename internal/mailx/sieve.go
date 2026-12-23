@@ -376,7 +376,7 @@ func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper) (
 		fmt.Fprintf(&body, "# filter %d: %s\nif %s {\n  %s\n  stop;\n}\n", i+1, comment(r.Name), test, act)
 	}
 	var b strings.Builder
-	b.WriteString("# Managed by BOZKURT PANEL (autoresponder + filters for " + comment(mailbox) + ").\n# Changes made here are overwritten.\n")
+	b.WriteString("# Managed by xPanel (autoresponder + filters for " + comment(mailbox) + ").\n# Changes made here are overwritten.\n")
 	var names []string
 	for _, n := range []string{"date", "fileinto", "mailbox", "relational", "vacation"} {
 		if req[n] {

@@ -1,4 +1,4 @@
-// Package agent is the root-privileged half of BPANEL. It listens only on a
+// Package agent is the root-privileged half of xPanel. It listens only on a
 // unix socket, accepts connections only from the bpanel API uid
 // (SO_PEERCRED), and executes a fixed set of typed actions. No action
 // accepts a shell string; external programs are run with argv.

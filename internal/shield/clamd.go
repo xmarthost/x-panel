@@ -19,7 +19,7 @@ import (
 
 // ClamAV through clamd's socket protocol (zINSTREAM). Implemented here with
 // the standard library only; ClamAV itself (GPL-2.0) runs as a separate
-// daemon and is never linked into BPANEL.
+// daemon and is never linked into xPanel.
 //
 // Protocol (clamd(8), "INSTREAM"): the client sends "zINSTREAM\0", then the
 // file as chunks of <uint32 big-endian length><bytes>, then a zero-length
@@ -386,7 +386,7 @@ type FakeClamd struct {
 }
 
 // EICAR is the standard antivirus test string (not malware).
-// Split so that BPANEL's own source/binary does not trip antivirus scanners.
+// Split so that xPanel's own source/binary does not trip antivirus scanners.
 const EICAR = `X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR` + `-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*`
 
 func StartFakeClamd(sock string) (*FakeClamd, error) {

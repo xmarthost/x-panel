@@ -23,7 +23,7 @@ import (
 	"github.com/cumabozkurt/bpanel/internal/version"
 )
 
-const usage = `BOZKURT PANEL CLI
+const usage = `xPanel CLI
 
 Usage:
   bpanel version
@@ -195,7 +195,7 @@ func selftest(cfg api.Config) int {
 		if err == nil {
 			b, _ := io.ReadAll(resp.Body)
 			resp.Body.Close()
-			if resp.StatusCode != 200 || !strings.Contains(string(b), "BOZKURT") {
+			if resp.StatusCode != 200 || !strings.Contains(string(b), "xPanel") {
 				err = fmt.Errorf("HTTP %d", resp.StatusCode)
 			}
 		}

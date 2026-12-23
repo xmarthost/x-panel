@@ -1,5 +1,5 @@
 #!/bin/bash
-# BPANEL E2E (v1.2.0): App Installer catalogue. Installs EVERY enabled catalogue application through
+# xPanel E2E (v1.2.0): App Installer catalogue. Installs EVERY enabled catalogue application through
 # the user API into its own sub-directory of one domain, then checks on the real server that
 #   - the agent downloaded the pinned archive, verified it and extracted it as the account user,
 #   - the database + database user exist and accept the generated password (apps with a database),

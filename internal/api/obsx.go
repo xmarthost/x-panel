@@ -71,7 +71,7 @@ var (
 			return 0, err
 		}
 		req.Header.Set("Content-Type", ctype)
-		req.Header.Set("User-Agent", "BPANEL-alerts")
+		req.Header.Set("User-Agent", "xPanel-alerts")
 		resp, err := s.webhookClient().Do(req)
 		if err != nil {
 			return 0, err
@@ -912,7 +912,7 @@ func (s *Server) obsxTestChannel(w http.ResponseWriter, r *http.Request) (any, e
 	if err != nil {
 		return nil, err
 	}
-	code := s.obsxSendOne(r.Context(), ch, "[TEST] BPANEL alert channel test", "This is a test notification from BPANEL.")
+	code := s.obsxSendOne(r.Context(), ch, "[TEST] xPanel alert channel test", "This is a test notification from xPanel.")
 	s.audit(r, "obsx.channel.test", ch.Name, code, code == "")
 	if code != "" {
 		return nil, &apiError{Status: 502, Code: code}
@@ -948,7 +948,7 @@ func (s *Server) obsxSendOne(ctx context.Context, ch *obsxChannel, title, detail
 	if detail != "" {
 		text += "\n" + trunc(detail, 1500)
 	}
-	text += "\n— BPANEL " + host
+	text += "\n— xPanel " + host
 	code := ""
 	switch ch.Kind {
 	case "email":

@@ -1,6 +1,6 @@
-# BPANEL end-to-end suites
+# xPanel end-to-end suites
 
-Shell suites that drive a **real** BPANEL server through its HTTPS API and check the effect on the
+Shell suites that drive a **real** xPanel server through its HTTPS API and check the effect on the
 system (Maildir, `dig`, `nft`, `ps`, file owners, IMAP/SMTP/SSH/FTPS logins, …). Results of the
 v1.1.0 run: [`docs/evidence/e2e-v1/SUMMARY.md`](../../docs/evidence/e2e-v1/SUMMARY.md).
 

@@ -1,7 +1,7 @@
 package secrets
 
 // Unit tests for the OpenBao provider against an in-process fake that
-// implements the subset of the OpenBao HTTP API BPANEL uses (AppRole login,
+// implements the subset of the OpenBao HTTP API xPanel uses (AppRole login,
 // renew-self, KV v2 data/metadata/LIST, Transit encrypt/decrypt/rotate,
 // sys/health). The same suite runs against a real `bao server -dev` in
 // openbao_real_test.go (build tag `openbao`).

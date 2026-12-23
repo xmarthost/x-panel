@@ -6,7 +6,9 @@ The unmodified import is tagged `upstream-bpanel-1.2.1`.
 **Current phase: 1 (base).** Phase 0 is done. Plan: `docs/PLAN.md`. Results and the list of defects to fix: `docs/test-report.md`.
 
 **Product name: xPanel** (owner decision, 2026-12-23). `docs/PLAN.md` still says Smart Panel; read `smartpanel` in its
-paths and commands as `xpanel`. The rename of the code is phase 1 work.
+paths and commands as `xpanel`. The displayed name and logo are done
+(`docs/assets/`, screenshots in `docs/screenshots/xpanel/`). Technical names are still `bpanel`: Go module, binaries,
+units, paths, `BPANEL_*` variables, `X-BPanel-*` headers. Renaming them is phase 1 work.
 
 ## Rules
 

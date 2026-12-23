@@ -203,7 +203,7 @@ func (in *Installer) cfgMlmmj(ctx context.Context) error {
 	}
 	tp := MlmmjTransportPath(in.L)
 	if _, err := os.Stat(tp); os.IsNotExist(err) { // never clobber the agent's map
-		if err := in.writeFile(tp, "# Managed by BOZKURT PANEL (mailing lists, mlmmj). Do not edit.\n", 0o644); err != nil {
+		if err := in.writeFile(tp, "# Managed by xPanel (mailing lists, mlmmj). Do not edit.\n", 0o644); err != nil {
 			return err
 		}
 	}
@@ -243,7 +243,7 @@ func NodeJoinInstructions(listen string) string {
 	if listen == "" {
 		listen = NodeRemoteListen
 	}
-	return fmt.Sprintf(`Node mode: this server runs the BOZKURT PANEL agent only (no panel UI/API).
+	return fmt.Sprintf(`Node mode: this server runs the xPanel agent only (no panel UI/API).
 1. On the main panel open Servers -> Add server and copy the one-time join token.
 2. Here run:  bpanel-agent join --panel https://<main-panel-host>:2083 --token bpj_...
 3. Restart the agent: systemctl restart bpanel-agent

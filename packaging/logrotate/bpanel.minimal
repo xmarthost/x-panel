@@ -1,4 +1,4 @@
-# Managed by BOZKURT PANEL
+# Managed by xPanel
 /var/log/bpanel/install.log {
     monthly
     rotate 3

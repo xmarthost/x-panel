@@ -95,7 +95,7 @@ func main() {
 	switch cmd {
 	case "install":
 		if !o.Yes && isTTY() {
-			fmt.Printf("Install BOZKURT PANEL on %s (profile %s)? This changes system configuration. [y/N] ", o.Hostname, o.Profile)
+			fmt.Printf("Install xPanel on %s (profile %s)? This changes system configuration. [y/N] ", o.Hostname, o.Profile)
 			var a string
 			_, _ = fmt.Scanln(&a)
 			if a != "y" && a != "Y" && a != "e" && a != "E" {

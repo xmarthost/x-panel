@@ -1,4 +1,4 @@
-// Package backup is BPanel's restic integration layer (master spec §14):
+// Package backup is xPanel's restic integration layer (master spec §14):
 // storage target adapters (local dir, SFTP, S3-compatible), retention policy,
 // a backup-time file manifest and real restore verification.
 //

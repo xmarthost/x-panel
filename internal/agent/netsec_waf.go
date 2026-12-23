@@ -3,7 +3,7 @@
 package agent
 
 // v0.4 network security, part B: per-domain WAF includes for the web server
-// BPANEL already runs. No WAF engine is linked into BPANEL: nginx uses the
+// xPanel already runs. No WAF engine is linked into xPanel: nginx uses the
 // libmodsecurity v3 connector (libnginx-mod-http-modsecurity), Apache uses
 // mod_security2; both load the OWASP CRS from the distribution package.
 //
@@ -307,7 +307,7 @@ func ensureApacheModSecBase() error {
 			lines[i] = "SecRequestBodyLimitAction ProcessPartial"
 		}
 	}
-	body := "# Installed by BOZKURT PANEL from modsecurity.conf-recommended; the engine is\n" +
+	body := "# Installed by xPanel from modsecurity.conf-recommended; the engine is\n" +
 		"# Off here and switched on per domain by /etc/bpanel/waf/<domain>.conf.\n" + strings.Join(lines, "\n")
 	return wafWriteAtomic(wp(wafApacheBaseConf), []byte(body))
 }

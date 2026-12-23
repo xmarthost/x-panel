@@ -114,7 +114,7 @@ func RenderRspamd(account string, domains []string, p Spam) (string, error) {
 	sort.Strings(rcpt)
 	id := strings.ReplaceAll(account, "-", "_")
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Managed by BOZKURT PANEL: spam filter of account %s. Changes are overwritten.\n", account)
+	fmt.Fprintf(&b, "# Managed by xPanel: spam filter of account %s. Changes are overwritten.\n", account)
 	if len(p.Deny) > 0 {
 		fmt.Fprintf(&b, "bpanel_%s_deny {\n  priority = high;\n  rcpt = %s;\n  from = %s;\n  apply {\n    actions {\n      reject = 0.01;\n    }\n  }\n}\n",
 			id, uclList(rcpt), uclList(p.Deny))

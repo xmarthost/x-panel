@@ -300,7 +300,7 @@ func (in *Installer) repos(ctx context.Context) error {
 			return err
 		}
 		if err := in.writeFile("/etc/yum.repos.d/bpanel-powerdns.repo", fmt.Sprintf(`[powerdns-%[1]s]
-name=PowerDNS Authoritative %[1]s (BOZKURT PANEL)
+name=PowerDNS Authoritative %[1]s (xPanel)
 baseurl=https://repo.powerdns.com/el/$basearch/$releasever/%[1]s
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-powerdns
 gpgcheck=1
@@ -317,7 +317,7 @@ includepkgs=pdns*
 			return err
 		}
 		if err := in.writeFile("/etc/yum.repos.d/bpanel-rspamd.repo", `[rspamd]
-name=Rspamd stable (BOZKURT PANEL)
+name=Rspamd stable (xPanel)
 baseurl=https://rspamd.com/rpm-stable/centos-9/$basearch
 enabled=1
 gpgcheck=1
@@ -399,7 +399,7 @@ func (in *Installer) packages(ctx context.Context) error {
 		// configured. An existing policy-rc.d (containers) is left alone.
 		const prc = "/usr/sbin/policy-rc.d"
 		if _, err := os.Lstat(prc); os.IsNotExist(err) {
-			if err := os.WriteFile(prc, []byte("#!/bin/sh\n# BOZKURT PANEL installer (temporary)\nexit 101\n"), 0o755); err != nil {
+			if err := os.WriteFile(prc, []byte("#!/bin/sh\n# xPanel installer (temporary)\nexit 101\n"), 0o755); err != nil {
 				return err
 			}
 			defer os.Remove(prc)
@@ -409,7 +409,7 @@ func (in *Installer) packages(ctx context.Context) error {
 		}
 		// Services blocked by policy-rc.d are enabled but stopped; the
 		// configs stage starts each one it needs (cron: R2-SYS-8).
-		if b, err := os.ReadFile(prc); err == nil && strings.Contains(string(b), "BOZKURT PANEL installer (temporary)") {
+		if b, err := os.ReadFile(prc); err == nil && strings.Contains(string(b), "xPanel installer (temporary)") {
 			_ = os.Remove(prc)
 		}
 	} else {

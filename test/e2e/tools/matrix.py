@@ -70,7 +70,7 @@ A = [  # cPanel (user)
  ("MIME Types", "`mime_types`", "nginx/Apache", ["webx~MIME"], ""),
  ("Manage API Tokens", "`api_tokens`", "stdlib", ["tokens"], ""),
  ("ModSecurity (per domain)", "`modsecurity`", "ModSecurity + OWASP CRS", ["waf"], ""),
- ("Imunify360 / malware scan (user)", "`malware_scans`", "ClamAV, YARA, heuristics", ["shield"], "BPanel Shield replaces Imunify360"),
+ ("Imunify360 / malware scan (user)", "`malware_scans`", "ClamAV, YARA, heuristics", ["shield"], "xPanel Shield replaces Imunify360"),
  ("MultiPHP Manager", "`multiphp` `/php`", "PHP-FPM", ["php"], ""),
  ("MultiPHP INI Editor", "`php_ini`", "PHP-FPM", ["phpini"], ""),
  ("WordPress Toolkit", "`wordpress`", "WP-CLI, WordPress", ["inst~WP-CLI|WordPress|maintenance"], ""),
@@ -123,7 +123,7 @@ B = [  # WHM
  ("WHMCS / billing hooks", "`billing`", "HMAC-signed webhooks, PHP reference module", ["billing", "whmcs"], "new in v1.1"),
 ]
 C = [
- ("BPanel Shield (real-time scan, quarantine)", "`/shield`, `/malware-scans`", "ClamAV, YARA, heuristics", ["shield", "integ~ClamAV"], ""),
+ ("xPanel Shield (real-time scan, quarantine)", "`/shield`, `/malware-scans`", "ClamAV, YARA, heuristics", ["shield", "integ~ClamAV"], ""),
  ("WAF with OWASP CRS per domain", "`/modsecurity`", "ModSecurity + CRS", ["waf"], ""),
  ("Per-account isolation (cgroup v2 + cage)", "`/limits`, `/usage`", "kernel, bubblewrap, systemd", ["limits", "term"], ""),
  ("Multi-server (mTLS remote agents)", "`/servers`", "stdlib crypto/tls", [], "unit/loopback mTLS tests only; needs two hosts"),
@@ -141,7 +141,7 @@ def status(specs):
     return "verified-e2e", h
 
 def table(rows):
-    lines = ["| Feature | BPANEL location | Status | Free component | E2E checks (pass/total) | Notes |", "|---|---|---|---|---|---|"]
+    lines = ["| Feature | xPanel location | Status | Free component | E2E checks (pass/total) | Notes |", "|---|---|---|---|---|---|"]
     tally = {}
     for name, loc, comp, specs, notes in rows:
         st, h = status(specs)
@@ -157,7 +157,7 @@ ver = xa.get("verified-e2e", 0) + xb.get("verified-e2e", 0)
 P = sum(1 for s, _, _ in R if s == 'PASS'); F = sum(1 for s, _, _ in R if s == 'FAIL'); S = sum(1 for s, _, _ in R if s == 'SKIP')
 fails = [f"- `{a}` {d}" for s, a, d in R if s == 'FAIL']
 skips = [f"- `{a}` {d}" for s, a, d in R if s == 'SKIP']
-md = f"""# Feature matrix: cPanel/WHM vs. BPANEL v1.1.0
+md = f"""# Feature matrix: cPanel/WHM vs. xPanel v1.1.0
 
 Generated from the container E2E results by `test/e2e/tools/matrix.py` (evidence:
 [`docs/evidence/e2e-v1/SUMMARY.md`](evidence/e2e-v1/SUMMARY.md)). Every row below is implemented in API +

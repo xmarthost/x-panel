@@ -819,7 +819,7 @@ func (s *Server) deliverOne(ctx context.Context, client *http.Client, d delivery
 			msg = "invalid_webhook_url"
 		} else {
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("User-Agent", "BPanel-Webhook/"+s.Version)
+			req.Header.Set("User-Agent", "xPanel-Webhook/"+s.Version)
 			req.Header.Set("X-BPanel-Event", body["type"].(string))
 			req.Header.Set("X-BPanel-Id", body["id"].(string))
 			req.Header.Set("X-BPanel-Timestamp", ts)

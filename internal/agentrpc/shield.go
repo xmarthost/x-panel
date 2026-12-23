@@ -4,7 +4,7 @@ package agentrpc
 
 import "github.com/cumabozkurt/bpanel/internal/shield"
 
-// BPanel Shield (v0.4): malware scanning, quarantine, upload pipeline.
+// xPanel Shield (v0.4): malware scanning, quarantine, upload pipeline.
 const (
 	MShieldScan        = "shield.scan"                     // on-demand scan of one path inside an account home
 	MShieldQList       = "shield.quarantine.list"          // quarantined items (one account, or all when user is empty)
