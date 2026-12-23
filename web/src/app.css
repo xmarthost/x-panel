@@ -358,3 +358,8 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 :root[data-theme='dark'] .ig > :is(span, button) { background: var(--card-2); border-color: var(--border-strong); color: var(--text); }
 :root:not([data-theme='dark']) .shell .btn.primary { background: #3989cf; border-color: #2970b0; font-weight: 400; }
 @media (max-width: 860px) { .two { grid-template-columns: 1fr; } .cl .back { margin-left: 0; } }
+
+/* A button that is saving shows a turning ring before its text. */
+.btn[aria-busy='true']::before { content: ''; width: 12px; height: 12px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: turn 0.8s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn[aria-busy='true']::before { animation-duration: 3s; } }

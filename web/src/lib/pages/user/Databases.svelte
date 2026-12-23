@@ -1,229 +1,202 @@
 <script>
-	import { Database, Plus, Trash2, KeyRound, Table2, Wand2, UserPlus, Link2, X } from '@lucide/svelte';
+	// Manage My Databases: create, check and repair, the lists, users, privileges; and the Database Wizard.
+	import { Trash2, Pencil, KeyRound, ArrowDown, ArrowUp, CircleArrowLeft, CheckCircle2, XCircle } from '@lucide/svelte';
+	import { tick } from 'svelte';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
-	import { showErr, ok, ask, qs } from '$lib/util.js';
-	import { openTool } from '$lib/actions.js';
-	import PageHead from '$lib/components/PageHead.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import PasswordField from '$lib/components/PasswordField.svelte';
+	import { showErr, ok, ask, qs, errText } from '$lib/util.js';
+	import { TableState } from '$lib/table.svelte.js';
 	import { dbUserMax, dbNameMax, dbUserSuffixProblem } from '$lib/validate.js';
 	import { customValidity, maxLen } from '$lib/a11y.js';
-	import { tick } from 'svelte';
-	import { errText } from '$lib/util.js';
+	import PageHead from '$lib/components/PageHead.svelte';
+	import PageKeys from '$lib/components/PageKeys.svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import PasswordPair from '$lib/components/PasswordPair.svelte';
 
-	let data = $state({ databases: [], users: [], prefix: '' });
-	let dbName = $state('');
-	let userName = $state('');
-	let userPw = $state('');
-	let grant = $state({ user_id: 0, db_id: 0, all: true, privs: [] });
-	let pwOpen = $state(false);
-	let cur = $state(null);
-	let newPw = $state('');
-	let wizOpen = $state(qs('wizard') === '1');
-	let wiz = $state({ step: 1, db: '', user: '', pw: '', all: true, privs: [] });
-	let wizError = $state(null);
-	let grantError = $state(false);
-	let uMax = $derived(dbUserMax(data.prefix));
-	let nMax = $derived(dbNameMax(data.prefix));
-	let busy = $state(false);
-	const PRIVS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'INDEX', 'ALTER', 'CREATE TEMPORARY TABLES', 'LOCK TABLES', 'EXECUTE', 'CREATE VIEW', 'SHOW VIEW', 'CREATE ROUTINE', 'ALTER ROUTINE', 'EVENT', 'TRIGGER', 'REFERENCES'];
+	const PRIVS = ['ALTER', 'ALTER ROUTINE', 'CREATE', 'CREATE ROUTINE', 'CREATE TEMPORARY TABLES', 'CREATE VIEW', 'DELETE', 'DROP', 'EVENT', 'EXECUTE', 'INDEX', 'INSERT', 'LOCK TABLES', 'REFERENCES', 'SELECT', 'SHOW VIEW', 'TRIGGER', 'UPDATE'];
+	const wizard = qs('wizard') === '1';
+	let data = $state(null);
+	let view = $state(wizard ? 'wizard' : 'main'); // main | privs | result | wizard
+	let name = $state(''), user = $state(''), pw = $state('');
+	let chk = $state(''), rep = $state(''), add = $state({ user: '', db: '' });
+	let typed = $state(''), search = $state(''), busy = $state(''); // busy names the button that is working
+	let p = $state({ db: null, user: null, set: [], had: [] }), result = $state(null);
+	let ren = $state({ open: false, kind: '', id: 0, old: '', name: '' }), pwd = $state({ open: false, id: 0, name: '', pw: '' });
+	let wiz = $state({ step: 1, db: '', user: '', pw: '', set: [] }), wizErr = $state(null);
+	let pre = $derived(data?.prefix ?? ''), uMax = $derived(dbUserMax(pre)), nMax = $derived(dbNameMax(pre));
 
 	async function load() {
 		try {
 			data = await api.get('/user/databases');
-			if (!grant.user_id && data.users[0]) grant.user_id = data.users[0].id;
-			if (!grant.db_id && data.databases[0]) grant.db_id = data.databases[0].id;
-		} catch (e) { showErr(e); }
+			const d = data.databases, us = data.users;
+			for (const [o, k, l] of [[add, 'db', d], [add, 'user', us]]) if (!l.some((x) => x.id === o[k])) o[k] = l[0]?.id ?? '';
+			if (!d.some((x) => x.id === chk)) chk = d[0]?.id ?? ''; if (!d.some((x) => x.id === rep)) rep = d[0]?.id ?? '';
+		} catch (e) { data ??= { databases: [], users: [], prefix: '' }; showErr(e); }
 	}
 	load();
+	const tbl = new TableState(() => (data?.databases ?? []).filter((d) => d.name.toLowerCase().includes(search)), { key: 'name', size: 10 });
+	async function run(what, fn) { if (busy) return; busy = what; try { await fn(); } catch (e) { showErr(e); } busy = ''; }
+	const createDB = (e) => { e.preventDefault(); run('db', async () => { const r = await api.post('/user/databases', { name }); ok('db.created', { name: r.name }); name = ''; await load(); }); };
+	const createUser = (e) => { e.preventDefault(); run('user', async () => { const r = await api.post('/user/db-users', { name: user, password: pw }); ok('db.user_created', { name: r.name }); user = pw = ''; await load(); add.user = r.id; }); };
+	const check = (e, repair) => { e.preventDefault(); run(repair ? 'repair' : 'check', async () => { result = { repair, ...(await api.post(`/user/databases/${repair ? rep : chk}/${repair ? 'repair' : 'check'}`)) }; view = 'result'; scrollTo(0, 0); }); };
+	function privs(db, us) {
+		run('privs', async () => {
+			const r = await api.get(`/user/db-grants/${db.id}/${us.id}`);
+			const set = r.privileges.includes('ALL') ? [...PRIVS] : r.privileges;
+			p = { db, user: us, set, had: [...set] }; view = 'privs'; scrollTo(0, 0);
+		});
+	}
+	const addTo = (e) => { e.preventDefault(); privs(data.databases.find((x) => x.id === add.db), data.users.find((x) => x.id === add.user)); };
+	const all = (s) => s.length === PRIVS.length;
+	const list = (s) => (all(s) ? ['ALL'] : s);
+	const savePrivs = (e) => { e.preventDefault(); if (!p.set.length) return revoke(p.db, p.user); run('save', async () => { await api.post('/user/db-grants', { db_id: p.db.id, user_id: p.user.id, privileges: list(p.set) }); ok('db.granted_to', { user: p.user.name, db: p.db.name }); view = 'main'; await load(); }); };
+	const revoke = (d, u) => ask('db.confirm_revoke', { user: u.name, db: d.name }) && run('rev', async () => { await api.del(`/user/db-grants/${d.id}/${u.id}`); ok('db.revoked'); view = 'main'; await load(); });
+	const delDB = (d) => ask('db.confirm_delete', { name: d.name }) && run('del', async () => { await api.del('/user/databases/' + d.id); ok('common.deleted'); await load(); });
+	const delUser = (u) => ask('db.confirm_delete_user', { name: u.name }) && run('del', async () => { await api.del('/user/db-users/' + u.id); ok('common.deleted'); await load(); });
+	const rename = (kind, x) => (ren = { open: true, kind, id: x.id, old: x.name, name: x.name.startsWith(pre) ? x.name.slice(pre.length) : x.name });
+	const doRename = (e) => { e.preventDefault(); run('ren', async () => { const r = await api.put(`/user/${ren.kind === 'db' ? 'databases' : 'db-users'}/${ren.id}/name`, { name: ren.name }); ok('db.renamed', { old: ren.old, name: r.name }); ren.open = false; await load(); }); };
+	const setPw = (e) => { e.preventDefault(); run('pw', async () => { await api.put(`/user/db-users/${pwd.id}/password`, { password: pwd.pw }); ok('db.pw_changed', { name: pwd.name }); pwd.open = false; }); };
+	const names = (d) => (d.users ? d.users.split(',') : []).map((n) => data.users.find((x) => x.name === n)).filter(Boolean);
+	function toggle(o, x) { o.set = o.set.includes(x) ? o.set.filter((y) => y !== x) : [...o.set, x]; }
 
-	async function createDB(e) {
-		e.preventDefault(); busy = true;
-		try { const r = await api.post('/user/databases', { name: dbName }); ok('db.created', { name: r.name }); dbName = ''; load(); } catch (err) { showErr(err); }
-		busy = false;
+	// The wizard is all-or-nothing: one request creates the database, the user and the privileges,
+	// and the server undoes the earlier steps when a later one fails.
+	const STEPS = ['db.wiz_1', 'db.wiz_2', 'db.wiz_3', 'db.wiz_4'];
+	async function step(n) { wiz.step = n; await tick(); scrollTo(0, 0); document.getElementById('wh')?.focus(); }
+	function next(e) {
+		e.preventDefault(); wizErr = null;
+		if (wiz.step < 3) return step(wiz.step + 1);
+		if (!wiz.set.length) { wizErr = $t('db.privs_required'); return; }
+		run('wiz', async () => {
+			try {
+				const r = await api.post('/user/db-wizard', { name: wiz.db, user: wiz.user, password: wiz.pw, privileges: list(wiz.set) });
+				wiz = { step: 4, db: r.db.name, user: r.user.name, pw: '', set: [] }; ok('db.wizard_done', { db: r.db.name, user: r.user.name }); step(4); load();
+			} catch (err) {
+				wizErr = $t(err.code === 'rollback_incomplete' ? 'db.wizard_partial' : 'db.wizard_rolled_back') + ' ' + errText(err);
+				step({ db: 1, user: 2 }[err.data?.step] ?? 3);
+			}
+		});
 	}
-	async function createUser(e) {
-		e.preventDefault(); busy = true;
-		try { const r = await api.post('/user/db-users', { name: userName, password: userPw }); ok('db.user_created', { name: r.name }); userName = userPw = ''; load(); } catch (err) { showErr(err); }
-		busy = false;
-	}
-	async function doGrant(e) {
-		e.preventDefault();
-		// An empty custom list used to be sent as [] which the API treats as ALL PRIVILEGES.
-		if (!grant.all && !grant.privs.length) { grantError = true; document.getElementById('privs-first')?.focus(); return; }
-		grantError = false;
-		busy = true;
-		try { await api.post('/user/db-grants', { db_id: Number(grant.db_id), user_id: Number(grant.user_id), privileges: grant.all ? ['ALL'] : grant.privs }); ok('db.granted'); load(); } catch (err) { showErr(err); }
-		busy = false;
-	}
-	async function delDB(d) { if (!ask('db.confirm_delete', { name: d.name })) return; try { await api.del('/user/databases/' + d.id); ok('common.deleted'); load(); } catch (err) { showErr(err); } }
-	async function delUser(u) { if (!ask('db.confirm_delete_user', { name: u.name })) return; try { await api.del('/user/db-users/' + u.id); ok('common.deleted'); load(); } catch (err) { showErr(err); } }
-	async function revoke(dbname, uname) {
-		const d = data.databases.find((x) => x.name === dbname), u = data.users.find((x) => x.name === uname);
-		if (!d || !u || !ask('db.confirm_revoke', { user: uname, db: dbname })) return;
-		try { await api.del(`/user/db-grants/${d.id}/${u.id}`); ok('db.revoked'); load(); } catch (err) { showErr(err); }
-	}
-	async function setPw(e) {
-		e.preventDefault(); busy = true;
-		try { await api.put(`/user/db-users/${cur.id}/password`, { password: newPw }); ok('common.saved'); pwOpen = false; } catch (err) { showErr(err); }
-		busy = false;
-	}
-	// The wizard is all-or-nothing: POST /user/db-wizard creates the database, the user and the
-	// grant in one request and the server undoes the earlier steps if a later one fails.
-	async function runWizard(e) {
-		e.preventDefault();
-		wizError = null;
-		if (wiz.step === 3 && !wiz.all && !wiz.privs.length) { wizError = { key: 'db.privs_required' }; return; }
-		if (wiz.step < 4) { wiz.step++; focusStep(); return; }
-		busy = true;
-		try {
-			const r = await api.post('/user/db-wizard', { name: wiz.db, user: wiz.user, password: wiz.pw, privileges: wiz.all ? ['ALL'] : wiz.privs });
-			ok('db.wizard_done', { db: r.db.name, user: r.user.name });
-			wizOpen = false; wiz = { step: 1, db: '', user: '', pw: '', all: true, privs: [] }; load();
-		} catch (err) {
-			const partial = err.code === 'rollback_incomplete';
-			wizError = { key: partial ? 'db.wizard_partial' : 'db.wizard_rolled_back', msg: errText(err) };
-			// go back to the step whose input caused the error (server sends step: db|user|grant)
-			const step = err.data?.step;
-			if (step === 'db') wiz.step = 1; else if (step === 'user') wiz.step = 2; else if (step === 'grant') wiz.step = 3;
-			focusStep();
-			load();
-		}
-		busy = false;
-	}
-	function closeWizard() { wizOpen = false; wizError = null; }
-	// R2-UX-08: on every step change focus moves to the step heading ("Step 2 of 4: Create a user"),
-	// which screen readers announce; Tab then reaches the step's first field.
-	let stepHead = $state();
-	async function focusStep() { await tick(); stepHead?.focus(); }
 </script>
 
-<PageHead title={$t('db.title')} desc={$t('db.desc')} icon={Database}>
-	{#snippet actions()}
-		<button class="btn" onclick={() => (wizOpen = true)}><Wand2 size={15} /> {$t('tools.db_wizard')}</button>
-		<button class="btn" onclick={() => openTool({ action: 'phpmyadmin' })}><Table2 size={15} /> phpMyAdmin</button>
-	{/snippet}
-</PageHead>
-
-<div class="stack">
-	<div class="grid2">
-		<form class="card" onsubmit={createDB}>
-			<div class="card-head"><Plus size={17} /><h2>{$t('db.create_db')}</h2></div>
-			<div class="card-body">
-				<label class="field"><span>{$t('db.new_db')}</span><div class="input-group"><span class="addon">{data.prefix}</span><input id="db-new" bind:value={dbName} required pattern="[a-z0-9_]+" use:maxLen={nMax} data-err="errors.invalid_db_name" placeholder="wordpress" autocapitalize="off" spellcheck="false" /></div></label>
-				<button class="btn primary" disabled={busy}>{$t('db.create_db')}</button>
-			</div>
-		</form>
-		<form class="card" onsubmit={createUser}>
-			<div class="card-head"><UserPlus size={17} /><h2>{$t('db.add_user')}</h2></div>
-			<div class="card-body">
-				<label class="field"><span>{$t('db.username')}</span><div class="input-group"><span class="addon">{data.prefix}</span><input id="dbu-new" bind:value={userName} required pattern="[a-z0-9_]+" use:maxLen={uMax} data-err="errors.invalid_db_user" autocapitalize="off" spellcheck="false" use:customValidity={dbUserSuffixProblem(userName)} /></div><small>{$t('db.user_len_help', { n: uMax })}</small></label>
-				<PasswordField bind:value={userPw} id="dbpw" />
-				<button class="btn primary" disabled={busy}>{$t('db.create_user')}</button>
-			</div>
-		</form>
+{#snippet table(o)}
+	<div class="pv">
+		<label class="allp"><input type="checkbox" checked={all(o.set)} onchange={(e) => (o.set = e.currentTarget.checked ? [...PRIVS] : [])} /> <b>{$t('db.all_privileges')}</b></label>
+		{#each PRIVS as x}<label><input type="checkbox" checked={o.set.includes(x)} onchange={() => toggle(o, x)} /> {x}</label>{/each}
 	</div>
+{/snippet}
 
-	<section class="card">
-		<div class="card-head"><Database size={17} /><h2>{$t('db.current_dbs')}</h2></div>
-		<div class="tw"><table class="table">
-			<thead><tr><th>{$t('db.database')}</th><th>{$t('db.size')}</th><th>{$t('db.privileged_users')}</th><th><span class="sr-only">{$t('common.actions')}</span></th></tr></thead>
-			<tbody>
-				{#each data.databases as d}
-					<tr><td><b>{d.name}</b></td><td>{$fmt.bytes(d.size_bytes)}</td>
-						<td>{#each d.users ? d.users.split(',') : [] as u}<span class="badge chipx">{u} <button class="x" aria-label={$t('db.revoke_named', { user: u, db: d.name })} title={$t('db.revoke')} onclick={() => revoke(d.name, u)}><X size={11} /></button></span> {/each}</td>
-						<td><div class="actions"><button class="linkbtn danger" onclick={() => delDB(d)} aria-label={$t('db.delete_db_named', { name: d.name })}><Trash2 size={13} /> {$t('common.delete')}</button></div></td></tr>
-				{:else}<tr><td colspan="4" class="empty">{$t('common.none')}</td></tr>{/each}
-			</tbody>
-		</table></div>
-	</section>
+<PageHead title={$t(wizard ? 'tools.db_wizard' : 'tools.mysql_databases')} />
+<div class="cl" id="top">
+{#if view === 'main'}
+	<p>{$t('db.lead')}</p>
+	<p class="jump"><a href="#dbusers"><ArrowDown size={13} />{$t('db.jump_users')}</a></p>
+	<form onsubmit={createDB}>
+		<h2 class="first">{$t('db.create_new')}</h2>
+		<label for="nd"><b>{$t('db.new_db')}:</b></label>
+		<div class="ig w"><span>{pre}</span><input id="nd" bind:value={name} required pattern="[a-z0-9_]+" use:maxLen={nMax} data-err="errors.invalid_db_name" autocapitalize="off" spellcheck="false" /></div>
+		<button class="btn primary sh mt" disabled={!!busy} aria-busy={busy === 'db'}>{$t('db.create_db')}</button>
+	</form>
+	<h2>{$t('db.modify')}</h2>
+	{#each [['ck', 'db.check', false], ['rp', 'db.repair', true]] as [id, label, repair]}
+		<form onsubmit={(e) => check(e, repair)}><label for={id}><b>{$t(label)}</b></label>
+			<div class="row2">{#if repair}<select {id} class="w" bind:value={rep}>{#each data?.databases ?? [] as d}<option value={d.id}>{d.name}</option>{/each}</select>{:else}<select {id} class="w" bind:value={chk}>{#each data?.databases ?? [] as d}<option value={d.id}>{d.name}</option>{/each}</select>{/if}
+				<button class="btn primary sh" disabled={!!busy || !data?.databases.length} aria-busy={busy === (repair ? 'repair' : 'check')}>{$t(label)}</button></div></form>
+	{/each}
+	<h2>{$t('db.current_dbs')}</h2>
+	<form class="row2" role="search" onsubmit={(e) => { e.preventDefault(); search = typed.trim().toLowerCase(); tbl.reset(); }}><input type="search" class="w" bind:value={typed} placeholder={$t('common.search')} aria-label={$t('common.search')} /><button class="btn primary sh">{$t('common.go')}</button></form>
+	<div class="tw"><table class="ct">
+		<thead><tr><th style="width:25.500%">{$t('db.database')}</th><th style="width:13.500%">{$t('db.size')}</th><th style="width:40%">{$t('db.privileged_users')}</th><th>{$t('common.actions')}</th></tr></thead>
+		<tbody>{#each tbl.page as d (d.id)}<tr><td>{d.name}</td><td>{$fmt.bytes(d.size_bytes)}</td>
+			<td>{#each names(d) as x (x.id)}<div class="pu"><button class="linkbtn" title={$t('db.privileges')} onclick={() => privs(d, x)}>{x.name}</button> <button class="linkbtn" aria-label={$t('db.revoke_named', { user: x.name, db: d.name })} title={$t('db.revoke')} onclick={() => revoke(d, x)}><Trash2 size={12} /></button></div>{/each}</td>
+			<td class="ac"><button class="linkbtn" onclick={() => rename('db', d)}><Pencil size={13} /> {$t('common.rename')}</button><button class="linkbtn" onclick={() => delDB(d)} aria-label={$t('db.delete_db_named', { name: d.name })}><Trash2 size={13} /> {$t('common.delete')}</button></td></tr>
+		{:else}<tr><td colspan="4" class="none">{data ? $t('db.none') : $t('common.loading')}</td></tr>{/each}</tbody>
+	</table></div>
+	<PageKeys {tbl} />
+	<p class="jump"><a href="#top"><ArrowUp size={13} />{$t('db.jump_dbs')}</a></p>
 
-	<div class="grid2">
-		<section class="card">
-			<div class="card-head"><UserPlus size={17} /><h2>{$t('db.current_users')}</h2></div>
-			<div class="tw"><table class="table">
-				<thead><tr><th>{$t('db.username')}</th><th>{$t('db.databases')}</th><th><span class="sr-only">{$t('common.actions')}</span></th></tr></thead>
-				<tbody>
-					{#each data.users as u}
-						<tr><td><b>{u.name}</b></td><td class="small">{u.dbs || '—'}</td>
-							<td><div class="actions"><button class="linkbtn" onclick={() => { cur = u; newPw = ''; pwOpen = true; }}><KeyRound size={13} /> {$t('common.password')}</button><button class="linkbtn danger" onclick={() => delUser(u)} aria-label={$t('db.delete_user_named', { name: u.name })} title={$t('common.delete')}><Trash2 size={13} /></button></div></td></tr>
-					{:else}<tr><td colspan="3" class="empty">{$t('common.none')}</td></tr>{/each}
-				</tbody>
-			</table></div>
-		</section>
-		<form class="card" onsubmit={doGrant}>
-			<div class="card-head"><Link2 size={17} /><h2>{$t('db.add_user_to_db')}</h2></div>
-			<div class="card-body">
-				<div class="grid2">
-					<label class="field"><span>{$t('db.username')}</span><select bind:value={grant.user_id}>{#each data.users as u}<option value={u.id}>{u.name}</option>{/each}</select></label>
-					<label class="field"><span>{$t('db.database')}</span><select bind:value={grant.db_id}>{#each data.databases as d}<option value={d.id}>{d.name}</option>{/each}</select></label>
-				</div>
-				<label class="chk"><input type="checkbox" bind:checked={grant.all} onchange={() => (grantError = false)} /> <b>{$t('db.all_privileges')}</b></label>
-				{#if !grant.all}
-					<fieldset class="privs" aria-describedby={grantError ? 'privs-err' : undefined}>
-						<legend class="sr-only">{$t('db.privileges')}</legend>
-						{#each PRIVS as p, i}<label class="chk small"><input id={i === 0 ? 'privs-first' : undefined} type="checkbox" bind:group={grant.privs} value={p} onchange={() => (grantError = false)} /> {p}</label>{/each}
-					</fieldset>
-					{#if grantError}<p class="field-err" id="privs-err" role="alert">{$t('db.privs_required')}</p>{/if}
-				{/if}
-				<button class="btn primary" disabled={busy || !data.users.length || !data.databases.length || (!grant.all && !grant.privs.length)}>{$t('db.grant')}</button>
-			</div>
+	<h2 id="dbusers" class="first">{$t('db.db_users')}</h2>
+	<form onsubmit={createUser}>
+		<h2 class="in">{$t('db.add_user')}</h2>
+		<label for="nu"><b>{$t('db.username')}</b></label>
+		<div class="ig w g"><span>{pre}</span><input id="nu" bind:value={user} required pattern="[a-z0-9_]+" use:maxLen={uMax} data-err="errors.invalid_db_user" autocapitalize="off" spellcheck="false" use:customValidity={dbUserSuffixProblem(user)} /></div>
+		<PasswordPair bind:value={pw} id="up" />
+		<button class="btn primary sh" disabled={!!busy} aria-busy={busy === 'user'}>{$t('db.create_user')}</button>
+	</form>
+	{#if data?.users.length && data.databases.length}
+		<form onsubmit={addTo}>
+			<h2>{$t('db.add_user_to_db')}</h2>
+			<label for="au"><b>{$t('db.user')}</b></label><select id="au" class="w" bind:value={add.user}>{#each data.users as x}<option value={x.id}>{x.name}</option>{/each}</select>
+			<label for="ad"><b>{$t('db.database')}</b></label><select id="ad" class="w" bind:value={add.db}>{#each data.databases as x}<option value={x.id}>{x.name}</option>{/each}</select>
+			<button class="btn primary sh ab" disabled={!!busy} aria-busy={busy === 'privs'}>{$t('common.add')}</button>
 		</form>
-	</div>
-</div>
-
-<Modal bind:open={pwOpen} title={$t('db.change_password_for', { name: cur?.name })}>
-	<form id="dbp" onsubmit={setPw}><PasswordField bind:value={newPw} id="dbpw2" /></form>
-	{#snippet footer()}<button class="btn" onclick={() => (pwOpen = false)}>{$t('common.cancel')}</button><button class="btn primary" form="dbp" disabled={busy}>{$t('common.save')}</button>{/snippet}
-</Modal>
-
-<Modal bind:open={wizOpen} title={$t('tools.db_wizard') + ' — ' + $t('db.step', { n: wiz.step, total: 4 })} canClose={() => !busy}>
-	<form id="wiz" onsubmit={runWizard}>
-		<ol class="wsteps" aria-label={$t('db.wizard_steps')}>
-			{#each ['db.wstep_db', 'db.wstep_user', 'db.wstep_privs', 'db.wstep_confirm'] as k, i}<li class:on={wiz.step === i + 1} class:done={wiz.step > i + 1} aria-current={wiz.step === i + 1 ? 'step' : undefined}>{$t(k)}</li>{/each}
-		</ol>
-		<h3 class="wstep-h" tabindex="-1" bind:this={stepHead}>{$t('db.step', { n: wiz.step, total: 4 })}: {$t(['db.wstep_db', 'db.wstep_user', 'db.wstep_privs', 'db.wstep_confirm'][wiz.step - 1])}</h3>
-		{#if wizError}<div class="alert error" role="alert"><div><b>{$t(wizError.key)}</b>{#if wizError.msg}<div class="small">{wizError.msg}</div>{/if}</div></div>{/if}
+	{/if}
+	<h2>{$t('db.current_users')}</h2>
+	<div class="tw"><table class="ct"><thead><tr><th style="width:68%">{$t('db.users')}</th><th>{$t('common.actions')}</th></tr></thead>
+		<tbody>{#each data?.users ?? [] as x (x.id)}<tr><td>{x.name}</td><td class="ac"><button class="linkbtn" onclick={() => (pwd = { open: true, id: x.id, name: x.name, pw: '' })}><KeyRound size={13} /> {$t('ftp.change_pw')}</button><button class="linkbtn" onclick={() => rename('user', x)}><Pencil size={13} /> {$t('common.rename')}</button><button class="linkbtn" onclick={() => delUser(x)} aria-label={$t('db.delete_user_named', { name: x.name })}><Trash2 size={13} /> {$t('common.delete')}</button></td></tr>
+		{:else}<tr><td colspan="2" class="none">{data ? $t('db.none_users') : $t('common.loading')}</td></tr>{/each}</tbody></table></div>
+{:else if view === 'privs'}
+	<h2 class="first">{$t('db.manage_privs')}</h2>
+	<form onsubmit={savePrivs}>
+		<p>{$t('db.user')}: <b>{p.user.name}</b><br />{$t('db.database')}: <b>{p.db.name}</b></p>
+		{@render table(p)}
+		<button class="btn primary sh" disabled={!!busy} aria-busy={busy === 'save'}>{$t('db.grant')}</button> <button type="button" class="btn sh" onclick={() => (p.set = [...p.had])}>{$t('common.reset')}</button>
+	</form>
+{:else if view === 'result'}
+	<h2 class="first">{$t(result.repair ? 'db.repair_result' : 'db.check_result', { name: result.name })}</h2>
+	<div class="tw"><table class="ct"><thead><tr><th style="width:45%">{$t('db.table')}</th><th>{$t('common.status')}</th></tr></thead>
+		<tbody>{#each result.tables as x (x.table)}<tr><td>{x.table}</td><td class:bad={x.failed}>{#if x.failed}<XCircle size={15} />{:else}<CheckCircle2 size={15} />{/if} {x.no_repair ? $t('db.no_repair') : x.text}</td></tr>
+		{:else}<tr><td colspan="2" class="none">{$t('db.no_tables')}</td></tr>{/each}</tbody></table></div>
+{:else}
+	<h2 class="first" id="wh" tabindex="-1">{$t('db.step_n', { n: wiz.step })}: {$t(STEPS[wiz.step - 1])}</h2>
+	{#if wizErr}<div class="alert error" role="alert">{wizErr}</div>{/if}
+	<form onsubmit={next}>
 		{#if wiz.step === 1}
-			<label class="field"><span>{$t('db.new_db')}</span><div class="input-group"><span class="addon">{data.prefix}</span><input id="wiz-db" bind:value={wiz.db} required pattern="[a-z0-9_]+" use:maxLen={nMax} data-err="errors.invalid_db_name" autocapitalize="off" spellcheck="false" /></div></label>
+			<p>{$t('db.wiz_lead')}</p>
+			<label for="wd"><b>{$t('db.new_db')}:</b></label>
+			<div class="ig w g"><span>{pre}</span><input id="wd" bind:value={wiz.db} required pattern="[a-z0-9_]+" use:maxLen={nMax} data-err="errors.invalid_db_name" autocapitalize="off" spellcheck="false" /></div>
+			<button class="btn primary sh">{$t('db.next')}</button>
 		{:else if wiz.step === 2}
-			<label class="field"><span>{$t('db.username')}</span><div class="input-group"><span class="addon">{data.prefix}</span><input id="wiz-user" bind:value={wiz.user} required pattern="[a-z0-9_]+" use:maxLen={uMax} data-err="errors.invalid_db_user" autocapitalize="off" spellcheck="false" use:customValidity={dbUserSuffixProblem(wiz.user)} /></div><small>{$t('db.user_len_help', { n: uMax })}</small></label>
-			<PasswordField bind:value={wiz.pw} id="wizpw" />
+			<label for="wu"><b>{$t('db.username')}:</b></label>
+			<div class="ig w g"><span>{pre}</span><input id="wu" bind:value={wiz.user} required pattern="[a-z0-9_]+" use:maxLen={uMax} data-err="errors.invalid_db_user" autocapitalize="off" spellcheck="false" use:customValidity={dbUserSuffixProblem(wiz.user)} /></div>
+			<PasswordPair bind:value={wiz.pw} id="wp" />
+			<button class="btn primary sh">{$t('db.create_user')}</button>
 		{:else if wiz.step === 3}
-			<label class="chk"><input type="checkbox" bind:checked={wiz.all} /> <b>{$t('db.all_privileges')}</b></label>
-			{#if !wiz.all}
-				<fieldset class="privs"><legend class="sr-only">{$t('db.privileges')}</legend>
-					{#each PRIVS as p}<label class="chk small"><input type="checkbox" bind:group={wiz.privs} value={p} /> {p}</label>{/each}</fieldset>
-			{/if}
+			<p>{$t('db.user')}: <b>{pre}{wiz.user}</b><br />{$t('db.database')}: <b>{pre}{wiz.db}</b></p>
+			{@render table(wiz)}
+			<button class="btn primary sh" disabled={!!busy} aria-busy={busy === 'wiz'}>{$t('db.finish')}</button>
+			<p class="mt">{$t('db.wizard_atomic')}</p>
 		{:else}
-			<!-- R2-UX-17: the question names the privileges actually chosen -->
-			<p>{wiz.all ? $t('db.wizard_confirm_all', { db: data.prefix + wiz.db, user: data.prefix + wiz.user }) : $t('db.wizard_confirm', { db: data.prefix + wiz.db, user: data.prefix + wiz.user })}</p>
-			{#if !wiz.all}<ul class="privlist small" aria-label={$t('db.privileges')}>{#each wiz.privs as p}<li class="mono">{p}</li>{/each}</ul>{/if}
-			<p class="muted small">{$t('db.wizard_atomic')}</p>
+			<p>{$t('db.wizard_done', { db: wiz.db, user: wiz.user })}</p>
+			<p><button type="button" class="linkbtn" onclick={() => { wiz = { step: 1, db: '', user: '', pw: '', set: [] }; }}>{$t('db.wiz_again')}</button></p>
+			<p><button type="button" class="linkbtn" onclick={() => (view = 'main')}>{$t('tools.mysql_databases')}</button></p>
 		{/if}
 	</form>
-	{#snippet footer()}
-		{#if wiz.step > 1}<button class="btn" type="button" disabled={busy} onclick={() => { wiz.step--; wizError = null; focusStep(); }}>{$t('common.back')}</button>{/if}
-		<button class="btn primary" form="wiz" disabled={busy}>{wiz.step < 4 ? $t('common.next') : $t('common.create')}</button>
-	{/snippet}
+{/if}
+{#if view === 'privs' || view === 'result'}<p class="back"><button class="linkbtn" onclick={() => (view = 'main')}><CircleArrowLeft size={14} /> {$t('dlv.back')}</button></p>
+{:else if view === 'wizard' && wiz.step > 1 && wiz.step < 4}<p class="back"><button class="linkbtn" onclick={() => step(wiz.step - 1)}><CircleArrowLeft size={14} /> {$t('dlv.back')}</button></p>{/if}
+</div>
+
+<Modal bind:open={ren.open} title={$t(ren.kind === 'db' ? 'db.rename_db' : 'db.rename_user')}>
+	<form id="rn" onsubmit={doRename}><p>{ren.old}</p>
+		{#if ren.kind === 'db'}<p class="note">{$t('db.rename_warn')}</p>{/if}
+		<label for="rnn"><b>{$t('db.new_name')}</b></label><div class="ig"><span>{pre}</span><input id="rnn" bind:value={ren.name} required pattern="[a-z0-9_]+" use:maxLen={ren.kind === 'db' ? nMax : uMax} autocapitalize="off" spellcheck="false" /></div></form>
+	{#snippet footer()}<button class="btn primary" form="rn" disabled={!!busy} aria-busy={busy === 'ren'}>{$t('db.proceed')}</button><button class="btn" onclick={() => (ren.open = false)}>{$t('common.cancel')}</button>{/snippet}
+</Modal>
+<Modal bind:open={pwd.open} title={$t('db.change_password_for', { name: pwd.name })} width={600}>
+	<form id="pwf" onsubmit={setPw}><PasswordPair bind:value={pwd.pw} id="cp" /></form>
+	{#snippet footer()}<button class="btn primary" form="pwf" disabled={!!busy}>{$t('ftp.change_pw')}</button><button class="btn" onclick={() => (pwd.open = false)}>{$t('common.cancel')}</button>{/snippet}
 </Modal>
 
 <style>
-	.wstep-h { font-size: 14px; margin: 0 0 10px; }
-	.wstep-h:focus { outline: none; }
-	.wstep-h:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-	.privlist { display: flex; flex-wrap: wrap; gap: 4px 10px; list-style: none; padding: 0; margin: 0 0 10px; }
-	.privlist li { background: var(--card-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; }
-	.chk { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
-	.privs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin: 0 0 10px; border: 0; padding: 0; }
-	.wsteps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 14px; flex-wrap: wrap; counter-reset: s; }
-	.wsteps li { counter-increment: s; font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
-	.wsteps li::before { content: counter(s) '. '; }
-	.wsteps li.on { color: var(--blue-text); background: var(--blue-soft); border-color: transparent; font-weight: 600; }
-	.wsteps li.done { color: var(--green-text); }
-	@media (max-width: 420px) { .privs { grid-template-columns: 1fr; } }
-	.chipx { gap: 2px; }
-	.x { background: none; border: 0; padding: 0 0 0 2px; cursor: pointer; color: var(--muted); display: inline-flex; }
-	.x:hover { color: var(--red); }
+	.mt { margin-top: 14px; } .g { margin-bottom: 20px; } .in { margin: 18px 0 9px; }
+	.jump { text-align: right; margin: 0 0 12px !important; } .jump a { display: inline-flex; align-items: center; gap: 2px; }
+	.row2 { display: flex; gap: 30px; align-items: center; margin: 0 0 16px; } .row2 select { margin: 0 !important; }
+	.ac .linkbtn { margin-right: 18px; } .ab { display: block; } .pu { display: flex; gap: 8px; padding: 1px 0; }
+	.pv { display: grid; grid-template-columns: 1fr 1fr; max-width: 740px; border: 1px solid var(--border); margin: 0 0 20px; background: var(--card); }
+	.pv label { padding: 8px 12px; border-top: 1px solid var(--border); display: flex; gap: 8px; align-items: center; } .pv .allp { grid-column: 1 / -1; border-top: 0; background: #f6f6f6; justify-content: center; }
+	:global(:root[data-theme='dark']) .pv .allp { background: var(--card-2); }
+	td :global(svg) { vertical-align: -2px; } td > :global(svg) { color: var(--green); } td.bad > :global(svg) { color: var(--red); }
+	h2:focus { outline: none; }
+	@media (max-width: 760px) { .row2 { flex-wrap: wrap; gap: 8px; } .pv { grid-template-columns: 1fr; } }
 </style>

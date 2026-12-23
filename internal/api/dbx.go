@@ -158,7 +158,7 @@ func (s *Server) dbxSync(r *http.Request, u *store.User) error {
 // grant changed, when the account uses either (hooked from audit/agentCall).
 func (s *Server) dbxAfterDBChange(r *http.Request, action string) {
 	switch action {
-	case "db.user_create", "db.grant", "db.revoke", "db.wizard", rpc.MDBUserPassword:
+	case "db.user_create", "db.grant", "db.revoke", "db.wizard", "db.rename", "db.user_rename", rpc.MDBUserPassword:
 	default:
 		return
 	}

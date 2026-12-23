@@ -58,6 +58,9 @@ const (
 	MDBGrant           = "db.grant"
 	MDBRevoke          = "db.revoke"
 	MDBSizes           = "db.sizes"
+	MDBCheck           = "db.check"
+	MDBRename          = "db.rename"
+	MDBUserRename      = "db.user.rename"
 	MDNSZoneCreate     = "dns.zone.create"
 	MDNSZoneDelete     = "dns.zone.delete"
 	MDNSZoneGet        = "dns.zone.get"
@@ -78,6 +81,10 @@ const (
 	MFTPCreate         = "ftp.create"
 	MFTPDelete         = "ftp.delete"
 	MFTPPassword       = "ftp.password"
+	MFTPQuota          = "ftp.quota"
+	MFTPUsage          = "ftp.usage"
+	MFTPSessions       = "ftp.sessions"
+	MFTPKill           = "ftp.kill"
 	MCronSet           = "cron.set"
 	MSSLIssue          = "ssl.issue"
 	MSSLSelfSigned     = "ssl.selfsigned"
@@ -279,6 +286,31 @@ type DBGrant struct {
 	Privileges []string `json:"privileges"` // empty = ALL PRIVILEGES
 }
 
+// DBCheckReq checks (or repairs) every table of a database.
+type DBCheckReq struct {
+	Owner  string `json:"owner"`
+	Name   string `json:"name"`
+	Repair bool   `json:"repair"`
+}
+
+type DBTableState struct {
+	Table    string `json:"table"`
+	Text     string `json:"text"`
+	Failed   bool   `json:"failed"`
+	NoRepair bool   `json:"no_repair"` // the storage engine has no repair
+}
+
+type DBCheckResult struct {
+	Tables []DBTableState `json:"tables"`
+}
+
+// DBRenameReq renames a database or a database user.
+type DBRenameReq struct {
+	Owner   string `json:"owner"`
+	Name    string `json:"name"`
+	NewName string `json:"new_name"`
+}
+
 type DBSizesReq struct {
 	Prefix string `json:"prefix"`
 }
@@ -412,6 +444,34 @@ type FTPAccount struct {
 	Password string `json:"password"`
 	Dir      string `json:"dir"` // relative to home
 	QuotaMB  int64  `json:"quota_mb"`
+}
+
+// FTPUsageReq asks for the space used below directories of the home.
+type FTPUsageReq struct {
+	User string   `json:"user"`
+	Dirs []string `json:"dirs"`
+}
+
+type FTPUsage struct {
+	Bytes map[string]int64 `json:"bytes"`
+}
+
+type FTPSession struct {
+	PID     int    `json:"pid"`
+	Login   string `json:"login"`
+	Seconds int64  `json:"seconds"` // since the login
+	State   string `json:"state"`   // IDLE, DL, UL
+	File    string `json:"file"`
+	Peer    string `json:"peer"`
+}
+
+type FTPSessions struct {
+	Sessions []FTPSession `json:"sessions"`
+}
+
+type FTPKill struct {
+	User string `json:"user"`
+	PID  int    `json:"pid"`
 }
 
 type FTPRef struct {

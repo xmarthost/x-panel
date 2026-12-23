@@ -36,6 +36,7 @@ export const userGroups = [
 		{ id: 'directory_privacy', icon: Lock, to: '/web/privacy', kw: 'password protect htpasswd basic auth parola koruma' },
 		{ id: 'disk_usage', icon: PieChart, to: '/disk', kw: 'space quota' },
 		{ id: 'ftp_accounts', icon: Server, to: '/ftp', kw: 'sftp', feature: 'ftp' },
+		{ id: 'ftp_connections', icon: Server, to: '/ftp/sessions', kw: 'ftp session connected disconnect', feature: 'ftp' },
 		{ id: 'backups', icon: Archive, to: '/backups', kw: 'restic snapshot' },
 		{ id: 'git', icon: GitBranch, to: '/git', kw: 'git version control repository clone deploy depo sürüm' },
 		{ id: 'file_restore', icon: History, to: '/backups', kw: 'restore' }

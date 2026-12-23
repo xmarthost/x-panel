@@ -623,6 +623,19 @@ func (in *Installer) writeFTPCert() error {
 	return os.WriteFile(in.ftpCertPath(), append(k, c...), 0o600)
 }
 
+// ftpPAM lets a hosting account use FTP with its own name and password, inside
+// its home. Only members of xpanel-users: never root or an administrator's
+// system user. A suspended account has a locked password and is refused.
+func ftpPAM(debian bool) string {
+	auth, acct, sess := "include  password-auth", "include  password-auth", "session  include  password-auth"
+	if debian {
+		return "# Managed by xPanel\nauth     required pam_succeed_if.so quiet uid >= 1000 user ingroup xpanel-users\nauth     required pam_nologin.so\n@include common-auth\n" +
+			"account  required pam_succeed_if.so quiet uid >= 1000 user ingroup xpanel-users\n@include common-account\n@include common-session-noninteractive\n"
+	}
+	return "#%PAM-1.0\n# Managed by xPanel\nauth     required pam_succeed_if.so quiet uid >= 1000 user ingroup xpanel-users\nauth     required pam_nologin.so\nauth     " + auth +
+		"\naccount  required pam_succeed_if.so quiet uid >= 1000 user ingroup xpanel-users\naccount  " + acct + "\nsession  required pam_loginuid.so\n" + sess + "\n"
+}
+
 func (in *Installer) cfgPureFTPd(ctx context.Context) error {
 	if err := in.writeFTPCert(); err != nil {
 		return err
@@ -632,13 +645,16 @@ func (in *Installer) cfgPureFTPd(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := in.writeFile("/etc/pam.d/pure-ftpd", ftpPAM(in.L.Family == distro.Debian), 0o644); err != nil {
+		return err
+	}
 	if err := in.sh(ctx, "pure-pw", "mkdb", in.L.FTPPDB, "-f", in.L.FTPPasswd); err != nil {
 		return err
 	}
 	if in.L.Family == distro.Debian {
 		opts := map[string]string{
 			"PureDB": in.L.FTPPDB, "TLS": "2", "ChrootEveryone": "yes", "NoAnonymous": "yes", "MinUID": "1000",
-			"PassivePortRange": "30000 30100", "UnixAuthentication": "no", "PAMAuthentication": "no", "DontResolve": "yes",
+			"PassivePortRange": "30000 30100", "UnixAuthentication": "no", "PAMAuthentication": "yes", "DontResolve": "yes",
 		}
 		for k, v := range opts {
 			if err := in.writeFile("/etc/pure-ftpd/conf/"+k, v+"\n", 0o644); err != nil {
@@ -648,8 +664,12 @@ func (in *Installer) cfgPureFTPd(ctx context.Context) error {
 		if err := os.MkdirAll("/etc/pure-ftpd/auth", 0o755); err != nil {
 			return err
 		}
-		for _, f := range []string{"/etc/pure-ftpd/auth/70pam", "/etc/pure-ftpd/auth/65unix"} {
-			if err := in.disable(f); err != nil {
+		if err := in.disable("/etc/pure-ftpd/auth/65unix"); err != nil {
+			return err
+		}
+		if t, err := os.Readlink("/etc/pure-ftpd/auth/70pam"); err != nil || t != "../conf/PAMAuthentication" {
+			_ = os.Remove("/etc/pure-ftpd/auth/70pam")
+			if err := os.Symlink("../conf/PAMAuthentication", "/etc/pure-ftpd/auth/70pam"); err != nil {
 				return err
 			}
 		}
@@ -665,7 +685,7 @@ func (in *Installer) cfgPureFTPd(ctx context.Context) error {
 			return err
 		}
 		set := map[string]string{"PureDB": in.L.FTPPDB, "TLS": "2", "ChrootEveryone": "yes", "NoAnonymous": "yes", "MinUID": "1000",
-			"PassivePortRange": "30000 30100", "PAMAuthentication": "no", "UnixAuthentication": "no", "CertFile": in.ftpCertPath(), "DontResolve": "yes"}
+			"PassivePortRange": "30000 30100", "PAMAuthentication": "yes", "UnixAuthentication": "no", "CertFile": in.ftpCertPath(), "DontResolve": "yes"}
 		lines := strings.Split(string(b), "\n")
 		seen := map[string]bool{}
 		for i, l := range lines {

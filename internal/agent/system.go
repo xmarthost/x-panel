@@ -377,6 +377,9 @@ func (a *Agent) accountSuspend(ctx context.Context, p rpc.AccountSuspend) (rpc.E
 	if err := a.setMailLock(e.uid, p.Suspend); err != nil {
 		return rpc.Empty{}, errf("mail_lock_failed", "%v", err)
 	}
+	if err := a.setFTPLock(ctx, e.uid, p.Suspend); err != nil {
+		return rpc.Empty{}, errf("ftp_lock_failed", "%v", err)
+	}
 	return rpc.Empty{}, nil
 }
 

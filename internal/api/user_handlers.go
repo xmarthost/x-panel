@@ -184,6 +184,7 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "GET", "/user/email/deliverability/{domain}", "email", "The same for one domain", nil, s.h(s.deliverabilityOne))
 		s.op(r, "POST", "/user/email/deliverability/{domain}/repair", "email", "Write the suggested records into the domain's zone on this server", MailRepairReq{}, s.h(s.deliverabilityRepair))
 		s.op(r, "POST", "/user/email/deliverability/{domain}/private-key", "email", "The DKIM private key of an own domain", nil, s.h(s.deliverabilityKey))
+		s.dbmRoutes(r)
 		s.op(r, "GET", "/user/databases", "databases", "List databases, users and grants", nil, s.h(s.listDatabases))
 		s.op(r, "POST", "/user/databases", "databases", "Create a database (name is prefixed with the username)", NameReq{}, s.h(s.createDatabase))
 		s.op(r, "DELETE", "/user/databases/{id}", "databases", "Delete a database", nil, s.h(s.deleteDatabase))
@@ -199,8 +200,9 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "GET", "/user/files/download", "files", "Download a file (?path=)", nil, s.fileDownload)
 		s.op(r, "GET", "/user/ftp", "ftp", "List FTP accounts and connection details", nil, s.h(s.listFTP))
 		s.op(r, "POST", "/user/ftp", "ftp", "Create an FTP account", FTPReq{}, s.h(s.createFTP))
+		s.ftpxRoutes(r)
 		s.op(r, "PUT", "/user/ftp/{id}/password", "ftp", "Change an FTP password", PasswordReq{}, s.h(s.ftpPassword))
-		s.op(r, "DELETE", "/user/ftp/{id}", "ftp", "Delete an FTP account", nil, s.h(s.deleteFTP))
+		s.op(r, "DELETE", "/user/ftp/{id}", "ftp", "Delete an FTP account (?files=1: with its directory)", nil, s.h(s.deleteFTP))
 		s.op(r, "GET", "/user/cron", "cron", "List cron jobs", nil, s.h(s.listCron))
 		s.op(r, "POST", "/user/cron", "cron", "Add a cron job", CronReq{}, s.h(s.createCron))
 		s.op(r, "DELETE", "/user/cron/{id}", "cron", "Delete a cron job", nil, s.h(s.deleteCron))
@@ -1915,7 +1917,7 @@ func (s *Server) listFTP(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	host := s.Cfg.Hostname
-	return map[string]any{"accounts": accts, "server": host, "ftp_port": 21, "sftp_port": 22, "sftp_user": u.Username}, nil
+	return map[string]any{"accounts": accts, "server": host, "ftp_port": 21, "sftp_port": 22, "sftp_user": u.Username, "home": u.Home, "used": s.ftpBytes(r, u, accts)}, nil
 }
 
 func (s *Server) createFTP(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -1992,6 +1994,12 @@ func (s *Server) deleteFTP(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	files := r.URL.Query().Get("files") == "1"
+	if files {
+		if err := s.ftpDirFree(r, f); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.agentCall(r, rpc.MFTPDelete, rpc.FTPRef{Owner: userOf(r).Username, Login: f.Login}, nil); err != nil {
 		return nil, err
 	}
@@ -1999,6 +2007,9 @@ func (s *Server) deleteFTP(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, err
 	}
 	s.audit(r, "ftp.delete", f.Login, "", true)
+	if files {
+		return nil, s.agentCall(r, rpc.MFiles, rpc.FileOp{User: userOf(r).Username, Op: "delete", Path: f.Dir}, nil)
+	}
 	return nil, nil
 }
 

@@ -121,7 +121,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		rpc.MPHPPoolApply, rpc.MPHPPoolRemove, rpc.MDBCreate, rpc.MDBDrop, rpc.MDBUserCreate, rpc.MDBUserDrop,
 		rpc.MDBUserPassword, rpc.MDBGrant, rpc.MDBRevoke, rpc.MMailDomainOff, rpc.MMailboxCreate, rpc.MMailboxDelete,
 		rpc.MMailboxPassword, rpc.MMailboxQuota, rpc.MMailboxRestrict, rpc.MMailForwardSet, rpc.MMailForwardDel, rpc.MFTPCreate, rpc.MFTPDelete,
-		rpc.MFTPPassword, rpc.MCronSet, rpc.MMailRootAlias:
+		rpc.MFTPPassword, rpc.MFTPQuota, rpc.MFTPKill, rpc.MDBRename, rpc.MDBUserRename, rpc.MCronSet, rpc.MMailRootAlias:
 		// accepted; state lives in the API database
 		if method == rpc.MDBGrant {
 			var p rpc.DBGrant
@@ -130,6 +130,26 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 				return &rpc.Error{Code: "invalid_privilege", Message: "no privileges given"}
 			}
 		}
+	case rpc.MDBCheck:
+		var p rpc.DBCheckReq
+		conv(params, &p)
+		note := "OK"
+		if p.Repair {
+			note = "The storage engine for the table doesn't support repair"
+		}
+		out = rpc.DBCheckResult{Tables: []rpc.DBTableState{{Table: "wp_options", Text: note, NoRepair: p.Repair}, {Table: "wp_posts", Text: note, NoRepair: p.Repair}}}
+	case rpc.MFTPUsage:
+		var p rpc.FTPUsageReq
+		conv(params, &p)
+		u := rpc.FTPUsage{Bytes: map[string]int64{}}
+		for _, d := range p.Dirs {
+			u.Bytes[d] = 3 << 20
+		}
+		out = u
+	case rpc.MFTPSessions:
+		var p rpc.AccountRef
+		conv(params, &p)
+		out = rpc.FTPSessions{Sessions: []rpc.FTPSession{{PID: 4021, Login: p.User, Seconds: 95, State: "IDLE", Peer: "192.0.2.7"}}}
 	case rpc.MHomePartitions:
 		out = rpc.HomePartitionsResult{Partitions: []rpc.HomePartition{{Path: "/home", FSType: "xfs", TotalBytes: 200 << 30, FreeBytes: 120 << 30, Quota: true},
 			{Path: "/home2", FSType: "xfs", TotalBytes: 500 << 30, FreeBytes: 430 << 30, Quota: true}}}
