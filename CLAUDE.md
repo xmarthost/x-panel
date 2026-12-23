@@ -3,7 +3,7 @@
 A web hosting control panel based on BPanel 1.2.1 (Apache-2.0, Go + SvelteKit).
 The unmodified import is tagged `upstream-bpanel-1.2.1`.
 
-**Current phase: 0 (baseline), not finished.** Status: `docs/phase-0-handoff.md`.
+**Current phase: 0 (baseline), not finished.** Plan: `docs/PLAN.md`. Status: `docs/phase-0-handoff.md`.
 
 ## Rules
 
@@ -13,7 +13,7 @@ The unmodified import is tagged `upstream-bpanel-1.2.1`.
 - Stay inside the owner's plan. Ask before adding features that are not in it.
 - Small, targeted commits. Do not rewrite BPanel code that already works.
 - Meet a phase's pass conditions before starting the next one.
-- Never commit passwords, tokens, licence keys or private signing keys. This repository is public.
+- Never commit passwords, tokens, licence keys or private signing keys. The plan has private owner notes: ask before this repository is ever made public.
 - Work only on containers or the test VPS, never on live servers.
 - Do not use the names or logos "cPanel", "WHM" or "WebHost Manager" in the UI, logo, page titles or marketing. Do not copy cPanel code, templates, images, CSS or text.
 - Do not bypass any licence check.
