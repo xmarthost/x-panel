@@ -459,6 +459,7 @@ func (in *Installer) cfgPostfix(ctx context.Context) error {
 	if err := in.sh(ctx, "newaliases"); err != nil {
 		return err
 	}
+	in.relabel(ctx, "/etc/aliases.lmdb")
 	for _, svc := range []string{"submission", "smtps"} {
 		if err := in.sh(ctx, "postconf", "-M", svc+"/inet="+svc+" inet n - y - - smtpd"); err != nil {
 			return err

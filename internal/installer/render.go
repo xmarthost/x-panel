@@ -490,7 +490,8 @@ func SELinux(full, web bool) SELinuxPlan {
 	}
 	if full {
 		p.Booleans = append(p.Booleans, "httpd_can_sendmail")
-		p.FContexts = append(p.FContexts, FContext{"mail_home_rw_t", "/home/[^/]+/mail(/.*)?"})
+		p.FContexts = append(p.FContexts, FContext{"mail_home_rw_t", "/home/[^/]+/mail(/.*)?"},
+			FContext{"postfix_etc_t", `/etc/aliases\.lmdb`}) // smtpd must map it like its other tables
 		p.Ports = append(p.Ports, "2095", "2096")
 	}
 	return p

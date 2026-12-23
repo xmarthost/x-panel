@@ -30,8 +30,8 @@ type QueueHandler func(ctx context.Context, it QueueItem) error
 // QueueConfig tunes the fair queue. Zero values get sane defaults.
 type QueueConfig struct {
 	Workers       int
-	PerAccountCap int           // pending items per account (default 5000)
-	GlobalCap     int           // pending items overall (default 50000)
+	PerAccountCap int           // pending items per account (default 50000: one large app has 20000+ files)
+	GlobalCap     int           // pending items overall (default 200000)
 	Debounce      time.Duration // a path is held this long after its last event
 	JobTimeout    time.Duration // default 2m
 	MaxRetries    int           // retries after the first attempt (default 3)
@@ -86,10 +86,10 @@ func NewQueue(cfg QueueConfig, h QueueHandler) (*Queue, error) {
 		cfg.Workers = 2
 	}
 	if cfg.PerAccountCap <= 0 {
-		cfg.PerAccountCap = 5000
+		cfg.PerAccountCap = 50000
 	}
 	if cfg.GlobalCap <= 0 {
-		cfg.GlobalCap = 50000
+		cfg.GlobalCap = 200000
 	}
 	if cfg.JobTimeout <= 0 {
 		cfg.JobTimeout = 2 * time.Minute
@@ -240,16 +240,20 @@ func (q *Queue) saver() {
 	defer q.wg.Done()
 	t := time.NewTicker(q.cfg.SaveInterval)
 	defer t.Stop()
+	var last time.Time
 	for {
 		select {
 		case <-q.stop:
 			return
 		case <-t.C:
 			q.mu.Lock()
-			d := q.dirty
+			// a long queue is a large file: write it less often
+			wait := q.cfg.SaveInterval * time.Duration(len(q.pending)/5000)
+			d := q.dirty && time.Since(last) >= wait
 			q.mu.Unlock()
 			if d {
 				_ = q.Save()
+				last = time.Now()
 			}
 		}
 	}

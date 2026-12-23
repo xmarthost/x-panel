@@ -281,6 +281,9 @@ func TestSELinuxPlan(t *testing.T) {
 	if specs["/var/lib/xpanel/webx(/.*)?"] != "httpd_sys_content_t" || !strings.Contains(strings.Join(p.Ports, " "), "8999") {
 		t.Error("web extras folder or the nginx status port is not labelled")
 	}
+	if specs[`/etc/aliases\.lmdb`] != "postfix_etc_t" {
+		t.Error("alias database not labelled for smtpd")
+	}
 	joined := strings.Join(p.Booleans, " ")
 	for _, b := range []string{"httpd_can_network_connect", "httpd_enable_homedirs", "ftpd_full_access", "httpd_can_sendmail"} {
 		if !strings.Contains(joined, b) {
