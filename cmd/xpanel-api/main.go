@@ -58,7 +58,10 @@ func main() {
 		// which a non-root dev run cannot create: keep it in the dev dir.
 		cfg.SecretKeyFile = filepath.Join(*devDir, "secret.key")
 		cfg.Dev = true
-		cfg.Bind = "127.0.0.1" // never reachable from the network
+		cfg.Bind = "127.0.0.1"                          // never reachable from the network
+		if b := os.Getenv("XPANEL_DEV_BIND"); b != "" { // a dev container publishes its port on 127.0.0.1 itself
+			cfg.Bind = b
+		}
 		cfg.Hostname = "server.example.com"
 		cfg.ServerIP = "203.0.113.10"
 		cfg.TLSCert, cfg.TLSKey = "", ""

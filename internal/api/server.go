@@ -598,6 +598,7 @@ func (s *Server) Handler(realm string) http.Handler {
 					s.mountObsx(a)           // v0.4 obsx.go
 					s.mountMsrvAdmin(a)      // v0.4 msrv.go (remote nodes)
 					s.mountClusterx(a)       // v0.4 clusterx.go (DNS cluster, plugins)
+					s.mountV12System(a)      // v1.2 server functions
 				})
 			}
 		})

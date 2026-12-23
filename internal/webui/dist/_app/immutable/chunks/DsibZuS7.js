@@ -1,0 +1,1 @@
+import"./Dqe5Lrbs.js";import{b as p,r}from"./B4Jw_GvT.js";import{a5 as s}from"./2Xe64Qcq.js";var n=new Set(["$$slots","$$events","$$legacy"]);function m(a,o){let t=r(o,n);const e={name:"upload",size:24,node:[["path",{d:"M12 3v12"}],["path",{d:"m17 8-5-5-5 5"}],["path",{d:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"}]]};s(a,p(()=>t,{get icon(){return e}}))}export{m as U};

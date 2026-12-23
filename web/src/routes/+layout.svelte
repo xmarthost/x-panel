@@ -1,5 +1,5 @@
 <script>
-	import '@fontsource-variable/inter';
+	import '@fontsource-variable/open-sans';
 	import '../app.css';
 	let { children } = $props();
 </script>

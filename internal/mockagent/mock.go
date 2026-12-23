@@ -36,7 +36,7 @@ type Mock struct {
 }
 
 func New(base string) *Mock {
-	m := &Mock{Base: base, zones: map[string][]rpc.DNSRecord{}, snaps: map[string][]rpc.BackupSnapshot{},
+	m := &Mock{RootPW: os.Getenv("XPANEL_DEV_PASSWORD"), Base: base, zones: map[string][]rpc.DNSRecord{}, snaps: map[string][]rpc.BackupSnapshot{},
 		php: map[string]bool{"8.2": true, "8.3": true, "8.4": true}}
 	now := time.Now().Add(-49 * time.Hour).Unix()
 	m.services = map[string]rpc.ServiceState{}
@@ -421,13 +421,15 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return err
 		}
 		out = r
-	case rpc.MRootVerify:
-		p, _ := params.(rpc.RootVerifyParams)
-		out = rpc.RootVerifyResult{OK: m.RootPW != "" && p.Password == m.RootPW}
-	case rpc.MRootPassword:
-		p, _ := params.(rpc.RootPasswordParams)
-		m.RootPW = p.Password
 	default:
+		if slicesContains(V12Methods, method) { // v1.2 (v12.go)
+			r, err := m.mockV12(method, params)
+			if err != nil {
+				return err
+			}
+			out = r
+			break
+		}
 		if slicesContains(V11Methods, method) { // v1.1 parity (v11.go)
 			r, err := m.mockV11(method, params)
 			if err != nil {

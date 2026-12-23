@@ -104,25 +104,63 @@ export const userGroups = [
 	] }
 ];
 
+// Groups and items stand in the order administrators know from other hosting panels.
 export const adminGroups = [
-	{ id: 'server_config', icon: MonitorCog, tools: [
+	{ id: 'server_config', icon: MonitorCog, adminOnly: true, tools: [
 		{ id: 'basic_setup', icon: Settings, to: '/settings', kw: 'nameserver ip contact language', adminOnly: true },
-		{ id: 'server_info', icon: Info, to: '/server', kw: 'cpu memory kernel', adminOnly: true },
-		{ id: 'update_prefs', icon: RefreshCw, to: '/update-prefs', kw: 'apt dnf upgrade security reboot güncelleme', adminOnly: true },
-		{ id: 'monitoring', icon: Activity, to: '/monitoring', kw: 'health smart raid ntp prometheus grafana fim integrity retention izleme sağlık', adminOnly: true },
-		{ id: 'alerts', icon: FileWarning, to: '/alerts', kw: 'alert incident telegram slack discord notification uyarı olay bildirim', adminOnly: true },
+		{ id: 'change_root_password', icon: KeyRound, to: '/root-password', kw: 'passwd root parola', adminOnly: true },
+		{ id: 'servers', icon: Server, to: '/servers', kw: 'multi server node cluster mtls agent sunucu düğüm', adminOnly: true },
+		{ id: 'integrations', icon: Cpu, to: '/integrations', kw: 'providers license imunify monarx detect' },
+		{ id: 'server_time', icon: Clock, to: '/time', kw: 'timezone ntp clock saat', adminOnly: true },
+		{ id: 'root_terminal', icon: Terminal, to: '/terminal', kw: 'ssh shell console root', adminOnly: true },
+		{ id: 'tweak_settings', icon: SlidersHorizontal, to: '/tweak-settings', kw: 'tweak settings feature toggle ince ayar', adminOnly: true },
+		{ id: 'update_prefs', icon: RefreshCw, to: '/update-prefs', kw: 'apt dnf upgrade security reboot güncelleme', adminOnly: true }
+	] },
+	{ id: 'networking', icon: Network, adminOnly: true, tools: [
 		{ id: 'change_hostname', icon: Server, to: '/hostname', kw: 'hostname fqdn sunucu adı', adminOnly: true },
-		{ id: 'ip_functions', icon: Network, to: '/ips', kw: 'ip address dedicated additional ip adresi özel', adminOnly: true },
-		{ id: 'tweak_settings', icon: SlidersHorizontal, to: '/tweak-settings', kw: 'tweak settings feature toggle ince ayar', adminOnly: true }
+		{ id: 'resolver', icon: Search, to: '/resolver', kw: 'dns resolv.conf nameserver', adminOnly: true }
 	] },
 	{ id: 'security_center', icon: Shield, tools: [
-		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp password' },
-		{ id: 'audit_log', icon: ScrollText, to: '/audit', kw: 'history log', adminOnly: true },
-		{ id: 'sec_events', icon: Activity, to: '/events', kw: 'events security olay' },
-		{ id: 'xpanel_shield', icon: ShieldCheck, to: '/shield', kw: 'malware virus clamav yara quarantine antivirus zararlı karantina' },
-		{ id: 'webhooks', icon: Webhook, to: '/webhooks', kw: 'webhook hmac notify bildirim', adminOnly: true },
+		{ id: 'smtp_restrictions', icon: Mail, to: '/host/smtp_restrict', kw: 'port 25 spam', adminOnly: true },
+		{ id: 'compiler_access', icon: Code2, to: '/host/compilers', kw: 'gcc cc', adminOnly: true },
 		{ id: 'brute_force', icon: ShieldAlert, to: '/brute-force', adminOnly: true, kw: 'fail2ban cphulk ban unban allowlist kaba kuvvet' },
-		{ id: 'firewall', icon: Ban, to: '/firewall', adminOnly: true, kw: 'nftables block ip waf modsecurity crs güvenlik duvarı' }
+		{ id: 'firewall', icon: Ban, to: '/firewall', adminOnly: true, kw: 'nftables block ip waf modsecurity crs güvenlik duvarı' },
+		{ id: 'root_ssh_keys', icon: KeySquare, to: '/root-keys', kw: 'authorized_keys ssh', adminOnly: true },
+		{ id: 'wheel_users', icon: Users, to: '/wheel', kw: 'sudo su', adminOnly: true },
+		{ id: 'xpanel_shield', icon: ShieldCheck, to: '/shield', kw: 'malware virus clamav yara quarantine antivirus zararlı karantina' },
+		{ id: 'sec_events', icon: Activity, to: '/events', kw: 'events security olay' },
+		{ id: 'audit_log', icon: ScrollText, to: '/audit', kw: 'history log', adminOnly: true },
+		{ id: 'fork_bomb', icon: Layers, to: '/host/forkbomb', kw: 'ulimit nproc limits', adminOnly: true },
+		{ id: 'ssh_password_auth', icon: KeyRound, to: '/host/ssh_password', kw: 'sshd password root login', adminOnly: true },
+		{ id: 'traceroute_tweak', icon: Route, to: '/host/traceroute', kw: 'mtr tracepath', adminOnly: true },
+		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp password' }
+	] },
+	{ id: 'server_contacts', icon: Contact, adminOnly: true, tools: [
+		{ id: 'alerts', icon: FileWarning, to: '/alerts', kw: 'alert incident telegram slack discord notification uyarı olay bildirim', adminOnly: true },
+		{ id: 'webhooks', icon: Webhook, to: '/webhooks', kw: 'webhook hmac notify bildirim', adminOnly: true }
+	] },
+	{ id: 'resellers', icon: Users, adminOnly: true, tools: [
+		{ id: 'list_resellers', icon: Users, to: '/accounts?role=reseller', kw: 'reseller' },
+		{ id: 'create_reseller', icon: UserPlus, to: '/accounts/new?role=reseller', kw: 'reseller new' },
+		{ id: 'edit_reseller', icon: UserCog, to: '/edit-reseller', kw: 'reseller limits acl privileges bayi', adminOnly: true }
+	] },
+	{ id: 'service_config', icon: Cpu, adminOnly: true, tools: [
+		{ id: 'service_manager', icon: Cpu, to: '/services', kw: 'nginx apache mariadb' }
+	] },
+	{ id: 'backup', icon: Archive, adminOnly: true, tools: [
+		{ id: 'backup_config', icon: Archive, to: '/backups', kw: 'restic retention verify yedek saklama' }
+	] },
+	{ id: 'clusters', icon: Waypoints, adminOnly: true, tools: [
+		{ id: 'dns_cluster', icon: Waypoints, to: '/dns-cluster', kw: 'powerdns secondary slave axfr notify replication ikincil küme' }
+	] },
+	{ id: 'system_reboot', icon: RefreshCw, adminOnly: true, tools: [
+		{ id: 'reboot_force', icon: PauseCircle, to: '/reboot?force=1', kw: 'restart' },
+		{ id: 'reboot_graceful', icon: RefreshCw, to: '/reboot', kw: 'restart' }
+	] },
+	{ id: 'server_status', icon: Activity, adminOnly: true, tools: [
+		{ id: 'apache_status', icon: Activity, to: '/apache-status', kw: 'httpd workers scoreboard', adminOnly: true },
+		{ id: 'server_info', icon: Info, to: '/server', kw: 'cpu memory kernel', adminOnly: true },
+		{ id: 'monitoring', icon: Activity, to: '/monitoring', kw: 'health smart raid ntp prometheus grafana fim integrity retention izleme sağlık', adminOnly: true }
 	] },
 	{ id: 'account_info', icon: ListChecks, tools: [
 		{ id: 'list_accounts', icon: ListChecks, to: '/accounts', kw: 'users' },
@@ -131,46 +169,52 @@ export const adminGroups = [
 	] },
 	{ id: 'account_functions', icon: UserPlus, tools: [
 		{ id: 'create_account', icon: UserPlus, to: '/accounts/new', kw: 'new add' },
+		{ id: 'change_contact_email', icon: Contact, to: '/modify-account?focus=email', kw: 'email contact iletişim' },
 		{ id: 'manage_suspension', icon: PauseCircle, to: '/accounts?action=suspend', kw: 'suspend unsuspend' },
-		{ id: 'terminate_account', icon: UserX, to: '/accounts?action=terminate', kw: 'delete remove' },
-		{ id: 'change_password', icon: KeyRound, to: '/accounts?action=password', kw: 'password' },
 		{ id: 'modify_account', icon: UserCog, to: '/modify-account', kw: 'shell ssh owner package overrides hesap değiştir' },
-		{ id: 'change_contact_email', icon: Contact, to: '/modify-account?focus=email', kw: 'email contact iletişim' }
+		{ id: 'change_password', icon: KeyRound, to: '/accounts?action=password', kw: 'password' },
+		{ id: 'terminate_account', icon: UserX, to: '/accounts?action=terminate', kw: 'delete remove' }
 	] },
-	{ id: 'resellers', icon: Users, adminOnly: true, tools: [
-		{ id: 'list_resellers', icon: Users, to: '/accounts?role=reseller', kw: 'reseller' },
-		{ id: 'create_reseller', icon: UserPlus, to: '/accounts/new?role=reseller', kw: 'reseller new' },
-		{ id: 'edit_reseller', icon: UserCog, to: '/edit-reseller', kw: 'reseller limits acl privileges bayi', adminOnly: true }
+	{ id: 'transfers', icon: ArrowRightLeft, adminOnly: true, tools: [
+		{ id: 'transfer_tool', icon: ArrowRightLeft, to: '/transfer', kw: 'cpanel cpmove whm migration import export restore taşıma aktarım', adminOnly: true }
 	] },
 	{ id: 'packages', icon: Package, tools: [
-		{ id: 'packages', icon: Package, to: '/packages', kw: 'plan limits' },
 		{ id: 'add_package', icon: Package, to: '/packages?new=1', kw: 'new plan' },
+		{ id: 'packages', icon: Package, to: '/packages', kw: 'plan limits' },
 		{ id: 'resource_limits', icon: Gauge, to: '/limits', kw: 'cpu memory io cgroup isolation limit profile kaynak' }
 	] },
-	{ id: 'service_config', icon: Cpu, adminOnly: true, tools: [
+	{ id: 'dns_functions', icon: Globe, adminOnly: true, tools: [
+		{ id: 'nameservers', icon: Network, to: '/settings', kw: 'ns' }
+	] },
+	{ id: 'database_services', icon: Database, adminOnly: true, tools: [
+		{ id: 'db_settings', icon: Database, to: '/db-settings', kw: 'mysql postgresql remote 3306 max connections veritabanı', adminOnly: true }
+	] },
+	{ id: 'ip_group', icon: Layers, adminOnly: true, tools: [
+		{ id: 'ip_functions', icon: Network, to: '/ips', kw: 'ip address dedicated additional ip adresi özel', adminOnly: true }
+	] },
+	{ id: 'software_group', icon: Boxes, adminOnly: true, tools: [
+		{ id: 'distro_packages', icon: Package, to: '/distro-packages', kw: 'dnf yum rpm install', adminOnly: true },
+		{ id: 'rebuild_rpmdb', icon: Database, to: '/distro-packages?rebuild=1', kw: 'rpm rebuilddb', adminOnly: true },
 		{ id: 'php_versions', icon: Code2, to: '/php', kw: 'multiphp fpm' },
-		{ id: 'php_extensions', icon: Puzzle, to: '/php-extensions', kw: 'easyapache extension module pecl intl imagick eklenti' },
-		{ id: 'service_manager', icon: Cpu, to: '/services', kw: 'nginx apache mariadb' },
-		{ id: 'restart_services', icon: RefreshCw, to: '/services', kw: 'restart' },
-		{ id: 'integrations', icon: Cpu, to: '/integrations', kw: 'providers license imunify monarx detect' },
-		{ id: 'db_settings', icon: Database, to: '/db-settings', kw: 'mysql postgresql remote 3306 max connections veritabanı', adminOnly: true },
-		{ id: 'servers', icon: Server, to: '/servers', kw: 'multi server node cluster mtls agent sunucu düğüm', adminOnly: true }
+		{ id: 'php_extensions', icon: Puzzle, to: '/php-extensions', kw: 'easyapache extension module pecl intl imagick eklenti' }
 	] },
 	{ id: 'mail_admin', icon: Mail, adminOnly: true, tools: [
 		{ id: 'mail_queue', icon: Inbox, to: '/mail-queue', kw: 'postfix queue deferred hold flush kuyruk' },
 		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' }
 	] },
-	{ id: 'dns_functions', icon: Network, adminOnly: true, tools: [
-		{ id: 'nameservers', icon: Network, to: '/settings', kw: 'ns' },
-		{ id: 'dns_cluster', icon: Waypoints, to: '/dns-cluster', kw: 'powerdns secondary slave axfr notify replication ikincil küme' }
-	] },
-	{ id: 'backup', icon: Archive, adminOnly: true, tools: [
-		{ id: 'backup_config', icon: Archive, to: '/backups', kw: 'restic retention verify yedek saklama' },
-		{ id: 'transfer_tool', icon: ArrowRightLeft, to: '/transfer', kw: 'cpanel cpmove whm migration import export restore taşıma aktarım', adminOnly: true }
+	{ id: 'restart_group', icon: RefreshCw, adminOnly: true, tools: [
+		{ id: 'restart_services', icon: RefreshCw, to: '/services', kw: 'restart' }
 	] },
 	{ id: 'development', icon: Code2, tools: [
 		{ id: 'api_docs', icon: BookOpen, href: '/openapi.json', kw: 'openapi rest' },
-		{ id: 'billing', icon: Receipt, to: '/billing', adminOnly: true, kw: 'whmcs billing hostbill blesta provisioning fatura' },
+		{ id: 'billing', icon: Receipt, to: '/billing', adminOnly: true, kw: 'whmcs billing hostbill blesta provisioning fatura' }
+	] },
+	{ id: 'system_health', icon: Gauge, adminOnly: true, tools: [
+		{ id: 'process_manager', icon: Activity, to: '/processes', kw: 'kill top ps' },
+		{ id: 'current_disk_usage', icon: HardDrive, to: '/disks', kw: 'df iostat disk' },
+		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
+	] },
+	{ id: 'plugins_group', icon: PlugZap, adminOnly: true, tools: [
 		{ id: 'plugins', icon: PlugZap, to: '/plugins', adminOnly: true, kw: 'plugin extension addon ed25519 eklenti' }
 	] }
 ];
@@ -196,11 +240,29 @@ export function allTools(realm, role = 'admin', features) {
 	return visibleGroups(realm, role, features).flatMap((g) => g.tools.map((t) => ({ ...t, group: g.id })));
 }
 
+/** Group and tool of an admin path, for the breadcrumb of the page. */
+export function adminToolAt(path, search = '') {
+	let hit = null;
+	for (const g of adminGroups) for (const x of g.tools) {
+		if (!x.to) continue;
+		const [p, q = ''] = x.to.split('?');
+		if (p !== path) continue;
+		if (q === search) return { group: g.id, tool: x.id };
+		hit ??= { group: g.id, tool: x.id };
+	}
+	return hit;
+}
+
 /** Is a feature installed? (missing flag = yes, for servers older than v0.3) */
 export const hasFeature = (features, name) => !features || features[name] !== false;
 
 /** Admin-realm paths that only the server administrator may open (route guard in App.svelte). */
-export const ADMIN_ONLY_PATHS = ['/services', '/integrations', '/php', '/server', '/audit', '/settings', '/brute-force', '/edit-reseller', '/update-prefs', '/monitoring', '/alerts', '/db-settings', '/servers', '/dns-cluster', '/plugins', '/transfer', '/mail-queue', '/mail-troubleshooter', '/ips', '/hostname', '/tweak-settings', '/php-extensions', '/billing'];
+export const ADMIN_ONLY_PATHS = (() => {
+	const only = new Set(['/services', '/integrations', '/php', '/settings', '/billing']);
+	const open = new Set();
+	for (const g of adminGroups) for (const x of g.tools) if (x.to) (g.adminOnly || x.adminOnly ? only : open).add(x.to.split('?')[0].replace(/^\/host\/.*/, '/host/:key'));
+	return [...only].filter((p) => !open.has(p));
+})();
 export function isAdminOnlyTool(id) {
 	for (const g of adminGroups) for (const x of g.tools) if (x.id === id) return !!(g.adminOnly || x.adminOnly);
 	return false;

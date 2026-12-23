@@ -485,10 +485,19 @@ func (a *Agent) termOpen(_ context.Context, p rpc.TermOpen) (rpc.TermOpenResult,
 	if !termShells[e.shell] {
 		return rpc.TermOpenResult{}, errf("shell_disabled", "login shell %s is not allowed", e.shell)
 	}
+	argv, err := devxCage(e, e.home, "/usr/bin/env", "TERM=xterm-256color", "USER="+e.name, "LOGNAME="+e.name, "SHELL="+e.shell, e.shell, "-l")
+	if err != nil {
+		return rpc.TermOpenResult{}, err
+	}
+	return a.startTerm(p.User, e.home, p.Cols, p.Rows, argv)
+}
+
+// startTerm runs argv on a new PTY and registers the session under user.
+func (a *Agent) startTerm(user, dir string, cols, rows int, argv []string) (rpc.TermOpenResult, error) {
 	terms.Lock()
 	n := 0
 	for _, s := range terms.m {
-		if s.user == p.User {
+		if s.user == user {
 			n++
 		}
 	}
@@ -501,18 +510,14 @@ func (a *Agent) termOpen(_ context.Context, p rpc.TermOpen) (rpc.TermOpenResult,
 		go a.termReaper()
 	}
 	terms.Unlock()
-	argv, err := devxCage(e, e.home, "/usr/bin/env", "TERM=xterm-256color", "USER="+e.name, "LOGNAME="+e.name, "SHELL="+e.shell, e.shell, "-l")
-	if err != nil {
-		return rpc.TermOpenResult{}, err
-	}
 	m, sl, err := devx.OpenPTY()
 	if err != nil {
 		return rpc.TermOpenResult{}, errf("terminal_unsupported", "pty: %v", err)
 	}
-	_ = devx.SetWinsize(m, p.Cols, p.Rows)
+	_ = devx.SetWinsize(m, cols, rows)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8"}
-	cmd.Dir = e.home
+	cmd.Dir = dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = sl, sl, sl
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
 	if err := cmd.Start(); err != nil {
@@ -524,7 +529,7 @@ func (a *Agent) termOpen(_ context.Context, p rpc.TermOpen) (rpc.TermOpenResult,
 	idb := make([]byte, 16)
 	_, _ = rand.Read(idb)
 	now := time.Now()
-	s := &termSess{id: hex.EncodeToString(idb), user: p.User, m: m, cmd: cmd, notify: make(chan struct{}, 1), started: now, last: now}
+	s := &termSess{id: hex.EncodeToString(idb), user: user, m: m, cmd: cmd, notify: make(chan struct{}, 1), started: now, last: now}
 	go func() {
 		b := make([]byte, 8192)
 		for {
@@ -553,7 +558,7 @@ func (a *Agent) termOpen(_ context.Context, p rpc.TermOpen) (rpc.TermOpenResult,
 	terms.Lock()
 	terms.m[s.id] = s
 	terms.Unlock()
-	a.Log.Info("term.open", "user", e.name, "id", s.id)
+	a.Log.Info("term.open", "user", user, "id", s.id)
 	return rpc.TermOpenResult{ID: s.id}, nil
 }
 

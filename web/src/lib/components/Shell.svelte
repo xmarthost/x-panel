@@ -211,13 +211,13 @@
 			<button class="btn ghost sm close-nav" aria-label={$t('common.close')} onclick={() => (mobileNav = false)}><X size={18} /></button>
 		</div>
 		{#if realm === 'admin'}
-			<div class="side-search">
-				<Search size={14} aria-hidden="true" />
-				<input id="side-search" type="search" bind:value={sideQ} placeholder={$t('shell.search_menu')} aria-label={$t('shell.search_menu')} />
-			</div>
 			<div class="exp">
 				<button onclick={() => expandAll(true)}><ChevronsUpDown size={13} /> {$t('shell.expand')}</button>
 				<button onclick={() => expandAll(false)}><ChevronsDownUp size={13} /> {$t('shell.collapse')}</button>
+			</div>
+			<div class="side-search">
+				<Search size={14} aria-hidden="true" />
+				<input id="side-search" type="search" bind:value={sideQ} placeholder={$t('shell.search_menu')} aria-label={$t('shell.search_menu')} />
 			</div>
 			<nav class="cats" aria-label={$t('shell.navigation')}>
 				<a href={u('/')} class="home" class:active={cur === '/'} aria-current={cur === '/' ? 'page' : undefined}><Home size={15} /> {$t('nav.home')}</a>
@@ -358,8 +358,8 @@
 	.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--primary); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-weight: 600; }
 	.skip:focus { top: 8px; text-decoration: none; color: #fff; }
 	.shell { display: grid; grid-template-columns: 216px 1fr; min-height: 100vh; background: linear-gradient(to right, var(--sidebar) 216px, transparent 216px); }
-	.shell.admin { grid-template-columns: 248px 1fr; background: linear-gradient(to right, var(--sidebar) 248px, transparent 248px); }
-	aside { background: var(--sidebar); color: var(--sidebar-text); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 30; }
+	.shell.admin { grid-template-columns: 240px 1fr; background: linear-gradient(to right, var(--sidebar) 240px, transparent 240px); }
+	aside { scrollbar-width: thin; scrollbar-color: var(--sidebar-active) var(--sidebar); background: var(--sidebar); color: var(--sidebar-text); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 30; }
 	.brand-row { display: flex; align-items: center; justify-content: space-between; }
 	.brand { display: block; padding: 16px 16px 18px; }
 	.brand:hover { text-decoration: none; }
@@ -387,11 +387,11 @@
 	.cat-l:hover { color: #fff; background: var(--sidebar-2); }
 	.cat-l.active { color: #fff; background: var(--sidebar-active); box-shadow: inset 2px 0 0 var(--accent); }
 	.main { min-width: 0; display: flex; flex-direction: column; }
-	.metastrip { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 6px 24px; font-size: 12px; background: var(--card-2); border-bottom: 1px solid var(--border); color: var(--text); }
+	.metastrip { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0 24px; min-height: 36px; align-items: center; font-size: 13px; background: var(--card-2); border-bottom: 1px solid var(--border); color: var(--text); }
 	.metastrip em { font-style: normal; color: var(--muted); margin-right: 4px; }
 	.metastrip .push { margin-left: auto; }
 	.imp { display: flex; align-items: center; gap: 8px; padding: 7px 24px; background: var(--amber-soft); color: var(--text); border-bottom: 1px solid var(--border); font-size: 13px; flex-wrap: wrap; }
-	.topbar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); position: sticky; top: 0; z-index: 20; }
+	.topbar { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 24px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); position: sticky; top: 0; z-index: 20; }
 	.burger, .mlogo, .msearch, .show-xs { display: none !important; }
 	.search { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 420px; min-width: 0; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0 10px; color: var(--muted); background: var(--card); }
 	.search input { border: 0; padding: 6px 0; min-height: 34px; background: transparent; min-width: 0; }

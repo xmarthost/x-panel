@@ -30,6 +30,9 @@ func seedDemo(srv *api.Server, devDir string) error {
 	if err != nil {
 		return err
 	}
+	if _, err := api.EnsureRoot(ctx, st, "admin@example.com"); err != nil {
+		return err
+	}
 	var n int
 	st.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE role<>'admin'`).Scan(&n)
 	if n > 0 {
@@ -98,6 +101,6 @@ func seedDemo(srv *api.Server, devDir string) error {
 	}
 	os.WriteFile(filepath.Join(home, "public_html", "wp-content", "uploads", "2026", "10", "kapak.jpg"), make([]byte, 734003), 0o644)
 	os.WriteFile(filepath.Join(home, "backups", "site-2026-10-01.zip"), make([]byte, 5<<20), 0o644)
-	fmt.Fprintf(os.Stderr, "\n  DEV MODE — demo logins:\n    admin panel  : xpadmin / %s\n    user panel   : demo / Demo-User-2026\n\n", DevAdminPassword)
+	fmt.Fprintf(os.Stderr, "\n  DEV MODE — demo logins:\n    admin panel  : root / %s\n    user panel   : demo / Demo-User-2026\n\n", DevAdminPassword)
 	return nil
 }

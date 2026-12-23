@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package api
+
+// v1.2 server functions of the administrator panel. The work happens in the
+// agent (internal/agent/v12_system.go); here are the permission, the step-up
+// authentication and the audit record.
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/events"
+	"github.com/xmarthost/x-panel/internal/rbac"
+)
+
+type RootPasswordReq struct {
+	New string `json:"new"`
+}
+
+type RootTerminalReq struct {
+	Password string `json:"password"`
+	Cols     int    `json:"cols"`
+	Rows     int    `json:"rows"`
+}
+
+func (s *Server) mountV12System(r chi.Router) {
+	s.opPermReauth(r, rbac.RootAccess, "POST", "/admin/root-password", "server", "Change Root Password (of the server itself)", RootPasswordReq{}, s.h(s.rootPasswordSet))
+	s.opPerm(r, rbac.RootAccess, "POST", "/admin/terminal", "server", "Terminal: open a root shell (the root password is asked every time)", RootTerminalReq{}, s.h(s.rootTerminalOpen))
+	s.opPerm(r, rbac.RootAccess, "GET", "/admin/terminal/ws", "server", "Terminal: WebSocket of an open root shell (?id=)", nil, s.rootTerminalWS)
+
+	s.opPerm(r, rbac.ServerRead, "GET", "/admin/time", "server", "Server Time: time zone and clock state", nil, agentGet[rpc.TimeInfo](s, rpc.MTimeGet))
+	s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/time", "server", "Server Time: change the time zone, synchronise the clock", rpc.TimeSetParams{},
+		agentDo[rpc.TimeSetParams, rpc.TimeInfo](s, rpc.MTimeSet, "server.time", func(p rpc.TimeSetParams) string { return p.Timezone }))
+	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/resolver", "server", "Resolver Configuration: nameservers this server asks", nil, agentGet[rpc.ResolverConf](s, rpc.MResolverGet))
+	s.opPermReauth(r, rbac.NetworkWrite, "PUT", "/admin/resolver", "server", "Resolver Configuration: change them", rpc.ResolverSetParams{},
+		agentDo[rpc.ResolverSetParams, rpc.ResolverConf](s, rpc.MResolverSet, "server.resolver", func(p rpc.ResolverSetParams) string { return strings.Join(p.Servers, " ") }))
+	s.opPermReauth(r, rbac.ServerWrite, "POST", "/admin/reboot", "server", "Restart the machine", rpc.RebootParams{},
+		agentDo[rpc.RebootParams, rpc.Empty](s, rpc.MReboot, "server.reboot", func(p rpc.RebootParams) string { return map[bool]string{true: "forceful", false: "graceful"}[p.Force] }))
+
+	s.opPerm(r, rbac.ServerRead, "GET", "/admin/processes", "server", "Process Manager: running processes", nil, agentGet[rpc.ProcListResult](s, rpc.MProcList))
+	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/processes/kill", "server", "Process Manager: end one process, or all of an account (pid 0)", rpc.ProcKillParams{},
+		agentDo[rpc.ProcKillParams, rpc.ProcKillResult](s, rpc.MProcKill, "server.process_kill", func(p rpc.ProcKillParams) string { return p.User + " " + strconv.Itoa(p.PID) }))
+	s.opPerm(r, rbac.ServerRead, "GET", "/admin/disks", "server", "Current disk usage and disk activity", nil, agentGet[rpc.DiskInfoResult](s, rpc.MDiskInfo))
+	s.opPerm(r, rbac.ServerRead, "GET", "/admin/apache-status", "server", "Apache Status: workers and requests", nil, agentGet[rpc.ApacheStatusResult](s, rpc.MApacheStatus))
+
+	s.opPerm(r, rbac.SecurityRead, "GET", "/admin/host-tweaks", "security", "Host security switches (compilers, traceroute, shell limits, SMTP, SSH)", nil, agentGet[rpc.HostTweaksResult](s, rpc.MHostTweaksGet))
+	s.opPermReauth(r, rbac.RootAccess, "PUT", "/admin/host-tweaks", "security", "Change one host security switch", rpc.HostTweakSetParams{},
+		agentDo[rpc.HostTweakSetParams, rpc.HostTweaksResult](s, rpc.MHostTweaksSet, "server.host_tweak", func(p rpc.HostTweakSetParams) string { return p.Key + "=" + strconv.FormatBool(p.On) }))
+	s.opPerm(r, rbac.RootAccess, "GET", "/admin/root-keys", "security", "SSH keys that may log in as root", nil, agentGet[rpc.RootKeysResult](s, rpc.MRootKeysGet))
+	s.opPermReauth(r, rbac.RootAccess, "PUT", "/admin/root-keys", "security", "Add or remove an SSH key of root", rpc.RootKeysSetParams{},
+		agentDo[rpc.RootKeysSetParams, rpc.RootKeysResult](s, rpc.MRootKeysSet, "server.root_key", func(p rpc.RootKeysSetParams) string { return p.Remove }))
+	s.opPerm(r, rbac.RootAccess, "GET", "/admin/wheel", "security", "Wheel group: users that may become root", nil, agentGet[rpc.WheelResult](s, rpc.MWheelGet))
+	s.opPermReauth(r, rbac.RootAccess, "PUT", "/admin/wheel", "security", "Add a user to the wheel group or remove it", rpc.WheelSetParams{},
+		agentDo[rpc.WheelSetParams, rpc.WheelResult](s, rpc.MWheelSet, "server.wheel", func(p rpc.WheelSetParams) string { return p.User + "=" + strconv.FormatBool(p.Member) }))
+
+	s.opPermReauth(r, rbac.RootAccess, "POST", "/admin/distro-packages", "server", "Install distribution packages", rpc.PkgInstallParams{},
+		agentDo[rpc.PkgInstallParams, rpc.PkgResult](s, rpc.MPkgInstall, "server.packages", func(p rpc.PkgInstallParams) string { return strings.Join(p.Names, " ") }))
+	s.opPermReauth(r, rbac.ServerWrite, "POST", "/admin/rpmdb", "server", "Rebuild the RPM database", rpc.Empty{},
+		agentDo[rpc.Empty, rpc.PkgResult](s, rpc.MPkgRebuildDB, "server.rpmdb", func(rpc.Empty) string { return "" }))
+}
+
+// agentGet answers with the result of a read-only agent action.
+func agentGet[R any](s *Server, method string) http.HandlerFunc {
+	return s.h(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var out R
+		if err := s.agentCall(r, method, rpc.Empty{}, &out); err != nil {
+			return nil, err
+		}
+		return out, nil
+	})
+}
+
+// agentDo decodes the body, runs the agent action and writes the audit record.
+func agentDo[P, R any](s *Server, method, action string, target func(P) string) http.HandlerFunc {
+	return s.h(func(w http.ResponseWriter, r *http.Request) (any, error) {
+		var in P
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		var out R
+		err := s.agentCall(r, method, in, &out)
+		detail := ""
+		if err != nil {
+			detail = agentCode(err)
+		}
+		s.audit(r, action, target(in), detail, err == nil)
+		if err != nil {
+			return nil, err
+		}
+		return out, nil
+	})
+}
+
+func (s *Server) rootPasswordSet(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in RootPasswordReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if err := passwordErr(in.New, "new"); err != nil {
+		return nil, err
+	}
+	err := s.agentCall(r, rpc.MRootPassword, rpc.RootPasswordParams{Password: in.New}, nil)
+	s.audit(r, "server.root_password", rootUser, "", err == nil)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Store.DB.Exec(`DELETE FROM sessions WHERE id_hash<>? AND user_id IN (SELECT id FROM users WHERE username=?)`, sessionHash(r), rootUser); err != nil {
+		s.Log.Warn("end other sessions", "err", err)
+	}
+	events.Publish(r.Context(), events.Event{Type: "server.root_password_changed", Severity: events.Warning, Data: map[string]any{"by": userOf(r).Username}})
+	return nil, nil
+}
+
+func sessionHash(r *http.Request) string {
+	if ss := sessionOf(r); ss != nil {
+		return ss.IDHash
+	}
+	return ""
+}
+
+// rootTerms binds an opened root shell to the panel session that opened it,
+// until the browser attaches (30 seconds).
+var rootTerms = struct {
+	sync.Mutex
+	m map[string]rootTerm
+}{m: map[string]rootTerm{}}
+
+type rootTerm struct {
+	session string
+	expires time.Time
+}
+
+func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, error) {
+	ss := sessionOf(r)
+	if ss == nil || tokenOf(r) != nil || ss.ImpersonatorID != 0 {
+		return nil, forbidden()
+	}
+	var in RootTerminalReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	// the same throttle and lockout as the login page
+	ip := s.clientIP(r)
+	if !s.loginIP.Allow(ip) {
+		w.Header().Set("Retry-After", "10")
+		return nil, &apiError{Status: 429, Code: "rate_limited"}
+	}
+	byIP, byUserIP, _, err := s.recentFailures(ip, rootUser)
+	if err != nil {
+		return nil, err
+	}
+	if byIP >= maxFailuresPerIP || byUserIP >= maxFailuresPerUserIP {
+		s.authFailure(r, rootUser, ip, "terminal locked")
+		return nil, &apiError{Status: 429, Code: "too_many_attempts"}
+	}
+	var out rpc.TermOpenResult
+	err = s.Agent.Call(r.Context(), rpc.MTermRootOpen, rpc.TermRootOpen{Password: in.Password, Cols: in.Cols, Rows: in.Rows}, &out)
+	if err != nil {
+		if agentCode(err) == "wrong_current_password" {
+			s.recordFailure(ip, rootUser)
+			s.authFailure(r, rootUser, ip, "terminal bad password")
+		}
+		s.audit(r, "terminal.open", rootUser, agentCode(err), false)
+		return nil, err
+	}
+	s.audit(r, "terminal.open", rootUser, "", true)
+	rootTerms.Lock()
+	defer rootTerms.Unlock()
+	now := time.Now()
+	for id, t := range rootTerms.m {
+		if now.After(t.expires) {
+			delete(rootTerms.m, id)
+		}
+	}
+	rootTerms.m[out.ID] = rootTerm{session: ss.IDHash, expires: now.Add(30 * time.Second)}
+	return out, nil
+}
+
+func (s *Server) rootTerminalWS(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	rootTerms.Lock()
+	t, ok := rootTerms.m[id]
+	delete(rootTerms.m, id)
+	rootTerms.Unlock()
+	switch {
+	case !ok || t.session != sessionHash(r) || t.session == "" || time.Now().After(t.expires):
+		writeJSON(w, 404, apiError{Code: "terminal_not_found"})
+	case !strings.EqualFold(r.Header.Get("Upgrade"), "websocket"):
+		writeJSON(w, 400, apiError{Code: "websocket_required"})
+	case !sameOrigin(r):
+		writeJSON(w, 403, apiError{Code: "bad_origin"})
+	default:
+		s.bridgeTerminal(w, r, rootUser, id)
+	}
+}

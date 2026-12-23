@@ -84,6 +84,7 @@ const (
 	NetworkWrite      = "network.write"   // v1.1: add/remove IPs, dedicated IPs, change hostname
 	SoftwareRead      = "software.read"   // v1.1: PHP extensions
 	SoftwareWrite     = "software.write"  // v1.1: install/remove PHP extensions
+	RootAccess        = "root.access"     // v1.2: root password, root shell, root SSH keys (super_admin only: in no role set)
 )
 
 // Catalogue is every permission with a short English description.
@@ -134,6 +135,7 @@ var Catalogue = map[string]string{
 	NetworkWrite:      "Add/remove IP addresses, assign dedicated IPs, change the hostname",
 	SoftwareRead:      "View PHP extensions",
 	SoftwareWrite:     "Install and remove PHP extensions",
+	RootAccess:        "Root password, root terminal and SSH keys of root",
 }
 
 // AccountScoped are permissions that can be granted to a technical user per

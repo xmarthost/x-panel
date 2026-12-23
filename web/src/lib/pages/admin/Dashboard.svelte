@@ -21,7 +21,7 @@
 	// Favorites are stored on the server (PUT /account/preferences {favorites}, returned by
 	// GET /auth/me). A browser that still has the pre-0.2 localStorage list migrates it once.
 	// default favorites per role (R2-UX-01): never an administrator-only tool for a reseller
-	const ADMIN_FAVS = ['create_account', 'list_accounts', 'packages', 'service_manager', 'php_versions', 'server_info'];
+	const ADMIN_FAVS = ['list_accounts', 'process_manager', 'create_account', 'root_terminal', 'mail_queue', 'service_manager'];
 	const RESELLER_FAVS = ['create_account', 'list_accounts', 'packages', 'add_package'];
 	let DEFAULT_FAVS = $derived($session?.user?.role === 'admin' ? ADMIN_FAVS : RESELLER_FAVS);
 	const FAV_KEY = 'xp_admin_favs';

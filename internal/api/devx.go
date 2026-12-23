@@ -561,8 +561,12 @@ func (s *Server) terminalWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "terminal.open", u.Username, "", true)
+	s.bridgeTerminal(w, r, u.Username, open.ID)
+}
+
+// bridgeTerminal connects a WebSocket to an open terminal session of the agent.
+func (s *Server) bridgeTerminal(w http.ResponseWriter, r *http.Request, user, id string) {
 	started := time.Now()
-	user := u.Username
 	srv := websocket.Server{Handshake: func(*websocket.Config, *http.Request) error { return nil }, Handler: func(ws *websocket.Conn) {
 		ws.MaxPayloadBytes = termMaxMsg
 		ctx, cancel := context.WithCancel(context.Background())
@@ -571,7 +575,7 @@ func (s *Server) terminalWS(w http.ResponseWriter, r *http.Request) {
 			defer ws.Close()
 			for ctx.Err() == nil {
 				var rd rpc.TermReadResult
-				if err := s.Agent.Call(ctx, rpc.MTermRead, rpc.TermIO{User: user, ID: open.ID, WaitMS: 1000}, &rd); err != nil {
+				if err := s.Agent.Call(ctx, rpc.MTermRead, rpc.TermIO{User: user, ID: id, WaitMS: 1000}, &rd); err != nil {
 					return
 				}
 				if len(rd.Data) > 0 {
@@ -602,18 +606,18 @@ func (s *Server) terminalWS(w http.ResponseWriter, r *http.Request) {
 			}
 			switch m.T {
 			case "i":
-				if len(m.D) > 0 && s.Agent.Call(ctx, rpc.MTermWrite, rpc.TermIO{User: user, ID: open.ID, Data: []byte(m.D)}, nil) != nil {
+				if len(m.D) > 0 && s.Agent.Call(ctx, rpc.MTermWrite, rpc.TermIO{User: user, ID: id, Data: []byte(m.D)}, nil) != nil {
 					cancel()
 				}
 			case "r":
-				_ = s.Agent.Call(ctx, rpc.MTermResize, rpc.TermIO{User: user, ID: open.ID, Cols: m.C, Rows: m.R}, nil)
+				_ = s.Agent.Call(ctx, rpc.MTermResize, rpc.TermIO{User: user, ID: id, Cols: m.C, Rows: m.R}, nil)
 			}
 			if ctx.Err() != nil {
 				break
 			}
 		}
 		cancel()
-		_ = s.Agent.Call(context.Background(), rpc.MTermClose, rpc.TermIO{User: user, ID: open.ID}, nil)
+		_ = s.Agent.Call(context.Background(), rpc.MTermClose, rpc.TermIO{User: user, ID: id}, nil)
 		ws.Close()
 		s.audit(r, "terminal.close", user, fmt.Sprintf("%ds", int(time.Since(started).Seconds())), true)
 	}}

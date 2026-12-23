@@ -2,9 +2,19 @@
 	import { u } from '$lib/nav.js';
 	import { ChevronLeft } from '@lucide/svelte';
 	import ToolIcon from './ToolIcon.svelte';
-	import { pageTitle } from '$lib/stores.js';
+	import { pageTitle, meta } from '$lib/stores.js';
+	import { page } from '$app/state';
+	import { t } from '$lib/i18n/index.js';
+	import { adminToolAt } from '$lib/tools.js';
+	import { bare } from '$lib/nav.js';
 	// crumbs (G10): { label, items: [{ href?, text }] } — WHM-style "Home › Group › Tool"
-	let { title, desc = '', icon = null, back = null, backLabel = '', actions, crumbs = null, crumbsBelow = false } = $props();
+	let { title, desc = '', icon = null, back = null, backLabel = '', actions, crumbs: given = null, crumbsBelow = true } = $props();
+	// admin pages without their own trail get it from the menu
+	let crumbs = $derived.by(() => {
+		if (given || $meta?.realm !== 'admin') return given;
+		const at = adminToolAt(bare(page.url.pathname), page.url.search.replace(/^\?/, ''));
+		return at && { label: $t('shell.breadcrumbs'), items: [{ href: '/', text: $t('nav.home') }, { text: $t('groups.' + at.group) }] };
+	});
 	// publish the heading for document.title (R2-UX-24); cleared when the page goes away
 	$effect(() => {
 		const v = title;
@@ -36,7 +46,7 @@
 <style>
 	.ph { margin-bottom: 20px; }
 	.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0; color: var(--muted); }
-	.crumbs li + li::before { content: '›'; margin-right: 4px; }
+	.crumbs li + li::before { content: '/'; margin-right: 4px; }
 	.back { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; margin-bottom: 6px; }
 	h1 { margin-bottom: 2px; }
 	p { margin: 0; max-width: 72ch; }

@@ -1,20 +1,20 @@
 /* xPanel design tokens — original palette ("gece mavisi" + turquoise). */
 :root {
-	--sidebar: #1b2333;
-	--sidebar-2: #232d41;
-	--sidebar-text: #c9d2e3;
-	--sidebar-active: #2c3850;
-	--bg: #f7f8fa;
+	--sidebar: #202654;
+	--sidebar-2: #2b3268;
+	--sidebar-text: #e6e8f2;
+	--sidebar-active: #353d7c;
+	--bg: #fafafa;
 	--card: #ffffff;
 	--card-2: #f9fafb;
 	--border: #e5e7eb;
 	--border-strong: #d1d5db;
-	--text: #1b2333;
+	--text: #333333;
 	--text-2: #4b5563;
 	--muted: #6b7280;
-	--link: #2563eb;
-	--link-hover: #1d4ed8;
-	--primary: #2563eb;
+	--link: #003da6;
+	--link-hover: #002a73;
+	--primary: #003da6;
 	--primary-text: #ffffff;
 	--accent: #14b8a6;
 	--accent-soft: #ccfbf1;
@@ -32,11 +32,11 @@
 	--blue-text: #1d4ed8;
 	--teal-text: #0f766e;
 	--red-strong: #dc2626;
-	--sidebar-foot: #98a3b8;
+	--sidebar-foot: #aab1d0;
 	--shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
 	--shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.18);
-	--radius: 6px;
-	--font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--radius: 4px;
+	--font: 'Open Sans Variable', 'Open Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 	color-scheme: light;
 }
@@ -80,7 +80,7 @@
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5; }
 a { color: var(--link); text-decoration: none; }
 a:hover { color: var(--link-hover); text-decoration: underline; }
-h1 { font-size: 26px; font-weight: 300; margin: 0 0 4px; letter-spacing: -0.01em; }
+h1 { font-size: 26px; font-weight: 400; margin: 0 0 4px; letter-spacing: -0.01em; }
 h2 { font-size: 16px; font-weight: 600; margin: 0; }
 h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
 p { margin: 0 0 8px; }

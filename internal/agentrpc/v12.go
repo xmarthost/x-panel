@@ -2,10 +2,29 @@
 
 package agentrpc
 
-// v1.2: the administrator signs in as root with the server's root password.
+// v1.2: the administrator signs in as root with the server's root password,
+// and the server functions an administrator expects in the panel.
 const (
-	MRootVerify   = "root.verify"   // server: is this the root password of the system?
-	MRootPassword = "root.password" // server: change the root password of the system
+	MRootVerify    = "root.verify"          // server: is this the root password of the system?
+	MRootPassword  = "root.password"        // server: change the root password of the system
+	MTermRootOpen  = "term.open_root"       // server: a root shell; the agent checks the root password itself
+	MTimeGet       = "system.time.get"      // server: time zone and clock state
+	MTimeSet       = "system.time.set"      // server: time zone, NTP synchronisation
+	MResolverGet   = "system.resolver.get"  // server: nameservers this server asks
+	MResolverSet   = "system.resolver.set"  // server: change them
+	MReboot        = "system.reboot"        // server: restart the machine
+	MProcList      = "system.proc.list"     // server: running processes
+	MProcKill      = "system.proc.kill"     // server: end one process, or all of a hosting account
+	MDiskInfo      = "system.disk.info"     // server: file systems and disk activity
+	MHostTweaksGet = "system.tweaks.get"    // server: security switches of the host
+	MHostTweaksSet = "system.tweaks.set"    // server: change one of them
+	MRootKeysGet   = "system.rootkeys.get"  // server: keys that may log in as root
+	MRootKeysSet   = "system.rootkeys.set"  // server: add or remove one
+	MWheelGet      = "system.wheel.get"     // server: users that may become root
+	MWheelSet      = "system.wheel.set"     // server: add or remove one
+	MApacheStatus  = "system.apache.status" // server: Apache workers and requests
+	MPkgInstall    = "system.pkg.install"   // server: install distribution packages
+	MPkgRebuildDB  = "system.pkg.rebuilddb" // server: rebuild the RPM database
 )
 
 type RootVerifyParams struct {
@@ -18,4 +37,158 @@ type RootVerifyResult struct {
 
 type RootPasswordParams struct {
 	Password string `json:"password"`
+}
+
+// TermRootOpen starts a root shell. The password is checked by the agent, so
+// that the API alone can never open one.
+type TermRootOpen struct {
+	Password string `json:"password"`
+	Cols     int    `json:"cols"`
+	Rows     int    `json:"rows"`
+}
+
+type TimeInfo struct {
+	Now       int64    `json:"now"`
+	Local     string   `json:"local"`
+	Timezone  string   `json:"timezone"`
+	NTP       bool     `json:"ntp"`          // synchronisation is switched on
+	Synced    bool     `json:"synchronized"` // and has reached a time server
+	Timezones []string `json:"timezones,omitempty"`
+}
+
+type TimeSetParams struct {
+	Timezone string `json:"timezone"` // "" = keep
+	Sync     bool   `json:"sync"`     // switch NTP on and step the clock now
+}
+
+type ResolverConf struct {
+	Servers []string `json:"servers"`
+	Search  []string `json:"search"`
+	Manager string   `json:"manager"` // who writes resolv.conf: file | networkmanager | systemd-resolved
+}
+
+type ResolverSetParams struct {
+	Servers []string `json:"servers"`
+	Search  []string `json:"search"`
+}
+
+type RebootParams struct {
+	Force bool `json:"force"` // do not wait for services to stop
+}
+
+type Proc struct {
+	PID     int     `json:"pid"`
+	User    string  `json:"user"`
+	Nice    string  `json:"nice"`
+	CPU     float64 `json:"cpu"`
+	Mem     float64 `json:"mem"`
+	Elapsed int64   `json:"elapsed"`
+	Command string  `json:"command"`
+}
+
+type ProcListResult struct {
+	Processes []Proc `json:"processes"`
+}
+
+// ProcKillParams names one process (PID and the user it must belong to), or
+// with PID 0 every process of the hosting account User.
+type ProcKillParams struct {
+	PID  int    `json:"pid"`
+	User string `json:"user"`
+}
+
+type ProcKillResult struct {
+	Killed int `json:"killed"`
+}
+
+type Filesystem struct {
+	Device     string `json:"device"`
+	Type       string `json:"type"`
+	Mount      string `json:"mount"`
+	Size       uint64 `json:"size"`
+	Used       uint64 `json:"used"`
+	Avail      uint64 `json:"avail"`
+	Inodes     uint64 `json:"inodes"`
+	InodesUsed uint64 `json:"inodes_used"`
+}
+
+type DiskIO struct {
+	Device       string  `json:"device"`
+	TPS          float64 `json:"tps"`
+	ReadPerSec   float64 `json:"read_per_sec"`
+	WritePerSec  float64 `json:"write_per_sec"`
+	ReadTotal    uint64  `json:"read_total"`
+	WrittenTotal uint64  `json:"written_total"`
+}
+
+type DiskInfoResult struct {
+	Filesystems []Filesystem `json:"filesystems"`
+	IO          []DiskIO     `json:"io"`
+}
+
+// Keys of the host switches.
+const (
+	TweakCompilers   = "compilers"      // hosting accounts may run the C compilers
+	TweakTraceroute  = "traceroute"     // hosting accounts may run traceroute
+	TweakForkBomb    = "forkbomb"       // limit processes and memory of shell users
+	TweakSMTP        = "smtp_restrict"  // only the mail server may send to port 25
+	TweakSSHPassword = "ssh_password"   // sshd accepts passwords
+	TweakSSHRootPass = "ssh_root_login" // root may log in over SSH
+)
+
+type HostTweak struct {
+	Key       string `json:"key"`
+	On        bool   `json:"on"`
+	Available bool   `json:"available"`
+}
+
+type HostTweaksResult struct {
+	Tweaks []HostTweak `json:"tweaks"`
+}
+
+type HostTweakSetParams struct {
+	Key string `json:"key"`
+	On  bool   `json:"on"`
+}
+
+type RootKey struct {
+	Fingerprint string `json:"fingerprint"`
+	Type        string `json:"type"`
+	Comment     string `json:"comment"`
+}
+
+type RootKeysResult struct {
+	Keys []RootKey `json:"keys"`
+}
+
+// RootKeysSetParams adds a public key, or removes the one with a fingerprint.
+type RootKeysSetParams struct {
+	Add    string `json:"add"`
+	Remove string `json:"remove"`
+}
+
+type WheelResult struct {
+	Group   string   `json:"group"`
+	Members []string `json:"members"`
+	Users   []string `json:"users"` // users with a login shell that could be added
+}
+
+type WheelSetParams struct {
+	User   string `json:"user"`
+	Member bool   `json:"member"`
+}
+
+type ApacheStatusResult struct {
+	Status string            `json:"status"` // ok | not_installed | stopped | no_module
+	Fields map[string]string `json:"fields"`
+	Board  string            `json:"board"` // one character per worker
+}
+
+type PkgInstallParams struct {
+	Names []string `json:"names"`
+}
+
+type PkgResult struct {
+	Status string `json:"status"`
+	Output string `json:"output"`
 }

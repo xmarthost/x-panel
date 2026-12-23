@@ -20,11 +20,12 @@ import (
 
 func init() {
 	gateExempt[rpc.MRootVerify] = "server (yes/no answer for the root password, rate limited by the API)"
+	gateExempt[rpc.MTermRootOpen] = "server (root shell; the agent checks the root password itself)"
 	gateExempt[rpc.MRootPassword] = "server (chpasswd for root only)"
 }
 
 func (a *Agent) v12RootRoutes() map[string]handler {
-	return map[string]handler{rpc.MRootVerify: bind(a.rootVerify), rpc.MRootPassword: bind(a.rootPassword)}
+	return map[string]handler{rpc.MTermRootOpen: bind(a.termRootOpen), rpc.MRootVerify: bind(a.rootVerify), rpc.MRootPassword: bind(a.rootPassword)}
 }
 
 var chkpwdPaths = []string{"/usr/sbin/unix_chkpwd", "/sbin/unix_chkpwd"}
@@ -82,4 +83,21 @@ func (a *Agent) rootPassword(ctx context.Context, p rpc.RootPasswordParams) (rpc
 		return rpc.Empty{}, errf("action_failed", "chpasswd failed")
 	}
 	return rpc.Empty{}, nil
+}
+
+// termRootOpen starts a login shell of root. systemd runs it outside the
+// agent's own sandbox, like a login on the console.
+func (a *Agent) termRootOpen(ctx context.Context, p rpc.TermRootOpen) (rpc.TermOpenResult, error) {
+	if !validRootPassword(p.Password) {
+		return rpc.TermOpenResult{}, errf("wrong_current_password", "wrong root password")
+	}
+	ok, err := checkRootPassword(ctx, p.Password)
+	if err != nil {
+		return rpc.TermOpenResult{}, errf("action_failed", "the root password could not be checked")
+	}
+	if !ok {
+		return rpc.TermOpenResult{}, errf("wrong_current_password", "wrong root password")
+	}
+	return a.startTerm("root", "/root", p.Cols, p.Rows, []string{"systemd-run", "--pty", "--quiet", "--collect", "--working-directory=/root",
+		"--setenv=TERM=xterm-256color", "--setenv=HOME=/root", "--setenv=USER=root", "--setenv=LOGNAME=root", "--setenv=SHELL=/bin/bash", "/bin/bash", "-l"})
 }

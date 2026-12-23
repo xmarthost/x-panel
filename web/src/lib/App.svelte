@@ -42,6 +42,7 @@
 			['/server', () => import('./pages/admin/ServerInfo.svelte')], ['/audit', () => import('./pages/admin/Audit.svelte')], ['/webhooks', () => import('./pages/admin/Webhooks.svelte')], ['/events', () => import('./pages/admin/Events.svelte')], ['/backups', () => import('./pages/admin/Backups.svelte')], ['/db-settings', () => import('./pages/admin/DBSettings.svelte')], ['/dns-cluster', () => import('./pages/admin/DnsCluster.svelte')], ['/plugins', () => import('./pages/admin/Plugins.svelte')], ['/servers', () => import('./pages/admin/Servers.svelte')], ['/transfer', () => import('./pages/admin/TransferTool.svelte')],
 			['/settings', () => import('./pages/admin/Settings.svelte')], ['/modify-account', () => import('./pages/admin/ModifyAccount.svelte')], ['/edit-reseller', () => import('./pages/admin/EditReseller.svelte')], ['/update-prefs', () => import('./pages/admin/UpdatePrefs.svelte')], ['/monitoring', () => import('./pages/admin/Monitoring.svelte')], ['/alerts', () => import('./pages/admin/Alerts.svelte')],
 			['/mail-queue', () => import('./pages/admin/MailQueue.svelte')], ['/mail-troubleshooter', () => import('./pages/admin/MailTroubleshooter.svelte')], ['/ips', () => import('./pages/admin/IPFunctions.svelte')], ['/hostname', () => import('./pages/admin/Hostname.svelte')], ['/tweak-settings', () => import('./pages/admin/TweakSettings.svelte')], ['/php-extensions', () => import('./pages/admin/PHPExtensions.svelte')], ['/billing', () => import('./pages/admin/Billing.svelte')], // v1.1
+			['/root-password', () => import('./pages/admin/sys/RootPassword.svelte')], ['/time', () => import('./pages/admin/sys/ServerTime.svelte')], ['/resolver', () => import('./pages/admin/sys/Resolver.svelte')], ['/reboot', () => import('./pages/admin/sys/Reboot.svelte')], ['/processes', () => import('./pages/admin/sys/Processes.svelte')], ['/disks', () => import('./pages/admin/sys/DiskInfo.svelte')], ['/host/:key', () => import('./pages/admin/sys/HostSwitch.svelte')], ['/root-keys', () => import('./pages/admin/sys/RootKeys.svelte')], ['/wheel', () => import('./pages/admin/sys/Wheel.svelte')], ['/apache-status', () => import('./pages/admin/sys/ApacheStatus.svelte')], ['/distro-packages', () => import('./pages/admin/sys/DistroPackages.svelte')], ['/terminal', () => import('./pages/admin/sys/RootTerminal.svelte')], // v1.2 server functions
 			['/security', P.Security], ['/preferences', P.Preferences]
 		]
 	};
@@ -62,7 +63,7 @@
 			const params = match(pat, path);
 			if (!params) continue;
 			// R2-UX-01: resellers share the admin port but never get the administrator's tools
-			if (realm === 'admin' && role && role !== 'admin' && (ADMIN_ONLY_PATHS.includes(path) || (pat === '/tool/:id' && isAdminOnlyTool(params.id)))) return { comp: AdminOnly, params };
+			if (realm === 'admin' && role && role !== 'admin' && (ADMIN_ONLY_PATHS.includes(pat) || (pat === '/tool/:id' && isAdminOnlyTool(params.id)))) return { comp: AdminOnly, params };
 			return { load, params };
 		}
 		return { comp: NotFound, params: {} };
