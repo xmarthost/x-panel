@@ -22,6 +22,57 @@ type HeurRule struct {
 	Severity string
 	Desc     string
 	Match    func(data []byte, name string, ft FileType) bool
+	// Any lists lower-case literals; Match can only succeed when the content
+	// holds one of them (any case). Checking them first avoids running the
+	// slow regular expressions on nearly every file.
+	Any []string
+}
+
+var (
+	litInput   = []string{"$_get", "$_post", "$_request", "$_cookie"}
+	litDecoder = []string{"base64_decode", "gzinflate", "gzuncompress", "gzdecode", "str_rot13", "strrev", "convert_uudecode", "hex2bin"}
+)
+
+// possible reports whether r can match content whose lower-cased form is low.
+func (r *HeurRule) possible(low []byte) bool {
+	for _, l := range r.Any {
+		if bytes.Contains(low, []byte(l)) {
+			return true
+		}
+	}
+	return len(r.Any) == 0
+}
+
+func asciiLower(d []byte) []byte {
+	out := make([]byte, len(d))
+	for i, c := range d {
+		if 'A' <= c && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		out[i] = c
+	}
+	return out
+}
+
+// base64Runs returns at most max runs of 256 or more base64 characters, with
+// up to two padding characters.
+func base64Runs(d []byte, max int) [][]byte {
+	var out [][]byte
+	for i := 0; i < len(d) && len(out) < max; i++ {
+		start := i
+		for i < len(d) && (d[i] >= 'A' && d[i] <= 'Z' || d[i] >= 'a' && d[i] <= 'z' || d[i] >= '0' && d[i] <= '9' || d[i] == '+' || d[i] == '/') {
+			i++
+		}
+		if i-start < 256 {
+			continue
+		}
+		for n := 0; n < 2 && i < len(d) && d[i] == '='; n++ {
+			i++
+		}
+		out = append(out, d[start:i])
+		i-- // the loop steps over it
+	}
+	return out
 }
 
 func reRule(re string) func([]byte, string, FileType) bool {
@@ -32,7 +83,7 @@ func reRule(re string) func([]byte, string, FileType) bool {
 var (
 	reTaintAssign = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:@\s*)?(?:trim\s*\(\s*|base64_decode\s*\(\s*|urldecode\s*\(\s*|stripslashes\s*\(\s*)?\$_(?:GET|POST|REQUEST|COOKIE)\b`)
 	reExecDirect  = regexp.MustCompile(`(?i)\b(?:system|exec|passthru|shell_exec|popen|proc_open|pcntl_exec)\s*\(\s*[^;]{0,60}?\$_(?:GET|POST|REQUEST|COOKIE)\b`)
-	reBase64Run   = regexp.MustCompile(`[A-Za-z0-9+/]{256,}={0,2}`)
+	reChrConcat   = regexp.MustCompile(`(?i)(?:chr\s*\(\s*\d+\s*\)\s*\.\s*){8,}`)
 	reDoubleExt   = regexp.MustCompile(`(?i)\.(?:php[0-9]?|phtml|phar|pht|pl|py|cgi|sh|asp|aspx|jsp)\.[a-z0-9]{1,5}$`)
 	webshellMarks = []string{"c99shell", "c99_buff_prepare", "c99sh_", "r57shell", "r57_pwd", "wso_version", "WSO 2.", "WSO 4.", "b374k", "FilesMan", "Web Shell by oRb", "Uname:</td>"}
 )
@@ -41,15 +92,15 @@ var (
 var HeuristicRules = []HeurRule{
 	{ID: "eicar_test", Verdict: Infected, Severity: SevCritical, Desc: "EICAR antivirus test string",
 		Match: func(d []byte, _ string, _ FileType) bool { return bytes.Contains(d, []byte(EICAR)) }},
-	{ID: "php_eval_decode", Verdict: Infected, Severity: SevHigh, Desc: "eval/assert of decoded payload (base64/gzinflate/rot13 chain)",
+	{ID: "php_eval_decode", Any: litDecoder, Verdict: Infected, Severity: SevHigh, Desc: "eval/assert of decoded payload (base64/gzinflate/rot13 chain)",
 		Match: reRule(`(?i)\b(?:eval|assert)\s*\(\s*(?:@\s*)?(?:base64_decode|gzinflate|gzuncompress|gzdecode|str_rot13|strrev|convert_uudecode|hex2bin)\s*\(`)},
-	{ID: "php_decode_chain", Verdict: Suspicious, Severity: SevMedium, Desc: "nested decoder chain (e.g. gzinflate(base64_decode(...)))",
+	{ID: "php_decode_chain", Any: litDecoder, Verdict: Suspicious, Severity: SevMedium, Desc: "nested decoder chain (e.g. gzinflate(base64_decode(...)))",
 		Match: reRule(`(?i)\b(?:gzinflate|gzuncompress|gzdecode|str_rot13|strrev)\s*\(\s*(?:base64_decode|str_rot13|gzinflate|strrev)\s*\(`)},
-	{ID: "php_assert_input", Verdict: Infected, Severity: SevHigh, Desc: "assert()/create_function on request input",
+	{ID: "php_assert_input", Any: litInput, Verdict: Infected, Severity: SevHigh, Desc: "assert()/create_function on request input",
 		Match: reRule(`(?i)\b(?:assert|create_function)\s*\([^;]{0,40}\$_(?:GET|POST|REQUEST|COOKIE)\b`)},
-	{ID: "php_preg_replace_e", Verdict: Infected, Severity: SevHigh, Desc: "preg_replace with /e (code execution) modifier",
+	{ID: "php_preg_replace_e", Any: []string{"preg_replace"}, Verdict: Infected, Severity: SevHigh, Desc: "preg_replace with /e (code execution) modifier",
 		Match: reRule(`(?i)preg_replace\s*\(\s*['"](?:/[^/'"]*/|#[^#'"]*#|~[^~'"]*~|\|[^|'"]*\|)[a-z]*e[a-z]*['"]\s*,`)},
-	{ID: "php_input_exec", Verdict: Infected, Severity: SevCritical, Desc: "request input flows into a command execution function",
+	{ID: "php_input_exec", Any: litInput, Verdict: Infected, Severity: SevCritical, Desc: "request input flows into a command execution function",
 		Match: func(d []byte, _ string, _ FileType) bool {
 			if reExecDirect.Match(d) {
 				return true
@@ -62,9 +113,9 @@ var HeuristicRules = []HeurRule{
 			}
 			return false
 		}},
-	{ID: "php_input_callable", Verdict: Infected, Severity: SevHigh, Desc: "request input used as a function name",
+	{ID: "php_input_callable", Any: litInput, Verdict: Infected, Severity: SevHigh, Desc: "request input used as a function name",
 		Match: reRule(`\$_(?:GET|POST|REQUEST|COOKIE)\s*\[[^\]]{1,40}\]\s*\(`)},
-	{ID: "php_backtick_input", Verdict: Infected, Severity: SevHigh, Desc: "shell backticks around request input",
+	{ID: "php_backtick_input", Any: litInput, Verdict: Infected, Severity: SevHigh, Desc: "shell backticks around request input",
 		// One line, code context only: docblocks and comments ("* see `$_POST`")
 		// quote request variables in Markdown backticks; WordPress core has
 		// 19 such files, which v1.0 quarantined (found by the v1.1 E2E).
@@ -83,7 +134,7 @@ var HeuristicRules = []HeurRule{
 			if ft.Class != ClassScript {
 				return false
 			}
-			for _, m := range reBase64Run.FindAll(d, 64) {
+			for _, m := range base64Runs(d, 64) {
 				if len(m) >= 1024 && ShannonEntropy(m) >= 5.0 {
 					return true
 				}
@@ -97,8 +148,11 @@ var HeuristicRules = []HeurRule{
 		}},
 	{ID: "double_extension", Verdict: Suspicious, Severity: SevMedium, Desc: "double extension hiding a script (x.php.jpg)",
 		Match: func(_ []byte, name string, _ FileType) bool { return reDoubleExt.MatchString(name) }},
-	{ID: "php_chr_concat", Verdict: Suspicious, Severity: SevMedium, Desc: "chr() concatenation obfuscation",
-		Match: reRule(`(?i)(?:chr\s*\(\s*\d+\s*\)\s*\.\s*){8,}`)},
+	{ID: "php_chr_concat", Any: []string{"chr"}, Verdict: Suspicious, Severity: SevMedium, Desc: "chr() concatenation obfuscation",
+		Match: func(d []byte, _ string, _ FileType) bool {
+			// "chr" is part of many words ("synchronous"); eight are needed
+			return bytes.Count(asciiLower(d), []byte("chr")) >= 8 && reChrConcat.Match(d)
+		}},
 }
 
 // ShannonEntropy in bits per byte.
@@ -124,9 +178,10 @@ func ShannonEntropy(b []byte) float64 {
 // MatchHeuristics returns the ids of the rules that match.
 func MatchHeuristics(data []byte, name string) []string {
 	ft := DetectType(head(data), name)
+	low := asciiLower(data)
 	var ids []string
 	for _, r := range HeuristicRules {
-		if r.Match(data, name, ft) {
+		if r.possible(low) && r.Match(data, name, ft) {
 			ids = append(ids, r.ID)
 		}
 	}
