@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -221,6 +222,10 @@ func (in *Installer) Upgrade(ctx context.Context) error {
 		return fmt.Errorf(T(in.O.Lang, "upgrade_newer"), from, in.Version)
 	}
 	in.upgrading = true
+	// Warnings of the earlier run are not news; a resumed upgrade keeps its own.
+	if in.O.Force || !slices.ContainsFunc(in.S.Done, func(d string) bool { return strings.HasPrefix(d, "upgrade-"+in.Version+":") }) {
+		in.S.Warnings = nil
+	}
 	if in.S.Profile != "" {
 		in.O.Profile = in.S.Profile // the installed profile, not the flag default
 	}

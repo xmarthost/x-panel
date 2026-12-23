@@ -192,7 +192,8 @@ func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 // certificate files on reload. The panel hostname certificate is also copied
 // to <ssl_dir>/panel, which xpanel-api reloads on change.
 func (a *Agent) reloadForCert(ctx context.Context, domain string) error {
-	if a.Cfg.Hostname != "" && domain == a.Cfg.Hostname {
+	isHostname := a.Cfg.Hostname != "" && domain == a.Cfg.Hostname
+	if isHostname {
 		c, k := a.certPaths(domain)
 		chain, err := os.ReadFile(c)
 		if err != nil {
@@ -223,7 +224,10 @@ func (a *Agent) reloadForCert(ctx context.Context, domain string) error {
 		a.fanOutPanelCert(ctx, chain, key)
 	}
 	if _, err := os.Stat(filepath.Join(a.L.NginxVhosts, domain+".conf")); err != nil {
-		return nil // no vhost uses it yet; the next vhost.apply picks it up
+		if !isHostname {
+			return nil // no vhost uses it yet; the next vhost.apply picks it up
+		}
+		// webmail and phpMyAdmin (nginx, port 2096) serve the panel certificate
 	}
 	defer a.lock("web")()
 	if err := a.configTest(ctx, a.L.NginxUnit); err != nil {

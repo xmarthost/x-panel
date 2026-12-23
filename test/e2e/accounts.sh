@@ -97,7 +97,8 @@ rm -f /tmp/la.stop
 ( while [ ! -f /tmp/la.stop ]; do printf '%s %s\n' "$(date +%s.%N)" "$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' -m 5 -H "Host: $DOM" http://127.0.0.1/who.php)"; sleep 0.5; done > "$XP_OUT/ev/move-uptime.txt" ) &
 acc POST /move '{"partition":"/home2"}'; check $AREA "move to /home2 finished" job
 sleep 3; touch /tmp/la.stop; wait
-DOWN=$(awk '$2!=200{if(!a)a=$1;b=$1} END{printf "%.0f", b-a}' "$XP_OUT/ev/move-uptime.txt"); check $AREA "website interruption: ${DOWN}s" bash -c "[ $DOWN -lt 120 ]"
+# longest possible interruption: last good answer before the first failure to the first good one after the last failure
+DOWN=$(awk '$2==200{if(bad){e=$1;bad=0} else if(!a)g=$1} $2!=200{if(!a)a=(g?g:$1);bad=1;e=$1} END{printf "%.1f", a?e-a:0}' "$XP_OUT/ev/move-uptime.txt"); check $AREA "website interruption: ${DOWN}s" bash -c "[ ${DOWN%.*} -lt 120 ]"
 after "$A" /home2 2
 check $AREA "old path still works through a link" bash -c "[ -L /home/$A ] && [ -f /home/$A/public_html/who.php ]"
 check $AREA "list shows home2" bash -c "[ '$(row partition)' = /home2 ]"
