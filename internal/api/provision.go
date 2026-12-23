@@ -128,11 +128,9 @@ func (s *Server) applyWebRec(ctx context.Context, u *store.User, rec stepFunc) e
 	}
 	pkg := s.packageOf(ctx, u)
 	versions := map[string]bool{}
-	aliases := map[int64][]string{}
-	for _, d := range doms {
-		if d.Kind == "alias" && d.ParentID != nil {
-			aliases[*d.ParentID] = append(aliases[*d.ParentID], d.Name, "www."+d.Name)
-		}
+	rules, err := s.redirectsOf(ctx, u.ID)
+	if err != nil {
+		return err
 	}
 	for _, d := range doms {
 		if d.Kind != "alias" {
@@ -157,12 +155,7 @@ func (s *Server) applyWebRec(ctx context.Context, u *store.User, rec stepFunc) e
 		if d.Kind == "alias" {
 			continue
 		}
-		al := aliases[d.ID]
-		if d.Kind != "sub" {
-			al = append([]string{"www." + d.Name}, al...)
-		}
-		v := rpc.Vhost{User: u.Username, Domain: d.Name, Aliases: al, DocRoot: d.DocRoot, PHPVersion: s.phpFor(u, d),
-			Mode: u.WebMode, SSL: d.SSLStatus == "active", Suspended: u.Status == "suspended", Redirect: d.Redirect}
+		v := s.vhostOf(u, d, doms, rules)
 		if err := rec("vhost", d.Name, func() error { return s.Agent.Call(ctx, rpc.MVhostApply, v, nil) }); err != nil {
 			return err
 		}

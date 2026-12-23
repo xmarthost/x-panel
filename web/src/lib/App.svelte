@@ -27,7 +27,7 @@
 	};
 	const routes = {
 		user: [
-			['/', () => import('./pages/user/Dashboard.svelte')], ['/domains', () => import('./pages/user/Domains.svelte')],
+			['/', () => import('./pages/user/Dashboard.svelte')], ['/server-info', () => import('./pages/user/ServerInfo.svelte')], ['/redirects', () => import('./pages/user/Redirects.svelte')], ['/domains', () => import('./pages/user/Domains.svelte')],
 			['/dns', () => import('./pages/user/ZoneList.svelte')], ['/dns/:domain', () => import('./pages/user/ZoneEditor.svelte')],
 			['/email/accounts', () => import('./pages/user/EmailAccounts.svelte')], ['/email/forwarders', () => import('./pages/user/Forwarders.svelte')], ['/email/default', () => import('./pages/user/DefaultAddress.svelte')], ['/email/autoresponders', () => import('./pages/user/Autoresponders.svelte')], ['/email/filters', () => import('./pages/user/EmailFilters.svelte')], ['/email/filters/global', () => import('./pages/user/EmailFilters.svelte')], ['/email/spam', () => import('./pages/user/SpamFilters.svelte')], ['/email/track', () => import('./pages/user/TrackDelivery.svelte')], ['/email/lists', () => import('./pages/user/MailingLists.svelte')], ['/dnsx', () => import('./pages/user/DnsTools.svelte')],
 			['/email/deliverability', () => import('./pages/user/Deliverability.svelte')], ['/databases', () => import('./pages/user/Databases.svelte')], ['/databases/remote', () => import('./pages/user/RemoteMySQL.svelte')], ['/databases/processes', () => import('./pages/user/DBProcesses.svelte')], ['/postgresql', () => import('./pages/user/PostgreSQL.svelte')],

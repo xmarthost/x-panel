@@ -81,6 +81,7 @@ type Domain struct {
 	DocRoot      string `db:"docroot" json:"docroot"`
 	PHPVersion   string `db:"php_version" json:"php_version"`
 	Redirect     string `db:"redirect" json:"redirect"`
+	ForceHTTPS   bool   `db:"force_https" json:"force_https"`
 	SSLStatus    string `db:"ssl_status" json:"ssl_status"`
 	SSLExpires   string `db:"ssl_expires" json:"ssl_expires"`
 	SSLAttemptAt int64  `db:"ssl_attempt_at" json:"ssl_attempt_at"`

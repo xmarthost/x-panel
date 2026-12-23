@@ -664,15 +664,10 @@ func (s *Server) wafVhost(ctx context.Context, domain string) *rpc.Vhost {
 	if d == nil {
 		return nil
 	}
-	var al []string
-	if d.Kind != "sub" {
-		al = append(al, "www."+d.Name)
+	rules, err := s.redirectsOf(ctx, uid)
+	if err != nil {
+		return nil
 	}
-	for _, x := range doms {
-		if x.Kind == "alias" && x.ParentID != nil && *x.ParentID == d.ID {
-			al = append(al, x.Name, "www."+x.Name)
-		}
-	}
-	return &rpc.Vhost{User: u.Username, Domain: d.Name, Aliases: al, DocRoot: d.DocRoot, PHPVersion: s.phpFor(&u, *d),
-		Mode: u.WebMode, SSL: d.SSLStatus == "active", Suspended: u.Status == "suspended", Redirect: d.Redirect}
+	v := s.vhostOf(&u, *d, doms, rules)
+	return &v
 }

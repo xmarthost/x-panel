@@ -27,8 +27,9 @@ import (
 
 type DomainReq struct {
 	Name       string `json:"name"`
-	Kind       string `json:"kind"`                // addon | sub | alias
-	ParentID   int64  `json:"parent_id,omitempty"` // sub: parent domain; alias: target site
+	Kind       string `json:"kind,omitempty"`          // addon | sub | alias; absent: found from the name
+	Share      bool   `json:"share_docroot,omitempty"` // without kind: serve the files of the main domain
+	ParentID   int64  `json:"parent_id,omitempty"`     // sub: parent domain; alias: target site
 	DocRoot    string `json:"docroot,omitempty"`
 	PHPVersion string `json:"php_version,omitempty"`
 }
@@ -159,9 +160,11 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.mountDbx(r)        // v0.4 dbx.go (remote MySQL, PostgreSQL, process list)
 		s.mountV11User(r)    // v1.1 parity (v11_user.go, v11_tools.go)
 		s.mountV11Tools(r)
+		s.op(r, "GET", "/user/server-info", "user", "Versions and running services of the server", nil, s.h(s.userServerInfo))
 		s.op(r, "GET", "/user/summary", "user", "General information and statistics sidebar", nil, s.h(s.userSummary))
 		s.op(r, "GET", "/user/domains", "domains", "List domains, subdomains and aliases", nil, s.h(s.listDomains))
 		s.op(r, "POST", "/user/domains", "domains", "Create an addon domain, subdomain or alias", DomainReq{}, s.idempotent(s.h(s.createDomain)))
+		s.mountRedirects(r)
 		s.op(r, "PUT", "/user/domains/{id}", "domains", "Change document root, PHP version or redirect", DomainUpdateReq{}, s.h(s.updateDomain))
 		s.op(r, "DELETE", "/user/domains/{id}", "domains", "Delete a domain", nil, s.h(s.deleteDomain))
 		s.op(r, "GET", "/user/dns/{domain}", "dns", "Get a DNS zone (?limit=&offset=&q=&type= page the records)", nil, s.h(s.getZone))
@@ -296,6 +299,30 @@ func (s *Server) ownDomainByName(r *http.Request, name string) (store.Domain, er
 	return d, nil
 }
 
+// userServerInfo tells an account what it runs on: versions and whether the
+// services are up. Addresses other than the shared one, load and processes of
+// the server stay with the administrator.
+func (s *Server) userServerInfo(w http.ResponseWriter, r *http.Request) (any, error) {
+	u := userOf(r)
+	si, err := s.sysInfo(r)
+	if err != nil {
+		return nil, err
+	}
+	var st rpc.ServiceStatus
+	if err := s.agentCall(r, rpc.MServiceStatus, rpc.ServiceStatusReq{}, &st); err != nil {
+		return nil, err
+	}
+	svcs := []map[string]any{}
+	for _, x := range st.Services {
+		svcs = append(svcs, map[string]any{"name": x.Name, "up": x.Active == "active"})
+	}
+	return map[string]any{
+		"package": s.packageOf(r.Context(), u).Name, "hostname": s.Cfg.Hostname, "panel_version": s.Version,
+		"php_version": s.phpFor(u, store.Domain{}), "os": si.OS, "kernel": si.Kernel, "arch": si.Arch,
+		"shared_ip": s.serverIP(), "home": u.Home, "services": svcs,
+	}, nil
+}
+
 // ---- summary ------------------------------------------------------------------------
 
 func (s *Server) userSummary(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -324,7 +351,7 @@ func (s *Server) userSummary(w http.ResponseWriter, r *http.Request) (any, error
 		ssl = "none"
 	}
 	// one round trip for every count (read pool, never queued behind writes)
-	var nAddon, nSub, nAlias, nMail, nFwd, nDB, nFTP, nCron int64
+	var nAddon, nSub, nAlias, nMail, nFwd, nDB, nFTP, nCron, nList, nAuto, nFilter, nTraffic int64
 	if err := s.Store.R.QueryRowContext(r.Context(), `SELECT
 		(SELECT COUNT(*) FROM domains WHERE user_id=?1 AND kind='addon'),
 		(SELECT COUNT(*) FROM domains WHERE user_id=?1 AND kind='sub'),
@@ -333,23 +360,30 @@ func (s *Server) userSummary(w http.ResponseWriter, r *http.Request) (any, error
 		(SELECT COUNT(*) FROM forwarders WHERE user_id=?1),
 		(SELECT COUNT(*) FROM databases WHERE user_id=?1),
 		(SELECT COUNT(*) FROM ftp_accounts WHERE user_id=?1),
-		(SELECT COUNT(*) FROM cron_jobs WHERE user_id=?1)`, u.ID).Scan(&nAddon, &nSub, &nAlias, &nMail, &nFwd, &nDB, &nFTP, &nCron); err != nil {
+		(SELECT COUNT(*) FROM cron_jobs WHERE user_id=?1),
+		(SELECT COUNT(*) FROM mailing_lists WHERE user_id=?1),
+		(SELECT COUNT(*) FROM mail_autoresponders WHERE user_id=?1),
+		(SELECT COUNT(*) FROM mail_filter_sets WHERE user_id=?1),
+		(SELECT COALESCE(SUM(b.bytes),0) FROM bw_daily b JOIN domains d ON d.name=b.domain WHERE d.user_id=?1 AND substr(b.day,1,7)=?2)`, u.ID, time.Now().UTC().Format("2006-01")).Scan(&nAddon, &nSub, &nAlias, &nMail, &nFwd, &nDB, &nFTP, &nCron, &nList, &nAuto, &nFilter, &nTraffic); err != nil {
 		return nil, err
 	}
 	// G1: limit -1 = unlimited, 0 = none
 	stats := []any{
 		stat("disk", du.TotalBytes, bytesLimit(pkg.DiskMB)),
 		stat("db_disk", dbBytes, Unlimited),
-		stat("inodes", du.Inodes, Unlimited),
-		stat("bandwidth", 0, bytesLimit(pkg.BandwidthMB)),
+		stat("bandwidth", nTraffic, bytesLimit(pkg.BandwidthMB)),
 		stat("addon_domains", nAddon, pkg.MaxDomains),
 		stat("subdomains", nSub, pkg.MaxSubdomains),
 		stat("aliases", nAlias, pkg.MaxAliases),
 		stat("email_accounts", nMail, pkg.MaxEmail),
+		stat("mailing_lists", nList, pkg.MaxLists),
+		stat("autoresponders", nAuto, Unlimited),
 		stat("forwarders", nFwd, 500),
-		stat("databases", nDB, pkg.MaxDB),
+		stat("email_filters", nFilter, Unlimited),
 		stat("ftp_accounts", nFTP, pkg.MaxFTP),
+		stat("databases", nDB, pkg.MaxDB),
 		stat("cron_jobs", nCron, 100),
+		stat("inodes", du.Inodes, Unlimited),
 	}
 	return map[string]any{
 		"username": u.Username, "primary_domain": u.PrimaryDomain, "home": u.Home, "shared_ip": s.serverIP(),
@@ -364,6 +398,42 @@ func (s *Server) listDomains(w http.ResponseWriter, r *http.Request) (any, error
 	return s.domainsOf(r.Context(), userOf(r).ID)
 }
 
+// domainKind finds what "Create a New Domain" should make of a name: a
+// subdomain of an own domain, a domain that shows the main domain's files, or
+// a domain with files of its own.
+func (s *Server) domainKind(r *http.Request, in *DomainReq) error {
+	name, err := validate.NormalizeDomain(in.Name)
+	if err != nil {
+		return fieldErr(err, "name", validate.MaxDomain)
+	}
+	doms, err := s.domainsOf(r.Context(), userOf(r).ID)
+	if err != nil {
+		return err
+	}
+	var main, parent store.Domain
+	for _, d := range doms {
+		if d.Kind == "main" {
+			main = d
+		}
+		if (d.Kind == "main" || d.Kind == "addon") && strings.HasSuffix(name, "."+d.Name) && len(d.Name) > len(parent.Name) {
+			parent = d
+		}
+	}
+	in.Name, in.ParentID = name, 0
+	switch label := strings.TrimSuffix(name, "."+parent.Name); {
+	case parent.ID != 0 && !strings.Contains(label, "."):
+		in.Kind, in.Name, in.ParentID = "sub", label, parent.ID
+		if in.Share {
+			in.DocRoot = main.DocRoot
+		}
+	case in.Share:
+		in.Kind, in.ParentID, in.DocRoot = "alias", main.ID, ""
+	default:
+		in.Kind = "addon"
+	}
+	return nil
+}
+
 func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in DomainReq
 	if err := decode(r, &in); err != nil {
@@ -374,6 +444,11 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 	pkg := s.packageOf(ctx, u)
 	var parent store.Domain
 	var limit int64
+	if in.Kind == "" {
+		if err := s.domainKind(r, &in); err != nil {
+			return nil, err
+		}
+	}
 	switch in.Kind {
 	case "addon", "alias":
 		// trailing dot, upper case and IDN are normalised; schemes, paths,

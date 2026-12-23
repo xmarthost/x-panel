@@ -51,7 +51,7 @@
 
 	const size = (v) => (isUnlimited(v) ? { unl: true, n: cap || 1024, unit: 1 } : v >= 1024 && v % 1024 === 0 && v > 1024 ? { unl: false, n: v / 1024, unit: 1024 } : { unl: false, n: v, unit: 1 });
 	const mb = (q) => (q.unl ? UNLIMITED : Math.round(Number(q.n) * q.unit));
-	function create() { mode = 'create'; f = { local: '', domain: data.domains[0] ?? '', password: '', how: 'now', invite: '', extra: false, quota: size(cap || 1024), plus: true, welcome: true }; scrollTo(0, 0); }
+	function create() { mode = 'create'; f = { local: '', domain: data.domains.includes(qs('domain')) ? qs('domain') : data.domains[0] ?? '', password: '', how: 'now', invite: '', extra: false, quota: size(cap || 1024), plus: true, welcome: true }; scrollTo(0, 0); }
 	function manage(a) { cur = a; mode = 'manage'; f = { password: '', quota: size(a.quota_mb), stop_in: a.stop_in, stop_login: a.stop_login, out_mode: a.out_mode, plus: a.plus_folders }; scrollTo(0, 0); }
 	function back() { mode = 'list'; f = cur = null; }
 

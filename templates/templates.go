@@ -16,7 +16,8 @@ import (
 // nginx disable_symlinks and no Apache "AllowOverride All" (SEC-1, SEC-4).
 //
 // Version 3: mail programs find their settings through the website.
-const Version = 3
+// Version 4: rules of the Redirects page, https optional.
+const Version = 4
 
 //go:embed nginx apache php-fpm suspended
 var FS embed.FS
@@ -33,7 +34,7 @@ func safe(v any) (string, error) {
 	return s, nil
 }
 
-var tpl = template.Must(template.New("").Funcs(template.FuncMap{"safe": safe}).
+var tpl = template.Must(template.New("").Funcs(template.FuncMap{"safe": safe, "redirects": redirects}).
 	ParseFS(FS, "nginx/*.tmpl", "apache/*.tmpl", "php-fpm/*.tmpl"))
 
 // Render executes the named template (file base name) with data.

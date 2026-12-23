@@ -52,10 +52,8 @@ export const userGroups = [
 	{ id: 'domains', icon: Globe, tools: [
 		{ id: 'wordpress', icon: LayoutGrid, to: '/wordpress', kw: 'wp blog cms maintenance wp-cli bakım' },
 		{ id: 'site_publisher', icon: LayoutTemplate, to: '/site-publisher', kw: 'template website builder site şablon', feature: 'site_publisher' },
-		{ id: 'domains', icon: Globe, to: '/domains', kw: 'addon' },
-		{ id: 'subdomains', icon: Waypoints, to: '/domains?kind=sub', kw: 'sub' },
-		{ id: 'aliases', icon: Link2, to: '/domains?kind=alias', kw: 'parked park' },
-		{ id: 'redirects', icon: ArrowRightLeft, to: '/domains?redirects=1', kw: '301' },
+		{ id: 'domains', icon: Globe, to: '/domains', kw: 'addon subdomain alias parked park https redirect alt alan' },
+		{ id: 'redirects', icon: ArrowRightLeft, to: '/redirects', kw: '301 302 forward' },
 		{ id: 'zone_editor', icon: Network, to: '/dns', kw: 'dns record mx txt cname', feature: 'dns' },
 		{ id: 'dynamic_dns', icon: RefreshCw, to: '/ddns', kw: 'ddns dynamic dns dyndns home ip dinamik' },
 		{ id: 'dns_tools', icon: Network, to: '/dnsx', kw: 'dnssec ds import export bind zone file history revert check', feature: 'dns' },

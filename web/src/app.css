@@ -250,7 +250,7 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 
 /* Page titles: small and bold in the server panel, large and light in the account panel. */
 .shell.admin h1 { font-size: 21px; font-weight: 600; letter-spacing: 0; line-height: 38px; }
-.shell:not(.admin) h1 { font-size: 30px; font-weight: 300; }
+.shell:not(.admin) h1 { font-size: 36px; font-weight: 300; line-height: 40px; }
 
 /* Button and link blue of the server panel (owner: the colours an administrator is used to). */
 :root:not([data-theme='dark']) .shell.admin { --link: #0082c3; --link-hover: #005580; }

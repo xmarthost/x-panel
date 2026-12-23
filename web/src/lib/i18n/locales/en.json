@@ -66,7 +66,14 @@
 		"add": "Add",
 		"load_failed": "This page could not be loaded",
 		"load_failed_text": "Check your connection. If the panel is being updated, try again in a minute.",
-		"reload": "Reload"
+		"reload": "Reload",
+		"on": "On",
+		"off": "Off",
+		"yes": "Yes",
+		"no": "No",
+		"warning": "Warning",
+		"select": "Select",
+		"success": "Success:"
 	},
 	"nav": {
 		"home": "Home",
@@ -106,7 +113,9 @@
 		"view_all": "View all",
 		"no_activity": "No activity yet.",
 		"server_strip": "Server",
-		"breadcrumbs": "Breadcrumb"
+		"breadcrumbs": "Breadcrumb",
+		"account_prefs": "Account Preferences",
+		"reset_pages": "Reset Page Settings"
 	},
 	"palette": {
 		"title": "Command palette (Ctrl+K)",
@@ -395,12 +404,15 @@
 		"bandwidth": "Bandwidth",
 		"addon_domains": "Addon Domains",
 		"subdomains": "Subdomains",
-		"aliases": "Aliases",
+		"aliases": "Alias Domains",
 		"email_accounts": "Email Accounts",
 		"forwarders": "Forwarders",
 		"databases": "Databases",
 		"ftp_accounts": "FTP Accounts",
-		"cron_jobs": "Cron Jobs"
+		"cron_jobs": "Cron Jobs",
+		"mailing_lists": "Mailing Lists",
+		"autoresponders": "Autoresponders",
+		"email_filters": "Email Filters"
 	},
 	"dash": {
 		"tools": "Tools",
@@ -409,12 +421,19 @@
 		"primary_domain": "Primary Domain",
 		"shared_ip": "Shared IP Address",
 		"home_dir": "Home Directory",
-		"last_login": "Last Login IP",
+		"last_login": "Last Login IP Address",
 		"package": "Package",
 		"php_version": "PHP Version",
 		"ssl_status": "SSL/TLS Status",
-		"server_info": "Disk usage details",
-		"statistics": "Statistics"
+		"server_info": "Server Information",
+		"statistics": "Statistics",
+		"ssl_cert": "SSL Certificate",
+		"ssl_ok": "Valid",
+		"ssl_view": "View",
+		"ssl_none": "Not trusted",
+		"ssl_add": "Add SSL Certificate",
+		"ssl_risk": "Visitors see a warning",
+		"ssl_risk_text": "The main domain has no certificate that browsers accept."
 	},
 	"domains": {
 		"title": "Domains",
@@ -446,7 +465,48 @@
 		"idn_note": "Will be saved as {ascii}",
 		"manage_named": "Manage {name}",
 		"dns_named": "DNS zone of {name}",
-		"delete_named": "Delete {name}"
+		"delete_named": "Delete {name}",
+		"list": "List Domains",
+		"lead": "All domains of your account in one place: registered domains, subdomains and aliases.",
+		"manage_title": "Manage the Domain",
+		"manage_named_h": "Manage the “{name}” Domain",
+		"return": "Return To Domains",
+		"name_text": "Enter the domain that you would like to create:",
+		"name_help": "A domain you registered, or a name in front of one of your domains for a subdomain, such as blog.example.com. The panel sees by itself which of the two it is.",
+		"did_you_mean": "Did you mean “{name}”?",
+		"just_use": "Just use “{name}”.",
+		"share": "Share document root ({root}) with “{name}”.",
+		"share_text": "The new domain then shows the same website as “{name}”.",
+		"share_final": "You cannot change this later.",
+		"share_help": "Clear the box for a website with files of its own.",
+		"docroot_fs": "Document Root (File System Location)",
+		"docroot_text": "The directory for the files of this domain.",
+		"submit": "Submit",
+		"submit_more": "Submit And Create Another",
+		"created_root": "{name} was created. Its document root is {root}.",
+		"update": "Update the Domain",
+		"update_btn": "Update",
+		"new_docroot": "New Document Root",
+		"new_docroot_text": "Choose another directory for the files of this domain. Files are not moved.",
+		"main_fixed": "This is the main domain of the account. Its document root is fixed and it cannot be removed here.",
+		"alias_fixed": "This domain shows the website of {name}, so it has no document root of its own.",
+		"remove": "Remove the Domain",
+		"remove_btn": "Remove Domain",
+		"remove_text": "“{name}” and its DNS zone are removed from your account. This cannot be undone. The files in {root} stay.",
+		"info": "Domain Information",
+		"redirects_to": "Redirects To",
+		"not_redirected": "Not Redirected",
+		"resources": "Additional Resources",
+		"create_mail": "Create An Email Address",
+		"create_email": "Create Email",
+		"zone": "Edit The DNS Zone",
+		"modify_redirects": "Modify The Redirects",
+		"range": "Displaying {from} through {to} out of {total} items",
+		"force": "Force HTTPS Redirect",
+		"force_on": "Enable Force HTTPS Redirect",
+		"force_off": "Disable Force HTTPS Redirect",
+		"no_cert": "No valid SSL certificate, so visitors cannot be sent to https yet.",
+		"main": "Main Domain"
 	},
 	"dns": {
 		"title": "Zone Editor: {zone}",
@@ -1310,6 +1370,13 @@
 			"settings": "Email account settings changed",
 			"webmail": "Webmail opened",
 			"device_mail": "Mail settings sent"
+		},
+		"redirect": {
+			"create": "Redirect added",
+			"delete": "Redirect removed"
+		},
+		"domain": {
+			"https": "Force HTTPS changed"
 		}
 	},
 	"set": {
@@ -1567,7 +1634,9 @@
 		"dns_ttl": "Zone TTL changed",
 		"dns_cleanup": "Unused DNS zone removed",
 		"dns_hostname_record": "Address record of the server name added",
-		"dns_mail_auth": "DKIM/SPF added to all domains"
+		"dns_mail_auth": "DKIM/SPF added to all domains",
+		"redirect_create": "Redirect added",
+		"redirect_delete": "Redirect removed"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -2194,7 +2263,10 @@
 		"invalid_filter_regex": "This regular expression is not valid.",
 		"filter_test_failed": "The filters could not be tested with this message.",
 		"mail_not_sent": "The message could not be sent.",
-		"mailbox_login_off": "This mailbox may not sign in at the moment."
+		"mailbox_login_off": "This mailbox may not sign in at the moment.",
+		"redirect_loop": "The redirect would lead back to itself.",
+		"redirect_exists": "There is already a redirect for this address.",
+		"no_certificate": "This domain has no valid SSL certificate yet."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -4450,5 +4522,60 @@
 		"password_saved": "The password was changed.",
 		"contact_text": "When you forget the password, “Reset Password” on the login page sends a link to this address.",
 		"contact": "Contact Email Address"
+	},
+	"rdr": {
+		"lead": "Send the visitors of a domain, or of a single page, to another address. Visitors of www.example.com can end up on www.example.net, for example.",
+		"add_title": "Add Redirect",
+		"add_text": "Browsers and search engines remember a permanent redirect and use the new address from then on. A temporary one is asked for each time.",
+		"type": "Type",
+		"permanent": "Permanent (301)",
+		"temporary": "Temporary (302)",
+		"perm": "permanent",
+		"temp": "temporary",
+		"all": "All Public Domains",
+		"path": "Path",
+		"to": "Redirects to",
+		"www": "www. redirection:",
+		"www_only": "Only redirect with www.",
+		"www_both": "Redirect with or without www.",
+		"www_no": "Do Not Redirect www.",
+		"wildcard": "Wild Card Redirect",
+		"note": "Note:",
+		"note_wild": "A wild card redirect also covers everything below the directory and keeps the file name.",
+		"note_loop": "A domain cannot be redirected with a wild card to a directory of its own site.",
+		"list_title": "Current Redirects",
+		"dir": "Directory",
+		"regex": "Regular Expression",
+		"url": "Redirect URL",
+		"status": "HTTP Status Code",
+		"match_www": "Match www.",
+		"wild": "Wildcard",
+		"m_both": "With or without",
+		"m_only": "Only www.",
+		"m_no": "Without www.",
+		"none": "There are no redirects on your account.",
+		"added": "The redirect was added.",
+		"deleted": "The redirect was removed.",
+		"confirm": "Remove the redirect of {from}?"
+	},
+	"srvinfo": {
+		"lead": "What your account runs on, and whether the services of the server are up.",
+		"item": "Item",
+		"detail": "Detail",
+		"package": "Hosting Package",
+		"hostname": "Server Name",
+		"panel_version": "Panel Version",
+		"php_version": "PHP Version",
+		"arch": "Architecture",
+		"os": "Operating System",
+		"shared_ip": "Shared IP Address",
+		"home": "Home Directory",
+		"kernel": "Kernel Version",
+		"services": "Services",
+		"service": "Service",
+		"status": "Status",
+		"up": "up",
+		"down": "down",
+		"back": "Return to Tools"
 	}
 }

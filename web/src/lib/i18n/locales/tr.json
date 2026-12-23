@@ -66,7 +66,14 @@
 		"add": "Ekle",
 		"load_failed": "Bu sayfa yüklenemedi",
 		"load_failed_text": "Bağlantınızı denetleyin. Panel güncelleniyorsa bir dakika sonra yeniden deneyin.",
-		"reload": "Yeniden yükle"
+		"reload": "Yeniden yükle",
+		"on": "Açık",
+		"off": "Kapalı",
+		"yes": "Evet",
+		"no": "Hayır",
+		"warning": "Uyarı",
+		"select": "Seç",
+		"success": "Başarılı:"
 	},
 	"nav": {
 		"home": "Ana Sayfa",
@@ -106,7 +113,9 @@
 		"view_all": "Tümünü gör",
 		"no_activity": "Henüz etkinlik yok.",
 		"server_strip": "Sunucu",
-		"breadcrumbs": "Konum"
+		"breadcrumbs": "Konum",
+		"account_prefs": "Hesap Tercihleri",
+		"reset_pages": "Sayfa Ayarlarını Sıfırla"
 	},
 	"palette": {
 		"title": "Komut paleti (Ctrl+K)",
@@ -400,7 +409,10 @@
 		"forwarders": "Yönlendiriciler",
 		"databases": "Veritabanları",
 		"ftp_accounts": "FTP Hesapları",
-		"cron_jobs": "Cron Görevleri"
+		"cron_jobs": "Cron Görevleri",
+		"mailing_lists": "Posta Listeleri",
+		"autoresponders": "Otomatik Yanıtlayıcılar",
+		"email_filters": "E-posta Filtreleri"
 	},
 	"dash": {
 		"tools": "Araçlar",
@@ -409,12 +421,19 @@
 		"primary_domain": "Birincil Alan Adı",
 		"shared_ip": "Paylaşımlı IP Adresi",
 		"home_dir": "Ana Dizin",
-		"last_login": "Son girişin IP adresi",
+		"last_login": "Son Giriş IP Adresi",
 		"package": "Paket",
 		"php_version": "PHP Sürümü",
 		"ssl_status": "SSL/TLS Durumu",
-		"server_info": "Disk kullanım ayrıntıları",
-		"statistics": "İstatistikler"
+		"server_info": "Sunucu Bilgisi",
+		"statistics": "İstatistikler",
+		"ssl_cert": "SSL Sertifikası",
+		"ssl_ok": "Geçerli",
+		"ssl_view": "Görüntüle",
+		"ssl_none": "Güvenilir değil",
+		"ssl_add": "SSL Sertifikası Ekle",
+		"ssl_risk": "Ziyaretçiler uyarı görür",
+		"ssl_risk_text": "Ana alan adının tarayıcıların kabul ettiği bir sertifikası yok."
 	},
 	"domains": {
 		"title": "Alan Adları",
@@ -446,7 +465,48 @@
 		"idn_note": "{ascii} olarak kaydedilecek",
 		"manage_named": "{name} alan adını yönet",
 		"dns_named": "{name} DNS bölgesi",
-		"delete_named": "{name} alan adını sil"
+		"delete_named": "{name} alan adını sil",
+		"list": "Alan Adlarını Listele",
+		"lead": "Hesabınızın tüm alan adları tek yerde: kayıtlı alan adları, alt alan adları ve takma adlar.",
+		"manage_title": "Alan Adını Yönet",
+		"manage_named_h": "“{name}” Alan Adını Yönet",
+		"return": "Alan Adlarına Dön",
+		"name_text": "Oluşturmak istediğiniz alan adını girin:",
+		"name_help": "Kaydettirdiğiniz bir alan adı veya alt alan adı için bir alan adınızın önüne ek, örneğin blog.example.com. Panel hangisi olduğunu kendisi anlar.",
+		"did_you_mean": "“{name}” mi demek istediniz?",
+		"just_use": "Yalnızca “{name}” kullan.",
+		"share": "Belge kökünü ({root}) “{name}” ile paylaş.",
+		"share_text": "Yeni alan adı o zaman “{name}” ile aynı siteyi gösterir.",
+		"share_final": "Bunu sonradan değiştiremezsiniz.",
+		"share_help": "Kendi dosyaları olan bir site için kutunun işaretini kaldırın.",
+		"docroot_fs": "Belge Kökü (Dosya Sistemindeki Yeri)",
+		"docroot_text": "Bu alan adının dosyalarının dizini.",
+		"submit": "Gönder",
+		"submit_more": "Gönder ve Bir Tane Daha Oluştur",
+		"created_root": "{name} oluşturuldu. Belge kökü: {root}.",
+		"update": "Alan Adını Güncelle",
+		"update_btn": "Güncelle",
+		"new_docroot": "Yeni Belge Kökü",
+		"new_docroot_text": "Bu alan adının dosyaları için başka bir dizin seçin. Dosyalar taşınmaz.",
+		"main_fixed": "Bu, hesabın ana alan adıdır. Belge kökü sabittir ve buradan kaldırılamaz.",
+		"alias_fixed": "Bu alan adı {name} sitesini gösterir, kendi belge kökü yoktur.",
+		"remove": "Alan Adını Kaldır",
+		"remove_btn": "Alan Adını Kaldır",
+		"remove_text": "“{name}” ve DNS bölgesi hesabınızdan kaldırılır. Bu geri alınamaz. {root} içindeki dosyalar kalır.",
+		"info": "Alan Adı Bilgisi",
+		"redirects_to": "Yönlendirilen Adres",
+		"not_redirected": "Yönlendirilmiyor",
+		"resources": "Ek Kaynaklar",
+		"create_mail": "E-posta Adresi Oluştur",
+		"create_email": "E-posta Oluştur",
+		"zone": "DNS Bölgesini Düzenle",
+		"modify_redirects": "Yönlendirmeleri Düzenle",
+		"range": "{total} öğeden {from} ile {to} arası gösteriliyor",
+		"force": "HTTPS Yönlendirmesini Zorla",
+		"force_on": "HTTPS Yönlendirmesini Zorlamayı Aç",
+		"force_off": "HTTPS Yönlendirmesini Zorlamayı Kapat",
+		"no_cert": "Geçerli SSL sertifikası yok; ziyaretçiler henüz https'ye yönlendirilemez.",
+		"main": "Ana Alan Adı"
 	},
 	"dns": {
 		"title": "DNS Bölge Düzenleyici: {zone}",
@@ -1310,6 +1370,13 @@
 			"settings": "E-posta hesabı ayarları değiştirildi",
 			"webmail": "Web posta açıldı",
 			"device_mail": "Posta ayarları gönderildi"
+		},
+		"redirect": {
+			"create": "Yönlendirme eklendi",
+			"delete": "Yönlendirme kaldırıldı"
+		},
+		"domain": {
+			"https": "HTTPS zorlaması değiştirildi"
 		}
 	},
 	"set": {
@@ -1567,7 +1634,9 @@
 		"dns_ttl": "Bölge TTL'si değiştirildi",
 		"dns_cleanup": "Kullanılmayan DNS bölgesi kaldırıldı",
 		"dns_hostname_record": "Sunucu adının adres kaydı eklendi",
-		"dns_mail_auth": "Tüm alan adlarına DKIM/SPF eklendi"
+		"dns_mail_auth": "Tüm alan adlarına DKIM/SPF eklendi",
+		"redirect_create": "Yönlendirme eklendi",
+		"redirect_delete": "Yönlendirme kaldırıldı"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -2194,7 +2263,10 @@
 		"invalid_filter_regex": "Bu düzenli ifade geçerli değil.",
 		"filter_test_failed": "Filtreler bu iletiyle denenemedi.",
 		"mail_not_sent": "İleti gönderilemedi.",
-		"mailbox_login_off": "Bu posta kutusu şu anda oturum açamaz."
+		"mailbox_login_off": "Bu posta kutusu şu anda oturum açamaz.",
+		"redirect_loop": "Yönlendirme kendisine geri döner.",
+		"redirect_exists": "Bu adres için zaten bir yönlendirme var.",
+		"no_certificate": "Bu alan adının henüz geçerli bir SSL sertifikası yok."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -4450,5 +4522,60 @@
 		"password_saved": "Parola değiştirildi.",
 		"contact_text": "Parolayı unutursanız oturum açma sayfasındaki “Parolayı Sıfırla” bu adrese bir bağlantı gönderir.",
 		"contact": "İletişim E-posta Adresi"
+	},
+	"rdr": {
+		"lead": "Bir alan adının veya tek bir sayfanın ziyaretçilerini başka bir adrese gönderin. Örneğin www.example.com ziyaretçileri www.example.net adresine gidebilir.",
+		"add_title": "Yönlendirme Ekle",
+		"add_text": "Tarayıcılar ve arama motorları kalıcı yönlendirmeyi hatırlar ve sonra yeni adresi kullanır. Geçici olan her seferinde sorulur.",
+		"type": "Tür",
+		"permanent": "Kalıcı (301)",
+		"temporary": "Geçici (302)",
+		"perm": "kalıcı",
+		"temp": "geçici",
+		"all": "Tüm Alan Adları",
+		"path": "Yol",
+		"to": "Yönlendirilen adres",
+		"www": "www. yönlendirmesi:",
+		"www_only": "Yalnızca www. ile yönlendir.",
+		"www_both": "www. olsa da olmasa da yönlendir.",
+		"www_no": "www. adresini yönlendirme.",
+		"wildcard": "Joker Yönlendirme",
+		"note": "Not:",
+		"note_wild": "Joker yönlendirme dizinin altındaki her şeyi de kapsar ve dosya adını korur.",
+		"note_loop": "Bir alan adı joker ile kendi sitesinin bir dizinine yönlendirilemez.",
+		"list_title": "Geçerli Yönlendirmeler",
+		"dir": "Dizin",
+		"regex": "Düzenli İfade",
+		"url": "Yönlendirme URL'si",
+		"status": "HTTP Durum Kodu",
+		"match_www": "www. Eşleşmesi",
+		"wild": "Joker",
+		"m_both": "Olsa da olmasa da",
+		"m_only": "Yalnızca www.",
+		"m_no": "www. olmadan",
+		"none": "Hesabınızda yönlendirme yok.",
+		"added": "Yönlendirme eklendi.",
+		"deleted": "Yönlendirme kaldırıldı.",
+		"confirm": "{from} yönlendirmesi kaldırılsın mı?"
+	},
+	"srvinfo": {
+		"lead": "Hesabınızın üzerinde çalıştığı sistem ve sunucu servislerinin durumu.",
+		"item": "Öğe",
+		"detail": "Ayrıntı",
+		"package": "Barındırma Paketi",
+		"hostname": "Sunucu Adı",
+		"panel_version": "Panel Sürümü",
+		"php_version": "PHP Sürümü",
+		"arch": "Mimari",
+		"os": "İşletim Sistemi",
+		"shared_ip": "Paylaşılan IP Adresi",
+		"home": "Ana Dizin",
+		"kernel": "Çekirdek Sürümü",
+		"services": "Servisler",
+		"service": "Servis",
+		"status": "Durum",
+		"up": "çalışıyor",
+		"down": "durdu",
+		"back": "Araçlara Dön"
 	}
 }

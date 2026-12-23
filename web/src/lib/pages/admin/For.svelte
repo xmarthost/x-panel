@@ -18,8 +18,8 @@
 		zone: [() => import('../user/ZoneEditor.svelte'), 'tools.dns_zone_manager'],
 		dnsx: [() => import('../user/DnsTools.svelte'), 'tools.dns_tools'],
 		routing: [() => import('../user/EmailRouting.svelte'), 'tools.email_routing_config'],
-		redirects: [() => import('../user/Domains.svelte'), 'tools.domain_forwarding', { redirects: '1' }],
-		park: [() => import('../user/Domains.svelte'), 'tools.park_domain', { kind: 'alias', new: '1' }],
+		redirects: [() => import('../user/Redirects.svelte'), 'tools.domain_forwarding'],
+		park: [() => import('../user/Domains.svelte'), 'tools.park_domain', { new: '1' }],
 		domains: [() => import('../user/Domains.svelte'), 'groups.domains'],
 		ssl: [() => import('../user/SSL.svelte'), 'tools.ssl_hosts'],
 		databases: [() => import('../user/Databases.svelte'), 'tools.manage_databases'],
@@ -30,7 +30,7 @@
 		track: [() => import('../user/TrackDelivery.svelte'), 'tools.mail_reports'],
 		filerestore: [() => import('../user/Backups.svelte'), 'tools.file_restoration']
 	};
-	const LINKS = [['/dns/:domain', 'zone'], ['/dns', null, '/dns-zones'], ['/dnsx', 'dnsx'], ['/ssl', 'ssl'], ['/files', 'files'], ['/disk', 'disk'], ['/domains', 'domains']];
+	const LINKS = [['/dns/:domain', 'zone'], ['/dns', null, '/dns-zones'], ['/dnsx', 'dnsx'], ['/ssl', 'ssl'], ['/files', 'files'], ['/disk', 'disk'], ['/domains', 'domains'], ['/redirects', 'redirects']];
 	let tool = $derived(TOOLS[params.tool]);
 	let sp = $derived(page.url.searchParams);
 	let id = $derived(sp.get('account') ?? '');

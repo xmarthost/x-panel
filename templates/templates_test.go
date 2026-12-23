@@ -6,6 +6,8 @@ import (
 )
 
 type vh struct {
+	PlainHTTP                                           bool
+	RedirectRules                                       []Redirect
 	PanelPort                                           int
 	TemplateVersion                                     int
 	User, Domain, DocRoot, PHPSocket, CertFile, KeyFile string

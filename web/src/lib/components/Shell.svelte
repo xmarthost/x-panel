@@ -1,7 +1,7 @@
 <script>
 	import { bare, goto, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
-	import { LayoutGrid, Globe, Mail, FolderOpen, Database, ShieldCheck, Archive, KeyRound, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, Home, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, UserRound } from '@lucide/svelte';
+	import { LayoutGrid, LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, Home, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, UserRound } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
 	import ToolIcon from './ToolIcon.svelte';
 	import { t, fmt, languages, locale, setLocale } from '$lib/i18n/index.js';
@@ -35,20 +35,14 @@
 	let unread = $derived((notif ?? []).filter((n) => n.id > seenId).length);
 
 	const userNav = [
-		{ to: '/', icon: LayoutGrid, key: 'nav.tools', match: ['/'] },
-		{ to: '/domains', icon: Globe, key: 'nav.domains', match: ['/domains', '/dns'] },
-		{ to: '/email/accounts', icon: Mail, key: 'nav.email', match: ['/email'] },
-		{ to: '/files', icon: FolderOpen, key: 'nav.files', match: ['/files', '/disk', '/ftp'] },
-		{ to: '/databases', icon: Database, key: 'nav.databases', match: ['/databases'] },
-		{ to: '/ssl', icon: ShieldCheck, key: 'nav.ssl', match: ['/ssl'] },
-		{ to: '/backups', icon: Archive, key: 'nav.backups', match: ['/backups'] },
-		{ to: '/security', icon: KeyRound, key: 'nav.security', match: ['/security'] }
-	];
+		{ to: '/', icon: Wrench, key: 'nav.tools', match: ['/'] },
+		{ to: '/site-publisher', icon: LayoutTemplate, key: 'tools.site_publisher', match: ['/site-publisher'], feature: 'site_publisher' },
+		{ to: '/wordpress', icon: LayoutGrid, key: 'tools.wordpress', match: ['/wordpress'] }
+	]
 
 	let me = $derived($session?.user);
 	let groups = $derived(visibleGroups('admin', me?.role, $session?.features));
-	// R2-SYS-16: the Email entry is hidden when the install profile has no mail
-	let userNavShown = $derived(userNav.filter((n) => n.to !== '/email/accounts' || hasFeature($session?.features, 'mail')));
+	let userNavShown = $derived(userNav.filter((n) => !n.feature || hasFeature($session?.features, n.feature)));
 	let cur = $derived(bare(page.url.pathname));
 	let curSearch = $derived(page.url.search.replace(/^\?/, ''));
 
@@ -126,6 +120,11 @@
 	async function changeLang(code) {
 		setLocale(code);
 		try { await api.put('/account/preferences', { lang: code }); } catch {}
+	}
+	// "Reset Page Settings": forgets what this browser remembers about lists and boxes.
+	function resetPages() {
+		for (const k of Object.keys(localStorage)) if (k.startsWith('xp_') && !['xp_lang', 'xp_theme'].includes(k)) localStorage.removeItem(k);
+		location.reload();
 	}
 	async function doLogout() {
 		await logout();
@@ -322,7 +321,15 @@
 					<UserRound size={17} aria-hidden="true" /><span class="sr-only">{$t('shell.user_menu', { user: me?.username ?? '' })}</span>
 				</button>
 				{#if userMenu}
-					<div class="menu card" role="menu" tabindex="-1" onkeydown={menuKey} onclick={(e) => e.stopPropagation()} use:focusFirstItem>
+					<div class="menu card" class:um2={realm === 'user'} role="menu" tabindex="-1" onkeydown={menuKey} onclick={(e) => e.stopPropagation()} use:focusFirstItem>
+						{#if realm === 'user'}
+							<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><SlidersHorizontal size={18} /> {$t('shell.account_prefs')}</a>
+							<a href={u('/security')} role="menuitem" onclick={() => (userMenu = false)}><Lock size={18} /> {$t('nav.security')}</a>
+							<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><Languages size={18} /> {$t('tools.change_language')}</a>
+							<a href={u('/contact-email')} role="menuitem" onclick={() => (userMenu = false)}><Contact size={18} /> {$t('tools.contact_info')}</a>
+							<button role="menuitem" onclick={resetPages}><RefreshCw size={18} /> {$t('shell.reset_pages')}</button>
+							<button role="menuitem" class="out" onclick={doLogout}><LogOut size={18} /> {$t('shell.logout')}</button>
+						{:else}
 						<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><UserCog size={15} /> {$t('nav.preferences')}</a>
 						<a href={u('/security')} role="menuitem" onclick={() => (userMenu = false)}><KeyRound size={15} /> {$t('nav.security')}</a>
 						<button role="menuitem" onclick={() => { toggleTheme(); userMenu = false; }}>{#if theme === 'dark'}<Sun size={15} />{:else}<Moon size={15} />{/if} {$t('prefs.theme_toggle')}</button>
@@ -330,10 +337,12 @@
 							<button role="menuitem" onclick={() => { changeLang(l.code); userMenu = false; }}><Languages size={15} /> {l.name}</button>
 						{/each}
 						<button role="menuitem" onclick={doLogout}><LogOut size={15} /> {$t('shell.logout')}</button>
+						{/if}
 					</div>
 				{/if}
 			</div>
 		</header>
+		{#if userMenu && realm === 'user'}<div class="veil" aria-hidden="true"></div>{/if}
 		<main class="content" id="main-content" tabindex="-1">
 			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
@@ -401,6 +410,11 @@
 	.menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 210px; padding: 6px; box-shadow: var(--shadow-lg); z-index: 40; display: flex; flex-direction: column; }
 	.menu a, .menu button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; color: var(--text); background: none; border: 0; font: inherit; text-align: left; cursor: pointer; border-radius: 5px; }
 	.menu a:hover, .menu button:hover, .menu a:focus-visible, .menu button:focus-visible { background: var(--card-2); text-decoration: none; outline: none; box-shadow: inset 0 0 0 2px var(--primary); }
+	.um2 { top: calc(100% + 17px); right: 4px; min-width: 248px; padding: 0; border-radius: 0 0 4px 4px; }
+	.um2 a, .um2 button { font-size: 16px; gap: 14px; padding: 0 14px; height: 61px; border-bottom: 1px solid var(--border); border-radius: 0; }
+	.um2 .out { border-top: 1px solid var(--muted); border-bottom: 0; margin-top: -1px; }
+	.user[aria-expanded='true'] { background: #202654 !important; color: #fff; }
+	.veil { position: fixed; inset: 61px 0 0 240px; background: rgba(0, 0, 0, 0.4); z-index: 15; }
 	.notif { width: min(380px, calc(100vw - 24px)); padding: 0; }
 	.notif .nh { display: flex; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 	.notif .nh a { display: inline; padding: 0; }
@@ -410,7 +424,7 @@
 	.notif :global(.okc) { color: var(--green); flex: none; margin-top: 2px; }
 	.notif :global(.badc) { color: var(--red); flex: none; margin-top: 2px; }
 	.content { padding: 20px 28px 48px 19px; max-width: 1480px; width: 100%; }
-	.shell:not(.admin) .content { padding: 16px 24px 40px; }
+	.shell:not(.admin) .content { padding: 23px 24px 40px; }
 	.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding: 16px 28px 24px 22px; font-size: 13.5px; color: var(--text-2); }
 	.foot nav { margin-left: auto; display: flex; gap: 12px; }
 	.content:focus { outline: none; }
@@ -421,6 +435,7 @@
 		aside.open { transform: none; visibility: visible; z-index: 70; }
 		.drawer-backdrop { display: block; position: fixed; inset: 0; background: rgba(10, 15, 25, 0.5); z-index: 65; }
 		.close-nav { display: inline-flex; }
+		.veil { left: 0; }
 		.burger { display: inline-flex !important; }
 		.hide-sm { display: none; }
 		.topbar { padding: 0 12px; gap: 4px; }

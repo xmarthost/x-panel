@@ -38,6 +38,8 @@ type vhostData struct {
 	AppXRootPort int
 	// PanelPort serves the mail settings for mail programs; 0 renders nothing.
 	PanelPort int
+	// RedirectRules: the Redirects page
+	RedirectRules []templates.Redirect
 }
 
 // panelPort is the port of the user panel, from the API's configuration.
@@ -89,6 +91,12 @@ func (a *Agent) validateVhost(p *rpc.Vhost) error {
 		!validate.ConfigSafe(p.Redirect) || len(p.Redirect) > 2000) {
 		return errf("invalid_redirect", "%s", p.Redirect)
 	}
+	for _, r := range p.Redirects {
+		if !strings.HasPrefix(r.Target, "http://") && !strings.HasPrefix(r.Target, "https://") || !validate.ConfigSafe(r.Target) ||
+			!validate.ConfigSafe(r.Path) || r.Host != "" && validate.Domain(r.Host) != nil || len(r.Target) > 2000 || len(r.Path) > 1000 {
+			return errf("invalid_redirect", "%s", r.Target)
+		}
+	}
 	return nil
 }
 
@@ -106,6 +114,9 @@ func (a *Agent) renderVhost(p rpc.Vhost, home string) (nginx, apache, wxNginx, w
 	d := vhostData{Vhost: p, TemplateVersion: templates.Version, DocRoot: filepath.Join(home, p.DocRoot),
 		PHPSocket: a.L.PHPFor(p.PHPVersion).Socket(p.User), HTTP2On: a.http2On(), PanelPort: panelPort()}
 	d.Names = append([]string{p.Domain}, p.Aliases...)
+	for _, r := range p.Redirects {
+		d.RedirectRules = append(d.RedirectRules, templates.Redirect(r))
+	}
 	d.CertFile, d.KeyFile = a.certPaths(p.Domain)
 	d.WAFInclude, d.ApacheWAFInclude = a.wafIncludesFor(p.Domain)
 	a.appxVhostFields(&d) // v0.4 appx proxy

@@ -196,6 +196,19 @@ type Vhost struct {
 	SSL        bool     `json:"ssl"`
 	Suspended  bool     `json:"suspended"`
 	Redirect   string   `json:"redirect,omitempty"` // full URL; whole-site redirect
+	// PlainHTTP: http is served too instead of sent to https
+	PlainHTTP bool            `json:"plain_http,omitempty"`
+	Redirects []VhostRedirect `json:"redirects,omitempty"`
+}
+
+// VhostRedirect is one rule of the Redirects page.
+type VhostRedirect struct {
+	Host     string `json:"host,omitempty"` // "" = every name of the site
+	Path     string `json:"path,omitempty"` // without the leading slash
+	Target   string `json:"target"`
+	Temp     bool   `json:"temp,omitempty"` // 302
+	Www      string `json:"www,omitempty"`  // both | only | no
+	Wildcard bool   `json:"wildcard,omitempty"`
 }
 
 type DomainRef struct {
