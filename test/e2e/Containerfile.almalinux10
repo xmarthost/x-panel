@@ -1,0 +1,9 @@
+FROM docker.io/library/almalinux:10
+# Same role as Containerfile.ubuntu: a clean, minimal systemd host for the
+# end-to-end suites. The panel, its repositories and services come from the
+# installer, never from this image. curl-minimal is left in place on purpose:
+# real AlmaLinux 10 images ship it, and it conflicts with the full curl package.
+RUN dnf -y install systemd dbus-broker ca-certificates jq sudo iproute openssh-server cronie python3 hostname procps-ng tar gzip findutils && dnf clean all
+RUN systemctl mask systemd-logind.service getty.target console-getty.service systemd-udevd.service systemd-networkd-wait-online.service || true
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]
