@@ -309,12 +309,11 @@ func (in *Installer) hostnameSSL(ctx context.Context) error {
 		in.warn("hostname certificate: self-signed (no FQDN or test mode)")
 		return nil
 	}
-	addrs, err := net.LookupHost(in.O.Hostname)
 	match := false
-	for _, a := range addrs {
+	for _, a := range hostAddrs(ctx, in.O.Hostname) {
 		match = match || a == in.S.ServerIP
 	}
-	if err != nil || !match {
+	if !match {
 		in.warn(fmt.Sprintf("hostname %s does not point to %s yet: keeping the self-signed certificate; run AutoSSL later", in.O.Hostname, in.S.ServerIP))
 		return nil
 	}
