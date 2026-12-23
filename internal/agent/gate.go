@@ -39,7 +39,7 @@ var accountField = map[string]struct {
 	rpc.MDBRevoke: {"owner", false}, rpc.MDBSizes: {"prefix", false},
 	rpc.MDNSZoneCreate: {"owner", false}, rpc.MDNSZoneDelete: {"owner", false}, rpc.MDNSZoneGet: {"owner", false},
 	rpc.MDNSRRSetReplace: {"owner", false}, rpc.MDNSRRSetDelete: {"owner", false},
-	rpc.MMailDomainOn: {"user", false}, rpc.MMailDomainOff: {"user", false},
+	rpc.MMailDomainOn: {"user", false}, rpc.MMailDomainOff: {"user", false}, rpc.MMailDKIMKey: {"user", false},
 	rpc.MMailboxCreate: {"user", false}, rpc.MMailboxDelete: {"user", false}, rpc.MMailboxPassword: {"user", false},
 	rpc.MMailboxQuota: {"user", false}, rpc.MMailForwardSet: {"owner", false}, rpc.MMailForwardDel: {"owner", false},
 	rpc.MMailUsage: {"user", false},

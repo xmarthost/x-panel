@@ -22,7 +22,6 @@
 		park: [() => import('../user/Domains.svelte'), 'tools.park_domain', { kind: 'alias', new: '1' }],
 		domains: [() => import('../user/Domains.svelte'), 'groups.domains'],
 		ssl: [() => import('../user/SSL.svelte'), 'tools.ssl_hosts'],
-		deliverability: [() => import('../user/Deliverability.svelte'), 'tools.email_deliverability'],
 		databases: [() => import('../user/Databases.svelte'), 'tools.manage_databases'],
 		access: [() => import('../user/Logs.svelte'), 'tools.raw_apache_log', {}, { kind: 'access' }],
 		files: [() => import('../user/FileManager.svelte'), 'tools.file_manager'],

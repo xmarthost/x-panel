@@ -290,3 +290,44 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 :root[data-theme='dark'] .wrow, :root[data-theme='dark'] .wchk { border-color: var(--border); }
 :root[data-theme='dark'] .wbox input:disabled { background: var(--card-2); color: var(--muted); }
 @media (max-width: 600px) { .wrow, .wrow.first { grid-template-columns: 1fr; gap: 6px; } .wlim { flex-wrap: wrap; } }
+
+/* Account panel pages: plain list tables, white panels with an upper-case heading, a narrow help column. */
+.lt { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lt th { text-align: left; font-weight: 400; padding: 9px 20px; border-top: 1px solid #555; border-bottom: 2px solid #333; white-space: nowrap; color: var(--text); }
+.lt th button { background: none; border: 0; padding: 0; font: inherit; color: var(--link); cursor: pointer; }
+.lt td { padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--border); vertical-align: middle; overflow-wrap: anywhere; }
+.lt tr.warn td { background: #fcf8e1; }
+.lt tr.warn td:first-child { box-shadow: inset 2px 0 0 #f0c040; }
+.lt .acts { display: flex; gap: 12px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.lt td.empty { text-align: center; padding: 24px; color: var(--muted); }
+.btn.line { height: 30px; padding: 0 10px; font-size: 12.5px; font-weight: 400; border-color: #428bca; color: var(--link); background: var(--card); border-radius: 2px; }
+.btn.line:hover { background: var(--blue-soft); }
+.btn.line:disabled { border-color: var(--border); color: var(--muted); }
+.tagb { display: inline-block; padding: 3px 7px; border-radius: 3px; background: #1b8bc0; color: #fff; font-size: 10.5px; line-height: 1; font-weight: 600; letter-spacing: .4px; vertical-align: 1px; }
+.pnl { background: var(--card); border: 1px solid #ddd; border-radius: 4px; margin-bottom: 20px; }
+.pnl > h2 { margin: 0; padding: 10px 15px; border-bottom: 1px solid #ddd; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.pnl > div { padding: 15px; }
+.pnl h3 { display: flex; justify-content: space-between; gap: 10px; margin: 34px 0 20px; padding-bottom: 7px; border-bottom: 2px solid #ddd; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.callout { border-left: 4px solid #f0c040; background: #fcf8e1; padding: 15px; margin: 12px 0 18px; font-size: 14px; line-height: 18px; }
+.callout.info { border-color: #1b8bc0; background: #e9f4fa; }
+.callout.good { border-color: #4a9b4f; background: #e9f5ea; }
+.two { display: grid; grid-template-columns: minmax(0, 553px) minmax(0, 262px); gap: 30px; align-items: start; }
+.aside > section { border-top: 2px solid #333; padding: 18px 10px 40px; }
+.aside h2 { margin: 0 0 18px; font-size: 14px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.aside ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; font-size: 13.5px; }
+.aside li > a, .aside summary { display: inline-flex; gap: 5px; align-items: center; color: var(--link); cursor: pointer; }
+.aside details p { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
+.lead { margin: 0 0 24px; max-width: none; }
+.ig { display: flex; min-height: 34px; }
+.ig > span { display: flex; align-items: center; padding: 0 12px; background: #eee; border: 1px solid #ccc; border-right: 0; border-radius: 4px 0 0 4px; font-weight: 600; color: #555; }
+.ig > input { flex: 1; min-width: 0; border-radius: 0 4px 4px 0; border-color: #ccc; }
+.ig > input:not(:last-child) { border-radius: 4px 0 0 4px; }
+.ig > button { width: 40px; display: grid; place-items: center; background: #eee; border: 1px solid #ccc; border-left: 0; border-radius: 0 4px 4px 0; cursor: pointer; color: var(--text); }
+:root[data-theme='dark'] :is(.pnl, .pnl > h2, .pnl h3) { border-color: var(--border); }
+:root[data-theme='dark'] :is(.callout, .lt tr.warn td) { background: var(--amber-soft); }
+:root[data-theme='dark'] .callout.info { background: var(--blue-soft); }
+:root[data-theme='dark'] .callout.good { background: var(--green-soft); }
+:root[data-theme='dark'] :is(.lt th, .aside > section) { border-color: var(--border-strong); }
+:root[data-theme='dark'] .ig > :is(span, button) { background: var(--card-2); border-color: var(--border-strong); color: var(--text); }
+:root:not([data-theme='dark']) .shell .btn.primary { background: #3989cf; border-color: #2970b0; font-weight: 400; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }

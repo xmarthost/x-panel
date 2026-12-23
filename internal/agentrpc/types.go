@@ -65,6 +65,7 @@ const (
 	MDNSRRSetDelete    = "dns.rrset.delete"
 	MMailDomainOn      = "mail.domain.enable"
 	MMailDomainOff     = "mail.domain.disable"
+	MMailDKIMKey       = "mail.dkim.key" // the DKIM key of an own mail domain (made when it is missing)
 	MMailboxCreate     = "mail.box.create"
 	MMailboxDelete     = "mail.box.delete"
 	MMailboxPassword   = "mail.box.password"
@@ -315,6 +316,19 @@ type RRSetRef struct {
 type MailDomain struct {
 	User   string `json:"user"`
 	Domain string `json:"domain"`
+}
+
+// DKIMKeyReq: Private also returns the private key, for a DNS or mail server elsewhere.
+type DKIMKeyReq struct {
+	User    string `json:"user"`
+	Domain  string `json:"domain"`
+	Private bool   `json:"private,omitempty"`
+}
+
+type DKIMKey struct {
+	Selector   string `json:"selector"`
+	Record     string `json:"record"`
+	PrivateKey string `json:"private_key,omitempty"`
 }
 
 type MailDomainResult struct {

@@ -38,7 +38,7 @@ var remoteMethods = map[string]string{
 	rpc.MAccountQuota: "web", rpc.MAccountTerminate: "web",
 	rpc.MVhostApply: "web", rpc.MVhostRemove: "web", rpc.MPHPPoolApply: "web", rpc.MPHPPoolRemove: "web", rpc.MPHPVersions: "web",
 	rpc.MDNSZoneCreate: "dns", rpc.MDNSZoneDelete: "dns", rpc.MDNSZoneGet: "dns", rpc.MDNSRRSetReplace: "dns", rpc.MDNSRRSetDelete: "dns",
-	rpc.MMailDomainOn: "mail", rpc.MMailDomainOff: "mail", rpc.MMailboxCreate: "mail", rpc.MMailboxDelete: "mail",
+	rpc.MMailDomainOn: "mail", rpc.MMailDomainOff: "mail", rpc.MMailDKIMKey: "mail", rpc.MMailboxCreate: "mail", rpc.MMailboxDelete: "mail",
 	rpc.MMailboxPassword: "mail", rpc.MMailboxQuota: "mail",
 	rpc.MDBCreate: "db", rpc.MDBDrop: "db", rpc.MDBUserCreate: "db", rpc.MDBUserDrop: "db", rpc.MDBUserPassword: "db",
 	rpc.MDBGrant: "db", rpc.MDBRevoke: "db", rpc.MDBSizes: "db",

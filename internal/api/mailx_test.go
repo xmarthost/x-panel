@@ -3,7 +3,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"net"
 	"strconv"
 	"strings"
 	"testing"
@@ -99,5 +101,56 @@ func TestMailxOwnershipAndValidation(t *testing.T) {
 	}
 	if len(seen) != 3 {
 		t.Errorf("agent methods called: %v", seen)
+	}
+}
+
+type noDNS struct{}
+
+func (noDNS) err(n string) error {
+	return &net.DNSError{Err: "no such host", Name: n, IsNotFound: true}
+}
+func (d noDNS) LookupTXT(_ context.Context, n string) ([]string, error)  { return nil, d.err(n) }
+func (d noDNS) LookupHost(_ context.Context, n string) ([]string, error) { return nil, d.err(n) }
+func (d noDNS) LookupAddr(_ context.Context, n string) ([]string, error) { return nil, d.err(n) }
+func (d noDNS) LookupMX(_ context.Context, n string) ([]*net.MX, error)  { return nil, d.err(n) }
+func (d noDNS) LookupNS(_ context.Context, n string) ([]*net.NS, error)  { return nil, d.err(n) }
+
+func TestDeliverability(t *testing.T) {
+	old := mailResolver
+	mailResolver = noDNS{}
+	defer func() { mailResolver = old }()
+	e := newEnv(t)
+	e.tenant("mallory", "mallory.test")
+	e.tenant("bob", "bob.test")
+	bs := mustLogin(t, e, e.user, "bob", "")
+	code, m := bs.call("GET", "/api/v1/user/email/deliverability/bob.test", nil)
+	if code != 200 || m["local"] != false || m["spf"].(map[string]any)["state"] != "missing" {
+		t.Fatalf("one: %d %v", code, m)
+	}
+	for _, p := range []string{"", "/repair", "/private-key"} {
+		method := "POST"
+		if p == "" {
+			method = "GET"
+		}
+		if code, _ := bs.call(method, "/api/v1/user/email/deliverability/mallory.test"+p, map[string]any{"records": []string{"spf"}}); code != 404 {
+			t.Errorf("foreign domain %s: %d", p, code)
+		}
+	}
+	if code, m := bs.call("POST", "/api/v1/user/email/deliverability/bob.test/repair", map[string]any{"records": []string{"spf"}, "spf": "v=spf1 bogus"}); code != 400 || m["error"] != "invalid_spf" {
+		t.Errorf("bad spf: %d %v", code, m)
+	}
+	if code, m := bs.call("POST", "/api/v1/user/email/deliverability/bob.test/repair", map[string]any{"records": []string{"spf", "dmarc"}}); code != 200 {
+		t.Fatalf("repair: %d %v", code, m)
+	}
+	e.ag.mu.Lock()
+	defer e.ag.mu.Unlock()
+	got := ""
+	for _, c := range e.ag.calls {
+		if c.Method == rpc.MDNSRRSetReplace {
+			got += string(c.Params)
+		}
+	}
+	if !strings.Contains(got, "v=spf1 +a +mx") || !strings.Contains(got, "_dmarc.bob.test") {
+		t.Errorf("records written: %s", got)
 	}
 }

@@ -249,6 +249,7 @@ func (a *Agent) register() map[string]handler {
 		rpc.MDNSRRSetReplace:   bind(a.dnsRRSetReplace),
 		rpc.MDNSRRSetDelete:    bind(a.dnsRRSetDelete),
 		rpc.MMailDomainOn:      bind(a.mailDomainEnable),
+		rpc.MMailDKIMKey:       bind(a.mailDKIMKey),
 		rpc.MMailDomainOff:     bind(a.mailDomainDisable),
 		rpc.MMailboxCreate:     bind(a.mailboxCreate),
 		rpc.MMailboxDelete:     bind(a.mailboxDelete),

@@ -171,7 +171,10 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "GET", "/user/email/forwarders", "email", "List forwarders and catch-alls", nil, s.h(s.listForwarders))
 		s.op(r, "POST", "/user/email/forwarders", "email", "Add a forwarder (source * = default address/catch-all)", ForwarderReq{}, s.h(s.createForwarder))
 		s.op(r, "DELETE", "/user/email/forwarders/{id}", "email", "Delete a forwarder", nil, s.h(s.deleteForwarder))
-		s.op(r, "GET", "/user/email/deliverability", "email", "SPF/DKIM/DMARC status per domain", nil, s.h(s.deliverability))
+		s.op(r, "GET", "/user/email/deliverability", "email", "DKIM, SPF, DMARC and reverse DNS of the own mail domains, as the public DNS answers", nil, s.h(s.deliverability))
+		s.op(r, "GET", "/user/email/deliverability/{domain}", "email", "The same for one domain", nil, s.h(s.deliverabilityOne))
+		s.op(r, "POST", "/user/email/deliverability/{domain}/repair", "email", "Write the suggested records into the domain's zone on this server", MailRepairReq{}, s.h(s.deliverabilityRepair))
+		s.op(r, "POST", "/user/email/deliverability/{domain}/private-key", "email", "The DKIM private key of an own domain", nil, s.h(s.deliverabilityKey))
 		s.op(r, "GET", "/user/databases", "databases", "List databases, users and grants", nil, s.h(s.listDatabases))
 		s.op(r, "POST", "/user/databases", "databases", "Create a database (name is prefixed with the username)", NameReq{}, s.h(s.createDatabase))
 		s.op(r, "DELETE", "/user/databases/{id}", "databases", "Delete a database", nil, s.h(s.deleteDatabase))
@@ -1181,35 +1184,6 @@ func (s *Server) deleteForwarder(w http.ResponseWriter, r *http.Request) (any, e
 	}
 	s.audit(r, "email.forwarder_delete", f.Source, f.Destination, true)
 	return nil, nil
-}
-
-func (s *Server) deliverability(w http.ResponseWriter, r *http.Request) (any, error) {
-	doms, _ := s.domainsOf(r.Context(), userOf(r).ID)
-	var out []map[string]any
-	for _, d := range doms {
-		if d.Kind != "main" && d.Kind != "addon" {
-			continue
-		}
-		row := map[string]any{"domain": d.Name, "spf": false, "dkim": false, "dmarc": false, "mx": false}
-		var z rpc.DNSZone
-		if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: userOf(r).Username, Zone: d.Name}, &z); err == nil {
-			for _, rec := range z.Records {
-				c := strings.Trim(rec.Content, `"`)
-				switch {
-				case rec.Type == "TXT" && rec.Name == d.Name && strings.HasPrefix(c, "v=spf1"):
-					row["spf"] = true
-				case rec.Type == "TXT" && rec.Name == "xpanel._domainkey."+d.Name:
-					row["dkim"] = true
-				case rec.Type == "TXT" && rec.Name == "_dmarc."+d.Name:
-					row["dmarc"] = true
-				case rec.Type == "MX" && rec.Name == d.Name:
-					row["mx"] = true
-				}
-			}
-		}
-		out = append(out, row)
-	}
-	return out, nil
 }
 
 func (s *Server) webmailURL(w http.ResponseWriter, r *http.Request) (any, error) {

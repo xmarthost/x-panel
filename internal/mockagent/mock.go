@@ -220,6 +220,14 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		b := make([]byte, 270)
 		rand.Read(b)
 		out = rpc.MailDomainResult{DKIMSelector: "xpanel", DKIMRecord: "v=DKIM1; k=rsa; p=" + base64.StdEncoding.EncodeToString(b)}
+	case rpc.MMailDKIMKey:
+		var p rpc.DKIMKeyReq
+		conv(params, &p)
+		k := rpc.DKIMKey{Selector: "xpanel", Record: "v=DKIM1; k=rsa; p=" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat(p.Domain+"-example-key-", 24)))[:392]}
+		if p.Private {
+			k.PrivateKey = "-----BEGIN PRIVATE KEY-----\n(mock agent: no key)\n-----END PRIVATE KEY-----\n"
+		}
+		out = k
 	case rpc.MMailUsage:
 		var p rpc.MailUsageReq
 		conv(params, &p)

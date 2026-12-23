@@ -181,6 +181,32 @@ func (a *Agent) mailDomainEnable(ctx context.Context, p rpc.MailDomain) (rpc.Mai
 	return res, a.reloadPostfix(ctx)
 }
 
+// mailDKIMKey returns the DKIM key of a mail domain the account owns.
+func (a *Agent) mailDKIMKey(_ context.Context, p rpc.DKIMKeyReq) (rpc.DKIMKey, error) {
+	var res rpc.DKIMKey
+	d := strings.ToLower(p.Domain)
+	if err := validate.Domain(d); err != nil {
+		return res, errf(err.Error(), "%s", p.Domain)
+	}
+	if err := a.mustOwn(kindMail, d, p.User); err != nil {
+		return res, err
+	}
+	defer a.lock("mail")()
+	pub, err := ensureDKIM(d)
+	if err != nil {
+		return res, err
+	}
+	res.Selector, res.Record = DKIMSelector, "v=DKIM1; k=rsa; p="+pub
+	if p.Private {
+		b, err := os.ReadFile(filepath.Join(DKIMDir, d+"."+DKIMSelector+".key"))
+		if err != nil {
+			return res, err
+		}
+		res.PrivateKey = string(b)
+	}
+	return res, nil
+}
+
 // ensureDKIM creates (or reads) the domain's RSA-2048 key and returns the base64 public key.
 func ensureDKIM(domain string) (string, error) {
 	path := filepath.Join(DKIMDir, domain+"."+DKIMSelector+".key")

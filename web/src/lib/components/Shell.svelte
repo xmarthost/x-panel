@@ -338,22 +338,22 @@
 			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
 		</main>
-		{#if realm === 'admin'}<footer class="foot"><Logo suffix={ADMIN_SUFFIX} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a></nav></footer>{/if}
+		{#if realm}<footer class="foot"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a></nav></footer>{/if}
 	</div>
 </div>
 
 <style>
 	.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--primary); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-weight: 600; }
 	.skip:focus { top: 8px; text-decoration: none; color: #fff; }
-	.shell { display: grid; grid-template-columns: 216px 1fr; min-height: 100vh; background: linear-gradient(to right, var(--sidebar) 216px, transparent 216px); }
+	.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; background: linear-gradient(to right, var(--sidebar) 240px, transparent 240px); }
 	.shell.admin { grid-template-columns: 241px 1fr; background: linear-gradient(to right, var(--sidebar) 241px, transparent 241px); }
 	aside { scrollbar-width: thin; scrollbar-color: var(--sidebar-active) var(--sidebar); background: var(--sidebar); color: var(--sidebar-text); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 30; }
 	.brand-row { display: flex; align-items: center; justify-content: space-between; }
-	.brand { display: block; padding: 16px 16px 18px; }
+	.brand { display: block; padding: 28px 22px 32px; }
 	.brand:hover { text-decoration: none; }
 	.close-nav { display: none; color: var(--sidebar-text); margin-right: 8px; }
 	.main-nav { display: flex; flex-direction: column; padding: 0 8px; gap: 2px; }
-	.main-nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; color: var(--sidebar-text); border-radius: 6px; font-size: 14px; }
+	.main-nav a { display: flex; align-items: center; gap: 10px; padding: 8px 15px; color: #fff; border-radius: 4px; font-size: 16px; line-height: 24px; letter-spacing: 0.3px; }
 	.main-nav a:hover { background: var(--sidebar-2); color: #fff; text-decoration: none; }
 	.main-nav a.active { background: var(--sidebar-active); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
 	aside a:focus-visible, aside button:focus-visible, aside input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -410,6 +410,7 @@
 	.notif :global(.okc) { color: var(--green); flex: none; margin-top: 2px; }
 	.notif :global(.badc) { color: var(--red); flex: none; margin-top: 2px; }
 	.content { padding: 20px 28px 48px 19px; max-width: 1480px; width: 100%; }
+	.shell:not(.admin) .content { padding: 20px 24px 40px; }
 	.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding: 16px 28px 24px 22px; font-size: 13.5px; color: var(--text-2); }
 	.foot nav { margin-left: auto; display: flex; gap: 12px; }
 	.content:focus { outline: none; }

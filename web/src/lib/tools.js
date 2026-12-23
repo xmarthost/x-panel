@@ -235,7 +235,7 @@ export const adminGroups = [
 		{ id: 'php_extensions', icon: Puzzle, to: '/php-extensions', kw: 'easyapache extension module pecl intl imagick eklenti' }
 	] },
 	{ id: 'mail_admin', icon: Mail, adminOnly: true, tools: [
-		{ id: 'email_deliverability', icon: ShieldCheck, to: '/for/deliverability', kw: 'spf dkim dmarc ptr' },
+		{ id: 'email_deliverability', icon: ShieldCheck, to: '/email-deliverability', kw: 'spf dkim dmarc ptr' },
 		{ id: 'mail_reports', icon: Truck, to: '/for/track', kw: 'track delivery log' },
 		{ id: 'mail_queue', icon: Inbox, to: '/mail-queue', kw: 'postfix queue deferred hold flush kuyruk' },
 		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' }

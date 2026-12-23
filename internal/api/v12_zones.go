@@ -57,6 +57,7 @@ func (s *Server) mountV12Zones(r chi.Router) {
 	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/hostname-record", "dns", "Address record of the server's own name", nil, s.h(s.getHostnameRecord))
 	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/hostname-record", "dns", "Create it", nil, s.h(s.postHostnameRecord))
 	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/nameserver-report", "dns", "Nameservers, their addresses and the zones that use them", nil, s.h(s.nameserverReport))
+	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/mail-deliverability", "email", "Mail DNS status of the domains of all accounts (?q=, limit, offset)", nil, s.h(s.adminDeliverability))
 	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/mail-auth", "dns", "Add missing DKIM and SPF records of every domain (background job)", nil, s.h(s.postMailAuth))
 	s.Jobs().Register(jobMailAuth, s.runMailAuth)
 }
