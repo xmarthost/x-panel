@@ -183,7 +183,7 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "DELETE", "/user/db-grants/{db}/{user}", "databases", "Revoke a user's privileges on a database", nil, s.h(s.revokeDB))
 		s.op(r, "POST", "/user/phpmyadmin", "databases", "Get a single-sign-on phpMyAdmin URL", nil, s.h(s.phpMyAdminSSO))
 		s.op(r, "POST", "/user/files", "files", "File Manager operation (list, read, write, mkdir, touch, delete, rename, copy, chmod, zip, unzip)", rpc.FileOp{}, s.h(s.fileOp))
-		s.op(r, "POST", "/user/files/upload", "files", "Upload files (multipart/form-data: path, file[])", nil, s.h(s.fileUpload))
+		s.op(r, "POST", "/user/files/upload", "files", "Upload files (multipart/form-data: path, file[]; ?overwrite=0 refuses existing names)", nil, s.h(s.fileUpload))
 		s.op(r, "GET", "/user/files/download", "files", "Download a file (?path=)", nil, s.fileDownload)
 		s.op(r, "GET", "/user/ftp", "ftp", "List FTP accounts and connection details", nil, s.h(s.listFTP))
 		s.op(r, "POST", "/user/ftp", "ftp", "Create an FTP account", FTPReq{}, s.h(s.createFTP))
@@ -1724,6 +1724,17 @@ func (s *Server) fileUpload(w http.ResponseWriter, r *http.Request) (any, error)
 		name := part.FileName()
 		if err := validate.FileName(name); err != nil {
 			return nil, &apiError{Status: 400, Code: "invalid_filename", Field: "file", Max: 255}
+		}
+		if r.URL.Query().Get("overwrite") == "0" {
+			var have rpc.FileResult
+			if err := s.agentCall(r, rpc.MFiles, rpc.FileOp{User: u.Username, Op: "list", Path: strings.TrimLeft(dir, "/")}, &have); err != nil {
+				return nil, err
+			}
+			for _, e := range have.Entries {
+				if e.Name == name {
+					return nil, &apiError{Status: 409, Code: "file_exists", Field: "file", Message: name}
+				}
+			}
 		}
 		if err := s.uploadOne(r, u, path.Join(dir, name), part, buf); err != nil {
 			return nil, err

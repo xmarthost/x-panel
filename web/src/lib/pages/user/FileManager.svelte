@@ -1,14 +1,15 @@
 <script>
 	import { sessionBase, bare, u } from '$lib/nav.js';
 	import {
-		Folder, FileText, FilePlus, FolderPlus, Upload, Download, Trash2, Pencil, Copy, MoveRight, Lock, Archive,
-		PackageOpen, RefreshCw, Home, ArrowUp, FileCode, FileImage, FileArchive, File, Link, ArrowLeft, ArrowRight,
-		CheckSquare, Square, Trash, Eye, Undo2, Settings, Search, ChevronRight, ChevronDown, FolderOpen, PenLine
+		Folder, FileText, FilePlus, FolderPlus, Upload, Download, Trash2, Pencil, Copy, MoveRight, Lock, Archive, PackageOpen, RefreshCw, Home, ArrowUp, File, Link, ArrowLeft, ArrowRight, CheckSquare, Square, Trash, Eye, Undo2, Settings, Search, FolderOpen, PenLine, Plus, Minus
 	} from '@lucide/svelte';
 	import { api, apiPath } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
+	import { session } from '$lib/stores.js';
 	import Modal from '$lib/components/Modal.svelte';
+	import UploadPage from './Upload.svelte';
+	import FileIcon from '$lib/components/FileIcon.svelte';
 	import Logo from '$lib/components/Logo.svelte';
 	import SortTh from '$lib/components/SortTh.svelte';
 	import { TableState } from '$lib/table.svelte.js';
@@ -39,9 +40,8 @@
 	let dlgOpen = $state(false);
 	let editor = $state(null);
 	let edOpen = $state(false);
-	let files = $state(null);
+	let uploading = $state(false); // on behalf of an account: the upload page inside this one
 	let busy = $state(false);
-	let uploadError = $state(false);
 	let cursor = $state(-1); // keyboard cursor row index in the sorted list
 	let listEl = $state();
 	// Long folders (perf): render the first CHUNK rows, then more as the list scrolls into view
@@ -55,7 +55,7 @@
 		io.observe(moreEl);
 		return () => io.disconnect();
 	});
-	const tbl = new TableState(() => entries, { key: 'name', paged: false, pin: (e) => (e.is_dir ? 0 : 1), get: { type: (e) => typeOf(e), size: (e) => (e.is_dir ? -1 : e.size), mod: (e) => e.mod_unix, perm: (e) => e.perm } });
+	const tbl = new TableState(() => entries, { key: 'name', paged: false, pin: (e) => (e.is_dir && !e.is_link ? 0 : 1), get: { type: (e) => typeOf(e), size: (e) => e.size, mod: (e) => e.mod_unix, perm: (e) => e.perm } });
 	let dirty = $derived(!!editor && editor.content !== editor.original);
 
 	const join = (a, b) => (a ? a + '/' + b : b);
@@ -82,7 +82,7 @@
 	}
 	const parentOf = (p) => p.split('/').slice(0, -1).join('/');
 	let stepping = false;
-	function setKids(p, list) { kids[p] = list.filter((e) => e.is_dir && (prefs.hidden || !e.name.startsWith('.'))).map((e) => e.name).sort((a, b) => a.localeCompare(b)); }
+	function setKids(p, list) { kids[p] = list.filter((e) => e.is_dir && !e.is_link && !(p === '' && e.name === '.xpanel') && (prefs.hidden || !e.name.startsWith('.'))).map((e) => e.name).sort((a, b) => a.localeCompare(b)); }
 	async function fetchKids(p) { try { setKids(p, (await api.post('/user/files', { op: 'list', path: p })).entries ?? []); } catch { kids[p] = []; } }
 	async function loadTops() { await fetchKids(''); for (let x = parentOf(cwd); x; x = parentOf(x)) if (!kids[x]) fetchKids(x); }
 	function flip(p) {
@@ -105,7 +105,8 @@
 	}
 	const MIME = { php: 'application/x-httpd-php', html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', json: 'application/json', xml: 'application/xml', txt: 'text/plain', log: 'text/plain', md: 'text/markdown', csv: 'text/csv', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon', avif: 'image/avif', pdf: 'application/pdf', zip: 'application/zip', gz: 'application/gzip', tgz: 'application/gzip', tar: 'application/x-tar', bz2: 'application/x-bzip2', sql: 'application/sql', mp4: 'video/mp4', mp3: 'audio/mpeg', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf' };
 	const extOf = (e) => (e.name.includes('.') ? e.name.split('.').pop().toLowerCase() : '');
-	const typeOf = (e) => (e.is_dir ? 'inode/directory' : e.is_link ? 'inode/symlink' : MIME[extOf(e)] ?? 'text/x-generic');
+	const HOME_DIRS = { mail: ['mail', 'mail'], public_ftp: ['publicftp', 'ftp'], public_html: ['publichtml', 'web'], www: ['publichtml', 'web'] };
+	const typeOf = (e) => (e.is_dir ? (cwd === '' && HOME_DIRS[e.name]?.[0]) || 'httpd/unix-directory' : e.is_link ? 'inode/symlink' : MIME[extOf(e)] ?? 'text/x-generic');
 	const isArchive = (e) => /\.(zip|tar|tar\.gz|tgz|tar\.bz2|tbz2)$/i.test(e.name);
 	const isImage = (e) => typeOf(e).startsWith('image/');
 	let trashView = $derived(cwd === TRASH && !results);
@@ -164,15 +165,22 @@
 	let selected = $derived(entries.filter((e) => sel.includes(e.name)));
 	let one = $derived(selected.length === 1 ? selected[0] : null);
 
+	const home = (e) => cwd === '' && !results && HOME_DIRS[e.name];
 	function icon(e) {
-		if (e.is_dir) return Folder;
-		if (e.is_link) return Link;
-		const x = e.name.split('.').pop().toLowerCase();
-		if (['php', 'js', 'css', 'html', 'htm', 'json', 'py', 'sh', 'ts', 'xml', 'yml', 'yaml', 'htaccess'].includes(x) || e.name.startsWith('.')) return FileCode;
-		if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'avif'].includes(x)) return FileImage;
-		if (['zip', 'gz', 'tgz', 'tar', 'bz2', 'xz', '7z'].includes(x)) return FileArchive;
-		if (['txt', 'md', 'log', 'csv', 'ini', 'conf'].includes(x)) return FileText;
-		return File;
+		if (home(e)) return home(e)[1];
+		if (e.is_dir) return 'folder';
+		const x = extOf(e);
+		if (e.name.lastIndexOf('.') > 0) {
+			if (['php', 'js', 'css', 'html', 'htm', 'json', 'py', 'sh', 'ts', 'xml', 'yml', 'yaml', 'sql'].includes(x)) return 'code';
+			if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'ico', 'avif'].includes(x)) return 'image';
+			if (['zip', 'gz', 'tgz', 'tar', 'bz2', 'xz', '7z'].includes(x)) return 'archive';
+		}
+		return typeOf(e).startsWith('text/') ? 'text' : 'file';
+	}
+	const DAY = 86400000;
+	function when(unix) {
+		const d = new Date(unix * 1000), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(unix * 1000).setHours(0, 0, 0, 0)) / DAY);
+		return days === 0 || days === 1 ? $t(days ? 'fm.yesterday' : 'fm.today', { time: d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) }) : $fmt.date(unix);
 	}
 	function toggle(name, ev) {
 		const idx = tbl.sorted.findIndex((x) => x.name === name);
@@ -212,15 +220,16 @@
 		catch (e) { showErr(e); }
 		busy = false;
 	}
-	function dlg(kind, extra = {}) { dialog = { kind, value: '', ...extra }; if (kind === 'upload') { files = null; uploadError = false; } dlgOpen = true; }
+	function dlg(kind, extra = {}) { dialog = { kind, value: '', ...extra }; dlgOpen = true; }
+	const clean = (p) => p.replace(/^\/+|\/+$/g, '');
 	async function submitDlg(ev) {
 		ev.preventDefault();
 		const d = dialog;
 		if (nameProblem) return;
 		if (['file', 'folder', 'rename', 'zip'].includes(d.kind)) d.value = d.value.trim();
 		switch (d.kind) {
-			case 'file': return op({ op: 'touch', path: join(cwd, d.value) }, 'fm.created');
-			case 'folder': return op({ op: 'mkdir', path: join(cwd, d.value) }, 'fm.created');
+			case 'file': return op({ op: 'touch', path: join(clean(d.dir), d.value) }, 'fm.created');
+			case 'folder': return op({ op: 'mkdir', path: join(clean(d.dir), d.value) }, 'fm.created');
 			case 'rename': return op({ op: 'rename', path: full(one), dest: join(parentOf(full(one)), d.value) }, 'fm.renamed');
 			case 'move': return op({ op: 'move', paths: selected.map(full), dest: d.value.replace(/^\/+/, '') }, 'fm.moved');
 			case 'copy': return op({ op: 'copy', paths: selected.map(full), dest: d.value.replace(/^\/+/, '') }, 'fm.copied');
@@ -228,7 +237,6 @@
 			case 'unzip': return op({ op: 'unzip', path: full(one), dest: d.value.replace(/^\/+/, '') }, 'fm.extracted');
 			case 'chmod': return op({ op: 'chmod', paths: selected.map(full), mode: parseInt(d.value, 8) }, 'fm.perms_changed');
 			case 'delete': return op({ op: d.forever ? 'delete' : 'trash', paths: selected.map(full) }, d.forever ? 'fm.deleted' : 'fm.trashed');
-			case 'upload': return upload();
 		}
 	}
 	function del() {
@@ -236,6 +244,7 @@
 		if (trashView) { if (ask('fm.confirm_delete', { n: selected.length })) op({ op: 'delete', paths: selected.map(full) }, 'fm.deleted'); return; }
 		dlg('delete', { forever: false });
 	}
+	function openUpload() { if (standalone) window.open(u('/files/upload?dir=' + encodeURIComponent(cwd)), '_blank'); else uploading = true; }
 	const restore = () => op({ op: 'restore', paths: selected.map(full) }, 'fm.restored');
 	const emptyTrash = () => { if (ask('fm.confirm_empty')) op({ op: 'empty_trash', path: '' }, 'fm.trash_emptied'); };
 	async function viewTrash() { try { await api.post('/user/files', { op: 'mkdir', path: TRASH }); } catch {} load(TRASH); }
@@ -262,21 +271,6 @@
 		if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!busy) saveEdit(); }
 	}
 	function beforeUnload(e) { if (edOpen && dirty) { e.preventDefault(); e.returnValue = ''; } }
-	async function upload() {
-		if (!files?.length) { uploadError = true; document.getElementById('fm-upload')?.focus(); return; }
-		const big = serverLimits.uploadMaxFile ? [...files].find((f) => f.size > serverLimits.uploadMaxFile) : null;
-		if (big) { uploadError = { key: 'fm.upload_too_big', params: { name: big.name, max: $fmt.bytes(serverLimits.uploadMaxFile) } }; return; }
-		const total = [...files].reduce((n, f) => n + f.size, 0);
-		if (serverLimits.uploadMaxRequest && total > serverLimits.uploadMaxRequest) { uploadError = { key: 'fm.upload_total_too_big', params: { max: $fmt.bytes(serverLimits.uploadMaxRequest) } }; return; }
-		uploadError = false;
-		busy = true;
-		const fd = new FormData();
-		fd.append('path', cwd);
-		for (const f of files) fd.append('file', f);
-		try { const r = await api.post('/user/files/upload', fd); ok('fm.uploaded', { n: r.uploaded.length }); dlgOpen = false; files = null; load(); }
-		catch (err) { showErr(err); }
-		busy = false;
-	}
 	function download() {
 		for (const e of selected.filter((x) => !x.is_dir)) {
 			const a = document.createElement('a');
@@ -339,13 +333,14 @@
 	{@const list = kids[p]}
 	<li role="treeitem" aria-expanded={list?.length === 0 ? undefined : isOpen} aria-selected={cwd === p}>
 		<div class="node" class:on={cwd === p && !results} style="padding-left:{depth * 14 + 4}px">
-			{#if list?.length === 0}<span class="tw0"></span>{:else}<button class="twist" onclick={() => flip(p)} aria-label={$t(isOpen ? 'fm.close_folder' : 'fm.open_folder', { name })}>{#if isOpen}<ChevronDown size={13} />{:else}<ChevronRight size={13} />{/if}</button>{/if}
+			{#if list?.length === 0}<span class="tw0"></span>{:else}<button class="twist" onclick={() => flip(p)} aria-label={$t(isOpen ? 'fm.close_folder' : 'fm.open_folder', { name })}>{#if isOpen}<Minus size={12} strokeWidth={3} />{:else}<Plus size={12} strokeWidth={3} />{/if}</button>{/if}
 			<button class="fold" onclick={() => load(p)}>{#if p === ''}<Home size={15} />{:else if isOpen && list?.length}<FolderOpen size={15} />{:else}<Folder size={15} />{/if} {name}</button>
 		</div>
 		{#if isOpen && list?.length}<ul role="group">{#each list as k (k)}{@render branch(p ? p + '/' + k : k, k, depth + 1)}{/each}</ul>{/if}
 	</li>
 {/snippet}
 
+{#if uploading}<UploadPage dir={cwd} onback={() => { uploading = false; load(); }} />{:else}
 <div class="wrap" class:standalone>
 <div class="topbar">
 	{#if standalone}<a class="brand" href={u('/')} aria-label={$t('nav.home')}><Logo light /></a>{/if}
@@ -364,19 +359,21 @@
 </div>
 <div class="fm card">
 	<div class="tb" role="toolbar" aria-label={$t('fm.toolbar')}>
-		<button class="tbtn" disabled={trashView || !!results} onclick={() => dlg('file')}><FilePlus size={16} /> {$t('fm.new_file')}</button>
-		<button class="tbtn" disabled={trashView || !!results} onclick={() => dlg('folder')}><FolderPlus size={16} /> {$t('fm.new_folder')}</button>
+		<button class="tbtn" disabled={trashView || !!results} onclick={() => dlg('file', { dir: '/' + cwd })}><FilePlus size={16} /> {$t('fm.new_file')}</button>
+		<button class="tbtn" disabled={trashView || !!results} onclick={() => dlg('folder', { dir: '/' + cwd })}><FolderPlus size={16} /> {$t('fm.new_folder')}</button>
 		<button class="tbtn" disabled={!selected.length || trashView} onclick={() => dlg('copy', { value: '/' + cwd })}><Copy size={16} /> {$t('fm.copy')}</button>
 		<button class="tbtn" disabled={!selected.length || trashView} onclick={() => dlg('move', { value: '/' + cwd })}><MoveRight size={16} /> {$t('fm.move')}</button>
-		<button class="tbtn" disabled={trashView || !!results} onclick={() => dlg('upload')}><Upload size={16} /> {$t('fm.upload')}</button>
+		<button class="tbtn" disabled={trashView || !!results} onclick={openUpload}><Upload size={16} /> {$t('fm.upload')}</button>
 		<button class="tbtn" disabled={!selected.some((e) => !e.is_dir)} onclick={download}><Download size={16} /> {$t('fm.download')}</button>
 		<button class="tbtn" disabled={!selected.length} onclick={del}><Trash2 size={16} /> {$t('common.delete')}</button>
 		<button class="tbtn" disabled={!selected.length || !trashView} onclick={restore}><Undo2 size={16} /> {$t('fm.restore')}</button>
+		<span class="sep"></span>
 		<button class="tbtn" disabled={!one || trashView} onclick={() => dlg('rename', { value: baseName(one) })}><FileText size={16} /> {$t('fm.rename')}</button>
 		<button class="tbtn" disabled={!one || one.is_dir || trashView} onclick={() => edit(one)}><Pencil size={16} /> {$t('fm.edit')}</button>
 		<button class="tbtn" disabled={!one || !/\.html?$/i.test(one.name) || trashView} onclick={() => htmlEdit(one)}><PenLine size={16} /> {$t('fm.html_editor')}</button>
 		<button class="tbtn" disabled={!selected.length || trashView} onclick={() => dlg('chmod', { value: (selected[0].perm).toString(8).padStart(3, '0') })}><Lock size={16} /> {$t('fm.permissions')}</button>
 		<button class="tbtn" disabled={!one || one.is_dir} onclick={() => show(one)}><Eye size={16} /> {$t('fm.view')}</button>
+		<span class="sep"></span>
 		<button class="tbtn" disabled={!one || !isArchive(one) || trashView} onclick={() => dlg('unzip', { value: '/' + parentOf(full(one)) })}><PackageOpen size={16} /> {$t('fm.extract')}</button>
 		<button class="tbtn" disabled={!selected.length || trashView || !!results} onclick={() => dlg('zip', { value: one?.name ?? 'archive', format: 'zip' })}><Archive size={16} /> {$t('fm.compress')}</button>
 	</div>
@@ -388,19 +385,20 @@
 				<button class="btn sm">{$t('fm.go')}</button>
 			</form>
 			<button class="collapse" onclick={() => (openDirs = [''])}>{$t('fm.collapse_all')}</button>
-			<ul role="tree" aria-label={$t('fm.folders')}>{@render branch('', $t('fm.home_dir'), 0)}</ul>
+			<ul role="tree" aria-label={$t('fm.folders')}>{@render branch('', standalone && $session?.user?.home ? '(' + $session.user.home + ')' : $t('fm.home_dir'), 0)}</ul>
 		</nav>
 		<div class="list">
 			<div class="bar2" role="toolbar" aria-label={$t('fm.navigation')}>
-				<button class="tbtn" onclick={() => load('')}><Home size={15} /> {$t('fm.home')}</button>
+				<button class="tbtn" onclick={() => load('')} disabled={!cwd && !results}><Home size={15} /> {$t('fm.home')}</button>
 				<button class="tbtn" onclick={up} disabled={!cwd}><ArrowUp size={15} /> {$t('fm.up')}</button>
 				<button class="tbtn" onclick={() => step(-1)} disabled={hpos < 1}><ArrowLeft size={15} /> {$t('fm.back')}</button>
 				<button class="tbtn" onclick={() => step(1)} disabled={hpos >= hist.length - 1}><ArrowRight size={15} /> {$t('fm.forward')}</button>
 				<button class="tbtn" onclick={() => load()}><RefreshCw size={15} class={loading ? 'spin' : ''} /> {$t('fm.reload')}</button>
 				<button class="tbtn" onclick={() => (sel = entries.map((x) => x.name))}><CheckSquare size={15} /> {$t('fm.select_all')}</button>
-				<button class="tbtn" onclick={() => (sel = [])}><Square size={15} /> {$t('fm.unselect_all')}</button>
+				<button class="tbtn" onclick={() => (sel = [])} disabled={!sel.length}><Square size={15} /> {$t('fm.unselect_all')}</button>
+				<span class="sep"></span>
 				<button class="tbtn" onclick={viewTrash} disabled={trashView}><Trash size={15} /> {$t('fm.view_trash')}</button>
-				<button class="tbtn" onclick={emptyTrash}><Trash2 size={15} /> {$t('fm.empty_trash')}</button>
+				<button class="tbtn" onclick={emptyTrash} disabled={!trashView || !entries.length}><Trash2 size={15} /> {$t('fm.empty_trash')}</button>
 			</div>
 			{#if results}<p class="small pathnote" role="status">{$t(results.full ? 'fm.found_many' : 'fm.found', { n: entries.length, q: results.q })} <button class="linkbtn" onclick={() => { q = ''; load(); }}>{$t('fm.clear_search')}</button></p>{/if}
 			{#if pathNote}<p class="small pathnote" role="status">{$t(pathNote)}</p>{/if}
@@ -409,19 +407,18 @@
 				onfocus={() => { if (cursor < 0 && tbl.sorted.length && !sel.length) cursor = -1; }}>
 			<table class="table" aria-rowcount={entries.length}>
 				<thead><tr>
-					<th style="width:28px"><input type="checkbox" aria-label={$t('fm.select_all')} checked={sel.length > 0 && sel.length === entries.length} onchange={(e) => (sel = e.currentTarget.checked ? entries.map((x) => x.name) : [])} /></th>
-					<SortTh {tbl} key="name" label={$t('fm.name')} /><SortTh {tbl} key="size" label={$t('fm.size')} cls="r" /><SortTh {tbl} key="mod" label={$t('fm.modified')} /><SortTh {tbl} key="type" label={$t('fm.type')} /><SortTh {tbl} key="perm" label={$t('fm.perms')} />
+					<th class="ico"></th>
+					<SortTh {tbl} key="name" label={$t('fm.name')} /><SortTh {tbl} key="size" label={$t('fm.size')} /><SortTh {tbl} key="mod" label={$t('fm.modified')} /><SortTh {tbl} key="type" label={$t('fm.type')} /><SortTh {tbl} key="perm" label={$t('fm.perms')} />
 				</tr></thead>
 				<tbody>
 					{#each tbl.sorted.slice(0, shownRows) as e, i (e.name)}
-						{@const Icon = icon(e)}
-						<tr data-i={i} class:sel={sel.includes(e.name)} class:cur={i === cursor} aria-selected={sel.includes(e.name)} onclick={(ev) => toggle(e.name, ev)} ondblclick={() => open(e)}>
-							<td><input type="checkbox" checked={sel.includes(e.name)} aria-label={$t('fm.select_item', { name: e.name })} tabindex="-1" /></td>
-							<td><span class="nm"><Icon size={16} class={e.is_dir ? 'dir' : ''} /> <button class="linkbtn" onclick={(ev) => { ev.stopPropagation(); open(e); }}>{e.name}</button></span></td>
-							<td class="r">{e.is_dir ? '—' : $fmt.bytes(e.size)}</td>
-							<td class="small">{$fmt.date(e.mod_unix)}</td>
-							<td class="small">{typeOf(e)}</td>
-							<td class="mono">{e.perm.toString(8).padStart(4, '0')}</td>
+												<tr data-i={i} class:sel={sel.includes(e.name)} class:cur={i === cursor} aria-selected={sel.includes(e.name)} onclick={(ev) => toggle(e.name, ev)} ondblclick={() => open(e)}>
+							<td class="ico"><FileIcon kind={icon(e)} link={e.is_link} /></td>
+							<td class="nm">{e.name}</td>
+							<td>{$fmt.bytes(e.size)}</td>
+							<td>{when(e.mod_unix)}</td>
+							<td>{typeOf(e)}</td>
+							<td>{e.perm.toString(8).padStart(4, '0')}</td>
 						</tr>
 					{:else}
 						<tr><td colspan="6" class="empty">{loading ? $t('common.loading') : $t(trashView ? 'fm.trash_empty' : results ? 'common.none' : 'fm.empty')}</td></tr>
@@ -437,17 +434,12 @@
 	</div>
 </div>
 </div>
+{/if}
 
 <Modal bind:open={dlgOpen} title={dialog ? $t('fm.dlg_' + dialog.kind) : ''}>
 	{#if dialog}
 		<form id="fmdlg" onsubmit={submitDlg}>
-			{#if dialog.kind === 'upload'}
-				<label class="field"><span>{$t('fm.upload_to', { path: '/' + cwd })}</span><input id="fm-upload" type="file" multiple onchange={(e) => { files = e.currentTarget.files; uploadError = false; }}
-					aria-invalid={uploadError ? 'true' : undefined} aria-describedby="fm-upload-h" /></label>
-				{#if uploadError}<p class="field-err" role="alert">{uploadError.key ? $t(uploadError.key, uploadError.params) : $t('val.file_required')}</p>{/if}
-				{#if files?.length}<p class="small">{$t('fm.upload_selected', { n: files.length })}</p>{/if}
-				<small class="muted" id="fm-upload-h">{$t('fm.upload_limit', { file: $fmt.bytes(serverLimits.uploadMaxFile || 268435456), request: $fmt.bytes(serverLimits.uploadMaxRequest || serverLimits.uploadMaxFile || 268435456) })}</small>
-			{:else if dialog.kind === 'delete'}
+			{#if dialog.kind === 'delete'}
 				<p>{$t('fm.trash_question', { n: selected.length })}</p>
 				<ul class="names">{#each selected.slice(0, 8) as e}<li class="mono">{e.name}</li>{/each}{#if selected.length > 8}<li>…</li>{/if}</ul>
 				<label class="check"><input type="checkbox" bind:checked={dialog.forever} /> {$t('fm.skip_trash')}</label>
@@ -466,6 +458,7 @@
 			{:else}
 				<label class="field"><span>{$t('fm.field_' + dialog.kind)}</span><input id="fm-dlg-val" bind:value={dialog.value} required class="mono" autocapitalize="off" spellcheck="false" use:customValidity={nameProblem} aria-invalid={nameProblem ? 'true' : undefined} />
 					{#if nameProblem && dialog.value}<small class="field-err">{$t(nameProblem)}</small>{:else if nameTrimmed}<small>{$t('fm.name_trimmed')}</small>{/if}</label>
+				{#if dialog.kind === 'file' || dialog.kind === 'folder'}<label class="field"><span>{$t('fm.created_in_' + dialog.kind)}</span><input bind:value={dialog.dir} class="mono" autocapitalize="off" spellcheck="false" /></label>{/if}
 				{#if dialog.kind === 'zip'}
 					<fieldset class="field"><legend>{$t('fm.archive_type')}</legend>{#each [['zip', 'ZIP'], ['tar', 'TAR'], ['tar.gz', 'TAR.GZ']] as [v, l]}<label class="check"><input type="radio" bind:group={dialog.format} value={v} /> {l}</label>{/each}</fieldset>
 				{/if}
@@ -473,7 +466,7 @@
 			{/if}
 		</form>
 	{/if}
-	{#snippet footer()}<button class="btn" onclick={() => (dlgOpen = false)}>{$t('common.cancel')}</button><button class="btn primary" form="fmdlg" disabled={busy}>{$t('common.ok')}</button>{/snippet}
+	{#snippet footer()}<button class="btn primary" form="fmdlg" disabled={busy}>{dialog ? $t('fm.do_' + dialog.kind) : ''}</button><button class="btn" onclick={() => (dlgOpen = false)}>{$t('common.cancel')}</button>{/snippet}
 </Modal>
 
 <Modal bind:open={edOpen} title={(dirty ? '● ' : '') + (editor?.path ?? '')} width={980} canClose={canCloseEditor} initial="textarea">
@@ -533,8 +526,12 @@
 	.twist { width: 18px; padding: 4px 0; display: grid; place-items: center; }
 	.tw0 { width: 18px; flex: none; }
 	.fold { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 2px; min-width: 0; white-space: nowrap; }
-	.fold :global(svg) { color: var(--amber); flex: none; }
-	.bar2 { display: flex; flex-wrap: wrap; gap: 2px; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+	.fold :global(svg) { flex: none; }
+	.bar2 { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px 6px; margin: 6px 6px 5px; border: 1px solid var(--border-strong); }
+	.bar2 .tbtn { color: var(--link); }
+	.bar2 .tbtn:disabled { color: var(--text); }
+	.sep { width: 1px; align-self: stretch; margin: -6px 4px; background: var(--card); }
+	.bar2 .sep { background: var(--border-strong); margin: -3px 4px; }
 	.names { margin: 0 0 12px; padding-left: 18px; font-size: 13px; }
 	.check { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 	fieldset.field { border: 0; padding: 0; }
@@ -542,7 +539,8 @@
 	pre.ro { max-height: 65vh; overflow: auto; padding: 12px; margin: 0; white-space: pre; min-height: 0; }
 	.page { width: 100%; height: 60vh; border: 1px solid var(--border); background: #fff; }
 	.fm { overflow: hidden; }
-	.tb { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--card-2); }
+	.tb { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px 6px; border-bottom: 1px solid var(--border-strong); background: var(--tb-bg, #ebebeb); }
+	:global([data-theme='dark']) .tb { --tb-bg: var(--card-2); }
 	.tbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 0; background: none; border-radius: 5px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
 	.tbtn:hover:not(:disabled) { background: var(--blue-soft); color: var(--link); }
 	.tbtn:disabled { opacity: 0.4; cursor: default; }
@@ -558,16 +556,22 @@
 	.edhint { margin: 6px 0 0; }
 	@media (max-width: 900px) { .keys { display: none; } }
 	tbody tr { cursor: default; user-select: none; }
-	.nm { display: inline-flex; align-items: center; gap: 8px; }
-	.nm :global(svg) { color: var(--muted); flex: none; }
-	.nm :global(svg.dir) { color: var(--amber); }
-	.r { text-align: right; }
+	.ico { width: 34px; }
+	.ico :global(svg) { display: block; }
+	.fold :global(svg.lucide-folder), .fold :global(svg.lucide-folder-open) { color: #e2ac50; fill: currentColor; }
+	.flist .table { font-size: 12.5px; }
+	.flist .table td { padding: 4px 6px; height: 31px; color: var(--text); }
+	.flist .table :global(th) { padding: 8px 6px; text-transform: none; letter-spacing: 0; font-size: 12.5px; background: var(--card-2); }
+	.flist .table :global(th button) { color: var(--link); text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+	.flist .table tbody tr:nth-child(even) td { background: var(--card-2); }
+	:global(body:has(.wrap.standalone) .modal > .card-head) { background: #2b2f3a; color: #fff; padding: 5px 12px; text-align: center; }
+	:global(body:has(.wrap.standalone) .modal > .card-head h2) { color: #fff; font-size: 13.5px; }
+	:global(body:has(.wrap.standalone) .modal > .card-head .btn) { color: #fff; }
 	.status { padding: 8px 14px; border-top: 1px solid var(--border); }
 	.code { width: 100%; min-height: 60vh; font-family: var(--mono); font-size: 13px; line-height: 1.55; tab-size: 4; white-space: pre; background: var(--card-2); }
 	.perms td, .perms th { text-align: center; }
 	@media (max-width: 760px) { .body { grid-template-columns: minmax(0, 1fr); } .tree { display: none; } }
 	.list { min-width: 0; }
 	.nm { white-space: nowrap; }
-	.nm .linkbtn { text-align: left; }
 	td.small { white-space: nowrap; }
 </style>

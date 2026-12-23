@@ -52,6 +52,27 @@ async function request(method, path, body, opts = {}) {
 	return data;
 }
 
+/** Send a form with progress; onxhr gets the request, so that it can be cancelled. */
+export function upload(path, form, onprogress, onxhr) {
+	return new Promise((resolve, reject) => {
+		const x = new XMLHttpRequest();
+		x.open('POST', apiPath(path));
+		if (csrf) x.setRequestHeader('X-CSRF-Token', csrf);
+		x.upload.onprogress = (e) => onprogress?.(e.loaded);
+		x.onload = () => {
+			let d = null;
+			try { d = JSON.parse(x.responseText); } catch { /* not JSON */ }
+			if (x.status >= 200 && x.status < 300) return resolve(d);
+			if (x.status === 401) window.dispatchEvent(new CustomEvent('xp:unauthenticated'));
+			reject(new ApiError(x.status, d?.error ?? 'http_' + x.status, d?.message, d));
+		};
+		x.onerror = () => reject(new ApiError(0, 'network_error'));
+		x.onabort = () => reject(new ApiError(0, 'upload_cancelled'));
+		onxhr?.(x);
+		x.send(form);
+	});
+}
+
 export const api = {
 	get: (p, o) => request('GET', p, undefined, o),
 	/** GET a list with ?limit=&offset=; total is X-Total-Count (null when the server does not page). */

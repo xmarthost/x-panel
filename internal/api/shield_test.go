@@ -302,3 +302,36 @@ func TestShieldResellerScope(t *testing.T) {
 		t.Fatalf("user requests restore of another account's detection: %d", code)
 	}
 }
+
+func TestUploadKeepsExistingFile(t *testing.T) {
+	e := newEnv(t)
+	e.tenant("alice", "alice.test")
+	dir := filepath.Join(e.ag.homes, "alice", "public_html")
+	_ = os.MkdirAll(dir, 0o755)
+	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("old"), 0o644)
+	s := mustLogin(t, e, e.user, "alice", "")
+	send := func(query, name string) (int, map[string]any) {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		_ = mw.WriteField("path", "public_html")
+		fw, _ := mw.CreateFormFile("file", name)
+		_, _ = fw.Write([]byte("new"))
+		_ = mw.Close()
+		w := e.do(e.user, req{method: "POST", path: "/api/v1/user/files/upload" + query, raw: &body, ctype: mw.FormDataContentType()}, s)
+		var m map[string]any
+		_ = json.Unmarshal(w.Body.Bytes(), &m)
+		return w.Code, m
+	}
+	if code, m := send("?overwrite=0", "a.txt"); code != 409 || m["error"] != "file_exists" {
+		t.Fatalf("existing name: %d %v", code, m)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.txt")); string(b) != "old" {
+		t.Fatalf("overwritten: %q", b)
+	}
+	if code, m := send("?overwrite=0", "b.txt"); code != 200 {
+		t.Fatalf("new name: %d %v", code, m)
+	}
+	if code, m := send("", "a.txt"); code != 200 {
+		t.Fatalf("overwrite: %d %v", code, m)
+	}
+}
