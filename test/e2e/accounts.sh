@@ -80,11 +80,12 @@ check $AREA "disk usage shown in the list" wait_for 90 usage_ok
 # ---- suspend lock ----
 AREA=la-suspend
 login rs admin "$R" "$RP"; check $AREA "reseller login" code_is 200
-api rs POST /api/v1/admin/packages /api/v1/admin/packages '{"name":"own","disk_mb":300,"bandwidth_mb":10000,"max_domains":3,"max_subdomains":5,"max_aliases":3,"max_email":10,"max_db":3,"max_ftp":3,"mail_quota_mb":100}'; check $AREA "reseller makes a package" code_2xx
+api rs POST /api/v1/admin/packages /api/v1/admin/packages '{"name":"own","disk_mb":300,"bandwidth_mb":10000,"max_domains":3,"max_subdomains":5,"max_aliases":3,"max_email":10,"max_db":3,"max_ftp":3,"mail_quota_mb":100,"cpu_percent":100,"memory_mb":1024,"max_tasks":100}'; check $AREA "reseller makes a package" code_2xx
 api rs GET /api/v1/admin/packages /api/v1/admin/packages; RP1=$(jqb "[.[]|select(.owner_id==$RID)][0].id")
 acc PUT /modify "{\"owner_id\":$RID,\"package_id\":$RP1}"; check $AREA "account given to the reseller" code_is 200
 acc POST /suspend '{"reason":"abuse","lock":true}'; check $AREA "administrator suspends with the lock" code_is 200
-check $AREA "website is not served" bash -c "! curl -s --noproxy '*' -m 20 -H 'Host: $DOM' http://127.0.0.1/who.php | grep -q row-1"
+# nginx reloads gracefully, so an old worker may still answer for a moment
+check $AREA "website is not served" bash -c "for i in 1 2 3 4 5 6 7 8 9 10; do B=\$(curl -s --noproxy '*' -m 20 -w ' http=%{http_code}' -H 'Host: $DOM' http://127.0.0.1/who.php); case \"\$B\" in *row-1*|*http=000) sleep 1;; *) exit 0;; esac; done; echo \"\$B\"; false"
 api rs POST '/api/v1/admin/accounts/{id}/unsuspend' "/api/v1/admin/accounts/$ID/unsuspend"; check $AREA "reseller cannot unsuspend" bash -c "[ $CODE = 403 ] && echo '$BODY' | grep -q suspension_locked"
 acc POST /unsuspend; check $AREA "administrator unsuspends" code_is 200; check $AREA "website is back" wait_for 30 site_is "$A"
 api rs POST '/api/v1/admin/accounts/{id}/move' "/api/v1/admin/accounts/$ID/move" '{"partition":"/home2"}'; check $AREA "reseller cannot move accounts" code_is 403
