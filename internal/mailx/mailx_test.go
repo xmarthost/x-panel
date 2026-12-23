@@ -263,3 +263,20 @@ func TestPlusFolders(t *testing.T) {
 		t.Fatalf("%v\n%s", err, s)
 	}
 }
+
+func TestDestination(t *testing.T) {
+	for in, want := range map[string]string{
+		" A@B.test ": "a@b.test", "@B.test": "@b.test", ":fail:": ":fail: " + DefaultFailText, ":fail: Gone  away": ":fail: Gone  away",
+		":blackhole:": ":blackhole:", ":system:": ":system:", "| in.php --x=1": "|in.php --x=1", "|/bin/in.sh": "|bin/in.sh",
+	} {
+		d, err := ParseDestination(in)
+		if err != nil || d.String() != want {
+			t.Errorf("%q: %q %v", in, d, err)
+		}
+	}
+	for _, in := range []string{"", "x", "@", "@com", ":fail: ö", ":fail: a\nb", "|", "|../x", "|a/../../b", "|a;rm", "|a $(x)", "|a \"b", "|-x", "|a\nb", "a@b.test,c@d.test", ":other:"} {
+		if d, err := ParseDestination(in); err == nil {
+			t.Errorf("%q taken as %v", in, d)
+		}
+	}
+}

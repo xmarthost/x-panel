@@ -329,7 +329,11 @@ func PostfixSettings(hostname, mapType, mapDir, cert, key string) []string {
 		// ":fail:" forwarders are rejected at RCPT time, before any permit
 		// (handoff-backend I-2): the agent writes <mapDir>/vreject. vnorecv and
 		// vnosend: mailboxes that may not receive or send
-		"smtpd_recipient_restrictions=check_recipient_access " + mapType + ":" + mapDir + "/vreject,check_recipient_access " + mapType + ":" + mapDir + "/vnorecv,check_sasl_access " + mapType + ":" + mapDir + "/vnosend,permit_mynetworks,permit_sasl_authenticated,reject_unauth_destination",
+		"smtpd_recipient_restrictions=check_recipient_access " + mapType + ":" + mapDir + "/vreject,check_recipient_access " + mapType + ":" + mapDir + "/vnorecv,check_sasl_access " + mapType + ":" + mapDir + "/vnosend,check_recipient_access " + mapType + ":" + mapDir + "/vdefault,permit_mynetworks,permit_sasl_authenticated,reject_unauth_destination",
+		// vdefault lists whole domains; without this it would also match their subdomains
+		"parent_domain_matches_subdomains=debug_peer_list,fast_flush_domains,mynetworks,permit_mx_backup_networks,qmqpd_authorized_clients,relay_domains",
+		// the accounts' system mailboxes and the programs mail is piped to
+		"forward_path=" + mapDir + "/forward/${user}${recipient_delimiter}${extension}, " + mapDir + "/forward/${user}, $home/.forward",
 		"smtpd_milters=inet:127.0.0.1:11332", "non_smtpd_milters=inet:127.0.0.1:11332",
 		"milter_default_action=accept", "milter_protocol=6",
 		"message_size_limit=52428800", "mailbox_size_limit=0", "recipient_delimiter=+",

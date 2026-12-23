@@ -17,7 +17,7 @@ export const userGroups = [
 		{ id: 'forwarders', icon: Forward, to: '/email/forwarders', kw: 'alias redirect', feature: 'mail' },
 		{ id: 'email_routing', icon: Route, to: '/email/routing', kw: 'mx local remote backup routing yönlendirme', feature: 'email_routing' },
 		{ id: 'autoresponders', icon: Reply, to: '/email/autoresponders', kw: 'vacation out of office sieve', feature: 'mail' },
-		{ id: 'default_address', icon: AtSign, to: '/email/forwarders?catchall=1', kw: 'catch-all catchall', feature: 'mail' },
+		{ id: 'default_address', icon: AtSign, to: '/email/default', kw: 'catch-all catchall', feature: 'mail' },
 		{ id: 'mailing_lists', icon: Users, to: '/email/lists', kw: 'mlmmj list newsletter subscribers', feature: 'mail' },
 		{ id: 'track_delivery', icon: Truck, to: '/email/track', kw: 'mail log bounce postfix', feature: 'mail' },
 		{ id: 'email_filters', icon: Filter, to: '/email/filters', kw: 'sieve rules folder', feature: 'mail' },

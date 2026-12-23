@@ -42,7 +42,7 @@
 		"dismiss": "Dismiss",
 		"hide_password": "Hide password",
 		"sort_by": "Sort by {col}",
-		"pagination": "Pagination",
+		"pagination": "Pages of the list",
 		"per_page": "Per page",
 		"prev_page": "Previous page",
 		"next_page": "Next page",
@@ -59,7 +59,10 @@
 		"copy": "Copy",
 		"refresh": "Refresh",
 		"select_all": "Select all",
-		"select_named": "Select {name}"
+		"select_named": "Select {name}",
+		"page_size": "Page Size",
+		"go": "Go",
+		"change": "Change"
 	},
 	"nav": {
 		"home": "Home",
@@ -512,8 +515,8 @@
 		"set_default": "Set Default Address",
 		"forwarders": "Email account forwarders",
 		"defaults": "Default addresses (catch-all)",
-		"address": "Address",
-		"forward_to": "Forward to",
+		"address": "Email Address",
+		"forward_to": "Forward To",
 		"unrouted_to": "Unrouted mail goes to",
 		"no_defaults": "No default address: mail to unknown addresses is rejected.",
 		"remove_default": "Remove",
@@ -522,7 +525,24 @@
 		"dest_fail": "Reject with an error to the sender",
 		"dest_blackhole": "Discard silently",
 		"confirm_delete": "Delete the forwarder {src} → {dst}?",
-		"delete_named": "Delete forwarder {src}"
+		"delete_named": "Delete forwarder {src}",
+		"managing": "Managing",
+		"all_domains": "All Domains",
+		"create_title": "Create an Email Account Forwarder",
+		"add_domain": "Add Domain Forwarder",
+		"list_title": "Email Account Forwarders",
+		"list_text": "A forwarder sends the mail of one address on to another one. An address that is also a mailbox keeps its own copy.",
+		"none": "There are no forwarders here yet.",
+		"domain_title": "Forward All Email for a Domain",
+		"domain_text": "A domain forwarder sends mail on to the same name at another domain.",
+		"none_domain": "There are no domain forwarders here yet.",
+		"add_title": "Add a New Forwarder",
+		"add_domain_title": "Add a New Domain Forwarder",
+		"address_h": "Address",
+		"address_label": "Address to Forward:",
+		"domain_help": "Mail for name@domain goes to the same name at the other domain. Mailboxes and forwarders of single addresses come first, and the default address is not used meanwhile.",
+		"domain_to": "Forward all mail to this domain",
+		"added": "Mail for {src} is now forwarded."
 	},
 	"deliv": {
 		"desc": "Checks that each domain publishes the records receivers use to trust your mail.",
@@ -2154,7 +2174,11 @@
 		"invalid_spf": "This is not a valid SPF record.",
 		"dkim_key_unavailable": "The DKIM key of this domain could not be read.",
 		"clipboard": "The browser did not allow copying. Select the text and copy it.",
-		"password_link_invalid": "This link is not valid any more. Ask for a new one."
+		"password_link_invalid": "This link is not valid any more. Ask for a new one.",
+		"invalid_fail_message": "Use up to 200 plain English letters, digits and signs for the message.",
+		"invalid_pipe_program": "Enter the program's path below your home directory, without quotes or special signs.",
+		"pipe_program_missing": "This program does not exist in your home directory.",
+		"pipe_program_not_executable": "This program is not executable. Change its permissions in the File Manager."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -4116,6 +4140,55 @@
 		"q_plus": "What is plus addressing?",
 		"q_hold": "How do Suspend and Hold differ?",
 		"storage_h": "Storage",
-		"email_account": "Email Account"
+		"email_account": "Email Account",
+		"system": "System",
+		"f_system": "System Account",
+		"system_what": "System Account",
+		"system_text": "This mailbox belongs to the account itself. Mail from cron jobs and other programs of the account arrives here.",
+		"system_password": "Log in with your user name and the password of your hosting account.",
+		"go_default": "Manage the Default Address",
+		"go_password": "Change the Account Password"
+	},
+	"dst": {
+		"address": "Forward to Email Address",
+		"fail": "Refuse the message and tell the sender why.",
+		"fail_text": "Failure Message (seen by sender)",
+		"fail_default": "No such person at this address.",
+		"fail_ascii": "Use plain English letters, digits and signs.",
+		"advanced": "Advanced Options",
+		"system": "Forward to your system account \"{user}\"",
+		"pipe": "Pipe to a Program",
+		"pipe_help": "The path of the program, starting from your home directory. It gets the whole message on its standard input. PHP, Perl, Python, Ruby and shell scripts are started with the right interpreter; any other program must be executable.",
+		"blackhole": "Discard (Not Recommended)",
+		"to_fail": "Refused: {text}",
+		"to_system": "System account",
+		"to_blackhole": "Discarded",
+		"to_pipe": "Program: {program}"
+	},
+	"dfa": {
+		"lead": "Decide what happens to mail for addresses that do not exist in your domain.",
+		"title": "Default Address Maintenance",
+		"for": "Send all unrouted email for the following domain:",
+		"current": "Current Setting",
+		"unknown": "Refused as an unknown address",
+		"overridden": "A domain forwarder sends this mail to {to}. The default address works again when you delete that forwarder.",
+		"saved": "Default address of {domain} saved."
+	},
+	"rte": {
+		"lead": "Choose which server receives the mail of a domain.",
+		"note": "Note:",
+		"mx_text": "MX records are changed in the",
+		"configure": "Configure Email Routing",
+		"more": "More",
+		"auto": "Automatically Detect Configuration (recommended)",
+		"auto_help": "Looks at the MX records: if they point to this server the mail stays here, otherwise it is sent to the other server.",
+		"auto_now": "Found now: {mode}.",
+		"local": "Local Mail Exchanger",
+		"local_help": "This server always keeps the mail, also mail that its own websites and users send to the domain.",
+		"backup": "Backup Mail Exchanger",
+		"backup_help": "This server holds mail while the main mail server is down and passes it on later.",
+		"remote": "Remote Mail Exchanger",
+		"remote_help": "This server does not take mail for the domain; mail sent from here goes to the server in the MX records.",
+		"bold": "The current setting is shown in bold."
 	}
 }

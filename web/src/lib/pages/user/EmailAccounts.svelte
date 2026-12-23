@@ -34,10 +34,12 @@
 	const pct = (a) => (!isUnlimited(a.quota_mb) && a.quota_mb > 0 ? (a.used_bytes / (a.quota_mb * MB)) * 100 : 0);
 	const stopped = (a) => a.stop_in || a.stop_login || a.out_mode !== 'allow';
 	const boxes = $derived(data?.accounts ?? []);
-	const FILTERS = { all: () => true, restricted: stopped, exceeded: (a) => pct(a) >= 100 };
-	const tbl = new TableState(() => boxes.filter((a) => FILTERS[filter](a) && (!search.trim() || matches(a.email, search))), {
+	// the account's own mailbox: its login is the user name
+	const sys = $derived(data?.system ? [{ id: 0, system: true, email: data.system.name, used_bytes: data.system.used_bytes, quota_mb: UNLIMITED, out_mode: 'allow' }] : []);
+	const FILTERS = { all: () => true, restricted: stopped, system: (a) => a.system, exceeded: (a) => pct(a) >= 100 };
+	const tbl = new TableState(() => [...boxes, ...sys].filter((a) => FILTERS[filter](a) && (!search.trim() || matches(a.email, search))), {
 		key: qs('sort') === '-usage' ? 'used' : 'email', dir: qs('sort') === '-usage' ? -1 : 1, size: 20,
-		get: { domain: (a) => a.email.split('@')[1], used: (a) => a.used_bytes, alloc: (a) => (isUnlimited(a.quota_mb) ? Infinity : a.quota_mb), pct, restr: (a) => (stopped(a) ? 1 : 0) }
+		get: { domain: (a) => a.email.split('@')[1] ?? '', used: (a) => a.used_bytes, alloc: (a) => (isUnlimited(a.quota_mb) ? Infinity : a.quota_mb), pct, restr: (a) => (stopped(a) ? 1 : 0) }
 	});
 	$effect(() => { search; filter; tbl.reset(); });
 	let maxed = $derived(!!data && !isUnlimited(data.max_accounts) && boxes.length >= data.max_accounts);
@@ -85,7 +87,7 @@
 		if (n) ok('eml.deleted_n', { n });
 		busy = false; back(); load();
 	}
-	const all = (on) => (picked = on ? tbl.page.map((a) => a.id) : []);
+	const all = (on) => (picked = on ? tbl.page.filter((a) => !a.system).map((a) => a.id) : []);
 	const rows = (a) => [[$t('eml.receiving'), a.stop_in ? 'suspend' : 'allow'], [$t('eml.sending'), a.out_mode], [$t('eml.login'), a.stop_login ? 'suspend' : 'allow']];
 </script>
 
@@ -141,6 +143,17 @@
 			<section><h2>{$t('eml.missing_domain')}</h2><p>{$t('eml.missing_domain_text')}</p><ul><li><a href={u('/domains')}><Wrench size={13} /> {$t('dlv.go_domains')}</a></li></ul></section>
 		</SideHelp>
 	</div>
+{:else if mode === 'manage' && cur?.system}
+	<p class="lead">{$t('eml.manage_lead')}</p>
+	<div class="two">
+		<section class="pnl"><h2>{$t('eml.manage_title')}</h2><div>
+			<div class="lbl first">{$t('eml.email_account')}</div><p>{cur.email}</p>
+			<div class="lbl">{$t('eml.current_usage')}</div><p>{$fmt.bytes(cur.used_bytes)}</p>
+			<div class="lbl">{$t('eml.system_what')}</div><p>{$t('eml.system_text')}</p>
+			<p>{$t('eml.system_password')}</p>
+		</div><div class="ft"><div class="fb"><span></span><button type="button" class="linkbtn" onclick={back}><ArrowLeft size={13} /> {$t('dlv.back')}</button></div></div></section>
+		<SideHelp links={[{ to: '/email/default', text: $t('eml.go_default'), icon: Wrench }, { to: '/security', text: $t('eml.go_password'), icon: Pencil }]} />
+	</div>
 {:else if mode === 'manage' && f}
 	<p class="lead">{$t('eml.manage_lead')}</p>
 	<div class="two">
@@ -178,13 +191,13 @@
 		<tbody>
 			{#each data ? tbl.page : [] as a (a.id)}
 				<tr>
-					<td class="c1"><input type="checkbox" value={a.id} bind:group={picked} aria-label={$t('common.select_named', { name: a.email })} /><button class="ex" aria-expanded={!!open[a.id]} aria-label={$t('eml.details', { email: a.email })} onclick={() => (open[a.id] = !open[a.id])}><ChevronRight size={14} /></button></td>
-					<td>{a.email}</td>
-					<td>{#if stopped(a)}<CircleSlash size={14} color="#c9302c" />{:else}<Check size={14} color="#3c8d40" />{/if} <button class="linkbtn" onclick={() => manage(a)}>{$t(stopped(a) ? 'eml.is_restricted' : 'eml.unrestricted')}</button></td>
+					<td class="c1">{#if !a.system}<input type="checkbox" value={a.id} bind:group={picked} aria-label={$t('common.select_named', { name: a.email })} />{:else}<span class="nc"></span>{/if}<button class="ex" aria-expanded={!!open[a.id]} aria-label={$t('eml.details', { email: a.email })} onclick={() => (open[a.id] = !open[a.id])}><ChevronRight size={14} /></button></td>
+					<td>{a.email}{#if a.system} <span class="tagb sy">{$t('eml.system')}</span>{/if}</td>
+					<td>{#if stopped(a)}<CircleSlash size={14} color="#c9302c" />{:else}<Check size={14} color="#3c8d40" />{/if} {#if a.system}{$t('eml.unrestricted')}{:else}<button class="linkbtn" onclick={() => manage(a)}>{$t(stopped(a) ? 'eml.is_restricted' : 'eml.unrestricted')}</button>{/if}</td>
 					<td>{$fmt.bytes(a.used_bytes)} / {isUnlimited(a.quota_mb) ? '∞' : $fmt.bytes(a.quota_mb * MB) + ' / ' + Math.round(pct(a)) + '%'}{#if !isUnlimited(a.quota_mb)}<div class="mt w" class:full={pct(a) >= 90}><i style="width:{Math.min(100, pct(a))}%"></i></div>{/if}</td>
 					<td><div class="acts"><button class="btn line" onclick={() => openTool({ action: 'webmail' })} aria-label={$t('email.check_email_named', { email: a.email })}><ExternalLink size={13} /> {$t('email.check_email')}</button><button class="btn line" onclick={() => manage(a)} aria-label={$t('dlv.manage') + ': ' + a.email}><Wrench size={13} /> {$t('dlv.manage')}</button><button class="btn line" onclick={() => (device = a)} aria-label={$t('email.connect_devices') + ': ' + a.email}>{$t('email.connect_devices')}</button></div></td>
 				</tr>
-				{#if open[a.id]}<tr class="more"><td></td><td colspan="4"><dl>{#each rows(a) as [k, v]}<div><dt>{k}</dt><dd>{$t('eml.' + v)}</dd></div>{/each}<div><dt>{$t('eml.plus')}</dt><dd>{$t(a.plus_folders ? 'eml.plus_on' : 'eml.plus_off')}</dd></div><div><dt>{$t('eml.created_on')}</dt><dd>{$fmt.date(a.created_at)}</dd></div></dl></td></tr>{/if}
+				{#if open[a.id]}<tr class="more"><td></td><td colspan="4"><dl>{#if a.system}<div><dt>{$t('eml.system_what')}</dt><dd>{$t('eml.system_text')}</dd></div>{:else}{#each rows(a) as [k, v]}<div><dt>{k}</dt><dd>{$t('eml.' + v)}</dd></div>{/each}<div><dt>{$t('eml.plus')}</dt><dd>{$t(a.plus_folders ? 'eml.plus_on' : 'eml.plus_off')}</dd></div><div><dt>{$t('eml.created_on')}</dt><dd>{$fmt.date(a.created_at)}</dd></div>{/if}</dl></td></tr>{/if}
 			{:else}<tr><td colspan="5" class="empty">{#if data}<MailWarning size={15} /> {$t(boxes.length ? 'common.none' : 'email.none')}{:else}<Loader2 size={15} class="spin" />{/if}</td></tr>{/each}
 		</tbody>
 	</table></div>
@@ -192,7 +205,7 @@
 
 <Modal open={!!device} title={$t('email.client_settings')} width={600} onclose={() => (device = null)}>
 	{#if device}
-		{@const host = 'mail.' + device.email.split('@')[1]}
+		{@const host = 'mail.' + (device.email.split('@')[1] ?? data.domains[0])}
 		<table class="lt dv"><tbody>
 			<tr><th scope="row">{$t('email.username')}</th><td>{device.email}</td></tr>
 			<tr><th scope="row">{$t('common.password')}</th><td>{$t('eml.use_password')}</td></tr>
@@ -241,6 +254,8 @@
 	.fl button { background: none; border: 0; padding: 3px 5px; font: inherit; color: var(--link); cursor: pointer; border-radius: 4px; }
 	.fl button[aria-pressed='true'] { background: #428bca; color: #fff; }
 	.pick { display: inline-grid; place-items: center; width: 35px; height: 30px; border: 1px solid #ccc; background: #eee; margin-right: 18px; }
+	.nc { display: inline-block; width: 13px; margin: 3px; }
+	.sy { margin-left: 6px; }
 	.sm { height: 30px; font-size: 13px; }
 	.c1 { width: 62px; white-space: nowrap; padding-left: 12px !important; padding-right: 0 !important; }
 	.ex { background: none; border: 0; color: var(--link); cursor: pointer; padding: 4px 8px; vertical-align: middle; }

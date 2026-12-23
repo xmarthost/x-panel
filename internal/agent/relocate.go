@@ -833,6 +833,7 @@ func (a *Agent) renameRecords(ctx context.Context, r relocation) (warnings []str
 			}
 		}
 	}
+	warn("system_mailbox", a.renameSystemBox(ctx, r))
 	oldSlice := filepath.Join(isolationUnitDir, isolation.SliceName(r.User))
 	if b, err := os.ReadFile(oldSlice); err == nil {
 		nb := bytes.ReplaceAll(b, []byte(isolation.SliceName(r.User)), []byte(isolation.SliceName(r.NewUser)))

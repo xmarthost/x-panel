@@ -42,7 +42,7 @@
 		"dismiss": "Kapat",
 		"hide_password": "Parolayı gizle",
 		"sort_by": "{col} sütununa göre sırala",
-		"pagination": "Sayfalama",
+		"pagination": "Liste sayfaları",
 		"per_page": "Sayfa başına",
 		"prev_page": "Önceki sayfa",
 		"next_page": "Sonraki sayfa",
@@ -59,7 +59,10 @@
 		"copy": "Kopyala",
 		"refresh": "Yenile",
 		"select_all": "Tümünü seç",
-		"select_named": "{name} seç"
+		"select_named": "{name} seç",
+		"page_size": "Sayfa Boyutu",
+		"go": "Git",
+		"change": "Değiştir"
 	},
 	"nav": {
 		"home": "Ana Sayfa",
@@ -512,8 +515,8 @@
 		"set_default": "Varsayılan Adres Belirle",
 		"forwarders": "E-posta hesabı yönlendiricileri",
 		"defaults": "Varsayılan adresler (catch-all)",
-		"address": "Adres",
-		"forward_to": "Yönlendirilecek adres",
+		"address": "E-posta Adresi",
+		"forward_to": "Yönlendirilen",
 		"unrouted_to": "Yönlendirilmemiş posta şuraya gider",
 		"no_defaults": "Varsayılan adres yok: bilinmeyen adreslere gelen posta reddedilir.",
 		"remove_default": "Kaldır",
@@ -522,7 +525,24 @@
 		"dest_fail": "Gönderene hata döndürerek reddet",
 		"dest_blackhole": "Sessizce sil (gönderene bildirilmez)",
 		"confirm_delete": "{src} → {dst} yönlendiricisi silinsin mi?",
-		"delete_named": "{src} yönlendiricisini sil"
+		"delete_named": "{src} yönlendiricisini sil",
+		"managing": "Yönetilen",
+		"all_domains": "Tüm Alan Adları",
+		"create_title": "E-posta Hesabı Yönlendiricisi Oluştur",
+		"add_domain": "Alan Adı Yönlendiricisi Ekle",
+		"list_title": "E-posta Hesabı Yönlendiricileri",
+		"list_text": "Yönlendirici, bir adrese gelen postayı başka bir adrese gönderir. Aynı zamanda posta kutusu olan adres kendi kopyasını saklar.",
+		"none": "Burada henüz yönlendirici yok.",
+		"domain_title": "Bir Alan Adının Tüm E-postasını Yönlendir",
+		"domain_text": "Alan adı yönlendiricisi, postayı başka bir alan adındaki aynı ada gönderir.",
+		"none_domain": "Burada henüz alan adı yönlendiricisi yok.",
+		"add_title": "Yeni Yönlendirici Ekle",
+		"add_domain_title": "Yeni Alan Adı Yönlendiricisi Ekle",
+		"address_h": "Adres",
+		"address_label": "Yönlendirilecek Adres:",
+		"domain_help": "ad@alanadi postası diğer alan adındaki aynı ada gider. Posta kutuları ve tek adres yönlendiricileri önceliklidir; bu sırada varsayılan adres kullanılmaz.",
+		"domain_to": "Tüm postayı bu alan adına yönlendir",
+		"added": "{src} postası artık yönlendiriliyor."
 	},
 	"deliv": {
 		"desc": "Her alan adının, alıcıların postanıza güvenmek için kullandığı kayıtları yayımladığını denetler.",
@@ -2154,7 +2174,11 @@
 		"invalid_spf": "Bu geçerli bir SPF kaydı değil.",
 		"dkim_key_unavailable": "Bu alan adının DKIM anahtarı okunamadı.",
 		"clipboard": "Tarayıcı kopyalamaya izin vermedi. Metni seçip kopyalayın.",
-		"password_link_invalid": "Bu bağlantı artık geçerli değil. Yeni bir tane isteyin."
+		"password_link_invalid": "Bu bağlantı artık geçerli değil. Yeni bir tane isteyin.",
+		"invalid_fail_message": "İleti için en çok 200 İngilizce harf, rakam ve işaret kullanın.",
+		"invalid_pipe_program": "Programın ana dizininiz altındaki yolunu tırnak ve özel işaret olmadan yazın.",
+		"pipe_program_missing": "Bu program ana dizininizde yok.",
+		"pipe_program_not_executable": "Bu program çalıştırılabilir değil. İzinlerini Dosya Yöneticisi'nde değiştirin."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -4116,6 +4140,55 @@
 		"q_plus": "Artı adresleme nedir?",
 		"q_hold": "Askıya alma ile bekletme arasındaki fark nedir?",
 		"storage_h": "Depolama",
-		"email_account": "E-posta Hesabı"
+		"email_account": "E-posta Hesabı",
+		"system": "Sistem",
+		"f_system": "Sistem Hesabı",
+		"system_what": "Sistem Hesabı",
+		"system_text": "Bu posta kutusu hesabın kendisine aittir. Hesabın cron işleri ve diğer programlarının postası buraya gelir.",
+		"system_password": "Kullanıcı adınız ve barındırma hesabınızın parolasıyla giriş yapın.",
+		"go_default": "Varsayılan Adresi Yönet",
+		"go_password": "Hesap Parolasını Değiştir"
+	},
+	"dst": {
+		"address": "E-posta Adresine Yönlendir",
+		"fail": "İletiyi reddet ve gönderene nedenini bildir.",
+		"fail_text": "Hata İletisi (gönderen görür)",
+		"fail_default": "No such person at this address.",
+		"fail_ascii": "Yalnızca İngilizce harf, rakam ve işaret kullanın.",
+		"advanced": "Gelişmiş Seçenekler",
+		"system": "\"{user}\" sistem hesabınıza yönlendir",
+		"pipe": "Programa Aktar",
+		"pipe_help": "Programın, ana dizininizden başlayan yolu. İletinin tamamını standart girdiden alır. PHP, Perl, Python, Ruby ve kabuk betikleri doğru yorumlayıcıyla başlatılır; diğer programlar çalıştırılabilir olmalıdır.",
+		"blackhole": "Sil (Önerilmez)",
+		"to_fail": "Reddedilir: {text}",
+		"to_system": "Sistem hesabı",
+		"to_blackhole": "Silinir",
+		"to_pipe": "Program: {program}"
+	},
+	"dfa": {
+		"lead": "Alan adınızda bulunmayan adreslere gelen postaya ne olacağını seçin.",
+		"title": "Varsayılan Adres Ayarı",
+		"for": "Şu alan adının sahipsiz e-postasını gönder:",
+		"current": "Geçerli Ayar",
+		"unknown": "Bilinmeyen adres olarak reddedilir",
+		"overridden": "Bir alan adı yönlendiricisi bu postayı {to} adresine gönderiyor. Varsayılan adres, o yönlendirici silinince yeniden çalışır.",
+		"saved": "{domain} varsayılan adresi kaydedildi."
+	},
+	"rte": {
+		"lead": "Bir alan adının postasını hangi sunucunun alacağını seçin.",
+		"note": "Not:",
+		"mx_text": "MX kayıtları şurada değiştirilir:",
+		"configure": "E-posta Yönlendirmesini Ayarla",
+		"more": "Daha fazla",
+		"auto": "Ayarı Otomatik Algıla (önerilen)",
+		"auto_help": "MX kayıtlarına bakar: bu sunucuyu gösteriyorsa posta burada kalır, aksi halde diğer sunucuya gönderilir.",
+		"auto_now": "Şu an algılanan: {mode}.",
+		"local": "Yerel Posta Sunucusu",
+		"local_help": "Posta her zaman bu sunucuda kalır; kendi siteleri ve kullanıcıları gönderse bile.",
+		"backup": "Yedek Posta Sunucusu",
+		"backup_help": "Ana posta sunucusu kapalıyken postayı bekletir ve sonra iletir.",
+		"remote": "Uzak Posta Sunucusu",
+		"remote_help": "Bu sunucu alan adı için posta almaz; buradan gönderilen posta MX kayıtlarındaki sunucuya gider.",
+		"bold": "Geçerli ayar kalın gösterilir."
 	}
 }

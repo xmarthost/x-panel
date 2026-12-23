@@ -20,6 +20,7 @@ import (
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/auth"
 	"github.com/xmarthost/x-panel/internal/fileops"
+	"github.com/xmarthost/x-panel/internal/mailx"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
@@ -70,7 +71,7 @@ type QuotaReq struct {
 type ForwarderReq struct {
 	Source      string `json:"source"` // local part, "*" for catch-all
 	Domain      string `json:"domain"`
-	Destination string `json:"destination"`
+	Destination string `json:"destination"` // address, "@domain", ":fail: message", ":blackhole:", ":system:" or "|program"
 }
 
 type NameReq struct {
@@ -933,7 +934,11 @@ func (s *Server) listMailboxes(w http.ResponseWriter, r *http.Request) (any, err
 	// package_quota_mb: the default quota of a new mailbox (the package's
 	// mailbox quota; -1 = unlimited), so the UI can pre-fill it
 	pkg := s.packageOf(r.Context(), u)
-	return map[string]any{"accounts": boxes, "domains": names, "package_quota_mb": pkg.MailQuotaMB, "max_accounts": pkg.MaxEmail}, nil
+	out := map[string]any{"accounts": boxes, "domains": names, "package_quota_mb": pkg.MailQuotaMB, "max_accounts": pkg.MaxEmail}
+	if n, ok := usage.Bytes[u.Username]; ok { // the account's own mailbox
+		out["system"] = map[string]any{"name": u.Username, "used_bytes": n}
+	}
+	return out, nil
 }
 
 func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -1123,6 +1128,10 @@ func (s *Server) syncForward(r *http.Request, src string) error {
 	}
 	var dests []string
 	for _, f := range rows {
+		if strings.HasPrefix(f.Destination, "@") { // a domain forwarder comes before the default address
+			dests = []string{f.Destination}
+			break
+		}
 		dests = append(dests, f.Destination)
 	}
 	// a mailbox keeps its own copy (and an identity alias when nothing is
@@ -1158,10 +1167,14 @@ func (s *Server) createForwarder(w http.ResponseWriter, r *http.Request) (any, e
 		}
 		src = src + "@" + d.Name
 	}
-	dest := strings.ToLower(strings.TrimSpace(in.Destination))
-	if dest != ":fail:" && dest != ":blackhole:" && validate.Email(dest) != nil {
-		return nil, bad("invalid_email")
+	to, err := mailx.ParseDestination(in.Destination)
+	if err != nil {
+		return nil, mailxBad(err)
 	}
+	if to.Kind == "domain" && !strings.HasPrefix(src, "@") {
+		return nil, badField("invalid_email", "destination")
+	}
+	dest := to.String()
 	if dest == src {
 		return nil, bad("forwarder_loop")
 	}
@@ -1178,8 +1191,8 @@ func (s *Server) createForwarder(w http.ResponseWriter, r *http.Request) (any, e
 			return limitReached("forwarders")
 		}
 		if strings.HasPrefix(src, "@") {
-			// only one default address per domain
-			if _, err := tx.ExecContext(r.Context(), `DELETE FROM forwarders WHERE source=? AND user_id=?`, src, u.ID); err != nil {
+			// one default address and one domain forwarder per domain
+			if _, err := tx.ExecContext(r.Context(), `DELETE FROM forwarders WHERE source=? AND user_id=? AND (destination LIKE '@%')=?`, src, u.ID, to.Kind == "domain"); err != nil {
 				return err
 			}
 		}

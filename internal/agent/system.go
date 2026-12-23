@@ -145,6 +145,7 @@ func (a *Agent) accountCreate(ctx context.Context, p rpc.AccountCreate) (rpc.Acc
 		a.Log.Warn("limits not fully applied", "user", p.User, "err", err)
 	}
 	ok = true
+	a.trySystemBox(p.User)
 	return rpc.AccountCreateResult{UID: e.uid, GID: e.gid, Home: e.home, Created: true}, nil
 }
 
@@ -425,6 +426,7 @@ func (a *Agent) accountTerminate(ctx context.Context, p rpc.AccountRef) (rpc.Emp
 	}
 	a.releaseAll(p.User) // CODE-27
 	a.dropSpamRules(ctx, p.User)
+	a.dropSystemBox(p.User)
 	return rpc.Empty{}, nil
 }
 
@@ -435,8 +437,11 @@ func (a *Agent) accountPassword(ctx context.Context, p rpc.AccountPassword) (rpc
 	if err := validate.Password(p.Password); err != nil {
 		return rpc.Empty{}, errf(err.Error(), "password")
 	}
-	_, err := run(ctx, []byte(p.User+":"+p.Password+"\n"), "chpasswd")
-	return rpc.Empty{}, err
+	if _, err := run(ctx, []byte(p.User+":"+p.Password+"\n"), "chpasswd"); err != nil {
+		return rpc.Empty{}, err
+	}
+	a.trySystemBox(p.User) // same password
+	return rpc.Empty{}, nil
 }
 
 // ---- services ---------------------------------------------------------------

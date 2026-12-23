@@ -231,7 +231,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 	case rpc.MMailUsage:
 		var p rpc.MailUsageReq
 		conv(params, &p)
-		out = rpc.MailUsage{Bytes: map[string]int64{}}
+		out = rpc.MailUsage{Bytes: map[string]int64{p.User: 0}}
 	case rpc.MSSLIssue, rpc.MSSLSelfSigned, rpc.MSSLInfo:
 		var p rpc.SSLIssue
 		conv(params, &p)

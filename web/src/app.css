@@ -317,6 +317,32 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 .aside ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; font-size: 13.5px; }
 .aside li > a, .aside summary { display: inline-flex; gap: 5px; align-items: center; color: var(--link); cursor: pointer; }
 .aside details p { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }
+/* pages with plain headings (Forwarders, Default Address, Email Routing ...) */
+.cl { font-size: 14px; line-height: 18px; padding-top: 6px; }
+.cl p { margin: 0 0 20px; max-width: none; }
+.cl b { font-weight: 600; }
+.cl h2 { font-size: 29px; line-height: 34px; font-weight: 400; letter-spacing: 0; margin: 44px 0 8px; }
+.cl h2.first { margin-top: 6px; }
+.cl h3 { font-size: 24px; line-height: 28px; font-weight: 400; margin: 18px 0 9px; }
+.cl > label, .cl form > label { display: block; margin: 0 0 5px; }
+.cl :is(select, .ig).w2, .cl select.w { margin-bottom: 16px; }
+.cl .w { width: 553px; max-width: 100%; height: 34px; }
+.cl .w2 { width: 561px; max-width: 100%; height: 34px; }
+.cl .gap { display: block; margin-bottom: 22px; }
+.cl .ig > .at { border: 1px solid #ccc; border-left: 0; border-radius: 0 4px 4px 0; font-weight: 400; }
+.cl .find { display: flex; gap: 30px; margin: 22px 0 10px; }
+.cl .back { margin: 46px 0 0 540px; }
+.cl .back .linkbtn, .ct .linkbtn { display: inline-flex; gap: 4px; align-items: center; }
+.btn.sh { box-shadow: 0 1px 4px rgb(0 0 0 / .3); border-radius: 2px; height: 34px; font-size: 14px; padding: 0 13px; }
+.ct { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ct th { text-align: left; font-weight: 600; padding: 8px; border-bottom: 2px solid #555; }
+.ct td { padding: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
+.ct tbody tr:nth-child(odd) td { background: #f6f6f6; }
+.ct tbody td.none { background: #dcebf7 !important; border: 0; padding: 10px 8px; }
+.note { display: flex; border: 1px solid #4a9fd5; background: #dcebf7; margin: 0 0 18px; }
+.note > span { width: 41px; display: grid; place-items: center; background: #4a9fd5; color: #fff; }
+.note > div { padding: 10px; }
+:root[data-theme='dark'] :is(.ct tbody tr:nth-child(odd) td, .note, .ct tbody td.none) { background: var(--card-2) !important; }
 .bc { margin: -19px 0 24px; font-size: 13.5px; color: var(--muted); }
 .lead { margin: 0 0 24px; max-width: none; }
 .ig { display: flex; min-height: 34px; }
@@ -331,4 +357,4 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 :root[data-theme='dark'] :is(.lt th, .aside > section) { border-color: var(--border-strong); }
 :root[data-theme='dark'] .ig > :is(span, button) { background: var(--card-2); border-color: var(--border-strong); color: var(--text); }
 :root:not([data-theme='dark']) .shell .btn.primary { background: #3989cf; border-color: #2970b0; font-weight: 400; }
-@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } .cl .back { margin-left: 0; } }

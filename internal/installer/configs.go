@@ -434,7 +434,7 @@ func (in *Installer) cfgPostfix(ctx context.Context) error {
 	if err := in.sh(ctx, "postconf", "-e", "myhostname="+in.O.Hostname); err != nil {
 		return err
 	}
-	for _, n := range []string{"vdomains", "vmailbox", "valias", "vreject", "vnorecv", "vnosend"} {
+	for _, n := range []string{"vdomains", "vmailbox", "valias", "vreject", "vnorecv", "vnosend", "vdefault"} {
 		p := pd + "/" + n
 		if _, err := os.Stat(p); os.IsNotExist(err) {
 			if err := os.WriteFile(p, []byte("# Managed by xPanel — changes are overwritten.\n"), 0o644); err != nil {
@@ -466,7 +466,7 @@ func (in *Installer) cfgPostfix(ctx context.Context) error {
 			return err
 		}
 		args := []string{"syslog_name=postfix/" + svc, "smtpd_sasl_auth_enable=yes", "smtpd_client_restrictions=permit_sasl_authenticated,reject",
-			"smtpd_recipient_restrictions=check_recipient_access," + mt + ":" + pd + "/vreject,check_recipient_access," + mt + ":" + pd + "/vnorecv,check_sasl_access," + mt + ":" + pd + "/vnosend,permit_sasl_authenticated,reject"}
+			"smtpd_recipient_restrictions=check_recipient_access," + mt + ":" + pd + "/vreject,check_recipient_access," + mt + ":" + pd + "/vnorecv,check_sasl_access," + mt + ":" + pd + "/vnosend,check_recipient_access," + mt + ":" + pd + "/vdefault,permit_sasl_authenticated,reject"}
 		if svc == "submission" {
 			args = append(args, "smtpd_tls_security_level=encrypt")
 		} else {

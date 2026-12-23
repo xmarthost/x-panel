@@ -114,11 +114,15 @@ func remove(pred func(k string) bool) func([][2]string) [][2]string {
 
 func (a *Agent) postmap(ctx context.Context, name string) error {
 	p := filepath.Join(a.postfixDir(), name)
-	if !have("postmap") {
-		return nil
+	if have("postmap") {
+		if _, err := run(ctx, nil, "postmap", a.mapType()+":"+p); err != nil {
+			return err
+		}
 	}
-	_, err := run(ctx, nil, "postmap", a.mapType()+":"+p)
-	return err
+	if name == "valias" || name == "vreject" {
+		return a.renderDefaults(ctx)
+	}
+	return nil
 }
 
 func (a *Agent) reloadPostfix(ctx context.Context) error {
@@ -648,7 +652,7 @@ func (a *Agent) mailboxQuota(ctx context.Context, p rpc.Mailbox) (rpc.Empty, err
 }
 
 // mailForwardSet replaces the full destination list of one source address.
-// ":blackhole:" maps to devnull@localhost; ":fail:" is written to the
+// See mailx.Destination for the forms; a refusal (":fail:") is written to the
 // recipient reject map instead of valias (Postfix does not understand
 // ":fail:" as an alias target).
 func (a *Agent) mailForwardSet(ctx context.Context, p rpc.MailForward) (rpc.Empty, error) {
@@ -671,33 +675,13 @@ func (a *Agent) mailForwardSet(ctx context.Context, p rpc.MailForward) (rpc.Empt
 	if len(p.Destinations) > 100 {
 		return rpc.Empty{}, errf("invalid_forwarder", "too many destinations")
 	}
-	var dests []string
-	reject := false
-	seen := map[string]bool{}
-	for _, d := range p.Destinations {
-		d = strings.ToLower(strings.TrimSpace(d))
-		switch {
-		case d == "":
-			continue
-		case d == ":fail:":
-			reject = true
-			continue
-		case d == ":blackhole:":
-			d = "devnull@localhost"
-		default:
-			if err := validate.Email(d); err != nil {
-				return rpc.Empty{}, errf("invalid_email", "%s", d)
-			}
-		}
-		if !seen[d] {
-			seen[d] = true
-			dests = append(dests, d)
-		}
-	}
 	defer a.lock("mail")()
+	dests, reject, err := a.forwardTargets(p.Owner, p.Destinations)
+	if err != nil {
+		return rpc.Empty{}, err
+	}
 	path := filepath.Join(a.postfixDir(), "valias")
-	var err error
-	if len(dests) == 0 || reject {
+	if len(dests) == 0 || reject != "" {
 		err = editMap(path, " ", 0o644, remove(func(k string) bool { return k == src }))
 	} else {
 		err = editMap(path, " ", 0o644, upsert(src, strings.Join(dests, ",")))
@@ -708,14 +692,15 @@ func (a *Agent) mailForwardSet(ctx context.Context, p rpc.MailForward) (rpc.Empt
 	if err := a.postmap(ctx, "valias"); err != nil {
 		return rpc.Empty{}, err
 	}
-	if reject {
-		err = a.editReject(ctx, upsert(src, "REJECT No such recipient"))
+	if reject != "" {
+		err = a.editReject(ctx, upsert(src, "REJECT 5.1.1 "+reject))
 	} else {
 		err = a.editReject(ctx, remove(func(k string) bool { return k == src }))
 	}
 	if err != nil {
 		return rpc.Empty{}, err
 	}
+	a.sweepPipes(p.Owner)
 	return rpc.Empty{}, a.reloadPostfix(ctx)
 }
 
@@ -725,6 +710,7 @@ func (a *Agent) mailForwardDelete(ctx context.Context, p rpc.MailForwardRef) (rp
 
 func (a *Agent) mailUsage(ctx context.Context, p rpc.MailUsageReq) (rpc.MailUsage, error) {
 	out := rpc.MailUsage{Bytes: map[string]int64{}}
+	a.trySystemBox(p.User) // accounts made before v1.2 have none yet
 	e, err := a.home(p.User)
 	if err != nil {
 		return out, err
@@ -734,6 +720,9 @@ func (a *Agent) mailUsage(ctx context.Context, p rpc.MailUsageReq) (rpc.MailUsag
 		return out, err
 	}
 	defer root.Close()
+	if n, err := systemUsage(ctx, root); err == nil {
+		out.Bytes[p.User] = n
+	}
 	for _, d := range p.Domains {
 		if validate.Domain(d) != nil {
 			continue

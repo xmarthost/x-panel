@@ -1,98 +1,91 @@
 <script>
-	import { Forward, Plus, Trash2, AtSign } from '@lucide/svelte';
+	// Forwarders: the lists, "Add a New Forwarder" and "Add a New Domain Forwarder".
+	import { Forward, Trash2, CircleArrowLeft } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask, qs } from '$lib/util.js';
-	import PageHead from '$lib/components/PageHead.svelte';
-	import Modal from '$lib/components/Modal.svelte';
+	import { TableState } from '$lib/table.svelte.js';
 	import { EMAIL_LOCAL_PATTERN } from '$lib/validate.js';
-	import { maxLen } from '$lib/a11y.js';
+	import PageHead from '$lib/components/PageHead.svelte';
+	import PageKeys from '$lib/components/PageKeys.svelte';
+	import Destination from '$lib/components/Destination.svelte';
 
-	let list = $state([]);
+	let list = $state(null);
 	let domains = $state([]);
-	let open = $state(qs('new') === '1');
+	let view = $state(qs('new') === '1' ? 'add' : 'list'); // list | add | domain
+	let managing = $state('');
+	let typed = $state('');
+	let search = $state('');
 	let busy = $state(false);
-	let catchall = qs('catchall') === '1';
-	let form = $state({ source: '', domain: '', destination: '', mode: 'address' });
+	let f = $state({ source: '', domain: '', destination: '', other: '' });
 
 	async function load() {
-		try {
-			list = await api.get('/user/email/forwarders');
-			domains = (await api.get('/user/email/accounts')).domains;
-			if (!form.domain) form.domain = domains[0] ?? '';
-		} catch (e) { showErr(e); }
+		try { [list, { domains }] = await Promise.all([api.get('/user/email/forwarders'), api.get('/user/email/accounts')]); f.domain ||= domains[0] ?? ''; }
+		catch (e) { list ??= []; showErr(e); }
 	}
 	load();
-	let fwd = $derived(list.filter((f) => !f.source.startsWith('@')));
-	let defaults = $derived(list.filter((f) => f.source.startsWith('@')));
+	const mine = (x) => !managing || x.source.endsWith('@' + managing);
+	const tbl = new TableState(() => (list ?? []).filter((x) => !x.source.startsWith('@') && mine(x) && (x.source + ' ' + x.destination).toLowerCase().includes(search)), { key: 'source', size: 10 });
+	let whole = $derived((list ?? []).filter((x) => x.source.startsWith('@') && x.destination.startsWith('@') && mine(x)));
+	const shown = (d) => (d.startsWith(':fail:') ? $t('dst.to_fail', { text: d.slice(6).trim() }) : d === ':system:' ? $t('dst.to_system') : d === ':blackhole:' ? $t('dst.to_blackhole') : d.startsWith('|') ? $t('dst.to_pipe', { program: d.slice(1) }) : d.replace(/^@/, ''));
 
-	function newFwd(isCatch) { form = { source: isCatch ? '*' : '', domain: domains[0] ?? '', destination: '', mode: 'address' }; open = true; }
+	function go(v) { f = { source: '', domain: managing || domains[0] || '', destination: '', other: '' }; view = v; scrollTo(0, 0); }
 	async function save(e) {
 		e.preventDefault(); busy = true;
-		const destination = form.mode === 'address' ? form.destination : form.mode;
-		try { await api.post('/user/email/forwarders', { source: form.source.trim(), domain: form.domain, destination: destination.trim() }); ok('common.saved'); open = false; load(); }
+		const body = view === 'add' ? { source: f.source.trim(), domain: f.domain, destination: f.destination } : { source: '*', domain: f.domain, destination: '@' + f.other.trim().replace(/^@/, '') };
+		try { await api.post('/user/email/forwarders', body); ok('fwd.added', { src: (view === 'add' ? body.source : '') + '@' + f.domain }); view = 'list'; load(); }
 		catch (err) { showErr(err); }
 		busy = false;
 	}
-	async function del(f) {
-		if (!ask('fwd.confirm_delete', { src: f.source, dst: f.destination })) return;
-		try { await api.del('/user/email/forwarders/' + f.id); ok('common.deleted'); load(); } catch (err) { showErr(err); }
+	async function del(x) {
+		if (!ask('fwd.confirm_delete', { src: x.source, dst: shown(x.destination) })) return;
+		try { await api.del('/user/email/forwarders/' + x.id); ok('common.deleted'); load(); } catch (err) { showErr(err); }
 	}
-	const destLabel = (d) => (d === ':fail:' ? $t('fwd.dest_fail') : d === ':blackhole:' ? $t('fwd.dest_blackhole') : d);
 </script>
 
-<PageHead title={catchall ? $t('tools.default_address') : $t('fwd.title')} desc={catchall ? $t('fwd.catchall_desc') : $t('fwd.desc')} icon={catchall ? AtSign : Forward}>
-	{#snippet actions()}
-		<button class="btn" onclick={() => newFwd(true)}><AtSign size={15} /> {$t('fwd.set_default')}</button>
-		<button class="btn primary" onclick={() => newFwd(false)}><Plus size={16} /> {$t('fwd.add')}</button>
-	{/snippet}
-</PageHead>
-
-<div class="stack">
-	{#if !catchall}
-	<section class="card">
-		<div class="card-head"><Forward size={17} /><h2>{$t('fwd.forwarders')}</h2></div>
-		<div class="tw"><table class="table">
-			<thead><tr><th>{$t('fwd.address')}</th><th>{$t('fwd.forward_to')}</th><th><span class="sr-only">{$t('common.actions')}</span></th></tr></thead>
-			<tbody>
-				{#each fwd as f}
-					<tr><td><b>{f.source}</b></td><td>{destLabel(f.destination)}</td><td><div class="actions"><button class="linkbtn danger" onclick={() => del(f)} aria-label={$t('fwd.delete_named', { src: f.source })}><Trash2 size={13} /> {$t('common.delete')}</button></div></td></tr>
-				{:else}<tr><td colspan="3" class="empty">{$t('common.none')}</td></tr>{/each}
-			</tbody>
-		</table></div>
-	</section>
-	{/if}
-	<section class="card">
-		<div class="card-head"><AtSign size={17} /><h2>{$t('fwd.defaults')}</h2></div>
-		<div class="tw"><table class="table">
-			<thead><tr><th>{$t('domains.domain')}</th><th>{$t('fwd.unrouted_to')}</th><th><span class="sr-only">{$t('common.actions')}</span></th></tr></thead>
-			<tbody>
-				{#each defaults as f}
-					<tr><td><b>{f.source.slice(1)}</b></td><td>{destLabel(f.destination)}</td><td><div class="actions"><button class="linkbtn danger" onclick={() => del(f)}><Trash2 size={13} /> {$t('fwd.remove_default')}</button></div></td></tr>
-				{:else}<tr><td colspan="3" class="empty">{$t('fwd.no_defaults')}</td></tr>{/each}
-			</tbody>
-		</table></div>
-	</section>
-</div>
-
-<Modal bind:open title={form.source === '*' ? $t('fwd.set_default') : $t('fwd.add')}>
-	<form id="fw" onsubmit={save}>
-		{#if form.source === '*'}
-			<label class="field"><span>{$t('domains.domain')}</span><select bind:value={form.domain}>{#each domains as d}<option>{d}</option>{/each}</select></label>
+<PageHead title={$t('fwd.title')} icon={Forward} />
+<div class="cl">
+{#if view === 'list'}
+	<label for="mng"><b>{$t('fwd.managing')}</b></label>
+	<select id="mng" class="w" bind:value={managing}><option value="">{$t('fwd.all_domains')}</option>{#each domains as d}<option>{d}</option>{/each}</select>
+	<h2>{$t('fwd.create_title')}</h2>
+	<button class="btn primary sh" disabled={!domains.length} onclick={() => go('add')}>{$t('fwd.add')}</button> <button class="btn primary sh" disabled={!domains.length} onclick={() => go('domain')}>{$t('fwd.add_domain')}</button>
+	<h2>{$t('fwd.list_title')}</h2>
+	<p>{$t('fwd.list_text')}</p>
+	<form class="find" role="search" onsubmit={(e) => { e.preventDefault(); search = typed.trim().toLowerCase(); tbl.reset(); }}><input type="search" class="w" bind:value={typed} placeholder={$t('common.search')} aria-label={$t('common.search')} /><button class="btn primary sh">{$t('common.go')}</button></form>
+	<div class="tw"><table class="ct">
+		<thead><tr><th style="width:35%">{$t('fwd.address')}</th><th style="width:35%">{$t('fwd.forward_to')}</th><th>{$t('common.actions')}</th></tr></thead>
+		<tbody>{#each tbl.page as x (x.id)}<tr><td>{x.source}</td><td>{shown(x.destination)}</td><td><button class="linkbtn" onclick={() => del(x)} aria-label={$t('fwd.delete_named', { src: x.source })}><Trash2 size={13} /> {$t('common.delete')}</button></td></tr>
+		{:else}<tr><td colspan="3" class="none">{list ? $t('fwd.none') : $t('common.loading')}</td></tr>{/each}</tbody>
+	</table></div>
+	<PageKeys {tbl} />
+	<h2>{$t('fwd.domain_title')}</h2>
+	<p>{$t('fwd.domain_text')}</p>
+	<div class="tw"><table class="ct">
+		<thead><tr><th style="width:32%">{$t('domains.domain')}</th><th style="width:41%">{$t('fwd.forward_to')}</th><th>{$t('common.delete')}</th></tr></thead>
+		<tbody>{#each whole as x (x.id)}<tr><td>{x.source.slice(1)}</td><td>{shown(x.destination)}</td><td><button class="linkbtn" onclick={() => del(x)} aria-label={$t('fwd.delete_named', { src: x.source })}><Trash2 size={13} /> {$t('common.delete')}</button></td></tr>
+		{:else}<tr><td colspan="3" class="none">{list ? $t('fwd.none_domain') : $t('common.loading')}</td></tr>{/each}</tbody>
+	</table></div>
+{:else}
+	<form onsubmit={save}>
+		<h2 class="first">{$t(view === 'add' ? 'fwd.add_title' : 'fwd.add_domain_title')}</h2>
+		{#if view === 'add'}
+			<h3>{$t('fwd.address_h')}</h3>
+			<label for="fsrc"><b>{$t('fwd.address_label')}</b></label>
+			<div class="ig w2"><input id="fsrc" bind:value={f.source} required maxlength="63" autocapitalize="off" spellcheck="false" pattern={EMAIL_LOCAL_PATTERN} data-err="errors.invalid_email_local" /><span class="at">@</span></div>
+			<label for="fdom"><b>{$t('domains.domain')}</b></label>
+			<select id="fdom" class="w2" bind:value={f.domain}>{#each domains as d}<option>{d}</option>{/each}</select>
+			<h3>{$t('fwd.destination')}</h3>
+			<Destination bind:value={f.destination} />
 		{:else}
-			<label class="field"><span>{$t('fwd.address')}</span>
-				<div class="input-group"><input id="fwd-src" bind:value={form.source} placeholder="sales" required pattern={EMAIL_LOCAL_PATTERN + '|.{64,}'} use:maxLen={63} data-err="errors.invalid_email_local" autocapitalize="off" spellcheck="false" aria-label={$t('fwd.address')} /><span class="addon">@</span><select bind:value={form.domain} style="width:auto;border-radius:0 6px 6px 0" aria-label={$t('domains.domain')}>{#each domains as d}<option>{d}</option>{/each}</select></div>
-			</label>
+			<p>{$t('fwd.domain_help')}</p>
+			<label for="fdom2"><b>{$t('domains.domain')}</b></label>
+			<select id="fdom2" class="w2" bind:value={f.domain}>{#each domains as d}<option>{d}</option>{/each}</select>
+			<label for="foth"><b>{$t('fwd.domain_to')}</b></label>
+			<input id="foth" class="w2 gap" bind:value={f.other} required maxlength="253" placeholder="example.com" autocapitalize="off" spellcheck="false" />
 		{/if}
-		<fieldset class="field" style="border:0;padding:0;margin:0 0 12px">
-			<legend style="font-weight:600;font-size:13px;margin-bottom:6px">{$t('fwd.destination')}</legend>
-			<label class="r"><input type="radio" bind:group={form.mode} value="address" /> {$t('fwd.dest_address')}</label>
-			{#if form.mode === 'address'}<input type="email" bind:value={form.destination} placeholder="user@example.com" required style="margin:6px 0 10px" aria-label={$t('fwd.dest_address')} />{/if}
-			<label class="r"><input type="radio" bind:group={form.mode} value=":fail:" /> {$t('fwd.dest_fail')}</label>
-			<label class="r"><input type="radio" bind:group={form.mode} value=":blackhole:" /> {$t('fwd.dest_blackhole')}</label>
-		</fieldset>
+		<button class="btn primary sh" disabled={busy}>{$t(view === 'add' ? 'fwd.add' : 'fwd.add_domain')}</button>
+		<p class="back"><button type="button" class="linkbtn" onclick={() => (view = 'list')}><CircleArrowLeft size={14} /> {$t('dlv.back')}</button></p>
 	</form>
-	{#snippet footer()}<button class="btn" onclick={() => (open = false)}>{$t('common.cancel')}</button><button class="btn primary" form="fw" disabled={busy}>{$t('common.save')}</button>{/snippet}
-</Modal>
-
-<style>.r { display: flex; gap: 8px; align-items: center; margin: 4px 0; }</style>
+{/if}
+</div>
