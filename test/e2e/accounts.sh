@@ -30,6 +30,7 @@ after() {
   check "$AREA" "all files identical" bash -c "[ '$(tree "$home")' = '$TREE' ] || { echo '$(tree "$home") $TREE'; false; }"
   check "$AREA" "mail arrives and is read over IMAP" mail_in "after $AREA" "$mails"
   check "$AREA" "FTPS upload works ($FL)" ftp_up "ftp $AREA" "$u"
+  check "$AREA" "PHP writes the account's error log" bash -c "echo '<?php error_log(\"$AREA\");' > $home/public_html/el.php; chown $u:$u $home/public_html/el.php; curl -s --noproxy '*' -o /dev/null -H 'Host: $DOM' http://127.0.0.1/el.php; grep -q $AREA $home/logs/php-error.log"
   check "$AREA" "cron job kept" bash -c "crontab -l -u $u | grep -q la-cron"
   check "$AREA" "SELinux labels as on a normal home" bash -c "! selinuxenabled 2>/dev/null || { a=\$(ls -Zd $home/public_html | cut -d: -f3); b=\$(matchpathcon -n /home/$u/public_html | cut -d: -f3); [ \"\$a\" = \"\$b\" ] || { echo \$a \$b; false; }; }"
   check "$AREA" "web server configuration valid, nothing left behind" bash -c "nginx -t 2>&1 | grep -q successful && [ -z \"\$(ls /etc/xpanel/relocate 2>/dev/null)\" ] && [ -z \"\$(ls -A /home/.xpanel-moving /home2/.xpanel-moving 2>/dev/null | grep -v : )\" ]"
@@ -61,7 +62,7 @@ runuser -u "$A" -- bash -c "mkdir -p $H/public_html/d/e; for i in 1 2 3 4 5 6; d
 SUM=$(sha256sum "$H/public_html/d/e/f2.bin" | cut -c1-12)
 mysql -h 127.0.0.1 -u "$DBU" -p"$FP" "$DB" -e "CREATE TABLE t(v VARCHAR(20)); INSERT INTO t VALUES('row-1')" 2>/dev/null
 cat > "$H/public_html/who.php" <<P
-<?php \$m=new mysqli('localhost','$DBU','$FP','$DB'); echo posix_getpwuid(posix_geteuid())['name'].' '.\$m->query('SELECT v FROM t')->fetch_row()[0].' '.substr(hash_file('sha256',__DIR__.'/link/e/f2.bin'),0,12);
+<?php \$m=new mysqli('localhost','$DBU','$FP','$DB'); echo trim(shell_exec('id -un')).' '.\$m->query('SELECT v FROM t')->fetch_row()[0].' '.substr(hash_file('sha256',__DIR__.'/link/e/f2.bin'),0,12);
 P
 chown "$A:$A" "$H/public_html/who.php"
 TREE=$(tree "$H"); AREA=la-before; after "$A" /home 1
@@ -78,8 +79,10 @@ check $AREA "disk usage shown in the list" wait_for 90 usage_ok
 
 # ---- suspend lock ----
 AREA=la-suspend
-acc PUT /modify "{\"owner_id\":$RID}"; check $AREA "account given to the reseller" code_is 200
 login rs admin "$R" "$RP"; check $AREA "reseller login" code_is 200
+api rs POST /api/v1/admin/packages /api/v1/admin/packages '{"name":"own","disk_mb":300,"bandwidth_mb":10000,"max_domains":3,"max_subdomains":5,"max_aliases":3,"max_email":10,"max_db":3,"max_ftp":3,"mail_quota_mb":100}'; check $AREA "reseller makes a package" code_2xx
+api rs GET /api/v1/admin/packages /api/v1/admin/packages; RP1=$(jqb "[.[]|select(.owner_id==$RID)][0].id")
+acc PUT /modify "{\"owner_id\":$RID,\"package_id\":$RP1}"; check $AREA "account given to the reseller" code_is 200
 acc POST /suspend '{"reason":"abuse","lock":true}'; check $AREA "administrator suspends with the lock" code_is 200
 check $AREA "website is not served" bash -c "! curl -s --noproxy '*' -m 20 -H 'Host: $DOM' http://127.0.0.1/who.php | grep -q row-1"
 api rs POST '/api/v1/admin/accounts/{id}/unsuspend' "/api/v1/admin/accounts/$ID/unsuspend"; check $AREA "reseller cannot unsuspend" bash -c "[ $CODE = 403 ] && echo '$BODY' | grep -q suspension_locked"
@@ -99,6 +102,7 @@ check $AREA "old path still works through a link" bash -c "[ -L /home/$A ] && [ 
 check $AREA "list shows home2" bash -c "[ '$(row partition)' = /home2 ]"
 acc PUT /modify '{"limits":{"disk_mb":120}}'; check $AREA "custom quota 120 MB saved" code_is 200
 check $AREA "quota enforced on /home2" bash -c "! runuser -u $A -- dd if=/dev/zero of=/home2/$A/big bs=1M count=200 2>/dev/null; s=\$(stat -c %s /home2/$A/big); rm -f /home2/$A/big; [ \$s -lt 125829120 ] || { echo \$s; false; }"
+api admin GET /api/v1/auth/me /api/v1/auth/me; acc PUT /modify "{\"owner_id\":$(jqb .user.id)}"; check $AREA "account taken back from the reseller" code_is 200
 acc PUT /package "{\"package_id\":$P2}"; check $AREA "change plan" code_is 200; check $AREA "plan replaced the custom quota" bash -c "[ '$(row quota_mb)' = 500 ]"
 acc POST /move '{"partition":"/home2"}'; check $AREA "same partition refused" code_is 409
 acc POST /move '{"partition":"/home"}'; check $AREA "move back to /home finished" job
@@ -130,6 +134,7 @@ AREA=la-end
 acc POST /move '{"partition":"/home2"}'; check $AREA "renamed account moves too" job
 after "$B" /home2 5
 DBS=$(mysql -N -e "SHOW DATABASES" | grep -c "^${A}_\|^${B}_")
+api admin POST /api/v1/account/reauth /api/v1/account/reauth "$(jq -nc --arg p "$XP_ADMIN_PASS" '{password:$p}')"
 acc DELETE ""; check $AREA "terminate" code_is 200; sleep 3
 check $AREA "user, homes, links, databases and web configuration are gone (had $DBS databases)" bash -c "! getent passwd $B && [ ! -e /home2/$B ] && [ ! -L /home/$B ] && [ ! -L /home/$A ] && [ ! -L /home2/$A ] && ! mysql -N -e 'SHOW DATABASES' | grep -q '^${A}_\|^${B}_' && ! grep -rlq '$DOM' /etc/nginx/xpanel.d/ || { ls -ld /home*/$A /home*/$B; mysql -N -e 'SHOW DATABASES' | grep '$A\|$B'; grep -rl '$DOM' /etc/nginx/xpanel.d/; false; }"
 api admin DELETE '/api/v1/admin/accounts/{id}' "/api/v1/admin/accounts/$RID"; check $AREA "terminate the reseller" code_is 200

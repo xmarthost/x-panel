@@ -1,6 +1,9 @@
 // Small fetch wrapper: JSON in/out, CSRF header, typed errors.
 let csrf = '';
 export function setCSRF(token) { csrf = token || ''; }
+// asks the user to confirm who they are; resolves true when the request may be repeated (Reauth.svelte)
+let reauth = null;
+export function setReauthHandler(fn) { reauth = fn; }
 
 export class ApiError extends Error {
 	constructor(status, code, message, data) {
@@ -33,6 +36,7 @@ async function request(method, path, body, opts = {}) {
 		if (res.status === 401 && !opts.noRedirect && typeof window !== 'undefined' && !location.pathname.startsWith('/login')) {
 			window.dispatchEvent(new CustomEvent('xp:unauthenticated'));
 		}
+		if (res.status === 403 && data?.error === 'reauth_required' && reauth && !opts.noReauth && (await reauth())) return request(method, path, body, { ...opts, noReauth: true });
 		throw new ApiError(res.status, data?.error ?? 'http_' + res.status, data?.message, data);
 	}
 	if (opts.withTotal) {

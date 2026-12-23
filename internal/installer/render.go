@@ -481,6 +481,7 @@ func SELinux(full, web bool) SELinuxPlan {
 			{"cert_t", "/etc/xpanel/ssl(/.*)?"},
 			{"httpd_user_rw_content_t", "/home/[^/]+/public_html(/.*)?"},
 			{"httpd_user_rw_content_t", "/home/[^/]+/tmp(/.*)?"},
+			{"httpd_user_rw_content_t", "/home/[^/]+/logs(/.*)?"}, // PHP error_log
 		},
 		Ports:   []string{"2090", "8080", "8999"}, // 8999: nginx status for the panel
 		Relabel: []string{"/var/lib/xpanel", "/usr/share/xpanel", "/var/log/xpanel", "/etc/xpanel/ssl", "/home"},

@@ -22,7 +22,7 @@
 		const body = { name: form.name.trim(), perms: form.perms, ip_allow: form.ip_allow.split(/[\s,]+/).filter(Boolean) };
 		if (Number(form.days) > 0) body.expires_at = Math.floor(Date.now() / 1000) + Number(form.days) * 86400;
 		try {
-			created = await api.post('/account/tokens', body);
+			created = await api.post('/account/tokens', body, { noReauth: true });
 			form.name = '';
 			load();
 		} catch (err) {

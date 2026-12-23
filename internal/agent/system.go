@@ -225,7 +225,7 @@ func (a *Agent) layoutHome(e passwdEntry) error {
 			return mapFSErr(err, "www")
 		}
 	}
-	for dir, label := range map[string]string{"public_html": webLabel, "tmp": webLabel, "mail": mailLabel} {
+	for dir, label := range map[string]string{"public_html": webLabel, "tmp": webLabel, "logs": webLabel, "mail": mailLabel} {
 		if err := labelTree(root, dir, label, e.uid); err != nil {
 			return err
 		}

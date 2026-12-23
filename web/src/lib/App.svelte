@@ -1,4 +1,5 @@
 <script>
+	import Reauth from '$lib/components/Reauth.svelte';
 	import { brandOf } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -148,6 +149,7 @@
 	</Shell>
 	<CommandPalette {realm} />
 {/if}
+{#if $session}<Reauth />{/if}
 <Toasts />
 
 <style>
