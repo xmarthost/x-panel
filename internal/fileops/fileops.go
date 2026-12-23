@@ -235,27 +235,51 @@ func Exec(root *os.Root, op rpc.FileOp) (rpc.FileResult, error) {
 				return res, mapErr(err)
 			}
 		}
-	case "rename", "move":
-		d, err := rel(op.Dest)
-		if err != nil || p == "." || d == "." {
-			return res, fail("invalid_path")
+	case "trash":
+		ts, err := cleanList(op)
+		if err != nil {
+			return res, err
 		}
-		if st, err := root.Stat(d); err == nil && st.IsDir() {
-			d = path.Join(d, path.Base(p))
-		}
-		if err := root.Rename(p, d); err != nil {
+		if err := moveToTrash(root, ts); err != nil {
 			return res, mapErr(err)
 		}
-	case "copy":
+	case "restore":
+		ts, err := cleanList(op)
+		if err != nil {
+			return res, err
+		}
+		if err := restoreFromTrash(root, ts); err != nil {
+			return res, mapErr(err)
+		}
+	case "empty_trash":
+		if err := root.RemoveAll(TrashDir); err != nil {
+			return res, mapErr(err)
+		}
+		if err := root.MkdirAll(TrashDir, 0o700); err != nil {
+			return res, mapErr(err)
+		}
+	case "search":
+		if res.Entries, err = search(root, p, op.Content); err != nil {
+			return res, mapErr(err)
+		}
+	case "rename", "move", "copy":
+		if len(op.Paths) == 0 {
+			return res, moveOrCopy(root, op.Op, op.Path, op.Dest)
+		}
+		// several items: the destination is a folder
 		d, err := rel(op.Dest)
-		if err != nil || p == "." {
+		if err != nil {
 			return res, fail("invalid_path")
 		}
-		if st, err := root.Stat(d); err == nil && st.IsDir() {
-			d = path.Join(d, path.Base(p))
-		}
-		if err := copyTree(root, p, d); err != nil {
+		if st, err := root.Stat(d); err != nil {
 			return res, mapErr(err)
+		} else if !st.IsDir() {
+			return res, fail("not_a_directory")
+		}
+		for _, q := range op.Paths {
+			if err := moveOrCopy(root, op.Op, q, op.Dest); err != nil {
+				return res, err
+			}
 		}
 	case "chmod":
 		if err := validate.Mode(op.Mode); err != nil {
@@ -279,14 +303,20 @@ func Exec(root *os.Root, op rpc.FileOp) (rpc.FileResult, error) {
 		}
 	case "zip":
 		d, err := rel(op.Dest)
-		if err != nil || !strings.HasSuffix(d, ".zip") {
+		kind := archiveKind(d)
+		if err != nil || kind == "" || kind == "tbz2" {
 			return res, fail("invalid_path")
 		}
 		srcs := op.Paths
 		if len(srcs) == 0 {
 			srcs = []string{op.Path}
 		}
-		if err := zipTo(root, srcs, d); err != nil {
+		if kind != "zip" {
+			err = tarTo(root, srcs, d, kind == "tgz")
+		} else {
+			err = zipTo(root, srcs, d)
+		}
+		if err != nil {
 			return res, mapErr(err)
 		}
 	case "unzip":
@@ -294,13 +324,41 @@ func Exec(root *os.Root, op rpc.FileOp) (rpc.FileResult, error) {
 		if err != nil {
 			return res, err
 		}
-		if err := unzip(root, p, d); err != nil {
+		if kind := archiveKind(p); kind == "" || kind == "zip" {
+			err = unzip(root, p, d)
+		} else {
+			err = untar(root, p, d, kind)
+		}
+		if err != nil {
 			return res, mapErr(err)
 		}
 	default:
 		return res, fail("unknown_op")
 	}
 	return res, nil
+}
+
+func moveOrCopy(root *os.Root, op, src, dst string) error {
+	p, err := rel(src)
+	if err != nil {
+		return err
+	}
+	d, err := rel(dst)
+	if err != nil || p == "." || (d == "." && op == "rename") {
+		return fail("invalid_path")
+	}
+	if st, err := root.Stat(d); err == nil && st.IsDir() {
+		d = path.Join(d, path.Base(p))
+	}
+	if op == "copy" {
+		err = copyTree(root, p, d)
+	} else {
+		err = root.Rename(p, d)
+	}
+	if err != nil {
+		return mapErr(err)
+	}
+	return nil
 }
 
 func mapErr(err error) error {

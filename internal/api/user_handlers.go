@@ -1637,7 +1637,7 @@ func (s *Server) fileOp(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	switch in.Op {
-	case "list", "read", "write", "mkdir", "touch", "delete", "rename", "move", "copy", "chmod", "zip", "unzip":
+	case "list", "read", "write", "mkdir", "touch", "delete", "rename", "move", "copy", "chmod", "zip", "unzip", "trash", "restore", "empty_trash", "search":
 	// upload/download/write_chunk/read_chunk only through the streaming endpoints
 	default:
 		return nil, badField("unknown_op", "op")
@@ -1664,7 +1664,7 @@ func (s *Server) fileOp(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := s.agentCall(r, rpc.MFiles, in, &res); err != nil {
 		return nil, err
 	}
-	if in.Op != "list" && in.Op != "read" {
+	if in.Op != "list" && in.Op != "read" && in.Op != "search" {
 		s.audit(r, "files."+in.Op, in.Path, in.Dest, true)
 	}
 	return res, nil
