@@ -43,6 +43,8 @@ type User struct {
 	Theme          string `db:"theme" json:"theme"`
 	Status         string `db:"status" json:"status"`
 	SuspendReason  string `db:"suspend_reason" json:"suspend_reason"`
+	SuspendedAt    int64  `db:"suspended_at" json:"suspended_at"`
+	SuspendLocked  bool   `db:"suspend_locked" json:"suspend_locked"` // only an administrator may unsuspend
 	SystemUser     bool   `db:"system_user" json:"system_user"`
 	UID            int64  `db:"uid" json:"uid"`
 	Home           string `db:"home" json:"home"`

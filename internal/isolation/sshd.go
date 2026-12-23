@@ -70,11 +70,11 @@ set -eu
 BW=/usr/bin/bwrap
 [ -x "$BW" ] || { echo "xpanel: shell jail unavailable (bubblewrap not installed)" >&2; exit 126; }
 H="$HOME"
-case "$H" in /home/*) ;; *) echo "xpanel: refusing home $H" >&2; exit 126;; esac
+case "$H" in /home/*|/home[1-9]/*|/home[1-9][0-9]/*) ;; *) echo "xpanel: refusing home $H" >&2; exit 126;; esac
 set -- --die-with-parent --unshare-pid --unshare-ipc --unshare-uts --new-session \
   --ro-bind /usr /usr --ro-bind /etc /etc --symlink usr/bin /bin --symlink usr/lib /lib \
   --symlink usr/lib64 /lib64 --symlink usr/sbin /sbin --proc /proc --dev /dev \
-  --tmpfs /tmp --tmpfs /home --bind "$H" "$H" --chdir "$H" --setenv HOME "$H"
+  --tmpfs /tmp --tmpfs "${H%/*}" --bind "$H" "$H" --chdir "$H" --setenv HOME "$H"
 if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
   exec "$BW" "$@" /bin/sh -c "$SSH_ORIGINAL_COMMAND"
 fi

@@ -313,6 +313,10 @@ func (s *Server) rollbackAccount(ctx context.Context, userID int64, username str
 // the same account used to fail with 409 for half an hour (R2-PERF-5).
 // Rows created by this process are never touched.
 func (s *Server) reconcileStartup(ctx context.Context) {
+	// an account is only busy while its move/rename job exists (accountsx.go)
+	if _, err := s.Store.DB.ExecContext(ctx, `DELETE FROM account_relocations WHERE job_id NOT IN (SELECT id FROM jobs WHERE status IN ('queued','running'))`); err != nil {
+		s.Log.Warn("reconcile relocations", "err", err)
+	}
 	s.reconcileBefore(ctx, s.startedAt.Unix())
 }
 
@@ -437,8 +441,8 @@ func resellerPackageOK(p store.Package, reseller *store.User) error {
 // resellerDiskUsed sums the disk allocations of a reseller's accounts.
 func resellerDiskUsed(ctx context.Context, tx *sql.Tx, resellerID, excludeUser int64) (int64, error) {
 	var n int64
-	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(p.disk_mb),0) FROM users u JOIN packages p ON p.id=u.package_id
-		WHERE u.owner_id=? AND u.id<>?`, resellerID, excludeUser).Scan(&n)
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(MAX(COALESCE(o.disk_mb,p.disk_mb),0)),0) FROM users u JOIN packages p ON p.id=u.package_id
+		LEFT JOIN account_overrides o ON o.user_id=u.id WHERE u.owner_id=? AND u.id<>?`, resellerID, excludeUser).Scan(&n)
 	return n, err
 }
 
@@ -759,13 +763,16 @@ func (s *Server) SetSuspended(ctx context.Context, u *store.User, suspend bool, 
 			return err
 		}
 	}
-	status := "active"
+	status, at := "active", int64(0)
 	if suspend {
-		status = "suspended"
+		status, at = "suspended", s.Now().Unix()
+		if u.Status == "suspended" && u.SuspendedAt > 0 {
+			at = u.SuspendedAt // only the reason or the lock changed
+		}
 	} else {
-		reason = ""
+		reason, u.SuspendLocked = "", false
 	}
-	if _, err := s.Store.DB.ExecContext(ctx, `UPDATE users SET status=?, suspend_reason=?, version=version+1 WHERE id=?`, status, reason, u.ID); err != nil {
+	if _, err := s.Store.DB.ExecContext(ctx, `UPDATE users SET status=?, suspend_reason=?, suspended_at=?, suspend_locked=?, version=version+1 WHERE id=?`, status, reason, at, u.SuspendLocked, u.ID); err != nil {
 		// keep OS state and panel state in agreement (CODE-15)
 		uctx, cancel := undoCtx(ctx)
 		defer cancel()

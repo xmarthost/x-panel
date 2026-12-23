@@ -41,6 +41,7 @@ type PackageReq struct {
 
 type SuspendReq struct {
 	Reason  string `json:"reason"`
+	Lock    bool   `json:"lock,omitempty"` // prevent unsuspending by the reseller (administrators only)
 	Version *int64 `json:"version,omitempty"`
 }
 
@@ -64,7 +65,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 	s.op(r, "POST", "/admin/packages", "packages", "Create a package", PackageReq{}, s.h(s.createPackage))
 	s.op(r, "PUT", "/admin/packages/{id}", "packages", "Edit a package (re-applies limits to its accounts)", PackageReq{}, s.h(s.updatePackage))
 	s.op(r, "DELETE", "/admin/packages/{id}", "packages", "Delete an unused package", nil, s.h(s.deletePackage))
-	s.op(r, "GET", "/admin/accounts", "accounts", "List accounts visible to the caller (?limit=&offset=&q=&role=&status=)", nil, s.h(s.listAccounts))
+	s.op(r, "GET", "/admin/accounts", "accounts", "List accounts visible to the caller (?limit=&offset=&q=&by=&role=&status=&sort=&dir=)", nil, s.h(s.listAccounts))
 	s.op(r, "POST", "/admin/accounts", "accounts", "Create a hosting account (or reseller)", CreateAccountReq{}, s.idempotent(s.h(s.createAccount)))
 	s.op(r, "POST", "/admin/accounts/{id}/suspend", "accounts", "Suspend an account", SuspendReq{}, s.h(s.suspendAccount))
 	s.op(r, "POST", "/admin/accounts/{id}/unsuspend", "accounts", "Unsuspend an account", nil, s.h(s.unsuspendAccount))
@@ -72,6 +73,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 	s.op(r, "POST", "/admin/accounts/{id}/password", "accounts", "Set an account's password", PasswordReq{}, s.h(s.setAccountPassword))
 	s.op(r, "POST", "/admin/accounts/{id}/login", "accounts", "One-time link to the user panel as this account", nil, s.h(s.loginAs))
 	s.op(r, "DELETE", "/admin/accounts/{id}", "accounts", "Terminate an account (removes all data)", nil, s.h(s.terminateAccount))
+	s.mountAccountsX(r) // accountsx.go: partitions, move, rename
 	s.mountIsolation(r)
 	s.mountShield(r)   // v0.4 shield.go
 	s.mountV11Admin(r) // v1.1 parity: mail queue, IPs, hostname, tweak settings, PHP extensions, billing
@@ -102,7 +104,7 @@ func (s *Server) visibleAccount(r *http.Request) (store.User, error) {
 	if me.Role == "reseller" && (u.OwnerID == nil || *u.OwnerID != me.ID) {
 		return u, notFound()
 	}
-	if u.Status == "provisioning" {
+	if u.Status == "provisioning" || s.relocating(r.Context(), u.ID) {
 		return u, conflict("account_busy")
 	}
 	return u, nil
@@ -346,8 +348,8 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		if limited(me.ResellerDiskMB) {
 			// growing a package grows every account on it: re-check the pool
 			var used int64
-			if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT COALESCE(SUM(p.disk_mb),0) FROM users u JOIN packages p ON p.id=u.package_id
-				WHERE u.owner_id=? AND u.package_id<>?`, me.ID, p.ID).Scan(&used); err != nil {
+			if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT COALESCE(SUM(MAX(COALESCE(o.disk_mb,p.disk_mb),0)),0) FROM users u JOIN packages p ON p.id=u.package_id
+				LEFT JOIN account_overrides o ON o.user_id=u.id WHERE u.owner_id=? AND u.package_id<>?`, me.ID, p.ID).Scan(&used); err != nil {
 				return nil, err
 			}
 			n := s.count(`SELECT COUNT(*) FROM users WHERE package_id=? AND owner_id=?`, p.ID, me.ID)
@@ -384,7 +386,14 @@ func (s *Server) applyQuotas(r *http.Request, users []store.User, p store.Packag
 	if len(users) == 0 {
 		return warnings
 	}
+	custom := map[string]store.Package{}
+	for i := range users { // an account may have its own limits (Modify Account)
+		cp := p
+		s.applyAccountOverrides(r.Context(), &users[i], &cp)
+		custom[users[i].Username] = cp
+	}
 	q := func(u string) rpc.AccountQuota {
+		p := custom[u]
 		return rpc.AccountQuota{User: u, QuotaMB: agentLimit(p.DiskMB), CPUQuota: int(agentLimit(p.CPUPercent)),
 			MemoryMB: agentLimit(p.MemoryMB), MaxTasks: int(agentLimit(p.MaxTasks))}
 	}
@@ -447,44 +456,6 @@ func pageParams(r *http.Request) (limit, offset int) {
 	return limit, offset
 }
 
-// listAccounts pages on the server (R2-PERF-8): ?limit=1..1000&offset=&q=
-// (substring of username, primary domain or email) &role=user|reseller
-// &status=active|suspended|provisioning|terminating. The body is the same
-// JSON array as before; X-Total-Count carries the number of matching rows
-// (all of them, not just the page). Without limit every row is returned.
-func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) (any, error) {
-	me := userOf(r)
-	limit, offset := pageParams(r)
-	where, args := ` WHERE u.role<>'admin'`, []any{}
-	if me.Role == "reseller" {
-		where, args = ` WHERE u.owner_id=?`, []any{me.ID}
-	}
-	qv := r.URL.Query()
-	if q := strings.TrimSpace(qv.Get("q")); q != "" {
-		if len(q) > 253 {
-			return nil, tooLong("q", 253)
-		}
-		where += ` AND (u.username LIKE ? ESCAPE '\' OR u.primary_domain LIKE ? ESCAPE '\' OR u.email LIKE ? ESCAPE '\')`
-		like := "%" + likeEscape(strings.ToLower(q)) + "%"
-		args = append(args, like, like, like)
-	}
-	if role := qv.Get("role"); role == "user" || role == "reseller" {
-		where += ` AND u.role=?`
-		args = append(args, role)
-	}
-	if st := qv.Get("status"); st == "active" || st == "suspended" || st == "provisioning" || st == "terminating" {
-		where += ` AND u.status=?`
-		args = append(args, st)
-	}
-	var total int64
-	if err := s.Store.R.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users u`+where, args...).Scan(&total); err != nil {
-		return nil, err
-	}
-	w.Header().Set("X-Total-Count", strconv.FormatInt(total, 10))
-	w.Header().Set("Access-Control-Expose-Headers", "X-Total-Count")
-	return store.Select[store.User](r.Context(), s.Store.R, userSelect+where+` ORDER BY u.username LIMIT ? OFFSET ?`, append(args, limit, offset)...)
-}
-
 func likeEscape(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
@@ -529,6 +500,10 @@ func (s *Server) suspendAccount(w http.ResponseWriter, r *http.Request) (any, er
 	if err := checkVersion(w, r, in.Version, u.Version); err != nil {
 		return nil, err
 	}
+	if me := userOf(r); me.Role != "admin" && (in.Lock || u.SuspendLocked) {
+		return nil, &apiError{Status: 403, Code: "suspension_locked", Field: "lock"}
+	}
+	u.SuspendLocked = in.Lock
 	if err := s.SetSuspended(r.Context(), &u, true, strings.TrimSpace(in.Reason)); err != nil {
 		return nil, err
 	}
@@ -544,6 +519,9 @@ func (s *Server) unsuspendAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	if err := checkVersion(w, r, nil, u.Version); err != nil {
 		return nil, err
+	}
+	if u.SuspendLocked && userOf(r).Role != "admin" {
+		return nil, &apiError{Status: 403, Code: "suspension_locked"}
 	}
 	if err := s.SetSuspended(r.Context(), &u, false, ""); err != nil {
 		return nil, err
@@ -591,7 +569,8 @@ func (s *Server) changeAccountPackage(w http.ResponseWriter, r *http.Request) (a
 		if n, err := res.RowsAffected(); err == nil && n == 0 {
 			return &apiError{Status: http.StatusPreconditionFailed, Code: "version_conflict"}
 		}
-		return nil
+		// the new plan replaces custom limits of the old one
+		return clearLimitOverrides(r.Context(), tx, u.ID)
 	}); err != nil {
 		return nil, err
 	}

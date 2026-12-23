@@ -85,6 +85,9 @@ func (a *fakeAgent) Call(ctx context.Context, method string, params any, result 
 	if o, ok := fakeV11(method, b); ok { // v11_test.go
 		out = o
 	}
+	if o, ok := fakeAccountsX(method, b); ok { // accountsx_test.go
+		out = o
+	}
 	if o, ok := fakeDbx(method, b); ok { // dbx_test.go
 		out = o
 	}

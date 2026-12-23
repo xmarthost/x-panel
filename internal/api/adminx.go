@@ -95,10 +95,12 @@ type accountOverrides struct {
 	ShellAccess     bool   `json:"shell_access"`
 	MaxAddonDomains *int64 `json:"max_addon_domains"` // nil = package value
 	MaxSubdomains   *int64 `json:"max_subdomains"`
+	// Limits holds the other custom limits by package field name.
+	Limits map[string]int64 `json:"limits"`
 }
 
 func (s *Server) overridesOf(ctx context.Context, q rowQuerier, uid int64) accountOverrides {
-	var o accountOverrides
+	o := accountOverrides{Limits: limitOverrides(ctx, q, uid)}
 	var sh int
 	var ad, sd sql.NullInt64
 	if err := q.QueryRowContext(ctx, `SELECT shell_access, max_addon_domains, max_subdomains FROM account_overrides WHERE user_id=?`, uid).Scan(&sh, &ad, &sd); err != nil {
@@ -127,20 +129,24 @@ func (s *Server) applyAccountOverrides(ctx context.Context, u *store.User, p *st
 	if o.MaxSubdomains != nil {
 		p.MaxSubdomains = *o.MaxSubdomains
 	}
+	setLimits(p, o.Limits)
 }
 
 // ---- Modify Account -------------------------------------------------------------
 
 type ModifyAccountReq struct {
-	PackageID       *int64  `json:"package_id,omitempty"`
-	OwnerID         *int64  `json:"owner_id,omitempty"` // admin only
-	ShellAccess     *bool   `json:"shell_access,omitempty"`
-	MaxAddonDomains *int64  `json:"max_addon_domains,omitempty"` // -1 unlimited, >=0 limit
-	MaxSubdomains   *int64  `json:"max_subdomains,omitempty"`
-	ResetOverrides  bool    `json:"reset_overrides,omitempty"` // back to the package values
-	Email           *string `json:"email,omitempty"`
-	PrimaryDomain   *string `json:"primary_domain,omitempty"` // an addon domain of the account to promote (see file comment)
-	Version         *int64  `json:"version,omitempty"`
+	PackageID       *int64 `json:"package_id,omitempty"`
+	OwnerID         *int64 `json:"owner_id,omitempty"` // admin only
+	ShellAccess     *bool  `json:"shell_access,omitempty"`
+	MaxAddonDomains *int64 `json:"max_addon_domains,omitempty"` // -1 unlimited, >=0 limit
+	MaxSubdomains   *int64 `json:"max_subdomains,omitempty"`
+	ResetOverrides  bool   `json:"reset_overrides,omitempty"` // back to the package values
+	// Limits sets custom limits: disk_mb, bandwidth_mb, max_aliases, max_email,
+	// max_db, max_ftp, mail_quota_mb. null = the package value, -1 = unlimited.
+	Limits        map[string]*int64 `json:"limits,omitempty"`
+	Email         *string           `json:"email,omitempty"`
+	PrimaryDomain *string           `json:"primary_domain,omitempty"` // an addon domain of the account to promote (see file comment)
+	Version       *int64            `json:"version,omitempty"`
 }
 
 func (s *Server) getModifyAccount(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -152,7 +158,7 @@ func (s *Server) getModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	pkg := s.packageOf(r.Context(), &u)
 	return map[string]any{"id": u.ID, "username": u.Username, "role": u.Role, "package_id": u.PackageID, "owner_id": u.OwnerID,
 		"email": u.Email, "primary_domain": u.PrimaryDomain, "version": u.Version, "overrides": o,
-		"effective":        map[string]int64{"max_addon_domains": pkg.MaxDomains, "max_subdomains": pkg.MaxSubdomains},
+		"effective": effectiveLimits(pkg), "package_limits": effectiveLimits(s.plainPackage(r.Context(), &u)), "home": u.Home,
 		"rename_supported": true, "addon_domains": s.addonDomainNames(r.Context(), u.ID)}, nil
 }
 
@@ -222,6 +228,9 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	if err := validOverride(in.MaxSubdomains, "max_subdomains"); err != nil {
 		return nil, err
 	}
+	if err := checkLimitOverrides(in.Limits, me); err != nil {
+		return nil, err
+	}
 	var email string
 	if in.Email != nil {
 		email = strings.TrimSpace(*in.Email)
@@ -276,8 +285,24 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	var shellChanged bool
 	old := s.overridesOf(ctx, s.Store.DB, u.ID)
+	limits := map[string]int64{} // custom limits after the change; a new plan starts clean
+	if !pkgChanged && !in.ResetOverrides {
+		for k, v := range old.Limits {
+			limits[k] = v
+		}
+	}
+	for k, v := range in.Limits {
+		if v == nil {
+			delete(limits, k)
+		} else {
+			limits[k] = *v
+		}
+	}
+	setLimits(&pkg, limits)
+	_, diskChanged := in.Limits["disk_mb"]
+	diskChanged = diskChanged || in.ResetOverrides
 	if err := s.Store.Tx(ctx, func(tx *sql.Tx) error {
-		if reseller != nil && (pkgChanged || newOwner != nil) {
+		if reseller != nil && (pkgChanged || newOwner != nil || diskChanged) {
 			if err := checkResellerAllocation(ctx, tx, reseller, pkg, u.ID, newOwner != nil); err != nil {
 				return err
 			}
@@ -325,12 +350,15 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 		_, err = tx.ExecContext(ctx, `INSERT INTO account_overrides(user_id,shell_access,max_addon_domains,max_subdomains,updated_at) VALUES(?,?,?,?,?)
 			ON CONFLICT(user_id) DO UPDATE SET shell_access=excluded.shell_access, max_addon_domains=excluded.max_addon_domains,
 			max_subdomains=excluded.max_subdomains, updated_at=excluded.updated_at`, u.ID, sh, o.MaxAddonDomains, o.MaxSubdomains, s.Now().Unix())
-		return err
+		if err != nil {
+			return err
+		}
+		return saveLimitOverrides(ctx, tx, u.ID, limits)
 	}); err != nil {
 		return nil, err
 	}
 	warnings := []Warning{}
-	if pkgChanged && u.SystemUser {
+	if (pkgChanged || diskChanged) && u.SystemUser {
 		if err := s.agentCall(r, rpc.MAccountQuota, rpc.AccountQuota{User: u.Username, QuotaMB: agentLimit(pkg.DiskMB), CPUQuota: int(agentLimit(pkg.CPUPercent)), MemoryMB: agentLimit(pkg.MemoryMB), MaxTasks: int(agentLimit(pkg.MaxTasks))}, nil); err != nil {
 			warnings = append(warnings, warn(WarnQuotaUpdateFailed, "quota", ""))
 		}
@@ -352,8 +380,8 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	if in.ShellAccess != nil {
 		parts = append(parts, "shell="+strconv.FormatBool(*in.ShellAccess))
 	}
-	if in.MaxAddonDomains != nil || in.MaxSubdomains != nil || in.ResetOverrides {
-		parts = append(parts, "domain_overrides")
+	if in.MaxAddonDomains != nil || in.MaxSubdomains != nil || in.ResetOverrides || len(in.Limits) > 0 {
+		parts = append(parts, "custom_limits")
 	}
 	if in.Email != nil {
 		parts = append(parts, "contact_email")
@@ -504,8 +532,8 @@ func (s *Server) getResellerLimits(w http.ResponseWriter, r *http.Request) (any,
 	}
 	l := s.resellerLimitsOf(r.Context(), s.Store.R, &u)
 	var used struct{ accounts, disk, bw int64 }
-	_ = s.Store.R.QueryRowContext(r.Context(), `SELECT COUNT(*), COALESCE(SUM(MAX(p.disk_mb,0)),0), COALESCE(SUM(MAX(p.bandwidth_mb,0)),0)
-		FROM users c LEFT JOIN packages p ON p.id=c.package_id WHERE c.owner_id=?`, u.ID).Scan(&used.accounts, &used.disk, &used.bw)
+	_ = s.Store.R.QueryRowContext(r.Context(), `SELECT COUNT(*), COALESCE(SUM(MAX(COALESCE(o.disk_mb,p.disk_mb),0)),0), COALESCE(SUM(MAX(COALESCE(o.bandwidth_mb,p.bandwidth_mb),0)),0)
+		FROM users c LEFT JOIN packages p ON p.id=c.package_id LEFT JOIN account_overrides o ON o.user_id=c.id WHERE c.owner_id=?`, u.ID).Scan(&used.accounts, &used.disk, &used.bw)
 	pkgs, err := store.Select[store.Package](r.Context(), s.Store.R, `SELECT *, 0 AS accounts FROM packages WHERE owner_id=? ORDER BY name`, u.ID)
 	if err != nil {
 		return nil, err
@@ -618,7 +646,7 @@ func (s *Server) checkResellerLimits(ctx context.Context, reseller *store.User, 
 			return &apiError{Status: 403, Code: "reseller_unlimited_not_allowed", Field: "bandwidth_mb", Message: "bandwidth_mb"}
 		}
 		var used int64
-		if err := s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(MAX(p.bandwidth_mb,0)),0) FROM users u JOIN packages p ON p.id=u.package_id
+		if err := s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(MAX(COALESCE(o.bandwidth_mb,p.bandwidth_mb),0)),0) FROM users u JOIN packages p ON p.id=u.package_id LEFT JOIN account_overrides o ON o.user_id=u.id
 			WHERE u.owner_id=? AND u.id<>?`, reseller.ID, excludeUser).Scan(&used); err != nil {
 			return err
 		}

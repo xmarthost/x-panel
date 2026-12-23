@@ -1,4 +1,5 @@
 <script>
+	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -59,7 +60,7 @@
 <div class="wrap" class:admin={realm === 'admin'}>
 	<div class="panel card">
 		<div class="top">
-			<Logo size={40} light={false} />
+			<Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={40} light={false} />
 			<span class="realm badge {realm === 'admin' ? 'teal' : 'blue'}">{realm === 'admin' ? $t('login.admin_panel') : $t('login.user_panel')}</span>
 		</div>
 		<form onsubmit={submit} aria-label={$t('login.submit')}>
@@ -84,7 +85,7 @@
 			<span class="muted small">{$meta?.hostname ?? ''}</span>
 		</div>
 	</div>
-	<p class="legal small">xPanel {$meta?.version ?? ''} · Apache-2.0</p>
+	<p class="legal small">{brandOf(realm)} {$meta?.version ?? ''} · Apache-2.0</p>
 </div>
 
 <style>

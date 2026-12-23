@@ -3,7 +3,7 @@
 	import ToolIcon from './ToolIcon.svelte';
 	import { pageTitle } from '$lib/stores.js';
 	// crumbs (G10): { label, items: [{ href?, text }] } — WHM-style "Home › Group › Tool"
-	let { title, desc = '', icon = null, back = null, backLabel = '', actions, crumbs = null } = $props();
+	let { title, desc = '', icon = null, back = null, backLabel = '', actions, crumbs = null, crumbsBelow = false } = $props();
 	// publish the heading for document.title (R2-UX-24); cleared when the page goes away
 	$effect(() => {
 		const v = title;
@@ -12,11 +12,14 @@
 	});
 </script>
 
-<header class="ph">
-	{#if crumbs?.items?.length}
+{#snippet trail()}
 		<nav class="crumbs small" aria-label={crumbs.label}>
 			<ol>{#each crumbs.items as c}<li>{#if c.href}<a href={c.href}>{c.text}</a>{:else}<span>{c.text}</span>{/if}</li>{/each}<li aria-current="page">{title}</li></ol>
 		</nav>
+{/snippet}
+
+<header class="ph">
+	{#if crumbs?.items?.length && !crumbsBelow}{@render trail()}
 	{:else if back}<a class="back" href={back}><ChevronLeft size={14} /> {backLabel}</a>{/if}
 	<div class="row head">
 		{#if icon}<span class="ic"><ToolIcon {icon} size={38} /></span>{/if}
@@ -26,6 +29,7 @@
 		</div>
 		{#if actions}<div class="row acts">{@render actions()}</div>{/if}
 	</div>
+	{#if crumbs?.items?.length && crumbsBelow}{@render trail()}{/if}
 </header>
 
 <style>

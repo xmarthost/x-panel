@@ -177,6 +177,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.appxRoutes())      // v0.4 appx (applications, installer, WordPress)
 	mergeRoutes(a.routes, a.dnsxRoutes())      // v0.4 dnsx (dnsx.go)
 	mergeRoutes(a.routes, a.obsxRoutes())      // v0.4 obsx (obsx.go)
+	mergeRoutes(a.routes, a.relocateRoutes())  // move/rename accounts (relocate.go)
 	mergeRoutes(a.routes, a.clusterxRoutes())  // v0.4 clusterx (DNS cluster, plugins)
 	a.netsecRecover()                          // roll back a change left pending by a previous process
 	return a
@@ -349,9 +350,10 @@ func (a *Agent) Serve(ctx context.Context) error {
 		}
 	}
 	go func() { <-ctx.Done(); _ = ln.Close() }()
-	go a.MigrateHomes()   // R2-E2E-10
-	go a.UnlockRepos(ctx) // R2-PERF-14
-	go a.StartShield(ctx) // v0.4 shield real-time watcher (shield.go)
+	a.RecoverRelocations(ctx) // before any request: an interrupted move is finished or undone
+	go a.MigrateHomes()       // R2-E2E-10
+	go a.UnlockRepos(ctx)     // R2-PERF-14
+	go a.StartShield(ctx)     // v0.4 shield real-time watcher (shield.go)
 	a.Log.Info("agent listening", "socket", sock, "distro", a.L.Pretty)
 	backoff := 5 * time.Millisecond
 	for {

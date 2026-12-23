@@ -1,4 +1,5 @@
 <script>
+	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
 	import {
 		LayoutGrid, Globe, Mail, FolderOpen, Database, ShieldCheck, Archive, KeyRound, Search, Bell, Moon, Sun,
 		ChevronDown, ChevronRight, LogOut, UserCog, Menu, Command, Home, ChevronsDownUp, ChevronsUpDown, ArrowLeftCircle,
@@ -206,7 +207,7 @@
 	{#if mobileNav}<div class="drawer-backdrop" role="presentation" onclick={() => (mobileNav = false)}></div>{/if}
 	<aside class:open={mobileNav} id="side-nav" aria-label={$t('shell.navigation')}>
 		<div class="brand-row">
-			<a class="brand" href="/"><Logo size={30} /><span class="sr-only"> — {$t('nav.home')}</span></a>
+			<a class="brand" href="/"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={30} /><span class="sr-only"> — {$t('nav.home')}</span></a>
 			<button class="btn ghost sm close-nav" aria-label={$t('common.close')} onclick={() => (mobileNav = false)}><X size={18} /></button>
 		</div>
 		{#if realm === 'admin'}
@@ -252,7 +253,7 @@
 				{/each}
 			</nav>
 		{/if}
-		<div class="side-foot">xPanel {$meta?.version ?? ''}</div>
+		<div class="side-foot">{brandOf(realm)} {$meta?.version ?? ''}</div>
 	</aside>
 
 	<div class="main">
@@ -274,7 +275,7 @@
 		{/if}
 		<header class="topbar">
 			<button class="btn ghost sm burger" aria-label={$t('shell.menu')} aria-controls="side-nav" aria-expanded={mobileNav} onclick={(e) => { e.stopPropagation(); mobileNav = !mobileNav; }}><Menu size={18} /></button>
-			<a class="mlogo" href="/" aria-label={$t('nav.home')}><Logo size={26} word={false} /></a>
+			<a class="mlogo" href="/" aria-label={$t('nav.home')}><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} word={false} /></a>
 			<div class="search">
 				<Search size={16} aria-hidden="true" />
 				<input bind:this={searchEl} type="search" bind:value={q}
@@ -347,7 +348,7 @@
 			</div>
 		</header>
 		<main class="content" id="main-content" tabindex="-1">
-			<div class="printhead" aria-hidden="true">xPanel · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
+			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
 		</main>
 	</div>

@@ -306,7 +306,7 @@ func (a *Agent) backupRun(ctx context.Context, p rpc.BackupRun) (rpc.BackupRunRe
 		}
 	}
 	for _, db := range p.Databases {
-		if err := checkDBName(db); err != nil || !strings.HasPrefix(db, p.User+"_") {
+		if err := checkDBName(db); err != nil || !ownsPrefix(p.User, db) {
 			return res, errf("invalid_db_name", "%s", db)
 		}
 		dump := exec.CommandContext(ctx, "mariadb-dump", "--single-transaction", "--routines", "--triggers", "--databases", db)
@@ -437,9 +437,11 @@ func (a *Agent) backupRestore(ctx context.Context, p rpc.BackupRestore) (rpc.Bac
 		}
 	}()
 	args := []string{"restore", p.Snapshot, "--target", staging}
-	src := e.home
+	// the home was somewhere else when an older snapshot was made (account
+	// moved to another partition, or renamed)
+	src, inPlace := a.snapshotHome(ctx, env, p.Snapshot, e.home), e.home
 	if relp != "" {
-		src = filepath.Join(e.home, relp)
+		src, inPlace = filepath.Join(src, relp), filepath.Join(e.home, relp)
 		args = append(args, "--include", src)
 	}
 	if _, err := a.restic(ctx, env, args...); err != nil {
@@ -464,7 +466,7 @@ func (a *Agent) backupRestore(ctx context.Context, p rpc.BackupRestore) (rpc.Bac
 	}
 	var dest string
 	if p.InPlace {
-		dest = src
+		dest = inPlace
 	} else {
 		target := filepath.Join(e.home, "backups", "restore-"+time.Now().Format("20060102-150405"))
 		if _, err := runAs(ctx, e, "mkdir", "-p", "--", target); err != nil {
@@ -583,7 +585,7 @@ func (a *Agent) checkRestoreDir() error {
 // cannot touch another tenant's data.
 func (a *Agent) restoreDB(ctx context.Context, env []string, p rpc.BackupRestore, db string) (rpc.BackupRestoreResult, error) {
 	var res rpc.BackupRestoreResult
-	if err := checkDBName(db); err != nil || !strings.HasPrefix(db, p.User+"_") {
+	if err := checkDBName(db); err != nil || !ownsPrefix(p.User, db) {
 		return res, errf("invalid_db_name", "%s", db)
 	}
 	// R2-E2E-9: a files snapshot holds no dump: say so (422) instead of a

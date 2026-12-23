@@ -514,3 +514,45 @@ type BackupRestore struct {
 type BackupRestoreResult struct {
 	RestoredTo string `json:"restored_to"`
 }
+
+// ---- home partitions, moving and renaming accounts (List Accounts) ------------
+
+const (
+	MHomePartitions = "home.partitions"
+	MAccountMove    = "account.move"
+	MAccountRename  = "account.rename"
+)
+
+// HomePartition is a place hosting homes can live: /home, or a separate
+// filesystem mounted at /home2, /home3, ...
+type HomePartition struct {
+	Path       string `json:"path"`
+	FSType     string `json:"fstype"`
+	TotalBytes int64  `json:"total_bytes"`
+	FreeBytes  int64  `json:"free_bytes"`
+	Quota      bool   `json:"quota"` // user quotas are enforced there
+}
+
+type HomePartitionsResult struct {
+	Partitions []HomePartition `json:"partitions"`
+}
+
+// AccountMove moves a home directory to another partition of HomePartitions.
+type AccountMove struct {
+	User string `json:"user"`
+	To   string `json:"to"` // e.g. "/home2"
+}
+
+// AccountRename gives a hosting account a new system user name. Databases
+// keep their names; the agent remembers the former name as a valid prefix.
+type AccountRename struct {
+	User    string `json:"user"`
+	NewUser string `json:"new_user"`
+}
+
+type AccountRelocateResult struct {
+	Home     string   `json:"home"`
+	Bytes    int64    `json:"bytes"`
+	Quota    bool     `json:"quota"`
+	Warnings []string `json:"warnings"`
+}

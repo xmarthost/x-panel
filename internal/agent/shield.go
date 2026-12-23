@@ -657,13 +657,14 @@ func (a *Agent) StartShield(ctx context.Context) {
 		st.rtState, st.rtWhy = "unsupported", "queue: "+err.Error()
 		return
 	}
-	base := a.Cfg.HomeBase
+	bases := a.homeBases()
 	acct := func(p string) string {
-		rel, err := filepath.Rel(base, p)
-		if err != nil || strings.HasPrefix(rel, "..") {
-			return ""
+		for _, base := range bases {
+			if rel, ok := strings.CutPrefix(p, base+"/"); ok {
+				return strings.SplitN(rel, "/", 2)[0]
+			}
 		}
-		return strings.SplitN(rel, string(filepath.Separator), 2)[0]
+		return ""
 	}
 	beh := shield.NewBehavior(shield.DefaultBehaviorConfig())
 	onAlert := func(al shield.Alert) {
@@ -671,14 +672,14 @@ func (a *Agent) StartShield(ctx context.Context) {
 			Action: "record", Reason: al.Detail, Detections: []shield.Detection{{Engine: "xpanel-behavior", Signature: al.Rule,
 				Verdict: shield.Suspicious, Severity: al.Severity, Detail: al.Detail}}})
 	}
-	w, err := shield.NewWatcher([]string{base}, acct, shield.FeedWatcher(q, beh, onAlert))
+	w, err := shield.NewWatcher(bases, acct, shield.FeedWatcher(q, beh, onAlert))
 	if err != nil {
 		st.rtState, st.rtWhy = "unsupported", err.Error()
 		return
 	}
 	q.Start()
 	st.queue, st.watcher = q, w
-	st.rtState, st.rtWhy = "on", "inotify watcher over "+base
+	st.rtState, st.rtWhy = "on", "inotify watcher over "+strings.Join(bases, ", ")
 	go func() {
 		<-ctx.Done()
 		_ = w.Close()

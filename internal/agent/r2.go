@@ -148,7 +148,7 @@ func (a *Agent) MigrateHomes() {
 	}
 	n := 0
 	for _, e := range ents {
-		if !strings.HasPrefix(e.home, a.Cfg.HomeBase+"/") || e.uid < 1000 || e.uid >= 60000 || !a.isManaged(e) {
+		if !a.inHomeBase(e.home) || e.uid < 1000 || e.uid >= 60000 || !a.isManaged(e) {
 			continue
 		}
 		st, err := os.Lstat(e.home)

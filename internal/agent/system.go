@@ -54,6 +54,7 @@ func (a *Agent) accountExists(ctx context.Context, p rpc.AccountRef) (rpc.Accoun
 	if err != nil {
 		var re *rpc.Error
 		if errors.As(err, &re) && re.Code == "no_such_user" {
+			res.Exists = a.formerOwner(p.User) != "" // kept for the renamed account (relocate.go)
 			return res, nil
 		}
 		return res, err
@@ -91,6 +92,9 @@ func (a *Agent) accountCreate(ctx context.Context, p rpc.AccountCreate) (rpc.Acc
 	}
 	if _, err := groupID(p.User); err == nil {
 		return res, errf("user_exists", "a group named %s already exists on this server", p.User)
+	}
+	if o := a.formerOwner(p.User); o != "" {
+		return res, errf("user_exists", "%s is the former name of %s", p.User, o)
 	}
 	home := filepath.Join(a.Cfg.HomeBase, p.User)
 	if _, err := os.Lstat(home); err == nil {
@@ -412,6 +416,7 @@ func (a *Agent) accountTerminate(ctx context.Context, p rpc.AccountRef) (rpc.Emp
 			return rpc.Empty{}, errf("io_error", "remove home: %v", err)
 		}
 	}
+	a.dropHomeLinks(e.home) // links of an earlier move or rename
 	if err := os.RemoveAll(fmt.Sprintf("/etc/systemd/system/user-%d.slice.d", e.uid)); err != nil {
 		a.Log.Warn("terminate: slice drop-in", "err", err)
 	}

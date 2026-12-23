@@ -252,14 +252,16 @@ func (a *Agent) pgSizes(ctx context.Context, p rpc.PGSizesReq) (rpc.DBSizes, err
 	if err := dbxOwner(p.Owner); err != nil {
 		return out, err
 	}
-	res, err := psql(ctx, [][2]string{{"pat", likePrefix(p.Owner)}}, pgSizesScript)
-	if err != nil {
-		return out, err
-	}
-	for _, r := range pgRecords(res) {
-		if len(r) == 2 && strings.HasPrefix(r[0], p.Owner+"_") {
-			n, _ := strconv.ParseInt(r[1], 10, 64)
-			out.Sizes[r[0]] = n
+	for _, name := range ownerNames(p.Owner) {
+		res, err := psql(ctx, [][2]string{{"pat", likePrefix(name)}}, pgSizesScript)
+		if err != nil {
+			return out, err
+		}
+		for _, r := range pgRecords(res) {
+			if len(r) == 2 && ownsPrefix(p.Owner, r[0]) {
+				n, _ := strconv.ParseInt(r[1], 10, 64)
+				out.Sizes[r[0]] = n
+			}
 		}
 	}
 	return out, nil
@@ -269,13 +271,17 @@ func pgProcs(ctx context.Context, owner string) ([]rpc.DBXProcess, rpc.DBXEngine
 	if pgFind("psql") == "" {
 		return nil, rpc.DBXEngineStatus{Status: "not_installed"}
 	}
-	res, err := psql(ctx, [][2]string{{"pat", likePrefix(owner)}}, pgProcsScript)
-	if err != nil {
-		return nil, rpc.DBXEngineStatus{Status: "unreachable", Reason: "pg_failed"}
+	var recs [][]string
+	for _, name := range ownerNames(owner) {
+		res, err := psql(ctx, [][2]string{{"pat", likePrefix(name)}}, pgProcsScript)
+		if err != nil {
+			return nil, rpc.DBXEngineStatus{Status: "unreachable", Reason: "pg_failed"}
+		}
+		recs = append(recs, pgRecords(res)...)
 	}
 	var out []rpc.DBXProcess
-	for _, r := range pgRecords(res) {
-		if len(r) != 8 || !strings.HasPrefix(r[1], owner+"_") {
+	for _, r := range recs {
+		if len(r) != 8 || !ownsPrefix(owner, r[1]) {
 			continue
 		}
 		id, _ := strconv.ParseInt(r[0], 10, 64)
@@ -289,14 +295,16 @@ func pgKill(ctx context.Context, owner string, pid int64) error {
 	if pid > 1<<31-1 {
 		return errf("invalid_process_id", "%d", pid)
 	}
-	res, err := psql(ctx, [][2]string{{"pid", strconv.FormatInt(pid, 10)}, {"pat", likePrefix(owner)}}, pgKillScript)
-	if err != nil {
-		return err
+	for _, name := range ownerNames(owner) {
+		res, err := psql(ctx, [][2]string{{"pid", strconv.FormatInt(pid, 10)}, {"pat", likePrefix(name)}}, pgKillScript)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(res, "t") {
+			return nil
+		}
 	}
-	if !strings.Contains(res, "t") {
-		return errf("not_found", "no such query of %s", owner)
-	}
-	return nil
+	return errf("not_found", "no such query of %s", owner)
 }
 
 // ---- backup hooks (called from backupRun / backupRestore in misc.go) -----------

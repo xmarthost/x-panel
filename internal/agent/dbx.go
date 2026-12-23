@@ -107,23 +107,25 @@ func (a *Agent) dbxRemoteSync(ctx context.Context, p rpc.DBXRemoteSync) (rpc.DBX
 		allowed[h] = true
 	}
 	// 1. drop remote accounts of <owner>_ users that are no longer wanted
-	rows, err := db.QueryContext(ctx, "SELECT User, Host FROM mysql.user WHERE User LIKE ?", likePrefix(p.Owner))
-	if err != nil {
-		return res, err
-	}
 	type acct struct{ u, h string }
 	var existing []acct
-	for rows.Next() {
-		var x acct
-		if err := rows.Scan(&x.u, &x.h); err != nil {
-			rows.Close()
+	for _, name := range ownerNames(p.Owner) {
+		rows, err := db.QueryContext(ctx, "SELECT User, Host FROM mysql.user WHERE User LIKE ?", likePrefix(name))
+		if err != nil {
 			return res, err
 		}
-		existing = append(existing, x)
+		for rows.Next() {
+			var x acct
+			if err := rows.Scan(&x.u, &x.h); err != nil {
+				rows.Close()
+				return res, err
+			}
+			existing = append(existing, x)
+		}
+		rows.Close()
 	}
-	rows.Close()
 	for _, x := range existing {
-		if !strings.HasPrefix(x.u, p.Owner+"_") || localDBHosts[x.h] {
+		if !ownsPrefix(p.Owner, x.u) || localDBHosts[x.h] {
 			continue
 		}
 		if _, want := users[x.u]; want && allowed[x.h] {
@@ -206,6 +208,18 @@ func (a *Agent) dbxProcessList(ctx context.Context, p rpc.DBXProcReq) (rpc.DBXPr
 }
 
 func mariaProcs(ctx context.Context, db *sql.DB, owner string) ([]rpc.DBXProcess, error) {
+	out := []rpc.DBXProcess{}
+	for _, name := range ownerNames(owner) {
+		ps, err := mariaProcsOf(ctx, db, name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, ps...)
+	}
+	return out, nil
+}
+
+func mariaProcsOf(ctx context.Context, db *sql.DB, owner string) ([]rpc.DBXProcess, error) {
 	rows, err := db.QueryContext(ctx, `SELECT ID, USER, COALESCE(HOST,''), COALESCE(DB,''), COALESCE(COMMAND,''), COALESCE(TIME,0),
 		COALESCE(STATE,''), COALESCE(LEFT(INFO,300),'') FROM information_schema.PROCESSLIST WHERE USER LIKE ? ORDER BY TIME DESC LIMIT 200`, likePrefix(owner))
 	if err != nil {
@@ -218,7 +232,7 @@ func mariaProcs(ctx context.Context, db *sql.DB, owner string) ([]rpc.DBXProcess
 		if err := rows.Scan(&x.ID, &x.User, &x.Host, &x.DB, &x.Command, &x.Seconds, &x.State, &x.Query); err != nil {
 			return nil, err
 		}
-		if strings.HasPrefix(x.User, owner+"_") { // defence in depth over LIKE
+		if ownsPrefix(owner, x.User) { // defence in depth over LIKE
 			out = append(out, x)
 		}
 	}
@@ -240,7 +254,7 @@ func (a *Agent) dbxKill(ctx context.Context, p rpc.DBXKill) (rpc.Empty, error) {
 		}
 		defer db.Close()
 		var user string
-		if err := db.QueryRowContext(ctx, "SELECT USER FROM information_schema.PROCESSLIST WHERE ID=?", p.ID).Scan(&user); err != nil || !strings.HasPrefix(user, p.Owner+"_") {
+		if err := db.QueryRowContext(ctx, "SELECT USER FROM information_schema.PROCESSLIST WHERE ID=?", p.ID).Scan(&user); err != nil || !ownsPrefix(p.Owner, user) {
 			return rpc.Empty{}, errf("not_found", "no such query of %s", p.Owner)
 		}
 		_, err = db.ExecContext(ctx, "KILL QUERY "+strconv.FormatInt(p.ID, 10))

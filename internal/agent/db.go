@@ -72,7 +72,7 @@ func checkOwned(owner, name, code string) error {
 	if err := validate.Username(owner); err != nil && err.Error() == "invalid_username" {
 		return errf("invalid_username", "%s", owner)
 	}
-	if !strings.HasPrefix(name, owner+"_") {
+	if !ownsPrefix(owner, name) {
 		return errf(code, "%s does not belong to %s", name, owner)
 	}
 	return nil
@@ -344,19 +344,28 @@ func (a *Agent) dbSizes(ctx context.Context, p rpc.DBSizesReq) (rpc.DBSizes, err
 		return out, err
 	}
 	defer db.Close()
+	for _, prefix := range ownerNames(p.Prefix) {
+		if err := addDBSizes(ctx, db, prefix, out.Sizes); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+func addDBSizes(ctx context.Context, db *sql.DB, prefix string, sizes map[string]int64) error {
 	rows, err := db.QueryContext(ctx, `SELECT table_schema, COALESCE(SUM(data_length+index_length),0)
-		FROM information_schema.tables WHERE table_schema LIKE ? GROUP BY table_schema`, p.Prefix+`\_%`)
+		FROM information_schema.tables WHERE table_schema LIKE ? GROUP BY table_schema`, likePrefix(prefix))
 	if err != nil {
-		return out, err
+		return err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var n string
 		var s int64
 		if err := rows.Scan(&n, &s); err != nil {
-			return out, err
+			return err
 		}
-		out.Sizes[n] = s
+		sizes[n] = s
 	}
-	return out, rows.Err()
+	return rows.Err()
 }

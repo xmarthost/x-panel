@@ -129,6 +129,23 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 				return &rpc.Error{Code: "invalid_privilege", Message: "no privileges given"}
 			}
 		}
+	case rpc.MHomePartitions:
+		out = rpc.HomePartitionsResult{Partitions: []rpc.HomePartition{{Path: "/home", FSType: "xfs", TotalBytes: 200 << 30, FreeBytes: 120 << 30, Quota: true},
+			{Path: "/home2", FSType: "xfs", TotalBytes: 500 << 30, FreeBytes: 430 << 30, Quota: true}}}
+	case rpc.MAccountMove:
+		var p rpc.AccountMove
+		conv(params, &p)
+		out = rpc.AccountRelocateResult{Home: p.To + "/" + p.User, Quota: true, Warnings: []string{}}
+	case rpc.MAccountRename:
+		var p rpc.AccountRename
+		conv(params, &p)
+		if err := validate.Username(p.NewUser); err != nil {
+			return &rpc.Error{Code: err.Error(), Message: p.NewUser}
+		}
+		if err := os.Rename(m.home(p.User), m.home(p.NewUser)); err != nil {
+			return &rpc.Error{Code: "home_unavailable", Message: p.User}
+		}
+		out = rpc.AccountRelocateResult{Home: "/home/" + p.NewUser, Quota: true, Warnings: []string{}}
 	case rpc.MPHPVersions:
 		var r rpc.PHPVersionsResult
 		for _, v := range []string{"8.1", "8.2", "8.3", "8.4", "8.5"} {

@@ -315,19 +315,14 @@ func (a *Agent) inferOwner(name string) string {
 	}
 	defer f.Close()
 	sc := bufio.NewScanner(f)
-	base := strings.TrimSuffix(a.Cfg.HomeBase, "/") + "/"
+	home := regexp.MustCompile(`root.*` + regexp.QuoteMeta(strings.TrimSuffix(a.Cfg.HomeBase, "/")) + `[0-9]{0,2}/([a-z][a-z0-9]{1,15})[/";]`)
 	for i := 0; sc.Scan() && i < 400; i++ {
 		line := sc.Text()
 		if m := reVhostOwner.FindStringSubmatch(line); m != nil {
 			return m[1]
 		}
-		if j := strings.Index(line, base); j >= 0 && strings.Contains(line, "root") {
-			rest := line[j+len(base):]
-			if k := strings.IndexAny(rest, "/\";"); k > 0 {
-				if validate.Username(rest[:k]) == nil {
-					return rest[:k]
-				}
-			}
+		if m := home.FindStringSubmatch(line); m != nil && validate.Username(m[1]) == nil {
+			return m[1]
 		}
 	}
 	return ""

@@ -26,6 +26,8 @@ and API behind them: an empty `/usr/local/cpanel` would make installers detect c
 - Never commit passwords, tokens, licence keys or private signing keys. The plan has private owner notes: ask before this repository is ever made public.
 - Work only on containers or the test VPS, never on live servers.
 - Do not use the names or logos "cPanel", "WHM" or "WebHost Manager" in the UI, logo, page titles or marketing. Do not copy cPanel code, templates, images, CSS or text.
+  One exception, asked for by the owner on 2026-12-23: the server administration panel is shown as "xPanel WHM". The name is set
+  only in `web/src/lib/brand.js` (and the `WHM` logo suffix from it). WHM is a cPanel trademark: change it there before the panel is sold or published.
 - Do not bypass any licence check.
 - Keep `LICENSE`, `NOTICE` and the upstream attribution.
 - Keep the split between the unprivileged API and the root agent, which accepts only fixed, typed actions.

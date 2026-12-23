@@ -1,4 +1,5 @@
 <script>
+	import { brandOf } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -119,7 +120,7 @@
 	$effect(() => {
 		const name = realm === 'admin' ? $t('app.admin_title') : $t('app.user_title');
 		const pageName = isLogin || !$session ? $t('login.submit') : $pageTitle;
-		document.title = [pageName, name, 'xPanel'].filter(Boolean).join(' — ');
+		document.title = [pageName, name, brandOf(realm)].filter(Boolean).join(' — ');
 	});
 	// R2-UX-36: "Follow system" follows later OS theme switches too
 	onMount(() => {

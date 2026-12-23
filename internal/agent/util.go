@@ -289,7 +289,7 @@ func (a *Agent) homeAny(user string) (passwdEntry, error) {
 	if err != nil {
 		return e, err
 	}
-	if !strings.HasPrefix(e.home, a.Cfg.HomeBase+"/") || e.uid < 1000 || e.uid >= 60000 || filepath.Clean(e.home) != e.home {
+	if !a.inHomeBase(e.home) || e.uid < 1000 || e.uid >= 60000 {
 		return e, errf("not_managed", "user %s is not a hosting account", user)
 	}
 	return e, nil

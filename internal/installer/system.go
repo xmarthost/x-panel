@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 
 	"github.com/xmarthost/x-panel/internal/distro"
@@ -250,6 +251,33 @@ func (in *Installer) setupQuota(ctx context.Context) {
 		return
 	}
 	mnt, fstype := mountOf("/home")
+	in.setupQuotaOn(ctx, mnt, fstype)
+	for _, m := range extraHomeMounts() { // /home2, /home3: accounts can be moved there
+		in.setupQuotaOn(ctx, m[0], m[1])
+	}
+}
+
+// extraHomeMounts lists the filesystems mounted at /home2, /home3, ...
+func extraHomeMounts() [][2]string {
+	b, err := os.ReadFile("/proc/mounts")
+	if err != nil {
+		return nil
+	}
+	return parseHomeMounts(string(b))
+}
+
+func parseHomeMounts(mounts string) (out [][2]string) {
+	for _, l := range strings.Split(mounts, "\n") {
+		if f := strings.Fields(l); len(f) >= 3 && reHomeMount.MatchString(f[1]) {
+			out = append(out, [2]string{f[1], f[2]})
+		}
+	}
+	return out
+}
+
+var reHomeMount = regexp.MustCompile(`^/home[1-9][0-9]?$`)
+
+func (in *Installer) setupQuotaOn(ctx context.Context, mnt, fstype string) {
 	switch fstype {
 	case "ext4":
 		if err := addFstabOption(mnt, "usrquota"); err != nil {

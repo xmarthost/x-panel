@@ -92,13 +92,14 @@ type Server struct {
 	// Now is the clock (tests replace it).
 	Now func() time.Time
 
-	hashGate   *gate        // R2-PERF-1
-	uploadGate *gate        // R2-PERF-3
-	logSample  *sampler     // R2-PERF-11
-	auditCount countCache   // R2-PERF-2
-	sysCache   sysInfoCache // R2-PERF-16
-	startedAt  time.Time    // R2-PERF-5
-	sec        *secState    // v0.4 sec_found.go
+	hashGate   *gate         // R2-PERF-1
+	uploadGate *gate         // R2-PERF-3
+	logSample  *sampler      // R2-PERF-11
+	auditCount countCache    // R2-PERF-2
+	sysCache   sysInfoCache  // R2-PERF-16
+	startedAt  time.Time     // R2-PERF-5
+	usageWake  chan struct{} // accountsx.go: measure stale disk usage now
+	sec        *secState     // v0.4 sec_found.go
 
 	shieldPollMu sync.Mutex // v0.4 shield.go poller
 }
@@ -110,7 +111,7 @@ func New(cfg Config, st *store.Store, agent rpc.Caller, static fs.FS, log *slog.
 	s := &Server{Cfg: cfg, Store: st, Agent: agent, Static: static, Log: log, Version: version,
 		loginIP: auth.NewLimiter(10, 10), apiLim: auth.NewLimiter(1200, 300), Now: time.Now,
 		hashGate: newGate(hashSlots()), uploadGate: newGate(uploadSlots), logSample: newSampler(10 * time.Second),
-		auditCount: countCache{ttl: 10 * time.Second}, startedAt: time.Now()}
+		auditCount: countCache{ttl: 10 * time.Second}, startedAt: time.Now(), usageWake: make(chan struct{}, 1)}
 	for _, p := range cfg.TrustedProxies {
 		if !strings.Contains(p, "/") {
 			if ip := net.ParseIP(p); ip != nil && ip.To4() != nil {
@@ -576,7 +577,10 @@ func (s *Server) Handler(realm string) http.Handler {
 			s.accountRoutes(p)
 			s.mountSecCommon(p) // v0.4 sec_found.go
 			if realm == RealmUser {
-				s.userRoutes(p)
+				p.Group(func(u chi.Router) {
+					u.Use(s.refuseWhileRelocating) // accountsx.go
+					s.userRoutes(u)
+				})
 			} else {
 				p.Group(func(a chi.Router) {
 					a.Use(s.requireRole("admin", "reseller"), s.permGuard, s.resellerACL) // v0.4 RBAC (perm.go) + adminx reseller ACL
@@ -745,6 +749,7 @@ func (s *Server) Run(ctx context.Context) error {
 	s.startSec(ctx)    // v0.4 sec_found.go
 	go s.msrvLoop(ctx) // v0.4 msrv.go: node health checks
 	go s.runUsageSampler(ctx)
+	go s.diskUsageLoop(ctx) // accountsx.go
 	go s.probeAgent(ctx)
 	go s.runShieldPoller(ctx)
 	go s.netsecLoop(ctx) // v0.4 netsec.go: block expiry
