@@ -63,26 +63,10 @@ func (s *Server) serverIP() string {
 	return "127.0.0.1"
 }
 
-// zoneTemplate returns the default records for a new zone (main/addon/alias domains).
+// zoneTemplate returns the default records for a new zone (main/addon/alias
+// domains), from the template of Edit Zone Templates (v12_zones.go).
 func (s *Server) zoneTemplate(domain, dkim string) []rpc.DNSRecord {
-	ip := s.serverIP()
-	recs := []rpc.DNSRecord{}
-	for _, ns := range s.nameservers() {
-		recs = append(recs, rpc.DNSRecord{Name: domain, Type: "NS", TTL: 86400, Content: ns})
-	}
-	recs = append(recs,
-		rpc.DNSRecord{Name: domain, Type: "A", TTL: 3600, Content: ip},
-		rpc.DNSRecord{Name: "www." + domain, Type: "CNAME", TTL: 3600, Content: domain},
-		rpc.DNSRecord{Name: "mail." + domain, Type: "A", TTL: 3600, Content: ip},
-		rpc.DNSRecord{Name: "ftp." + domain, Type: "A", TTL: 3600, Content: ip},
-		rpc.DNSRecord{Name: domain, Type: "MX", TTL: 3600, Content: "10 mail." + domain},
-		rpc.DNSRecord{Name: domain, Type: "TXT", TTL: 3600, Content: "v=spf1 +a +mx +ip4:" + ip + " ~all"},
-		rpc.DNSRecord{Name: "_dmarc." + domain, Type: "TXT", TTL: 3600, Content: "v=DMARC1; p=none; rua=mailto:postmaster@" + domain},
-	)
-	if dkim != "" {
-		recs = append(recs, rpc.DNSRecord{Name: "xpanel._domainkey." + domain, Type: "TXT", TTL: 3600, Content: dkim})
-	}
-	return recs
+	return s.zoneTemplateIP(domain, s.serverIP(), dkim)
 }
 
 // unlimitedPackage is what an account without a package may use (G1: the

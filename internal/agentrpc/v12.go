@@ -192,3 +192,20 @@ type PkgResult struct {
 	Status string `json:"status"`
 	Output string `json:"output"`
 }
+
+// DNS functions for the whole server.
+const (
+	MDNSZoneList  = "dns.zones.list"  // Empty -> DNSZoneListResult
+	MDNSZonePurge = "dns.zones.purge" // ZoneRef (owner "") -> Empty: only a zone no account owns
+)
+
+type DNSZoneItem struct {
+	Zone   string `json:"zone"`
+	Owner  string `json:"owner"` // hosting account in the agent's registry; "" = none
+	Serial int64  `json:"serial"`
+	DNSSEC bool   `json:"dnssec"`
+}
+
+type DNSZoneListResult struct {
+	Zones []DNSZoneItem `json:"zones"`
+}

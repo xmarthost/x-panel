@@ -1,6 +1,11 @@
 // Small fetch wrapper: JSON in/out, CSRF header, typed errors.
 import { sessionBase, bare } from './nav.js';
 let csrf = '';
+// An administrator using a function of one account (pages/admin/For.svelte): the user panel's
+// requests of that page go to the account's own functions.
+let acting = 0;
+export function actFor(id) { acting = Number(id) || 0; }
+export function apiPath(p) { return sessionBase() + '/api/v1' + (acting && p.startsWith('/user/') ? '/admin/as/' + acting : '') + p; }
 export function setCSRF(token) { csrf = token || ''; }
 // asks the user to confirm who they are; resolves true when the request may be repeated (Reauth.svelte)
 let reauth = null;
@@ -21,7 +26,7 @@ async function request(method, path, body, opts = {}) {
 	if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
 	let res;
 	try {
-		res = await fetch(sessionBase() + '/api/v1' + path, {
+		res = await fetch(apiPath(path), {
 			method,
 			headers,
 			credentials: 'same-origin',

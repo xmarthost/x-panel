@@ -1,0 +1,1 @@
+import"./Dqe5Lrbs.js";import{b as a,r as s}from"./B4Jw_GvT.js";import{a5 as p}from"./CQYa4lIF.js";var c=new Set(["$$slots","$$events","$$legacy"]);function $(t,e){let o=s(e,c);const r={name:"rotate-ccw",size:24,node:[["path",{d:"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}],["path",{d:"M3 3v5h5"}]]};p(t,a(()=>o,{get icon(){return r}}))}export{$ as R};

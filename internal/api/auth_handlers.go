@@ -392,7 +392,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 			return nil, err
 		}
 	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE users SET password_hash=?, version=version+1 WHERE id=?`, h, u.ID); err != nil {
+	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE users SET password_hash=?, must_change_password=0, version=version+1 WHERE id=?`, h, u.ID); err != nil {
 		// keep panel and system passwords in sync (CODE-15): put the old one back
 		if u.SystemUser {
 			uctx, cancel := undoCtx(r.Context())

@@ -20,7 +20,7 @@
 	async function changePw(e) {
 		e.preventDefault();
 		busy = true;
-		try { await api.post('/account/password', { current, new: next }); ok('security.password_changed'); current = next = ''; }
+		try { await api.post('/account/password', { current, new: next }); ok('security.password_changed'); current = next = ''; if ($session.user.must_change_password) await loadSession(); }
 		// R2-UX-22: no username on this form — older servers answer invalid_credentials here
 		catch (err) { showErr(err?.code === 'invalid_credentials' ? { code: 'wrong_current_password' } : err); }
 		busy = false;

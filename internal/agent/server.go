@@ -244,6 +244,8 @@ func (a *Agent) register() map[string]handler {
 		rpc.MDNSZoneCreate:     bind(a.dnsZoneCreate),
 		rpc.MDNSZoneDelete:     bind(a.dnsZoneDelete),
 		rpc.MDNSZoneGet:        bind(a.dnsZoneGet),
+		rpc.MDNSZoneList:       bind(a.dnsZoneList),
+		rpc.MDNSZonePurge:      bind(a.dnsZonePurge),
 		rpc.MDNSRRSetReplace:   bind(a.dnsRRSetReplace),
 		rpc.MDNSRRSetDelete:    bind(a.dnsRRSetDelete),
 		rpc.MMailDomainOn:      bind(a.mailDomainEnable),

@@ -58,6 +58,8 @@ type User struct {
 	LastLoginIP    string `db:"last_login_ip" json:"last_login_ip"`
 	CreatedAt      int64  `db:"created_at" json:"created_at"`
 	Version        int64  `db:"version" json:"version"` // optimistic locking (If-Match / "version")
+	Demo           bool   `db:"demo" json:"demo"`
+	MustChange     bool   `db:"must_change_password" json:"must_change_password"`
 	PackageName    string `db:"package_name" json:"package_name"`
 	OwnerName      string `db:"owner_name" json:"owner_name"`
 }

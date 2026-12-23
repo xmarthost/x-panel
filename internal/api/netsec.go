@@ -562,7 +562,7 @@ func (s *Server) wafList(w http.ResponseWriter, r *http.Request) (any, error) {
 		st = rpc.NetsecWafStatusResult{Status: "unsupported", Reason: nsAgentCode(err)}
 	}
 	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT d.name, COALESCE(w.mode,'audit'), COALESCE(w.exclusions,'[]'), COALESCE(w.version,0), COALESCE(w.status,''), COALESCE(w.reason,'')
-		FROM domains d LEFT JOIN waf_domains w ON w.domain=d.name ORDER BY d.name`)
+		FROM domains d LEFT JOIN waf_domains w ON w.domain=d.name WHERE d.docroot<>'' ORDER BY d.name`) // without zones of the server itself
 	if err != nil {
 		return nil, err
 	}

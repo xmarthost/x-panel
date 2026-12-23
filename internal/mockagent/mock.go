@@ -177,6 +177,13 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		var p rpc.ZoneRef
 		conv(params, &p)
 		delete(m.zones, p.Zone)
+	case rpc.MDNSZoneList:
+		l := rpc.DNSZoneListResult{Zones: []rpc.DNSZoneItem{{Zone: "old-customer.e2e.test", Serial: 2024010101}}}
+		for z := range m.zones {
+			l.Zones = append(l.Zones, rpc.DNSZoneItem{Zone: z, Owner: "demo", Serial: time.Now().Unix()})
+		}
+		out = l
+	case rpc.MDNSZonePurge:
 	case rpc.MDNSZoneGet:
 		var p rpc.ZoneRef
 		conv(params, &p)

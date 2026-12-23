@@ -140,15 +140,19 @@ export const adminGroups = [
 		{ id: 'webhooks', icon: Webhook, to: '/webhooks', kw: 'webhook hmac notify bildirim', adminOnly: true }
 	] },
 	{ id: 'resellers', icon: Users, adminOnly: true, tools: [
-		{ id: 'list_resellers', icon: Users, to: '/accounts?role=reseller', kw: 'reseller' },
+		{ id: 'change_owner', icon: UserCog, to: '/account-fn/owner', kw: 'reseller owner' },
+		{ id: 'multi_owner', icon: Users, to: '/multi-fn/owner', kw: 'reseller owner bulk' },
+		{ id: 'edit_reseller', icon: UserCog, to: '/edit-reseller', kw: 'reseller limits acl privileges bayi', adminOnly: true },
+		{ id: 'email_all_resellers', icon: Mail, to: '/announce?to=resellers', kw: 'message mail' },
 		{ id: 'create_reseller', icon: UserPlus, to: '/accounts/new?role=reseller', kw: 'reseller new' },
-		{ id: 'edit_reseller', icon: UserCog, to: '/edit-reseller', kw: 'reseller limits acl privileges bayi', adminOnly: true }
+		{ id: 'list_resellers', icon: Users, to: '/accounts?role=reseller', kw: 'reseller' }
 	] },
 	{ id: 'service_config', icon: Cpu, adminOnly: true, tools: [
 		{ id: 'service_manager', icon: Cpu, to: '/services', kw: 'nginx apache mariadb' }
 	] },
 	{ id: 'backup', icon: Archive, adminOnly: true, tools: [
-		{ id: 'backup_config', icon: Archive, to: '/backups', kw: 'restic retention verify yedek saklama' }
+		{ id: 'backup_config', icon: Archive, to: '/backups', kw: 'restic retention verify yedek saklama' },
+		{ id: 'file_restoration', icon: History, to: '/for/filerestore', kw: 'restore snapshot' }
 	] },
 	{ id: 'clusters', icon: Waypoints, adminOnly: true, tools: [
 		{ id: 'dns_cluster', icon: Waypoints, to: '/dns-cluster', kw: 'powerdns secondary slave axfr notify replication ikincil küme' }
@@ -164,16 +168,34 @@ export const adminGroups = [
 	] },
 	{ id: 'account_info', icon: ListChecks, tools: [
 		{ id: 'list_accounts', icon: ListChecks, to: '/accounts', kw: 'users' },
+		{ id: 'list_parked', icon: Link2, to: '/list/parked', kw: 'alias park' },
+		{ id: 'list_subdomains', icon: Waypoints, to: '/list/subdomains', kw: 'sub' },
 		{ id: 'list_suspended', icon: PauseCircle, to: '/accounts?status=suspended', kw: 'suspend' },
+		{ id: 'over_quota', icon: PieChart, to: '/list/over-quota', kw: 'disk quota kota' },
 		{ id: 'bandwidth', icon: Activity, to: '/bandwidth', kw: 'traffic transfer trafik' }
 	] },
 	{ id: 'account_functions', icon: UserPlus, tools: [
-		{ id: 'create_account', icon: UserPlus, to: '/accounts/new', kw: 'new add' },
+		{ id: 'change_ip', icon: Network, to: '/account-fn/ip', kw: 'ip address dedicated', adminOnly: true },
 		{ id: 'change_contact_email', icon: Contact, to: '/modify-account?focus=email', kw: 'email contact iletişim' },
-		{ id: 'manage_suspension', icon: PauseCircle, to: '/accounts?action=suspend', kw: 'suspend unsuspend' },
+		{ id: 'create_account', icon: UserPlus, to: '/accounts/new', kw: 'new add' },
+		{ id: 'email_all_users', icon: Mail, to: '/announce?to=users', kw: 'message mail', adminOnly: true },
+		{ id: 'force_password', icon: KeyRound, to: '/account-fn/force-password', kw: 'password expire' },
+		{ id: 'limit_bandwidth', icon: Gauge, to: '/account-fn/bandwidth', kw: 'traffic limit' },
+		{ id: 'manage_suspension', icon: PauseCircle, to: '/account-fn/suspension', kw: 'suspend unsuspend' },
+		{ id: 'manage_demo', icon: Info, to: '/account-fn/demo', kw: 'demo' },
+		{ id: 'manage_shell', icon: Terminal, to: '/account-fn/shell', kw: 'ssh shell' },
 		{ id: 'modify_account', icon: UserCog, to: '/modify-account', kw: 'shell ssh owner package overrides hesap değiştir' },
-		{ id: 'change_password', icon: KeyRound, to: '/accounts?action=password', kw: 'password' },
-		{ id: 'terminate_account', icon: UserX, to: '/accounts?action=terminate', kw: 'delete remove' }
+		{ id: 'change_password', icon: KeyRound, to: '/account-fn/password', kw: 'password' },
+		{ id: 'quota_modification', icon: PieChart, to: '/account-fn/quota', kw: 'disk quota kota' },
+		{ id: 'raw_apache_log', icon: FileText, to: '/for/access', kw: 'access log' },
+		{ id: 'rearrange_account', icon: HardDrive, to: '/account-fn/rearrange', kw: 'move partition home', adminOnly: true },
+		{ id: 'reset_bandwidth', icon: RefreshCw, to: '/account-fn/reset-bandwidth', kw: 'traffic' },
+		{ id: 'terminate_account', icon: UserX, to: '/accounts?action=terminate', kw: 'delete remove' },
+		{ id: 'upgrade_account', icon: Package, to: '/account-fn/package', kw: 'package plan change' }
+	] },
+	{ id: 'multi_account', icon: Users, adminOnly: true, tools: [
+		{ id: 'multi_ip', icon: Network, to: '/multi-fn/ip', kw: 'ip address bulk' },
+		{ id: 'multi_modify', icon: Package, to: '/multi-fn/package', kw: 'package plan bulk' }
 	] },
 	{ id: 'transfers', icon: ArrowRightLeft, adminOnly: true, tools: [
 		{ id: 'transfer_tool', icon: ArrowRightLeft, to: '/transfer', kw: 'cpanel cpmove whm migration import export restore taşıma aktarım', adminOnly: true }
@@ -183,10 +205,23 @@ export const adminGroups = [
 		{ id: 'packages', icon: Package, to: '/packages', kw: 'plan limits' },
 		{ id: 'resource_limits', icon: Gauge, to: '/limits', kw: 'cpu memory io cgroup isolation limit profile kaynak' }
 	] },
-	{ id: 'dns_functions', icon: Globe, adminOnly: true, tools: [
-		{ id: 'nameservers', icon: Network, to: '/settings', kw: 'ns' }
+	{ id: 'dns_functions', icon: Globe, tools: [
+		{ id: 'add_zone', icon: Network, to: '/dns-tasks/add', kw: 'dns zone new', adminOnly: true },
+		{ id: 'hostname_a', icon: Server, to: '/dns-tasks/hostname', kw: 'dns address record hostname', adminOnly: true },
+		{ id: 'delete_zone', icon: UserX, to: '/dns-zones?delete=1', kw: 'dns remove', adminOnly: true },
+		{ id: 'dns_zone_manager', icon: Network, to: '/dns-zones', kw: 'dns record mx cname txt dnssec zone editor' },
+		{ id: 'zone_templates', icon: FileText, to: '/dns-tasks/template', kw: 'dns default records', adminOnly: true },
+		{ id: 'email_routing_config', icon: Route, to: '/for/routing', kw: 'mx local remote' },
+		{ id: 'dkim_spf_global', icon: ShieldCheck, to: '/dns-tasks/mail-auth', kw: 'dkim spf', adminOnly: true },
+		{ id: 'nameserver_report', icon: ListChecks, to: '/dns-tasks/nameservers', kw: 'ns', adminOnly: true },
+		{ id: 'park_domain', icon: Link2, to: '/for/park', kw: 'alias parked' },
+		{ id: 'dns_cleanup', icon: Filter, to: '/dns-tasks/cleanup', kw: 'dns stale zones', adminOnly: true },
+		{ id: 'zone_ttl', icon: Clock, to: '/dns-tasks/ttl', kw: 'dns ttl', adminOnly: true },
+		{ id: 'domain_forwarding', icon: ArrowRightLeft, to: '/for/redirects', kw: 'redirect 301' },
+		{ id: 'nameservers', icon: Network, to: '/settings', kw: 'ns', adminOnly: true }
 	] },
 	{ id: 'database_services', icon: Database, adminOnly: true, tools: [
+		{ id: 'manage_databases', icon: Database, to: '/for/databases', kw: 'mysql user' },
 		{ id: 'db_settings', icon: Database, to: '/db-settings', kw: 'mysql postgresql remote 3306 max connections veritabanı', adminOnly: true }
 	] },
 	{ id: 'ip_group', icon: Layers, adminOnly: true, tools: [
@@ -194,13 +229,19 @@ export const adminGroups = [
 	] },
 	{ id: 'software_group', icon: Boxes, adminOnly: true, tools: [
 		{ id: 'distro_packages', icon: Package, to: '/distro-packages', kw: 'dnf yum rpm install', adminOnly: true },
-		{ id: 'rebuild_rpmdb', icon: Database, to: '/distro-packages?rebuild=1', kw: 'rpm rebuilddb', adminOnly: true },
+		{ id: 'php_ini_editor', icon: Settings2, to: '/for/ini', kw: 'php.ini memory_limit' },
 		{ id: 'php_versions', icon: Code2, to: '/php', kw: 'multiphp fpm' },
+		{ id: 'rebuild_rpmdb', icon: Database, to: '/distro-packages?rebuild=1', kw: 'rpm rebuilddb', adminOnly: true },
 		{ id: 'php_extensions', icon: Puzzle, to: '/php-extensions', kw: 'easyapache extension module pecl intl imagick eklenti' }
 	] },
 	{ id: 'mail_admin', icon: Mail, adminOnly: true, tools: [
+		{ id: 'email_deliverability', icon: ShieldCheck, to: '/for/deliverability', kw: 'spf dkim dmarc ptr' },
+		{ id: 'mail_reports', icon: Truck, to: '/for/track', kw: 'track delivery log' },
 		{ id: 'mail_queue', icon: Inbox, to: '/mail-queue', kw: 'postfix queue deferred hold flush kuyruk' },
 		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' }
+	] },
+	{ id: 'ssl_group', icon: ShieldCheck, tools: [
+		{ id: 'ssl_hosts', icon: ShieldCheck, to: '/for/ssl', kw: 'certificate autossl https' }
 	] },
 	{ id: 'restart_group', icon: RefreshCw, adminOnly: true, tools: [
 		{ id: 'restart_services', icon: RefreshCw, to: '/services', kw: 'restart' }
@@ -260,7 +301,7 @@ export const hasFeature = (features, name) => !features || features[name] !== fa
 export const ADMIN_ONLY_PATHS = (() => {
 	const only = new Set(['/services', '/integrations', '/php', '/settings', '/billing']);
 	const open = new Set();
-	for (const g of adminGroups) for (const x of g.tools) if (x.to) (g.adminOnly || x.adminOnly ? only : open).add(x.to.split('?')[0].replace(/^\/host\/.*/, '/host/:key'));
+	for (const g of adminGroups) for (const x of g.tools) if (x.to) (g.adminOnly || x.adminOnly ? only : open).add(x.to.split('?')[0]);
 	return [...only].filter((p) => !open.has(p));
 })();
 export function isAdminOnlyTool(id) {

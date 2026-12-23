@@ -132,3 +132,20 @@ func TestResolverSetValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestServerZoneGate(t *testing.T) {
+	e := newTestEnv(t)
+	owner := []byte(`{"owner":"root","zone":"infra.e2e.test"}`)
+	if err := e.a.gate(rpc.MDNSZoneGet, owner); err != nil {
+		t.Errorf("zone of the server: %v", err)
+	}
+	if err := e.a.gate(rpc.MMailDomainOn, []byte(`{"user":"root","domain":"infra.e2e.test"}`)); err == nil {
+		t.Error("root must stay out of every other function")
+	}
+	if err := e.a.claim(kindZone, "stray.e2e.test", "alice", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.a.dnsZonePurge(context.Background(), rpc.ZoneRef{Zone: "stray.e2e.test"}); err == nil {
+		t.Error("purged a zone that has an owner")
+	}
+}

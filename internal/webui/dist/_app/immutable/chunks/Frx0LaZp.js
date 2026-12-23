@@ -1,0 +1,1 @@
+import"./Dqe5Lrbs.js";import{b as s,r as t}from"./B4Jw_GvT.js";import{a5 as p}from"./CQYa4lIF.js";var n=new Set(["$$slots","$$events","$$legacy"]);function m(e,a){let o=t(a,n);const r={name:"play",size:24,node:[["path",{d:"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"}]]};p(e,s(()=>o,{get icon(){return r}}))}export{m as P};

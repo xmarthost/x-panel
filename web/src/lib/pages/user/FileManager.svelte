@@ -1,10 +1,10 @@
 <script>
-	import { sessionBase } from '$lib/nav.js';
+	import { sessionBase, bare } from '$lib/nav.js';
 	import {
 		Folder, FileText, FilePlus, FolderPlus, Upload, Download, Trash2, Pencil, Copy, MoveRight, Lock, Archive,
 		PackageOpen, RefreshCw, Home, ArrowUp, FileCode, FileImage, FileArchive, File, Link
 	} from '@lucide/svelte';
-	import { api } from '$lib/api.js';
+	import { api, apiPath } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import Modal from '$lib/components/Modal.svelte';
@@ -60,7 +60,7 @@
 			sel = [];
 			cursor = -1;
 			const url = sessionBase() + '/files?path=' + encodeURIComponent(p);
-			if (location.pathname + location.search !== url) { try { replaceState(url, {}); } catch { history.replaceState(history.state, '', url); } lastHref = location.href; }
+			if (bare(location.pathname) === '/files' && location.pathname + location.search !== url) { try { replaceState(url, {}); } catch { history.replaceState(history.state, '', url); } lastHref = location.href; }
 		} catch (e) { showErr(e); }
 		loading = false;
 	}
@@ -192,7 +192,7 @@
 	function download() {
 		for (const e of selected.filter((x) => !x.is_dir)) {
 			const a = document.createElement('a');
-			a.href = sessionBase() + '/api/v1/user/files/download?path=' + encodeURIComponent(join(cwd, e.name));
+			a.href = apiPath('/user/files/download?path=') + encodeURIComponent(join(cwd, e.name));
 			a.download = e.name;
 			a.click();
 		}

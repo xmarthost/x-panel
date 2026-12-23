@@ -66,6 +66,7 @@ var gateExempt = map[string]string{
 	rpc.MAccountQuotaBatch: "checks every item with managedHome",
 	rpc.MProvidersDetect:   "server (read-only component inventory, no parameters)",
 	rpc.MXferList:          "server (admin xfer directory)", rpc.MXferAnalyse: "server (read-only parse of an archive in the xfer directory)", rpc.MXferFetch: "server (download into the xfer directory, SSRF-guarded)", rpc.MXferDelete: "server (xfer directory)", // v0.4 xfer.go
+	rpc.MDNSZoneList: "server (read-only list of zones)", rpc.MDNSZonePurge: "refuses a zone that has an owner", // v1.2 v12_dns.go
 	rpc.MPGStatus: "server (PostgreSQL presence/version, no parameters)", // v0.4 pg.go
 }
 
@@ -96,9 +97,17 @@ func (a *Agent) gate(method string, raw json.RawMessage) error {
 		}
 		return errf("owner_required", "%s: no account given (%s)", method, f.key)
 	}
+	if name == serverZoneOwner && serverZoneMethods[method] {
+		return nil // a zone of the server itself; the owner registry still decides (mustOwn)
+	}
 	_, err := a.managedHome(name)
 	return err
 }
+
+// serverZoneOwner owns the DNS zones that belong to no hosting account.
+const serverZoneOwner = "root"
+
+var serverZoneMethods = map[string]bool{rpc.MDNSZoneCreate: true, rpc.MDNSZoneDelete: true, rpc.MDNSZoneGet: true, rpc.MDNSRRSetReplace: true, rpc.MDNSRRSetDelete: true, rpc.MDNSSEC: true}
 
 // ---- R2-WB-7: strict parameter decoding ----------------------------------------
 

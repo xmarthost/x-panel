@@ -497,6 +497,10 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 			writeJSON(w, 429, apiError{Code: "rate_limited"})
 			return
 		}
+		if code := accountFlag(r, u); code != "" { // v12_accounts.go
+			writeJSON(w, 403, apiError{Code: code})
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -599,6 +603,7 @@ func (s *Server) Handler(realm string) http.Handler {
 					s.mountMsrvAdmin(a)      // v0.4 msrv.go (remote nodes)
 					s.mountClusterx(a)       // v0.4 clusterx.go (DNS cluster, plugins)
 					s.mountV12System(a)      // v1.2 server functions
+					s.mountV12Accounts(a)    // v1.2 account and DNS functions
 				})
 			}
 		})
