@@ -42,7 +42,7 @@ These are the owner's statements. They were not independently checked while writ
 ### Hard limits
 
 - Do not use the names or logos "cPanel", "WHM" or "WebHost Manager" in the UI, logo, page titles or marketing text. Compatibility paths, command names and technical docs may contain them where software needs them.
-- Do not copy cPanel's code, templates, icons, images, CSS or text. Do not decompile or open a cPanel install to see how something works. Write everything from public documentation and from observing what installers ask for.
+- Do not copy cPanel's code, templates, icons, images, CSS or text. Do not decompile it or read its program files. Write everything from public documentation, from observing what installers ask for and, by owner decision of 2026-12-23, from using the web interface of a WHM reference server that the owner names and has a snapshot of (rules in `CLAUDE.md`).
 - cPanel's `Cpanel::*` Perl modules are not part of the EA4 packages and are not ours to copy.
 - Do not bypass or fake any licence check of LiteSpeed, Softaculous, CloudLinux or ionCube.
 
