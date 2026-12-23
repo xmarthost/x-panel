@@ -141,14 +141,24 @@ func ChronyUnit(l *distro.Layout) string {
 
 // v04Packages installs the optional packages (warning on failure).
 func (in *Installer) v04Optional(ctx context.Context) {
-	for _, p := range V04OptionalPackages(in.L, in.O) {
-		var err error
+	install := func(names ...string) error {
 		if in.L.Family == distro.Debian {
-			err = in.apt(ctx, "install", p.Name)
-		} else {
-			err = in.sh(ctx, "dnf", "-y", "install", p.Name)
+			return in.apt(ctx, append([]string{"install"}, names...)...)
 		}
-		if err != nil {
+		return in.sh(ctx, append([]string{"dnf", "-y", "install"}, names...)...)
+	}
+	pkgs := V04OptionalPackages(in.L, in.O)
+	var names []string
+	for _, p := range pkgs {
+		names = append(names, p.Name)
+	}
+	// One transaction is much faster; one by one only when a package is missing.
+	if len(names) > 0 && install(names...) == nil {
+		in.S.Packages = appendUnique(in.S.Packages, names...)
+		pkgs = nil
+	}
+	for _, p := range pkgs {
+		if err := install(p.Name); err != nil {
 			in.warn(fmt.Sprintf("optional package %s (%s) could not be installed; the feature reports not_installed", p.Name, p.Reason))
 			continue
 		}
