@@ -24,6 +24,10 @@ declare -A MARK=([wordpress]=wordpress [joomla]=joomla [drupal]=drupal [nextclou
 fetch() { # fetch <host> <path> -> CODE/PAGE (follows same-host redirects)
   local out; out=$(curl -sk --noproxy '*' -m 120 -L --max-redirs 6 --resolve "$1:443:127.0.0.1" --resolve "$1:80:127.0.0.1" \
     -o "$BP_OUT/ev/page.html" -w '%{http_code} %{url_effective}' "https://$1$2")
+  if [ "${out%% *}" = 000 ]; then # no certificate yet: nothing listens on 443 for this domain
+    out=$(curl -sk --noproxy '*' -m 120 -L --max-redirs 6 --resolve "$1:443:127.0.0.1" --resolve "$1:80:127.0.0.1" \
+      -o "$BP_OUT/ev/page.html" -w '%{http_code} %{url_effective}' "http://$1$2")
+  fi
   PCODE=${out%% *}; PURL=${out#* }
 }
 

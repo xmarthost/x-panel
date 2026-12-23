@@ -157,7 +157,7 @@ P
 }
 
 s_pg() {
-  check pg "PostgreSQL server running in the container" systemctl is-active postgresql@16-main
+  check pg "PostgreSQL server running in the container" bash -c "systemctl is-active postgresql@16-main || systemctl is-active postgresql"
   PGPW="PgPass1${RANDOM}q8"
   api user POST /api/v1/user/postgresql /api/v1/user/postgresql "{\"name\":\"app\",\"password\":\"$PGPW\"}"; check pg "create database ${U}_app" code_2xx
   api user GET /api/v1/user/postgresql/browser /api/v1/user/postgresql/browser; check pg "browser info (psql available)" bash -c "[ $CODE = 200 ] && echo '$BODY' | jq -e '.. | objects | select(.name? == \"${U}_app\")' >/dev/null"
@@ -238,19 +238,20 @@ s_trouble() {
 }
 
 s_ips() {
-  # the container has no dummy module: use the slirp tap0 interface
+  local IPDEV=${BP_IP_DEV:-tap0}
+  # the container has no dummy module: use the slirp tap0 interface (BP_IP_DEV overrides it)
   api admin GET /api/v1/admin/ips /api/v1/admin/ips; check ips "list interfaces" code_is 200; echo "$BODY" | ev ips-before.json
-  reauth; api admin POST /api/v1/admin/ips /api/v1/admin/ips '{"ip":"198.51.100.77","prefix":32,"dev":"tap0"}'; check ips "add 198.51.100.77/32 on tap0" code_2xx
-  check ips "address present on the interface" bash -c "ip -o addr show dev tap0 | grep -q 198.51.100.77"
+  reauth; api admin POST /api/v1/admin/ips /api/v1/admin/ips '{"ip":"198.51.100.77","prefix":32,"dev":"'"$IPDEV"'"}'; check ips "add 198.51.100.77/32 on $IPDEV" code_2xx
+  check ips "address present on the interface" bash -c "ip -o addr show dev $IPDEV | grep -q 198.51.100.77"
   check ips "persisted (netplan/ifcfg/bpanel unit)" bash -c "grep -rqs 198.51.100.77 /etc/netplan /etc/systemd/network /etc/bpanel /etc/NetworkManager 2>/dev/null"
   reauth; api admin POST /api/v1/admin/ips /api/v1/admin/ips '{"ip":"10.9.9.9","prefix":32,"dev":"lo"}'; check ips "dev lo refused" code_4xx
   api admin PUT '/api/v1/admin/accounts/{id}/ip' "/api/v1/admin/accounts/$UID_/ip" '{"ip":"198.51.100.77"}'; check ips "assign dedicated IP to $U" code_2xx; sleep 2
   check ips "DNS A of $DOM now 198.51.100.77 (dig @127.0.0.1)" bash -c "dig +short @127.0.0.1 $DOM A | grep -qx 198.51.100.77"
-  reauth; api admin POST /api/v1/admin/ips/remove /api/v1/admin/ips/remove '{"ip":"198.51.100.77","prefix":32,"dev":"tap0"}'; check ips "remove while assigned -> ip_in_use" bash -c "echo '$BODY' | grep -q ip_in_use"
+  reauth; api admin POST /api/v1/admin/ips/remove /api/v1/admin/ips/remove '{"ip":"198.51.100.77","prefix":32,"dev":"'"$IPDEV"'"}'; check ips "remove while assigned -> ip_in_use" bash -c "echo '$BODY' | grep -q ip_in_use"
   api admin PUT '/api/v1/admin/accounts/{id}/ip' "/api/v1/admin/accounts/$UID_/ip" '{"ip":""}'; check ips "back to shared IP" code_2xx; sleep 2
   check ips "DNS A no longer the dedicated IP" bash -c "! dig +short @127.0.0.1 $DOM A | grep -qx 198.51.100.77"
-  reauth; api admin POST /api/v1/admin/ips/remove /api/v1/admin/ips/remove '{"ip":"198.51.100.77","prefix":32,"dev":"tap0"}'; check ips "remove address" code_2xx
-  check ips "address gone" bash -c "! ip -o addr show dev tap0 | grep -q 198.51.100.77"
+  reauth; api admin POST /api/v1/admin/ips/remove /api/v1/admin/ips/remove '{"ip":"198.51.100.77","prefix":32,"dev":"'"$IPDEV"'"}'; check ips "remove address" code_2xx
+  check ips "address gone" bash -c "! ip -o addr show dev $IPDEV | grep -q 198.51.100.77"
 }
 
 s_hostname() {
@@ -274,12 +275,12 @@ s_tweak() {
 }
 
 s_phpext() {
-  local v; v=$(ls /etc/php | sort -V | tail -1)
+  local v=$PHPV
   api admin GET '/api/v1/admin/php/{version}/extensions' "/api/v1/admin/php/$v/extensions"; check phpext "list PHP $v extensions" code_is 200; echo "$BODY" | ev phpext-before.json
-  api admin PUT '/api/v1/admin/php/{version}/extensions/{ext}' "/api/v1/admin/php/$v/extensions/bcmath" '{"install":true}'; check phpext "install bcmath (apt)" code_2xx
-  check phpext "php$v-bcmath installed and loaded" bash -c "dpkg -s php$v-bcmath >/dev/null && php$v -m | grep -qx bcmath"
+  api admin PUT '/api/v1/admin/php/{version}/extensions/{ext}' "/api/v1/admin/php/$v/extensions/bcmath" '{"install":true}'; check phpext "install bcmath" code_2xx
+  check phpext "php$v-bcmath installed and loaded" bash -c "php_ext_pkg bcmath >/dev/null && $PHPBIN -m | grep -qx bcmath"
   api admin PUT '/api/v1/admin/php/{version}/extensions/{ext}' "/api/v1/admin/php/$v/extensions/bcmath" '{"install":false}'; check phpext "remove bcmath" code_2xx
-  check phpext "bcmath gone" bash -c "! php$v -m | grep -qx bcmath"
+  check phpext "bcmath gone" bash -c "! $PHPBIN -m | grep -qx bcmath"
   api admin PUT '/api/v1/admin/php/{version}/extensions/{ext}' "/api/v1/admin/php/$v/extensions/evil;rm" '{"install":true}'; check phpext "non-allowlisted ext refused" code_4xx
 }
 

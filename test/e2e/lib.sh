@@ -65,6 +65,25 @@ skip() { N=$((N+1)); printf 'T%03d\tSKIP\t%s\t%s\t%s\n' "$N" "$1" "$2" "${3-}" >
 code_is() { [ "$CODE" = "$1" ] || { echo "HTTP $CODE (want $1): ${BODY:0:400}"; return 1; }; }
 code_2xx() { [[ "$CODE" == 2* ]] || { echo "HTTP $CODE: ${BODY:0:400}"; return 1; }; }
 code_4xx() { [[ "$CODE" == 4* ]] || { echo "HTTP $CODE (want 4xx): ${BODY:0:400}"; return 1; }; }
+# Distribution differences (Debian family / RHEL family with Remi PHP collections).
+if [ -d /etc/php ]; then
+  PHPV=$(ls /etc/php | sort -V | tail -1); PHPBIN=php$PHPV; php_ext_pkg() { dpkg -s "php$PHPV-$1"; }
+else
+  PHPV=$(ls -d /etc/opt/remi/php* | sed -E 's/.*php([0-9])([0-9]+)$/\1.\2/' | sort -V | tail -1); PHPBIN=php${PHPV/./}
+  php_ext_pkg() { rpm -q "$PHPBIN-php-$1"; }
+fi
+export PHPV PHPBIN; export -f php_ext_pkg
+# ext_client <cmd...>: run a command as a client that is really outside this server (network
+# namespace 203.0.113.50 -> 203.0.113.1). An extra address on lo is a local address, which
+# Postfix (mynetworks_style=host) and fail2ban (ignoreself) trust.
+ext_client() {
+  if ! ip netns list | grep -qw bpext; then
+    ip netns add bpext; ip link add bpext0 type veth peer name bpext1; ip link set bpext1 netns bpext
+    ip addr add 203.0.113.1/24 dev bpext0; ip link set bpext0 up
+    ip -n bpext addr add 203.0.113.50/24 dev bpext1; ip -n bpext link set bpext1 up; ip -n bpext link set lo up; sleep 2
+  fi
+  ip netns exec bpext "$@"
+}
 jqb() { echo "$BODY" | jq -r "$@"; }
 sudo_() { "$@"; }
 # wait_for <seconds> <cmd...>

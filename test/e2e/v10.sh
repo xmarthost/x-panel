@@ -197,7 +197,7 @@ s_shield() {
 }
 
 s_phpini() {
-  local v; v=$(ls /etc/php | sort -V | tail -1)
+  local v=$PHPV
   api user2 GET /api/v1/user/php-ini "/api/v1/user/php-ini?version=$v"; check phpini "get PHP $v settings" code_is 200
   api user2 PUT /api/v1/user/php-ini /api/v1/user/php-ini "{\"version\":\"$v\",\"settings\":{\"memory_limit\":\"192M\",\"max_execution_time\":\"45\"}}"; check phpini "set memory_limit=192M" code_2xx; sleep 3
   echo '<?php echo ini_get("memory_limit"),"|",ini_get("max_execution_time");' > $WP/ini.php; chown $W:$W $WP/ini.php
@@ -324,11 +324,11 @@ s_alerts() {
 
 s_brute() {
   api admin GET /api/v1/admin/brute-force /api/v1/admin/brute-force; check brute "fail2ban jails listed" bash -c "[ $CODE = 200 ] && echo '$BODY' | grep -qi jail"; echo "$BODY" | ev brute.json
-  ip addr add 192.0.2.66/32 dev lo 2>/dev/null; for i in $(seq 1 10); do curl -sk --noproxy '*' --interface 192.0.2.66 -o /dev/null -H 'Content-Type: application/json' -H "Origin: https://192.0.2.66:$BP_USER_PORT" --data '{"username":"nobody","password":"wrong-e2e"}' "https://192.0.2.66:$BP_USER_PORT/api/v1/auth/login"; done; sleep 6
+  for i in $(seq 1 10); do ext_client curl -sk -m 10 --noproxy '*' -o /dev/null -H 'Content-Type: application/json' -H "Origin: https://203.0.113.1:$BP_USER_PORT" --data '{"username":"nobody","password":"wrong-e2e"}' "https://203.0.113.1:$BP_USER_PORT/api/v1/auth/login"; done; sleep 6
   api admin GET /api/v1/admin/brute-force /api/v1/admin/brute-force; echo "$BODY" | ev brute-after.json
-  check brute "repeated panel login failures from 192.0.2.66 banned by the bpanel jail" bash -c "grep -q 192.0.2.66 $BP_OUT/ev/brute-after.json || fail2ban-client status bpanel | grep -q 192.0.2.66"
-  check brute "ban enforced in nftables" bash -c "nft list ruleset | grep -q 192.0.2.66"
-  fail2ban-client set bpanel unbanip 192.0.2.66 >/dev/null 2>&1; ip addr del 192.0.2.66/32 dev lo 2>/dev/null
+  check brute "repeated panel login failures from 203.0.113.50 banned by the bpanel jail" bash -c "grep -q 203.0.113.50 $BP_OUT/ev/brute-after.json || fail2ban-client status bpanel | grep -q 203.0.113.50"
+  check brute "ban enforced in nftables" bash -c "nft list ruleset | grep -q 203.0.113.50"
+  fail2ban-client set bpanel unbanip 203.0.113.50 >/dev/null 2>&1
   # an entry left by an earlier run is removed first, so the add is exercised again
   api admin GET /api/v1/admin/brute-force /api/v1/admin/brute-force; for i in $(echo "$BODY" | jq -r '.. | objects | select(.ip? == "198.51.100.10" and .id? != null) | .id'); do api admin DELETE '/api/v1/admin/brute-force/allowlist/{id}' "/api/v1/admin/brute-force/allowlist/$i"; done
   api admin POST /api/v1/admin/brute-force/allowlist /api/v1/admin/brute-force/allowlist '{"ip":"198.51.100.10","note":"office"}'; check brute "allowlist IP" code_2xx
@@ -356,8 +356,8 @@ s_firewall() {
 s_limits() {
   api admin POST /api/v1/admin/limit-profiles /api/v1/admin/limit-profiles '{"name":"e2e-small-'"$BP_TAG"'","cpu_percent":50,"mem_max_mb":256,"mem_high_mb":200,"tasks_max":64}'; check limits "create limit profile" code_2xx; local pid; pid=$(jqb '.id // .profile.id')
   api admin PUT '/api/v1/admin/accounts/{id}/limits' "/api/v1/admin/accounts/$WID/limits" "{\"profile_id\":$pid}"; check limits "assign to $W" code_2xx; echo "$BODY" | ev limits-apply.json; sleep 2
-  check limits "systemd slice carries CPUQuota/MemoryMax/TasksMax" bash -c "s=\$(systemctl list-units --all --no-legend '*$W*.slice' | awk '{print \$1}' | head -1); [ -n \"\$s\" ] && systemctl show \$s -p CPUQuotaPerSecUSec -p MemoryMax -p TasksMax | tee /dev/stderr | grep -q 'TasksMax=64'"
-  local sl; sl=$(systemctl list-units --all --no-legend --plain '*'"$W"'*.slice' | awk '{print $1}' | head -1)
+  check limits "systemd slice carries CPUQuota/MemoryMax/TasksMax" bash -c "systemctl show bpanel-u-$W.slice -p CPUQuotaPerSecUSec -p MemoryMax -p TasksMax | tee /dev/stderr | grep -q 'TasksMax=64'"
+  local sl=bpanel-u-$W.slice
   systemd-run --quiet --uid="$W" --slice="$sl" --unit="bpanel-e2e-lim-$W" sleep 20 >/dev/null 2>&1; sleep 1
   check limits "cgroup files enforce it (memory.max, pids.max)" bash -c "f=\$(find /sys/fs/cgroup -type d -name '$sl' | head -1); [ -n \"\$f\" ] && grep -qx 268435456 \$f/memory.max && grep -qx 64 \$f/pids.max"
   systemctl stop "bpanel-e2e-lim-$W" 2>/dev/null
@@ -372,7 +372,7 @@ s_dbsettings() {
 
 s_cluster() {
   api admin POST /api/v1/admin/dns-cluster/secondaries /api/v1/admin/dns-cluster/secondaries '{"ip":"192.0.2.53","name":"ns2.e2e.test"}'; check cluster "add secondary 192.0.2.53" code_2xx
-  check cluster "PowerDNS allow-axfr-ips/also-notify updated" bash -c "grep -rqs 192.0.2.53 /etc/powerdns/"
+  check cluster "PowerDNS allow-axfr-ips/also-notify updated" bash -c "grep -rqs 192.0.2.53 /etc/powerdns/ /etc/pdns/"
   check cluster "AXFR refused from a non-secondary IP" bash -c "dig @127.0.0.1 $WDOM AXFR | grep -qi 'failed\\|refused\\|Transfer failed'"
   api admin GET /api/v1/admin/dns-cluster/status /api/v1/admin/dns-cluster/status; check cluster "status per zone/secondary" code_is 200; echo "$BODY" | ev cluster-status.json
   api admin GET /api/v1/admin/dns-cluster /api/v1/admin/dns-cluster; local sid; sid=$(echo "$BODY" | jq -r '[.. | objects | select(.ip? == "192.0.2.53")][0].id')
@@ -400,7 +400,9 @@ s_xfer() {
   api admin GET /api/v1/admin/xfer/archives /api/v1/admin/xfer/archives; check xfer "archive listed" bash -c "echo '$BODY' | grep -q cpmove-olde2e"
   api admin POST /api/v1/admin/xfer/analyse /api/v1/admin/xfer/analyse '{"archive":"cpmove-olde2e.tar.gz"}'; check xfer "analyse cpmove (format cpanel)" bash -c "[ $CODE = 200 ] && echo '$BODY' | grep -qi cpanel"; echo "$BODY" | ev xfer-analyse.json
   reauth; api admin POST /api/v1/admin/xfer/import /api/v1/admin/xfer/import "{\"archive\":\"cpmove-olde2e.tar.gz\",\"package_id\":$PKG}"; check xfer "import as a new account (job)" code_2xx; echo "$BODY" | ev xfer-import.json
-  local i; for i in $(seq 1 60); do id olde2e >/dev/null 2>&1 && [ -f /home/olde2e/public_html/index.html ] && break; sleep 3; done; sleep 5
+  local i; for i in $(seq 1 60); do id olde2e >/dev/null 2>&1 && [ -f /home/olde2e/public_html/index.html ] && break; sleep 3; done
+  # the site files appear before the DNS, database and mail steps: wait for the job itself
+  for i in $(seq 1 60); do api admin GET /api/v1/admin/xfer/imports /api/v1/admin/xfer/imports; [ "$(jqb '[.runs[] | select(.username == "olde2e")] | max_by(.id) | .status')" != running ] && break; sleep 3; done
   check xfer "imported site served" bash -c "curl -s --noproxy '*' -H 'Host: old-e2e.test' http://127.0.0.1/ | grep -q 'migrated from cPanel e2e'"
   check xfer "imported DNS record served" bash -c "dig +short @127.0.0.1 legacy.old-e2e.test TXT | grep -q from-cpmove"
   check xfer "imported database has the row" bash -c "mysql -N -e 'SELECT id FROM olde2e_shop.t' | grep -qx 42"
