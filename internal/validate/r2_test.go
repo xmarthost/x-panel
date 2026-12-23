@@ -113,7 +113,7 @@ func TestR2PackageName(t *testing.T) {
 			t.Errorf("%q: %v", n, err)
 		}
 	}
-	for n, want := range map[string]string{"😀": "invalid_name", "-x": "invalid_name", "a..b": "invalid_name", " a": "invalid_name", strings.Repeat("a", 65): "too_long", "a b": "invalid_name"} {
+	for n, want := range map[string]string{"😀": "invalid_name", "-x": "invalid_name", "a..b": "invalid_name", " a": "invalid_name", strings.Repeat("a", 65): "too_long", "a ": "invalid_name", "a\tb": "invalid_name"} {
 		if err := PackageName(n); err == nil || err.Error() != want {
 			t.Errorf("%q: %v, want %s", n, err, want)
 		}

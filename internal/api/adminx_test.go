@@ -278,3 +278,51 @@ func TestAdminxChangePrimaryDomain(t *testing.T) {
 		t.Fatalf("audit rows: %d", audits)
 	}
 }
+
+func TestShellStates(t *testing.T) {
+	e := newEnv(t)
+	u := e.tenant("alice", "alice.e2e.test")
+	s := e.adminLogin(t)
+	a := mustLogin(t, e, e.user, "alice", "")
+	path := "/api/v1/admin/accounts/" + itoa(u.ID) + "/modify"
+	for _, c := range []struct {
+		shell      string
+		term       bool
+		user, cage int
+		normal     int
+	}{{"normal", true, 0, 0, 1}, {"jailed", true, 0, 1, 0}, {"none", false, 1, 0, 0}} {
+		e.ag.reset()
+		if code, m := s.call("PUT", path, map[string]any{"shell": c.shell}); code != 200 {
+			t.Fatalf("%s: %d %v", c.shell, code, m)
+		}
+		cl := e.ag.find(rpc.MIsolationSSHApply)
+		var p rpc.IsolationSSHApply
+		if len(cl) != 1 || json.Unmarshal(cl[0].Params, &p) != nil || len(p.Users) != c.user || len(p.Cage) != c.cage || len(p.Shell) != c.normal {
+			t.Fatalf("%s: agent got %+v", c.shell, p)
+		}
+		_, m := a.call("GET", "/api/v1/auth/me", nil)
+		f, _ := m["features"].(map[string]any)
+		if f["terminal"] != c.term {
+			t.Fatalf("%s: terminal %v", c.shell, f["terminal"])
+		}
+	}
+	if code, _ := s.call("PUT", path, map[string]any{"shell": "zsh"}); code != 400 {
+		t.Fatalf("unknown shell accepted: %d", code)
+	}
+}
+
+func TestCreateAccountReportsSteps(t *testing.T) {
+	e := newEnv(t)
+	s := e.adminLogin(t)
+	_, p := s.call("POST", "/api/v1/admin/packages", map[string]any{"name": "steps", "disk_mb": 100, "bandwidth_mb": 100, "mail_quota_mb": 10, "cpu_percent": 100, "memory_mb": 512, "max_tasks": 50})
+	code, m := s.call("POST", "/api/v1/admin/accounts", map[string]any{"username": "steps", "domain": "steps.e2e.test", "password": "Correct-Horse-77", "package_id": p["id"]})
+	if code != 200 {
+		t.Fatalf("create: %d %v", code, m)
+	}
+	if got := fmt.Sprint(m["steps"]); got != "[account pool vhost mail zone]" {
+		t.Fatalf("steps %s", got)
+	}
+	if ns, _ := m["nameservers"].([]any); len(ns) < 2 || m["ip"] == "" {
+		t.Fatalf("dns details %v %v", m["nameservers"], m["ip"])
+	}
+}

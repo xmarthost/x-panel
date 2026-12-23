@@ -127,6 +127,7 @@
               "f2b_not_installed",
               "f2b_not_running",
               "feature_disabled",
+              "file_exists",
               "file_too_large",
               "files_helper",
               "forbidden",
@@ -261,6 +262,7 @@
               "invalid_server_ip",
               "invalid_setting",
               "invalid_severity",
+              "invalid_shell",
               "invalid_snapshot",
               "invalid_spam_entry",
               "invalid_spam_score",
@@ -422,6 +424,7 @@
               "selinux_failed",
               "server_busy",
               "shell_disabled",
+              "shell_jail_missing",
               "shield_blocked",
               "shield_journal",
               "shield_policy_invalid",
@@ -5404,6 +5407,9 @@
                   },
                   "reset_overrides": {
                     "type": "boolean"
+                  },
+                  "shell": {
+                    "type": "string"
                   },
                   "shell_access": {
                     "type": "boolean"
@@ -51011,7 +51017,7 @@
             "session": []
           }
         ],
-        "summary": "Upload files (multipart/form-data: path, file[])",
+        "summary": "Upload files (multipart/form-data: path, file[]; ?overwrite=0 refuses existing names)",
         "tags": [
           "files"
         ]

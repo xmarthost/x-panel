@@ -477,7 +477,7 @@ func (s *Server) createAccount(w http.ResponseWriter, r *http.Request) (any, err
 	if warnings == nil {
 		warnings = []Warning{}
 	}
-	return map[string]any{"account": u, "warnings": warnings}, nil
+	return map[string]any{"account": u, "warnings": warnings, "steps": u.Steps, "ip": s.serverIP(), "nameservers": s.nameservers()}, nil
 }
 
 func (s *Server) suspendAccount(w http.ResponseWriter, r *http.Request) (any, error) {

@@ -28,8 +28,8 @@
 	];
 	const KEYS = fields.map((f) => f[0]);
 	const blank = { name: '', disk_mb: 10240, bandwidth_mb: 102400, max_domains: 5, max_subdomains: 20, max_aliases: 10, max_email: 50, max_db: 10, max_ftp: 10, mail_quota_mb: 1024, cpu_percent: 100, memory_mb: 1024, max_tasks: 200, php_version: '' };
-	// R2-UX-40: letters (any script), digits, space, dot, dash, underscore; starts with a letter or digit
-	const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u;
+	// R2-UX-40: letters, digits, space, dot, dash, underscore; starts with a letter or digit
+	const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/;
 	let nameProblem = $derived(edit && !edit.id && edit.name.trim() && (!NAME_RE.test(edit.name.trim()) || edit.name.includes('..')) ? 'val.pkg_name' : null);
 
 	async function load() { try { all = await api.get('/admin/packages'); noteValues(all, KEYS); } catch (e) { showErr(e); } }

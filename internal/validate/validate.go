@@ -25,11 +25,11 @@ var (
 	reCronFld  = regexp.MustCompile(`^[0-9*/,\-A-Za-z]{1,40}$`)
 	reSnap     = regexp.MustCompile(`^[0-9a-f]{8,64}$`)
 	reLang     = regexp.MustCompile(`^[a-z]{2}(-[A-Z]{2})?$`)
-	rePkgName  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
+	rePkgName  = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9 _.-]{0,62}[A-Za-z0-9_.-])?$`)
 )
 
 // PackageName validates a hosting package name (UX-40: emoji, padding,
-// leading dashes and "a..b" used to be stored): letters, digits, '_', '.',
+// leading dashes and "a..b" used to be stored): letters, digits, ' ', '_', '.',
 // '-', starting with a letter or digit, at most 64 characters, no "..".
 // Errors: too_long, invalid_name.
 func PackageName(s string) error {

@@ -591,7 +591,15 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	if err != nil {
 		return nil, nil, err
 	}
-	rec := s.recorder(ctx, uid)
+	steps := []string{}
+	record := s.recorder(ctx, uid)
+	rec := func(step, arg string, call func() error) error {
+		err := record(step, arg, call)
+		if err == nil {
+			steps = append(steps, step)
+		}
+		return err
+	}
 	fail := func(err error) (*store.User, []Warning, error) {
 		s.rollbackAccount(ctx, uid, in.Username)
 		return nil, nil, err
@@ -643,7 +651,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	}); err != nil {
 		return fail(err)
 	}
-	u.Status = "active"
+	u.Status, u.Steps = "active", steps
 	return &u, nil, nil
 }
 

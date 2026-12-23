@@ -3,12 +3,11 @@
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-		import { LogIn, ShieldCheck, Loader2 } from '@lucide/svelte';
+	import { ShieldCheck, Loader2, UserRound, Lock, CircleAlert } from '@lucide/svelte';
 	import { api, setCSRF } from '$lib/api.js';
 	import { loadSession, meta } from '$lib/stores.js';
-	import { t, te } from '$lib/i18n/index.js';
+	import { t, te, languages, locale, setLocale } from '$lib/i18n/index.js';
 	import Logo from '$lib/components/Logo.svelte';
-	import LangSwitch from '$lib/components/LangSwitch.svelte';
 	import { digitsOnly } from '$lib/a11y.js';
 
 	let { realm } = $props();
@@ -59,43 +58,51 @@
 </script>
 
 <div class="wrap" class:admin={realm === 'admin'}>
-	<div class="panel card">
-		<div class="top">
-			<Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={40} light={false} />
-			<span class="realm badge {realm === 'admin' ? 'teal' : 'blue'}">{realm === 'admin' ? $t('login.admin_panel') : $t('login.user_panel')}</span>
-		</div>
+	<main>
+		<div class="logo"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={44} light={realm === 'admin'} /></div>
 		<form onsubmit={submit} aria-label={$t('login.submit')}>
-			{#if error}<div class="alert error" role="alert"><div>{$te(error.code)}
+			{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}
 				{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>{/if}
 			{#if !needTotp}
-				<label class="field"><span>{$t('login.username')}</span>
-					<input bind:value={username} autocomplete="username" required autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} /></label>
-				<label class="field"><span>{$t('login.password')}</span>
-					<input type="password" bind:value={password} autocomplete="current-password" required /></label>
+				<label for="login-user">{$t('login.username')}</label>
+				<div class="inp"><UserRound size={16} fill="currentColor" /><input id="login-user" bind:value={username} placeholder={$t('login.username_ph')} autocomplete="username" required autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} use:focusNow /></div>
+				<label for="login-pw">{$t('login.password')}</label>
+				<div class="inp"><Lock size={16} /><input id="login-pw" type="password" bind:value={password} placeholder={$t('login.password_ph')} autocomplete="current-password" required /></div>
 			{:else}
-				<div class="alert info"><ShieldCheck size={18} /> {$t('login.totp_prompt')}</div>
-				<label class="field"><span>{$t('login.totp_code')}</span>
-					<input bind:value={totp} inputmode="numeric" autocomplete="one-time-code" use:digitsOnly maxlength="12" pattern={'[0-9]{6}'} data-err="val.totp" required use:focusNow /></label>
+				<div class="msg"><ShieldCheck size={18} /><div>{$t('login.totp_prompt')}</div></div>
+				<label for="login-code">{$t('login.totp_code')}</label>
+				<div class="inp"><ShieldCheck size={16} /><input id="login-code" bind:value={totp} inputmode="numeric" autocomplete="one-time-code" use:digitsOnly maxlength="12" pattern={'[0-9]{6}'} data-err="val.totp" required use:focusNow /></div>
 			{/if}
-			<button class="btn primary full" disabled={busy}>
-				{#if busy}<Loader2 size={16} class="spin" />{:else}<LogIn size={16} />{/if} {$t('login.submit')}
-			</button>
+			<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.submit')}</button>
 		</form>
-		<div class="foot">
-			<LangSwitch />
-			<span class="muted small">{$meta?.hostname ?? ''}</span>
-		</div>
-	</div>
-	<p class="legal small">{brandOf(realm)} {$meta?.version ?? ''} · Apache-2.0</p>
+	</main>
+	<ul class="langs" aria-label={$t('prefs.language')}>{#each languages as l}<li><button type="button" lang={l.code} aria-current={$locale === l.code ? 'true' : undefined} onclick={() => setLocale(l.code)}>{l.name}</button></li>{/each}</ul>
+	<footer><Logo word={false} size={22} /><div>{brandOf(realm)} {$meta?.version ?? ''} · Apache-2.0</div><div>{$meta?.hostname ?? ''}</div></footer>
 </div>
 
 <style>
-	.wrap { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; background:
-		radial-gradient(1200px 500px at 10% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
-		linear-gradient(160deg, var(--sidebar) 0%, #253150 100%); }
-	.panel { width: 100%; max-width: 400px; padding: 28px 28px 18px; box-shadow: var(--shadow-lg); }
-	.top { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 22px; }
-	.full { width: 100%; height: 40px; margin-top: 4px; }
-	.foot { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border); }
-	.legal { color: #b8c2d6; margin-top: 16px; }
+	.wrap { --fg: #2d3a4a; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 134px 16px 40px; background: #efefef; color: var(--fg); font-size: 13px; }
+	.wrap.admin { --fg: #fff; background: #2d3a4a; }
+	main { width: 100%; max-width: 286px; }
+	.logo { display: flex; justify-content: center; margin-bottom: 36px; }
+	.wrap:not(.admin) .logo { --text: #2d3a4a; }
+	label { display: block; font-weight: 600; margin: 0 0 7px 4px; letter-spacing: 0.02em; }
+	.inp { position: relative; margin-bottom: 30px; color: #8d9aa5; }
+	.inp :global(svg) { position: absolute; left: 10px; top: 10px; }
+	.inp input { width: 100%; height: 36px; padding: 0 10px 0 41px; background: #fff; color: #333; border: 2px solid #bdbdbd; border-radius: 4px; font: inherit; }
+	.inp input::placeholder { color: #6b6b6b; }
+	.inp input:focus { border-color: #2a78b3; outline: 2px solid color-mix(in srgb, #2a78b3 45%, transparent); }
+	.go { width: 100%; height: 34px; display: flex; gap: 6px; align-items: center; justify-content: center; border: 1px solid #1f5f90; border-radius: 3px; background: #2a78b3; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+	.go:hover { background: #236899; }
+	.go:disabled { opacity: 0.7; cursor: default; }
+	.msg { display: flex; gap: 10px; align-items: flex-start; background: #fff; color: #333; border-left: 4px solid #2a78b3; padding: 10px 12px; margin-bottom: 22px; border-radius: 2px; }
+	.msg.bad { border-color: #c33; }
+	.msg :global(svg) { flex: none; color: #2a78b3; }
+	.msg.bad :global(svg) { color: #c33; }
+	.msg a { color: #1f5f90; text-decoration: underline; }
+	.langs { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 38px; margin: 62px 0 0; padding: 0; }
+	.langs button { background: none; border: 0; color: var(--fg); font: inherit; font-size: 12.5px; cursor: pointer; padding: 4px; }
+	.langs button:hover, .langs button[aria-current] { text-decoration: underline; }
+	footer { margin-top: 70px; display: grid; gap: 4px; justify-items: center; font-size: 11px; text-align: center; }
+	@media (max-height: 700px) { .wrap { padding-top: 48px; } .langs, footer { margin-top: 34px; } }
 </style>
