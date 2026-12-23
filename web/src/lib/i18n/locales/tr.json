@@ -625,7 +625,7 @@
 		"note": "DKIM anahtarları alan adı başına üretilir (\"xpanel\" seçicisi) ve iletiler Rspamd tarafından imzalanır. Sunucu IP’sinin ters DNS (PTR) kaydı sağlayıcınızda ayarlanır."
 	},
 	"db": {
-		"title": "MariaDB Veritabanları",
+		"title": "Veritabanları",
 		"desc": "Veritabanları ve kullanıcılar oluşturun, ardından kullanıcılara veritabanı yetkileri verin. Adlar kullanıcı adınızla başlar.",
 		"create_db": "Veritabanı Oluştur",
 		"new_db": "Yeni Veritabanı",
@@ -1959,7 +1959,7 @@
 		"refused": "Sunucu bu işlemi reddetti.",
 		"bad_zip": "Bu geçerli bir ZIP arşivi değil.",
 		"acme_failed": "Sertifika alınamadı. Alan adının bu sunucuyu gösterdiğinden emin olun.",
-		"mariadb_unreachable": "MariaDB’ye ulaşılamıyor.",
+		"mariadb_unreachable": "Veritabanı sunucusuna ulaşılamıyor.",
 		"pdns_unreachable": "DNS sunucusuna (PowerDNS) ulaşılamıyor.",
 		"pdns_error": "DNS sunucusu değişikliği reddetti.",
 		"nginx_config_invalid": "Web sunucu yapılandırma testi başarısız; hiçbir şey değiştirilmedi.",
@@ -2357,7 +2357,7 @@
 		"passwords_differ": "İki parola aynı değil.",
 		"dir_in_use": "Bu dizinde bir web sitesi veya hesabınızın ihtiyaç duyduğu başka bir şey var. FTP hesabını dosyaları olmadan silin.",
 		"ftp_lock_failed": "Hesabın FTP girişleri kilitlenemedi veya açılamadı.",
-		"db_has_routines": "Bu veritabanında görünüm, tetikleyici, yordam veya olay var ve MariaDB bunları taşıyamaz. Hiçbir şey değiştirilmedi."
+		"db_has_routines": "Bu veritabanında görünüm, tetikleyici, yordam veya olay var ve veritabanı sunucusu bunları taşıyamaz. Hiçbir şey değiştirilmedi."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",

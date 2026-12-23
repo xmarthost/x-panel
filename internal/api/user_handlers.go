@@ -1410,7 +1410,7 @@ func (s *Server) dbWizard(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := validate.DBUser(u.Username, uname); err != nil {
 		return nil, wizardStep(badField(err.Error(), "user"), "user")
 	}
-	if uname == pmaUserName(u.Username) {
+	if panelDBUser(u.Username, uname) {
 		return nil, wizardStep(bad("reserved_db_user"), "user")
 	}
 	if err := passwordErr(in.Password, "password"); err != nil {
@@ -1550,7 +1550,7 @@ func (s *Server) newDBUser(r *http.Request, short, password string) (int64, stri
 	if err := validate.DBUser(u.Username, name); err != nil {
 		return 0, "", badField(err.Error(), "name")
 	}
-	if name == pmaUserName(u.Username) {
+	if panelDBUser(u.Username, name) {
 		return 0, "", bad("reserved_db_user") // used by phpMyAdmin single sign-on
 	}
 	if err := passwordErr(in.Password, "password"); err != nil {

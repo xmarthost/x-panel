@@ -22,7 +22,15 @@ const dbxMaxConn = 10000
 var localDBHosts = map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true}
 
 // authPlugins whose stored hash can be copied verbatim with IDENTIFIED VIA ... USING.
-var authPlugins = map[string]bool{"mysql_native_password": true, "ed25519": true, "parsec": true}
+var authPlugins = map[string]bool{"mysql_native_password": true, "ed25519": true, "parsec": true, "caching_sha2_password": true}
+
+// byHash is the clause that sets a stored password hash; the two servers spell it differently.
+func (a *Agent) byHash(plugin string) string {
+	if a.L != nil && a.L.MySQL {
+		return "IDENTIFIED WITH " + plugin + " AS ?"
+	}
+	return "IDENTIFIED VIA " + plugin + " USING ?"
+}
 
 // likePrefix returns a LIKE pattern matching "<owner>_<anything>".
 func likePrefix(owner string) string {
@@ -162,10 +170,10 @@ func (a *Agent) dbxRemoteSync(ctx context.Context, p rpc.DBXRemoteSync) (rpc.DBX
 			continue
 		}
 		for _, h := range hosts {
-			if _, err := db.ExecContext(ctx, "CREATE USER IF NOT EXISTS ?@? IDENTIFIED VIA "+plugin+" USING ?", user, h, hash); err != nil {
+			if _, err := db.ExecContext(ctx, "CREATE USER IF NOT EXISTS ?@? "+a.byHash(plugin), user, h, hash); err != nil {
 				return res, err
 			}
-			if _, err := db.ExecContext(ctx, "ALTER USER ?@? IDENTIFIED VIA "+plugin+" USING ?"+limit, user, h, hash); err != nil {
+			if _, err := db.ExecContext(ctx, "ALTER USER ?@? "+a.byHash(plugin)+limit, user, h, hash); err != nil {
 				return res, err
 			}
 			// exact mirror: drop everything, then grant what the local account has
@@ -190,9 +198,9 @@ func (a *Agent) dbxProcessList(ctx context.Context, p rpc.DBXProcReq) (rpc.DBXPr
 	if err := dbxOwner(p.Owner); err != nil {
 		return out, err
 	}
-	out.MariaDB = rpc.DBXEngineStatus{Status: "ok"}
+	out.MariaDB = rpc.DBXEngineStatus{Status: "ok", Name: a.L.DBName()}
 	if db, err := a.mysql(ctx); err != nil {
-		out.MariaDB = rpc.DBXEngineStatus{Status: "unreachable", Reason: "mariadb_unreachable"}
+		out.MariaDB = rpc.DBXEngineStatus{Status: "unreachable", Reason: "mariadb_unreachable", Name: a.L.DBName()}
 	} else {
 		ps, err := mariaProcs(ctx, db, p.Owner)
 		db.Close()

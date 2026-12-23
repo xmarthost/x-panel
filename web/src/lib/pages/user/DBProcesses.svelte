@@ -25,7 +25,7 @@
 	<div class="bar">
 		<button class="btn" onclick={load} disabled={busy}><RefreshCw size={15} /> {$t('dbx.refresh')}</button>
 		{#if res}
-			<span class="badge {res.mariadb.status === 'ok' ? 'green' : 'amber'}">MariaDB: {$t('dbx.engine_' + res.mariadb.status)}</span>
+			<span class="badge {res.mariadb.status === 'ok' ? 'green' : 'amber'}">{res.mariadb.name || 'MariaDB'}: {$t('dbx.engine_' + res.mariadb.status)}</span>
 			<span class="badge {res.postgresql.status === 'ok' ? 'green' : ''}">PostgreSQL: {$t('dbx.engine_' + res.postgresql.status)}</span>
 		{/if}
 	</div>

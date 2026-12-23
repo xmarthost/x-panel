@@ -151,7 +151,7 @@ func (s *Server) renameDBUser(w http.ResponseWriter, r *http.Request) (any, erro
 	if err := validate.DBUser(u.Username, name); err != nil {
 		return nil, badField(err.Error(), "name")
 	}
-	if name == pmaUserName(u.Username) {
+	if panelDBUser(u.Username, name) {
 		return nil, bad("reserved_db_user")
 	}
 	if name == du.Name {

@@ -35,6 +35,7 @@ func main() {
 	fs.BoolVar(&o.Smart, "with-smart", false, "also install smartmontools (disk health in Monitoring)")
 	fs.BoolVar(&o.Node, "node", false, "multi-server node: agent only with an mTLS remote listener; join it from the main panel")
 	fs.StringVar(&o.RemoteListen, "remote-listen", "", "node mode: agent mTLS listen address (default :8445)")
+	fs.StringVar(&o.DB, "db", "", "database server: mariadb-10.11 | mariadb-11.4 | mariadb-11.8 | mysql-8.4 | mysql-8.0 (default: ask, or the package of the distribution)")
 	fs.StringVar(&o.Lang, "lang", "en", "installer output and panel default language: en | tr")
 	fs.StringVar(&o.AdminUser, "admin", "root", "panel administrator; root signs in with the root password of this server")
 	fs.StringVar(&php, "php", "", "extra PHP versions, e.g. 8.2,8.4 (needs ondrej/php on Ubuntu, Remi on AlmaLinux)")
@@ -93,6 +94,13 @@ func main() {
 	defer stop()
 	switch cmd {
 	case "install":
+		if !o.Yes && in.NeedsDB() {
+			// the terminal, not stdin: with `curl … | bash` stdin is the script
+			if tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
+				in.AskDB(tty)
+				_ = tty.Close()
+			}
+		}
 		if !o.Yes && isTTY() {
 			fmt.Printf("Install xPanel on %s (profile %s)? This changes system configuration. [y/N] ", o.Hostname, o.Profile)
 			var a string

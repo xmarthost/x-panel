@@ -39,6 +39,7 @@ type Options struct {
 	ExtraPHP         []string
 	BinDir           string // where the xpanel binaries are
 	SkipRepos        bool
+	DB               string // database server, one of DBChoices (--db)
 	PostgreSQL       bool   // v0.4 dbx: optional PostgreSQL engine (--with-postgresql)
 	CrowdSec         bool   // v0.4 instx: optional CrowdSec engine + nftables bouncer (--with-crowdsec)
 	Smart            bool   // v0.4 instx: optional smartmontools (--with-smart)
@@ -52,6 +53,7 @@ type State struct {
 	Started   time.Time         `json:"started"`
 	Updated   time.Time         `json:"updated"`
 	Profile   string            `json:"profile"`
+	DB        string            `json:"db,omitempty"`
 	Hostname  string            `json:"hostname"`
 	Done      []string          `json:"done"`
 	Packages  []string          `json:"packages"`
@@ -350,6 +352,10 @@ func (in *Installer) Run(ctx context.Context) error {
 	// skipping" with the old binaries left in place (R2-SYS-10).
 	if len(only) == 0 && in.installed() && VersionLess(in.S.Version, in.Version) {
 		return in.Upgrade(ctx)
+	}
+	if err := in.settleDB(); err != nil {
+		in.say("stage_fail", "--db", err)
+		return err
 	}
 	list := in.stages()
 	for i, st := range list {

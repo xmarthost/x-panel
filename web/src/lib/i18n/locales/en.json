@@ -625,7 +625,7 @@
 		"note": "DKIM keys are generated per domain (selector \"xpanel\") and messages are signed by Rspamd. Reverse DNS (PTR) for the server IP is set at your provider."
 	},
 	"db": {
-		"title": "MariaDB Databases",
+		"title": "Databases",
 		"desc": "Create databases and users, then give users privileges on databases. Names start with your username.",
 		"create_db": "Create Database",
 		"new_db": "New Database",
@@ -1959,7 +1959,7 @@
 		"refused": "The server refused this operation.",
 		"bad_zip": "That is not a valid ZIP archive.",
 		"acme_failed": "The certificate could not be issued. Make sure the domain points to this server.",
-		"mariadb_unreachable": "MariaDB is not reachable.",
+		"mariadb_unreachable": "The database server is not reachable.",
 		"pdns_unreachable": "The DNS server (PowerDNS) is not reachable.",
 		"pdns_error": "The DNS server rejected the change.",
 		"nginx_config_invalid": "The web server configuration test failed; nothing was changed.",
@@ -2357,7 +2357,7 @@
 		"passwords_differ": "The two passwords are not the same.",
 		"dir_in_use": "This directory holds a website, or something else your account needs. Delete the FTP account without its files.",
 		"ftp_lock_failed": "The FTP logins of the account could not be locked or freed.",
-		"db_has_routines": "This database has views, triggers, routines or events, and MariaDB cannot move those. Nothing was changed."
+		"db_has_routines": "This database has views, triggers, routines or events, and the database server cannot move those. Nothing was changed."
 	},
 	"prov": {
 		"title": "Integrations",

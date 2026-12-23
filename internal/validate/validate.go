@@ -576,7 +576,7 @@ func Limits() map[string]any {
 		"email_local":        map[string]any{"pattern": reLocal.String(), "no_double_dot": true, "max": 63},
 		"ftp_login":          map[string]any{"pattern": reFTPLocal.String(), "max": 32, "no_plus": true, "no_double_dot": true},
 		"db_name":            map[string]any{"suffix_pattern": reDBSuffix.String(), "max_total": 64, "prefix": "<username>_"},
-		"db_user":            map[string]any{"suffix_pattern": reDBSuffix.String(), "max_total": 32, "prefix": "<username>_", "reserved_suffixes": []string{"pma"}},
+		"db_user":            map[string]any{"suffix_pattern": reDBSuffix.String(), "max_total": 32, "prefix": "<username>_", "reserved_suffixes": []string{"pma", "xprestore"}},
 		"docroot":            map[string]any{"segment_pattern": rePathSeg.String(), "max": 255, "segment_max": MaxDocRootSegment, "private_top_dirs": []string{"backups", "etc", "logs", "mail", "ssl", "tmp"}},
 		"ftp_dir":            map[string]any{"segment_pattern": rePathSeg.String(), "max": 255, "segment_max": MaxDocRootSegment, "private_top_dirs": []string{"backups", "etc", "logs", "mail", "ssl", "tmp"}},
 		"domain":             map[string]any{"label_pattern": reLabel.String(), "max": MaxDomain, "lowercase": true, "trailing_dot": "stripped (FQDN)", "idn": "punycode; IDNA2008 letters/digits/marks only (no emoji or symbols)", "public_suffix": "refused"},

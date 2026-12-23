@@ -33,6 +33,7 @@ type Layout struct {
 	WebGroup     string // group nginx/apache run as
 	MariaDBUnit  string
 	MySQLSocket  string
+	MySQL        bool // MySQL instead of MariaDB, see DetectDB
 	PDNSUnit     string
 	PDNSDir      string // PowerDNS configuration
 	PDNSData     string // PowerDNS database folder
@@ -72,7 +73,34 @@ func Detect() (*Layout, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ForRelease(m)
+	l, err := ForRelease(m)
+	if err == nil {
+		l.DetectDB("/")
+	}
+	return l, err
+}
+
+// DetectDB sets the unit of the installed database server: MariaDB unless
+// only MySQL's own server binary is there (MariaDB ships a mysqld name too).
+func (l *Layout) DetectDB(root string) {
+	has := func(p string) bool { _, err := os.Stat(filepath.Join(root, p)); return err == nil }
+	l.MySQL = !has("/usr/sbin/mariadbd") && !has("/usr/libexec/mariadbd") && has("/usr/sbin/mysqld")
+	switch {
+	case !l.MySQL:
+		l.MariaDBUnit = "mariadb"
+	case l.Family == Debian:
+		l.MariaDBUnit = "mysql"
+	default:
+		l.MariaDBUnit = "mysqld"
+	}
+}
+
+// DBName is the name of the installed database server for people.
+func (l *Layout) DBName() string {
+	if l.MySQL {
+		return "MySQL"
+	}
+	return "MariaDB"
 }
 
 // ForRelease maps os-release values to a layout.

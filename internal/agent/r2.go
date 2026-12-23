@@ -2,8 +2,6 @@ package agent
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -221,45 +219,6 @@ func mailUsageIn(ctx context.Context, root *os.Root, domain string) (map[string]
 }
 
 // ---- R2-WB-8: database restore as a restricted MariaDB user ------------------------
-
-// restoreUser creates a short-lived MariaDB account that can only touch db,
-// so a crafted dump (other databases, GRANT, user tables, FILE/SUPER
-// statements) fails instead of running as root. It returns the account,
-// its password and a cleanup function.
-func (a *Agent) restoreUser(ctx context.Context, db string) (string, string, func(), error) {
-	b := make([]byte, 6)
-	if _, err := rand.Read(b); err != nil {
-		return "", "", nil, err
-	}
-	user := "xprst_" + hex.EncodeToString(b)
-	pwb := make([]byte, 24)
-	if _, err := rand.Read(pwb); err != nil {
-		return "", "", nil, err
-	}
-	pw := hex.EncodeToString(pwb)
-	conn, err := a.mysql(ctx)
-	if err != nil {
-		return "", "", nil, err
-	}
-	if _, err := conn.ExecContext(ctx, "CREATE USER "+sqlString(user)+"@'localhost' IDENTIFIED BY "+sqlString(pw)); err != nil {
-		conn.Close()
-		return "", "", nil, err
-	}
-	drop := func() {
-		dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
-		defer cancel()
-		if _, err := conn.ExecContext(dctx, "DROP USER IF EXISTS "+sqlString(user)+"@'localhost'"); err != nil {
-			a.Log.Warn("restore: drop temporary user", "user", user, "err", err)
-		}
-		conn.Close()
-	}
-	// everything a dump needs on this one database, nothing global
-	if _, err := conn.ExecContext(ctx, "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER, CREATE TEMPORARY TABLES, LOCK TABLES, EXECUTE, CREATE VIEW, SHOW VIEW, CREATE ROUTINE, ALTER ROUTINE, EVENT, TRIGGER, REFERENCES ON "+ident(db)+".* TO "+sqlString(user)+"@'localhost'"); err != nil {
-		drop()
-		return "", "", nil, err
-	}
-	return user, pw, drop, nil
-}
 
 func sqlString(s string) string {
 	return "'" + strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(s) + "'"

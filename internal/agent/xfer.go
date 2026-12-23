@@ -6,7 +6,6 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -260,21 +259,11 @@ func (a *Agent) xferRestoreDB(ctx context.Context, p rpc.XferRestoreDB) (rpc.Xfe
 	if bin == "" {
 		return rpc.XferRestoreResult{}, errf("not_installed", "MariaDB client is not installed")
 	}
-	db, err := a.mysql(ctx)
+	login, pw, done, err := a.dbLoader(ctx, p.Owner, p.DB)
 	if err != nil {
-		return rpc.XferRestoreResult{}, err
+		return rpc.XferRestoreResult{}, errf("xfer_db_import_failed", "temporary login: %v", err)
 	}
-	defer db.Close()
-	tmpUser := p.Owner + "_x" + xferRandHex(3)
-	pw := xferRandHex(18)
-	if err := xferTempLogin(ctx, db, tmpUser, pw, p.DB); err != nil {
-		return rpc.XferRestoreResult{}, err
-	}
-	defer func() {
-		dctx, c := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		_, _ = db.ExecContext(dctx, "DROP USER IF EXISTS ?@'localhost'", tmpUser)
-		c()
-	}()
+	defer done()
 	var res rpc.XferRestoreResult
 	found := false
 	err = xfer.WalkFile(ap, xfer.DefaultLimits, func(en xfer.Entry, body io.Reader) error {
@@ -284,11 +273,11 @@ func (a *Agent) xferRestoreDB(ctx context.Context, p rpc.XferRestoreDB) (rpc.Xfe
 		found = true
 		cctx, cancel := context.WithTimeout(ctx, 4*time.Hour)
 		defer cancel()
-		cmd := userCmd(cctx, e, bin, "--no-defaults", "--user="+tmpUser, "--host=localhost", "--database="+p.DB,
+		cmd := userCmd(cctx, e, bin, "--no-defaults", "--user="+login, "--host=localhost", "--database="+p.DB,
 			"--local-infile=0", "--binary-mode", "--force", "--default-character-set=utf8mb4")
 		cmd.Env = append(cmd.Env, "MYSQL_PWD="+pw)
 		cr := &countReader{r: body}
-		cmd.Stdin = cr
+		cmd.Stdin = withoutDefiner(cr)
 		out, err := cmd.CombinedOutput()
 		res.Bytes = cr.n
 		res.Files = 1
@@ -304,18 +293,6 @@ func (a *Agent) xferRestoreDB(ctx context.Context, p rpc.XferRestoreDB) (rpc.Xfe
 		return res, errf("xfer_archive_not_found", "dump not in archive")
 	}
 	return res, nil
-}
-
-func xferTempLogin(ctx context.Context, db *sql.DB, user, pw, dbName string) error {
-	if _, err := db.ExecContext(ctx, "CREATE USER ?@'localhost' IDENTIFIED BY ?", user, pw); err != nil {
-		return errf("xfer_db_import_failed", "temporary login: %v", err)
-	}
-	q := "GRANT ALL PRIVILEGES ON `" + strings.ReplaceAll(dbName, "`", "``") + "`.* TO ?@'localhost'"
-	if _, err := db.ExecContext(ctx, q, user); err != nil {
-		_, _ = db.ExecContext(ctx, "DROP USER IF EXISTS ?@'localhost'", user)
-		return errf("xfer_db_import_failed", "temporary grant: %v", err)
-	}
-	return nil
 }
 
 type countReader struct {
@@ -487,7 +464,7 @@ func xferAddDump(ctx context.Context, w *xfer.Writer, bin, dbName, tmp string) e
 	cctx, cancel := context.WithTimeout(ctx, 4*time.Hour)
 	defer cancel()
 	// no --databases: the dump carries no CREATE DATABASE / USE statements
-	cmd := exec.CommandContext(cctx, bin, "--single-transaction", "--quick", "--routines", "--triggers",
+	cmd := exec.CommandContext(cctx, bin, "--single-transaction", "--quick", "--routines", "--triggers", "--events",
 		"--no-tablespaces", "--skip-lock-tables", "--default-character-set=utf8mb4", "--", dbName)
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root"}
 	cmd.Stdout = f

@@ -305,6 +305,9 @@ type DBCheckResult struct {
 }
 
 // DBRenameReq renames a database or a database user.
+// DBLoaderSuffix names the login "<account>_xprestore" that loads dumps; accounts cannot use it.
+const DBLoaderSuffix = "xprestore"
+
 type DBRenameReq struct {
 	Owner   string `json:"owner"`
 	Name    string `json:"name"`

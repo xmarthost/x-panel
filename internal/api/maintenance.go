@@ -24,6 +24,12 @@ func pmaUserName(username string) string {
 	return n
 }
 
+// panelDBUser reports whether name is one of the logins the panel itself uses
+// for the account: phpMyAdmin single sign-on and the loading of dumps.
+func panelDBUser(username, name string) bool {
+	return name == pmaUserName(username) || name == username+"_"+rpc.DBLoaderSuffix
+}
+
 // prunePMAUsers drops phpMyAdmin SSO MariaDB users older than ttl, so their
 // grants do not linger (and do not apply to a later database with the same
 // name).

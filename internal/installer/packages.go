@@ -261,6 +261,9 @@ func (in *Installer) repos(ctx context.Context) error {
 			}
 			in.S.Repos = appendUnique(in.S.Repos, "rspamd-stable")
 		}
+		if err := in.dbRepo(ctx, codename); err != nil {
+			return err
+		}
 		if len(in.O.ExtraPHP) > 0 && in.L.ID == "ubuntu" {
 			// no add-apt-repository: it trusts whatever key Launchpad serves
 			if err := in.importKey(ctx, OndrejKeyURL, OndrejKeyFPR, "/etc/apt/keyrings/ondrej-php.gpg"); err != nil {
@@ -281,8 +284,13 @@ func (in *Installer) repos(ctx context.Context) error {
 		// package (R2-SYS-1). curl is only installed when neither is present.
 		{"dnf", "-y", "install", "epel-release", "dnf-plugins-core", "ca-certificates", "gnupg2", "tar", "bzip2"},
 		{"dnf", "config-manager", "--set-enabled", "crb"},
-		{"dnf", "-y", "module", "reset", "nginx", "php", "mariadb"},
-		{"dnf", "-y", "module", "enable", "nginx:1.26", "php:8.3", "mariadb:10.11"},
+		{"dnf", "-y", "module", "reset", "nginx", "php", "mariadb", "mysql"},
+		{"dnf", "-y", "module", "enable", "nginx:1.26", "php:8.3"},
+	}
+	if c, _, _ := in.dbParts(); c.Own {
+		steps = append(steps, []string{"dnf", "-y", "module", "enable", "mariadb:10.11"})
+	} else {
+		steps = append(steps, []string{"dnf", "-y", "module", "disable", "mariadb", "mysql"})
 	}
 	for _, s := range steps {
 		if err := in.sh(ctx, s...); err != nil {
@@ -295,6 +303,9 @@ func (in *Installer) repos(ctx context.Context) error {
 		}
 	}
 	in.S.Repos = appendUnique(in.S.Repos, "epel")
+	if err := in.dbRepo(ctx, ""); err != nil {
+		return err
+	}
 	if in.web() {
 		if err := in.importKey(ctx, PDNSKeyURL, PDNSKeyFPR, "/etc/pki/rpm-gpg/RPM-GPG-KEY-powerdns"); err != nil {
 			return err
@@ -378,7 +389,7 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 // packages is resumable: an interrupted dpkg run is completed first, every
 // sub-step is recorded, and finished downloads are not repeated.
 func (in *Installer) packages(ctx context.Context) error {
-	pkgs := PackageList(in.L, in.O.Profile, in.O.ExtraPHP)
+	pkgs := in.dbPackages(PackageList(in.L, in.O.Profile, in.O.ExtraPHP))
 	if in.O.PostgreSQL { // v0.4 dbx postgres.go
 		pkgs = append(pkgs, PostgresPackages(in.L)...)
 	}
@@ -417,6 +428,7 @@ func (in *Installer) packages(ctx context.Context) error {
 			return err
 		}
 	}
+	in.L.DetectDB("/")  // the server is there now
 	in.v04Optional(ctx) // v0.4 instx: warnings only
 	return in.step("packages:restic", func() error { return in.installRestic(ctx) })
 }

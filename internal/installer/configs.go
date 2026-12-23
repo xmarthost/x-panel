@@ -244,6 +244,17 @@ func (in *Installer) cfgMariaDB(ctx context.Context) error {
 	path := "/etc/my.cnf.d/xpanel.cnf"
 	if in.L.Family == distro.Debian {
 		path = "/etc/mysql/mariadb.conf.d/99-xpanel.cnf"
+		if in.L.MySQL {
+			path = "/etc/mysql/mysql.conf.d/zz-xpanel.cnf"
+		}
+	}
+	extra := ""
+	if in.L.MySQL {
+		if err := in.cfgMySQLFirst(ctx); err != nil {
+			return err
+		}
+		// no second listener (X protocol, port 33060) and, as on MariaDB, no binary log
+		extra = "mysqlx = 0\ndisable_log_bin\n"
 	}
 	si := memMB()
 	pool := 128
@@ -263,13 +274,16 @@ innodb_buffer_pool_size = %dM
 innodb_file_per_table = 1
 character-set-server = utf8mb4
 collation-server = utf8mb4_unicode_ci
-`, pool), 0o644); err != nil {
+%s`, pool, extra), 0o644); err != nil {
 		return err
 	}
 	if err := in.systemctl(ctx, "enable", in.L.MariaDBUnit); err != nil {
 		return err
 	}
-	return in.systemctl(ctx, "restart", in.L.MariaDBUnit)
+	if err := in.systemctl(ctx, "restart", in.L.MariaDBUnit); err != nil || !in.L.MySQL {
+		return err
+	}
+	return in.cfgMySQLRoot(ctx)
 }
 
 func memMB() int {

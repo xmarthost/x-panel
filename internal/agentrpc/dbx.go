@@ -61,7 +61,8 @@ type DBXProcess struct {
 }
 
 type DBXEngineStatus struct {
-	Status string `json:"status"` // ok | not_installed | unreachable
+	Name   string `json:"name,omitempty"` // MariaDB | MySQL
+	Status string `json:"status"`         // ok | not_installed | unreachable
 	Reason string `json:"reason,omitempty"`
 }
 

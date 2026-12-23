@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -47,6 +48,10 @@ var pgExec = func(ctx context.Context, name string, args []string, stdin string)
 
 // pgFind locates a PostgreSQL client tool (psql, pg_dump, pg_restore).
 var pgFind = func(tool string) string {
+	// AlmaLinux installs the client tools alone as a dependency; the server comes with this user
+	if _, err := user.Lookup("postgres"); err != nil {
+		return ""
+	}
 	if p, err := exec.LookPath(tool); err == nil {
 		return p
 	}

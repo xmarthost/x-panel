@@ -74,7 +74,7 @@ func (a *Agent) probeSpecs() []probeSpec {
 	mariadb := []string{"/usr/sbin/mariadbd", "/usr/sbin/mysqld"}
 	if l.Family == distro.RHEL {
 		apacheBin = "/usr/sbin/httpd"
-		mariadb = []string{"/usr/libexec/mariadbd", "/usr/libexec/mysqld", "/usr/sbin/mariadbd"}
+		mariadb = []string{"/usr/libexec/mariadbd", "/usr/libexec/mysqld", "/usr/sbin/mariadbd", "/usr/sbin/mysqld"}
 	}
 	restic := a.Cfg.ResticBin
 	if !filepath.IsAbs(restic) {

@@ -917,6 +917,7 @@ func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
 	}
 	// phpMyAdmin SSO user (never in db_users) keeps grants otherwise
 	call(rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: pmaUserName(u.Username)})
+	call(rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: u.Username + "_" + rpc.DBLoaderSuffix})
 	seen := map[string]bool{}
 	for _, f := range fwds {
 		if !seen[f.Source] {

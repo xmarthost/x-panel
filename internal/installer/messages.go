@@ -4,6 +4,8 @@ package installer
 // adding a map with the same keys.
 var messages = map[string]map[string]string{
 	"en": {
+		"db_ask":             "Which database server should be installed?",
+		"db_choice":          "Number",
 		"banner":             "xPanel %s installer — %s — profile: %s",
 		"stage_start":        "[%d/%d] %s …",
 		"stage_skip":         "[%d/%d] %s — already done, skipping",
@@ -45,6 +47,8 @@ var messages = map[string]map[string]string{
 		"next_steps":         "Next steps: point your nameservers/A records here, set the contact email, check that port 25 and reverse DNS (PTR) are allowed by your provider.",
 	},
 	"tr": {
+		"db_ask":             "Hangi veritabanı sunucusu kurulsun?",
+		"db_choice":          "Numara",
 		"banner":             "xPanel %s kurucusu — %s — profil: %s",
 		"stage_start":        "[%d/%d] %s …",
 		"stage_skip":         "[%d/%d] %s — zaten tamamlandı, atlanıyor",

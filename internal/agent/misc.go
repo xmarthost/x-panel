@@ -309,7 +309,7 @@ func (a *Agent) backupRun(ctx context.Context, p rpc.BackupRun) (rpc.BackupRunRe
 		if err := checkDBName(db); err != nil || !ownsPrefix(p.User, db) {
 			return res, errf("invalid_db_name", "%s", db)
 		}
-		dump := exec.CommandContext(ctx, "mariadb-dump", "--single-transaction", "--routines", "--triggers", "--databases", db)
+		dump := exec.CommandContext(ctx, mysqlClient("mariadb-dump", "mysqldump"), "--single-transaction", "--routines", "--triggers", "--events", "--databases", db)
 		dump.Env = []string{"PATH=/usr/bin:/bin", "HOME=/root"}
 		bk := exec.CommandContext(ctx, a.Cfg.ResticBin, "backup", "--json", "--tag", "db,"+db, "--stdin", "--stdin-filename", db+".sql")
 		bk.Env = env
@@ -593,10 +593,10 @@ func (a *Agent) restoreDB(ctx context.Context, env []string, p rpc.BackupRestore
 	if out, err := a.restic(ctx, env, "ls", "--json", p.Snapshot, "/"+db+".sql"); err != nil || !strings.Contains(out, `"/`+db+`.sql"`) {
 		return res, errf("snapshot_kind_mismatch", "snapshot %s holds no dump of %s", p.Snapshot, db)
 	}
-	// R2-WB-8: the dump is replayed by a temporary MariaDB user that can
+	// R2-WB-8: the dump is replayed by a login (dbload.go) that can
 	// only touch this database, by a client running as nobody, with
 	// --sandbox (no \! shell escapes) where the client supports it.
-	user, pw, dropUser, err := a.restoreUser(ctx, db)
+	user, pw, dropUser, err := a.dbLoader(ctx, p.User, db)
 	if err != nil {
 		return res, errf("restore_failed", "temporary user: %v", err)
 	}
@@ -616,7 +616,7 @@ func (a *Agent) restoreDB(ctx context.Context, env []string, p rpc.BackupRestore
 	args = append(args, db)
 	dump := exec.CommandContext(ctx, a.Cfg.ResticBin, "dump", p.Snapshot, "/"+db+".sql")
 	dump.Env = env
-	imp := exec.CommandContext(ctx, "mariadb", args...)
+	imp := exec.CommandContext(ctx, mysqlClient("mariadb", "mysql"), args...)
 	imp.Env = []string{"PATH=/usr/bin:/bin", "HOME=/nonexistent"}
 	if os.Geteuid() == 0 {
 		if nb, err := lookupUser("nobody"); err == nil {
@@ -630,7 +630,7 @@ func (a *Agent) restoreDB(ctx context.Context, env []string, p rpc.BackupRestore
 	if err != nil {
 		return res, err
 	}
-	imp.Stdin = pipe
+	imp.Stdin = withoutDefiner(pipe)
 	var ierr, derr bytes.Buffer
 	imp.Stderr = &ierr
 	dump.Stderr = &derr

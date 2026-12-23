@@ -452,7 +452,7 @@ func (a *Agent) accountPassword(ctx context.Context, p rpc.AccountPassword) (rpc
 func (a *Agent) allowedUnits() map[string]string {
 	l := a.L
 	m := map[string]string{
-		l.NginxUnit: "Nginx", l.ApacheUnit: "Apache", l.MariaDBUnit: "MariaDB", l.PDNSUnit: "PowerDNS",
+		l.NginxUnit: "Nginx", l.ApacheUnit: "Apache", l.MariaDBUnit: l.DBName(), l.PDNSUnit: "PowerDNS",
 		"postfix": "Postfix", "dovecot": "Dovecot", l.RspamdUnit: "Rspamd", l.RedisUnit: "Redis",
 		l.FTPUnit: "Pure-FTPd", l.SSHUnit: "OpenSSH", "xpanel-api": "xPanel API",
 	}
