@@ -119,6 +119,12 @@ func TestRenderSSHJail(t *testing.T) {
 	if !strings.Contains(out, "ChrootDirectory /var/lib/xpanel/jail/%u") || !strings.Contains(out, "ForceCommand internal-sftp") {
 		t.Fatal(out)
 	}
+	// a jailed shell beside accounts that only have SFTP
+	out, _ = RenderSSHJail([]string{"alice"}, SSHModeSFTP, "bob")
+	al, bo, _ := strings.Cut(out, "Match User bob")
+	if !strings.Contains(al, "internal-sftp") || strings.Contains(al, CageShellBin) || !strings.Contains(bo, "ForceCommand "+CageShellBin) || !strings.Contains(bo, "PermitTTY yes") {
+		t.Fatal(out)
+	}
 	if _, err := RenderSSHJail([]string{"alice\nMatch all"}, SSHModeCage); err == nil {
 		t.Fatal("injection accepted")
 	}

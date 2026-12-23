@@ -84,9 +84,10 @@ type TraceRouteResult struct {
 }
 
 type TermOpen struct {
-	User string `json:"user"`
-	Cols int    `json:"cols"`
-	Rows int    `json:"rows"`
+	User   string `json:"user"`
+	Cols   int    `json:"cols"`
+	Rows   int    `json:"rows"`
+	Jailed bool   `json:"jailed,omitempty"` // the jailed shell instead of the login shell
 }
 
 type TermOpenResult struct {

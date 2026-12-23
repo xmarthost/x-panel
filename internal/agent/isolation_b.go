@@ -3,8 +3,10 @@
 package agent
 
 import (
+	"bytes"
 	"context"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,6 +22,8 @@ var (
 	sshdBin          = "sshd"
 	// login shells set by isolationSSHApply (v1.1)
 	loginShell    = "/bin/bash"
+	bwrapBin      = "/usr/bin/bwrap"
+	cageShellBin  = isolation.CageShellBin
 	noLoginShell  = "/usr/sbin/nologin"
 	setLoginShell = func(ctx context.Context, user, shell string) error {
 		_, err := run(ctx, nil, "usermod", "--shell", shell, "--", user)
@@ -83,13 +87,13 @@ func (a *Agent) isolationHidepidStatus(_ context.Context, _ struct{}) (rpc.Hidep
 // isolationSSHApply replaces the jail snippet, validates the whole sshd
 // configuration with `sshd -t`, and restores the previous snippet (or removes
 // the new one) when validation fails, so a bad render can never lock
-// operators out at the next sshd reload. Reload is left to service.action.
+// operators out. sshd then reloads: it reads its configuration only at start.
 func (a *Agent) isolationSSHApply(ctx context.Context, p rpc.IsolationSSHApply) (rpc.IsolationSSHResult, error) {
 	res := rpc.IsolationSSHResult{File: sshJailConf, Users: len(p.Users)}
 	if len(p.Users) > 5000 {
 		return res, errf("invalid_params", "too many users")
 	}
-	for _, u := range append(append([]string{}, p.Users...), p.Shell...) {
+	for _, u := range append(append(append([]string{}, p.Users...), p.Shell...), p.Cage...) {
 		if err := isolationUser(a, u); err != nil {
 			return res, err
 		}
@@ -98,12 +102,23 @@ func (a *Agent) isolationSSHApply(ctx context.Context, p rpc.IsolationSSHApply) 
 	for _, u := range p.Users {
 		jailed[u] = true
 	}
+	for _, u := range p.Cage {
+		if jailed[u] {
+			return res, errf("invalid_params", "%s is listed twice", u)
+		}
+		jailed[u] = true
+	}
 	for _, u := range p.Shell {
 		if jailed[u] {
 			return res, errf("invalid_params", "%s is both jailed and granted a shell", u)
 		}
 	}
-	conf, err := isolation.RenderSSHJail(p.Users, p.Mode)
+	if len(p.Cage) > 0 || p.Mode == isolation.SSHModeCage {
+		if err := installCageShell(); err != nil {
+			return res, err
+		}
+	}
+	conf, err := isolation.RenderSSHJail(p.Users, p.Mode, p.Cage...)
 	if err != nil {
 		return res, errf("invalid_params", "%v", err)
 	}
@@ -127,13 +142,55 @@ func (a *Agent) isolationSSHApply(ctx context.Context, p rpc.IsolationSSHApply) 
 	if err := a.syncLoginShells(ctx, p); err != nil {
 		return res, err
 	}
+	if !bytes.Equal(prev, []byte(conf)) && appxSystemd(a) {
+		if _, err := v11Cmd(ctx, nil, "systemctl", "reload", "sshd"); err != nil {
+			if _, err = v11Cmd(ctx, nil, "systemctl", "reload", "ssh"); err != nil { // Debian family
+				return res, errf("isolation_failed", "sshd could not be reloaded")
+			}
+		}
+	}
 	return res, nil
+}
+
+// installCageShell writes the program of the jailed shell (always the version of this agent).
+func installCageShell() error {
+	if _, err := os.Stat(bwrapBin); err != nil {
+		return errf("shell_jail_missing", "bubblewrap is not installed")
+	}
+	if err := writeAtomic(cageShellBin, []byte(isolation.RenderCageShell()), 0o755, -1, -1); err != nil {
+		return errf("isolation_failed", "write %s: %v", cageShellBin, err)
+	}
+	return nil
+}
+
+// setSFTPOnly puts an account into, or takes it out of, the group whose sshd
+// rule (50-xpanel.conf) allows nothing but SFTP. That rule is read before the
+// one per account, so a member never gets a shell. Overridable in tests.
+var setSFTPOnly = func(ctx context.Context, user string, on bool) error {
+	const group = "xpanel-sftp"
+	if _, err := groupID(group); err != nil {
+		return nil // no such rule on this server
+	}
+	out, err := run(ctx, nil, "id", "-nG", user)
+	if err != nil {
+		return err
+	}
+	if slices.Contains(strings.Fields(out), group) == on {
+		return nil
+	}
+	flag := "-d"
+	if on {
+		flag = "-a"
+	}
+	_, err = run(ctx, nil, "gpasswd", flag, user, group)
+	return err
 }
 
 // syncLoginShells gives accounts with shell access a real login shell and
 // puts nologin back for jailed ones (only when it differs). A jailed account
 // keeps working over SFTP: internal-sftp does not run the login shell.
 func (a *Agent) syncLoginShells(ctx context.Context, p rpc.IsolationSSHApply) error {
+	a.closeTerms(p.Users, p.Cage)
 	want := map[string]string{}
 	jailShell := noLoginShell
 	if p.Mode == isolation.SSHModeCage {
@@ -142,10 +199,13 @@ func (a *Agent) syncLoginShells(ctx context.Context, p rpc.IsolationSSHApply) er
 	for _, u := range p.Users {
 		want[u] = jailShell
 	}
-	for _, u := range p.Shell {
+	for _, u := range append(append([]string{}, p.Shell...), p.Cage...) {
 		want[u] = loginShell
 	}
 	for u, sh := range want {
+		if err := setSFTPOnly(ctx, u, sh == noLoginShell); err != nil {
+			return errf("isolation_failed", "set SFTP group of %s: %v", u, err)
+		}
 		e, err := a.managedHome(u)
 		if err != nil {
 			return err

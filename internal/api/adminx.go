@@ -93,6 +93,7 @@ type rowQuerier interface {
 
 type accountOverrides struct {
 	ShellAccess     bool   `json:"shell_access"`
+	ShellJailed     bool   `json:"shell_jailed"`
 	MaxAddonDomains *int64 `json:"max_addon_domains"` // nil = package value
 	MaxSubdomains   *int64 `json:"max_subdomains"`
 	// Limits holds the other custom limits by package field name.
@@ -101,12 +102,12 @@ type accountOverrides struct {
 
 func (s *Server) overridesOf(ctx context.Context, q rowQuerier, uid int64) accountOverrides {
 	o := accountOverrides{Limits: limitOverrides(ctx, q, uid)}
-	var sh int
+	var sh, jailed int
 	var ad, sd sql.NullInt64
-	if err := q.QueryRowContext(ctx, `SELECT shell_access, max_addon_domains, max_subdomains FROM account_overrides WHERE user_id=?`, uid).Scan(&sh, &ad, &sd); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT shell_access, shell_jailed, max_addon_domains, max_subdomains FROM account_overrides WHERE user_id=?`, uid).Scan(&sh, &jailed, &ad, &sd); err != nil {
 		return o
 	}
-	o.ShellAccess = sh == 1
+	o.ShellAccess, o.ShellJailed = sh == 1, sh == 1 && jailed == 1
 	if ad.Valid {
 		o.MaxAddonDomains = &ad.Int64
 	}
@@ -136,8 +137,9 @@ func (s *Server) applyAccountOverrides(ctx context.Context, u *store.User, p *st
 
 type ModifyAccountReq struct {
 	PackageID       *int64 `json:"package_id,omitempty"`
-	OwnerID         *int64 `json:"owner_id,omitempty"` // admin only
-	ShellAccess     *bool  `json:"shell_access,omitempty"`
+	OwnerID         *int64 `json:"owner_id,omitempty"`          // admin only
+	ShellAccess     *bool  `json:"shell_access,omitempty"`      // true = normal shell
+	Shell           string `json:"shell,omitempty"`             // none | jailed | normal (instead of shell_access)
 	MaxAddonDomains *int64 `json:"max_addon_domains,omitempty"` // -1 unlimited, >=0 limit
 	MaxSubdomains   *int64 `json:"max_subdomains,omitempty"`
 	ResetOverrides  bool   `json:"reset_overrides,omitempty"` // back to the package values
@@ -208,6 +210,11 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	if err := checkVersion(w, r, in.Version, u.Version); err != nil {
 		return nil, err
+	}
+	switch in.Shell {
+	case "", "none", "jailed", "normal":
+	default:
+		return nil, badField("invalid_shell", "shell")
 	}
 	var newPrimaryID int64
 	var newPrimary string
@@ -340,16 +347,17 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 			o.MaxSubdomains = in.MaxSubdomains
 		}
 		if in.ShellAccess != nil {
-			shellChanged = *in.ShellAccess != old.ShellAccess
-			o.ShellAccess = *in.ShellAccess
+			if *in.ShellAccess != old.ShellAccess { // a jailed shell stays jailed
+				o.ShellAccess, o.ShellJailed = *in.ShellAccess, false
+			}
 		}
-		sh := 0
-		if o.ShellAccess {
-			sh = 1
+		if in.Shell != "" {
+			o.ShellAccess, o.ShellJailed = in.Shell != "none", in.Shell == "jailed"
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO account_overrides(user_id,shell_access,max_addon_domains,max_subdomains,updated_at) VALUES(?,?,?,?,?)
-			ON CONFLICT(user_id) DO UPDATE SET shell_access=excluded.shell_access, max_addon_domains=excluded.max_addon_domains,
-			max_subdomains=excluded.max_subdomains, updated_at=excluded.updated_at`, u.ID, sh, o.MaxAddonDomains, o.MaxSubdomains, s.Now().Unix())
+		shellChanged = o.ShellAccess != old.ShellAccess || o.ShellJailed != old.ShellJailed
+		_, err = tx.ExecContext(ctx, `INSERT INTO account_overrides(user_id,shell_access,shell_jailed,max_addon_domains,max_subdomains,updated_at) VALUES(?,?,?,?,?,?)
+			ON CONFLICT(user_id) DO UPDATE SET shell_access=excluded.shell_access, shell_jailed=excluded.shell_jailed, max_addon_domains=excluded.max_addon_domains,
+			max_subdomains=excluded.max_subdomains, updated_at=excluded.updated_at`, u.ID, o.ShellAccess, o.ShellJailed, o.MaxAddonDomains, o.MaxSubdomains, s.Now().Unix())
 		if err != nil {
 			return err
 		}
@@ -379,6 +387,9 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	if in.ShellAccess != nil {
 		parts = append(parts, "shell="+strconv.FormatBool(*in.ShellAccess))
+	}
+	if in.Shell != "" {
+		parts = append(parts, "shell="+in.Shell)
 	}
 	if in.MaxAddonDomains != nil || in.MaxSubdomains != nil || in.ResetOverrides || len(in.Limits) > 0 {
 		parts = append(parts, "custom_limits")
@@ -419,19 +430,24 @@ func (s *Server) applySSHJail(r *http.Request) string {
 	if mode != "cage" {
 		mode = "sftp"
 	}
-	shell := []string{}
-	if rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT u.username FROM users u JOIN account_overrides o ON o.user_id=u.id
+	shell, cage := []string{}, []string{}
+	if rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT u.username, o.shell_jailed FROM users u JOIN account_overrides o ON o.user_id=u.id
 		WHERE u.system_user=1 AND u.role IN ('user','reseller') AND u.status NOT IN ('provisioning','terminating') AND o.shell_access=1 ORDER BY u.username`); err == nil {
 		for rows.Next() {
 			var n string
-			if rows.Scan(&n) == nil {
-				shell = append(shell, n)
+			var jailed bool
+			if rows.Scan(&n, &jailed) == nil {
+				if jailed {
+					cage = append(cage, n)
+				} else {
+					shell = append(shell, n)
+				}
 			}
 		}
 		rows.Close()
 	}
 	var res rpc.IsolationSSHResult
-	if err := s.agentCall(r, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: users, Mode: mode, Shell: shell}, &res); err != nil {
+	if err := s.agentCall(r, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: users, Mode: mode, Shell: shell, Cage: cage}, &res); err != nil {
 		var re *rpc.Error
 		if errors.As(err, &re) {
 			s.audit(r, "isolation.ssh.apply", "", re.Code, false)

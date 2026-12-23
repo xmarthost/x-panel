@@ -24,6 +24,8 @@ type IsolationSSHApply struct {
 	// set to a real shell, jailed accounts get nologin back. Without this the
 	// "shell access" switch changed only sshd and the terminal still refused.
 	Shell []string `json:"shell,omitempty"`
+	// Cage lists the accounts with a jailed shell.
+	Cage []string `json:"cage,omitempty"`
 }
 
 type IsolationSSHResult struct {

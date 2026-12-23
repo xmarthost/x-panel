@@ -54,7 +54,7 @@
 		if (!sel) return;
 		try {
 			const c = await api.get('/admin/accounts/' + sel + '/modify');
-			f = { package_id: c.package_id ?? '', owner_id: c.owner_id ?? '', shell_access: c.overrides.shell_access, email: c.email, primary_domain: c.primary_domain,
+			f = { package_id: c.package_id ?? '', owner_id: c.owner_id ?? '', shell: !c.overrides.shell_access ? 'none' : c.overrides.shell_jailed ? 'jailed' : 'normal', email: c.email, primary_domain: c.primary_domain,
 				username: c.username, password: '', lim: toForm(c.effective) };
 			cur = c;
 		} catch (e) { showErr(e); }
@@ -67,7 +67,7 @@
 		if (rename && !ask('adminx.confirm_rename', { old: cur.username, name: newName })) return;
 		if (!emailOnly) {
 			if (f.package_id !== '') body.package_id = Number(f.package_id);
-			body.shell_access = f.shell_access;
+			body.shell = f.shell;
 			body.reset_overrides = true; // then only what differs from the plan is stored
 			body.limits = {};
 			for (const k of custom) {
@@ -134,7 +134,7 @@
 				{/if}
 			</div>
 			{#if !emailOnly}
-				<label class="chk"><input type="checkbox" bind:checked={f.shell_access} /> {$t('adminx.shell')}</label>
+				<label class="field"><span>{$t('adminx.shell')}</span><select bind:value={f.shell}>{#each ['normal', 'jailed', 'none'] as x}<option value={x}>{$t('shellx.' + x)}</option>{/each}</select></label>
 				<p class="muted small">{$t('adminx.shell_hint')}</p>
 			{/if}
 		</section>

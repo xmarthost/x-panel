@@ -4,6 +4,7 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,9 +46,9 @@ func TestIsolationSSHApplyValidateRollback(t *testing.T) {
 	e, _, _ := isoEnv(t)
 	stubLoginShell(t)
 	conf := filepath.Join(t.TempDir(), "60-xpanel-jail.conf")
-	old := sshJailConf
-	sshJailConf = conf
-	t.Cleanup(func() { sshJailConf = old })
+	old, oldBW, oldCS := sshJailConf, bwrapBin, cageShellBin
+	sshJailConf, bwrapBin, cageShellBin = conf, "/bin/sh", filepath.Join(t.TempDir(), "xpanel-cage-shell")
+	t.Cleanup(func() { sshJailConf, bwrapBin, cageShellBin = old, oldBW, oldCS })
 
 	fakeSSHD(t, conf, false)
 	out, err := callIso(t, e, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: []string{"tenant"}, Mode: "cage"})
@@ -127,7 +128,9 @@ func TestIsolationSSHApplyLoginShells(t *testing.T) {
 	}
 	oldBin := sshdBin
 	sshdBin = okSSHD
-	t.Cleanup(func() { sshdBin = oldBin })
+	oldBW, oldCS := bwrapBin, cageShellBin
+	bwrapBin, cageShellBin = okSSHD, filepath.Join(t.TempDir(), "xpanel-cage-shell")
+	t.Cleanup(func() { sshdBin = oldBin; bwrapBin, cageShellBin = oldBW, oldCS })
 	// tenant has /usr/sbin/nologin in the fake passwd
 	if _, err := callIso(t, e, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: []string{}, Mode: "sftp", Shell: []string{"tenant"}}); err != nil {
 		t.Fatal(err)
@@ -147,6 +150,36 @@ func TestIsolationSSHApplyLoginShells(t *testing.T) {
 	}
 	if len(*calls) != 1 || (*calls)[0] != "tenant=/bin/bash" {
 		t.Fatalf("cage jail: %v", *calls)
+	}
+	// a jailed shell: login shell, ForceCommand and the program itself; no longer in the SFTP-only group
+	*calls = nil
+	sftp, oldSFTP := []string{}, setSFTPOnly
+	setSFTPOnly = func(_ context.Context, user string, on bool) error {
+		sftp = append(sftp, fmt.Sprint(user, on))
+		return nil
+	}
+	t.Cleanup(func() { setSFTPOnly = oldSFTP })
+	jail := rpc.IsolationSSHApply{Users: []string{}, Mode: "sftp", Cage: []string{"tenant"}}
+	bwrapBin = filepath.Join(t.TempDir(), "missing")
+	if _, err := callIso(t, e, rpc.MIsolationSSHApply, jail); err == nil {
+		t.Fatal("jailed shell without bubblewrap accepted")
+	}
+	bwrapBin = okSSHD
+	if _, err := callIso(t, e, rpc.MIsolationSSHApply, jail); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(conf)
+	if len(*calls) != 1 || (*calls)[0] != "tenant=/bin/bash" || !strings.Contains(string(b), "ForceCommand ") {
+		t.Fatalf("jailed shell: %v %s", *calls, b)
+	}
+	if _, err := callIso(t, e, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: []string{"tenant"}, Mode: "sftp"}); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(sftp) != "[tenantfalse tenanttrue]" {
+		t.Fatalf("SFTP-only group: %v", sftp)
+	}
+	if fi, err := os.Stat(cageShellBin); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Fatalf("cage shell: %v %v", fi, err)
 	}
 	if _, err := callIso(t, e, rpc.MIsolationSSHApply, rpc.IsolationSSHApply{Users: []string{"tenant"}, Mode: "sftp", Shell: []string{"tenant"}}); err == nil {
 		t.Fatal("jailed and shell at once accepted")

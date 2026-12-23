@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -430,6 +431,7 @@ var termShells = map[string]bool{"/bin/bash": true, "/usr/bin/bash": true, "/bin
 
 type termSess struct {
 	id, user string
+	jailed   bool
 	m        *os.File
 	cmd      *exec.Cmd
 	mu       sync.Mutex
@@ -485,11 +487,50 @@ func (a *Agent) termOpen(_ context.Context, p rpc.TermOpen) (rpc.TermOpenResult,
 	if !termShells[e.shell] {
 		return rpc.TermOpenResult{}, errf("shell_disabled", "login shell %s is not allowed", e.shell)
 	}
-	argv, err := devxCage(e, e.home, "/usr/bin/env", "TERM=xterm-256color", "USER="+e.name, "LOGNAME="+e.name, "SHELL="+e.shell, e.shell, "-l")
-	if err != nil {
+	sh := []string{e.shell, "-l"}
+	if p.Jailed {
+		if err := installCageShell(); err != nil {
+			return rpc.TermOpenResult{}, err
+		}
+		sh = []string{cageShellBin}
+	}
+	env := []string{"TERM=xterm-256color", "HOME=" + e.home, "USER=" + e.name, "LOGNAME=" + e.name, "SHELL=" + e.shell}
+	var argv []string
+	if appxSystemd(a) {
+		// like a login over SSH: in the account's slice, but outside the agent's own sandbox
+		// (which allows no user namespaces, so no jail either)
+		argv = []string{"/usr/bin/systemd-run", "--pty", "--quiet", "--collect", "--slice=" + isolation.SliceName(e.name),
+			"--uid=" + strconv.Itoa(e.uid), "--gid=" + strconv.Itoa(e.gid), "--working-directory=" + e.home}
+		for _, v := range env {
+			argv = append(argv, "--setenv="+v)
+		}
+		argv = append(append(argv, "--"), sh...)
+	} else if argv, err = devxCage(e, e.home, append(append([]string{"/usr/bin/env"}, env...), sh...)...); err != nil {
 		return rpc.TermOpenResult{}, err
 	}
-	return a.startTerm(p.User, e.home, p.Cols, p.Rows, argv)
+	res, err := a.startTerm(p.User, e.home, p.Cols, p.Rows, argv)
+	if err == nil && p.Jailed {
+		terms.Lock()
+		if s := terms.m[res.ID]; s != nil {
+			s.jailed = true
+		}
+		terms.Unlock()
+	}
+	return res, err
+}
+
+// closeTerms ends the open terminals of accounts whose shell was taken away
+// (none) or that may only have a jailed one (jailed).
+func (a *Agent) closeTerms(none, jailed []string) {
+	terms.Lock()
+	defer terms.Unlock()
+	for id, s := range terms.m {
+		if slices.Contains(none, s.user) || !s.jailed && slices.Contains(jailed, s.user) {
+			s.kill()
+			delete(terms.m, id)
+			a.Log.Info("term.close", "user", s.user, "id", id)
+		}
+	}
 }
 
 // startTerm runs argv on a new PTY and registers the session under user.

@@ -313,9 +313,13 @@ func (a *Agent) procTrace(ctx context.Context, p rpc.ProcKillParams) (rpc.ProcTr
 	if err != nil {
 		return rpc.ProcTraceResult{}, errf("strace_missing", "strace is not installed")
 	}
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	argv := []string{"/usr/bin/timeout", "-s", "INT", "5", bin, "-f", "-tt", "-s", "120", "-p", strconv.Itoa(p.PID)}
+	if appxSystemd(a) { // the agent's own sandbox allows no tracing
+		argv = append([]string{"/usr/bin/systemd-run", "--quiet", "--collect", "--wait", "--pipe", "--"}, argv...)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "-f", "-tt", "-s", "120", "-p", strconv.Itoa(p.PID))
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGINT) } // detaches cleanly; the process keeps running
 	cmd.WaitDelay = 2 * time.Second
 	out := &capWriter{}

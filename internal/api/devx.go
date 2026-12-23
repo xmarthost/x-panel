@@ -555,7 +555,7 @@ func (s *Server) terminalWS(w http.ResponseWriter, r *http.Request) {
 	cols, _ := strconv.Atoi(r.URL.Query().Get("cols"))
 	rows, _ := strconv.Atoi(r.URL.Query().Get("rows"))
 	var open rpc.TermOpenResult
-	if err := s.Agent.Call(r.Context(), rpc.MTermOpen, rpc.TermOpen{User: u.Username, Cols: cols, Rows: rows}, &open); err != nil {
+	if err := s.Agent.Call(r.Context(), rpc.MTermOpen, rpc.TermOpen{User: u.Username, Cols: cols, Rows: rows, Jailed: s.overridesOf(r.Context(), s.Store.DB, u.ID).ShellJailed}, &open); err != nil {
 		s.audit(r, "terminal.open", u.Username, agentCode(err), false)
 		s.fail(w, r, err)
 		return

@@ -85,7 +85,7 @@ export const userGroups = [
 		{ id: 'nodejs', icon: Layers, to: '/apps', kw: 'node npm python pip wsgi ruby rack rails gem bundler application manager uygulama yöneticisi' }
 	] },
 	{ id: 'advanced', icon: Settings2, tools: [
-		{ id: 'terminal', icon: Terminal, to: '/terminal', kw: 'shell ssh console bash konsol' },
+		{ id: 'terminal', icon: Terminal, to: '/terminal', feature: 'terminal', kw: 'shell ssh console bash konsol' },
 		{ id: 'cron_jobs', icon: Clock, to: '/cron', kw: 'schedule' },
 		{ id: 'track_dns', icon: Search, to: '/track-dns', kw: 'dig nslookup traceroute lookup dns izle' },
 		{ id: 'directory_indexes', icon: FolderTree, to: '/web/indexes', kw: 'autoindex listing indexes dizin listeleme' },
@@ -182,7 +182,7 @@ export const adminGroups = [
 		{ id: 'limit_bandwidth', icon: Gauge, to: '/account-fn/bandwidth', kw: 'traffic limit' },
 		{ id: 'manage_suspension', icon: PauseCircle, to: '/account-fn/suspension', kw: 'suspend unsuspend' },
 		{ id: 'manage_demo', icon: Info, to: '/account-fn/demo', kw: 'demo' },
-		{ id: 'manage_shell', icon: Terminal, to: '/account-fn/shell', kw: 'ssh shell' },
+		{ id: 'manage_shell', icon: Terminal, to: '/shell-access', kw: 'ssh shell' },
 		{ id: 'modify_account', icon: UserCog, to: '/modify-account', kw: 'shell ssh owner package overrides hesap değiştir' },
 		{ id: 'change_password', icon: KeyRound, to: '/account-fn/password', kw: 'password' },
 		{ id: 'quota_modification', icon: PieChart, to: '/account-fn/quota', kw: 'disk quota kota' },

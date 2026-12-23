@@ -16,7 +16,8 @@ import (
 	"github.com/xmarthost/x-panel/internal/validate"
 )
 
-const userSelect = `SELECT u.*, COALESCE(p.name,'') AS package_name, COALESCE(o.username,'') AS owner_name
+const userSelect = `SELECT u.*, COALESCE(p.name,'') AS package_name, COALESCE(o.username,'') AS owner_name,
+	COALESCE((SELECT CASE WHEN a.shell_access=0 THEN 'none' WHEN a.shell_jailed=1 THEN 'jailed' ELSE 'normal' END FROM account_overrides a WHERE a.user_id=u.id),'none') AS shell
 	FROM users u LEFT JOIN packages p ON p.id=u.package_id LEFT JOIN users o ON o.id=u.owner_id`
 
 func (s *Server) userByID(ctx context.Context, id int64) (store.User, error) {
@@ -344,6 +345,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 		// install profile features, so the UI hides what the server does not run (SYS-5 / H-2)
 		"features":         s.features(),
 		"web_mode_default": s.Store.Get("web_mode", "nginx-apache")}
+	if u.Role != "admin" {
+		out["features"].(map[string]bool)["terminal"] = u.Shell != "none" // shown once the administrator allows a shell
+	}
 	if ss.ImpersonatorID != 0 {
 		if imp, err := s.userByID(r.Context(), ss.ImpersonatorID); err == nil {
 			out["impersonator"] = imp.Username

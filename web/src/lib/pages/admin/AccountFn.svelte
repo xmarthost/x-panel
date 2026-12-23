@@ -24,7 +24,6 @@
 		quota: { title: 'quota_modification', note: ['pkg.disk', (a) => showLimit(a.quota_mb, 'MB')], load: (a) => { f.lim = fromApi(a.quota_mb, 1024); }, run: (a) => mod(a.id, { limits: { disk_mb: toApi(f.lim) } }) },
 		bandwidth: { title: 'limit_bandwidth', run: (a) => mod(a.id, { limits: { bandwidth_mb: toApi(f.lim) } }) },
 		'reset-bandwidth': { title: 'reset_bandwidth', desc: 'fn.reset_bw_desc', run: (a) => mod(a.id, { limits: { bandwidth_mb: null } }) },
-		shell: { title: 'manage_shell', desc: 'fn.shell_desc', toggle: ['shell_access', (a, on) => mod(a.id, { shell_access: on })] },
 		demo: { title: 'manage_demo', desc: 'fn.demo_desc', note: ['fn.demo', (a) => yes(a.demo)], toggle: ['demo', (a, on) => flags(a.id, { demo: on })] },
 		'force-password': { title: 'force_password', desc: 'fn.force_desc', many: true, note: ['fn.must_change', (a) => yes(a.must_change_password)], toggle: ['must_change_password', (a, on) => flags(a.id, { must_change_password: on })] },
 		owner: { title: multi ? 'multi_owner' : 'change_owner', note: ['acc.owner', (a) => a.owner_name || 'root'], run: (a) => mod(a.id, { owner_id: Number(f.owner) }) },
@@ -79,7 +78,7 @@
 			{#if params.fn === 'owner'}<label class="field"><span>{$t('fn.new_owner')}</span><select bind:value={f.owner} required>{#each owners as o}<option value={String(o.id)}>{o.username || '—'}</option>{/each}</select></label>{/if}
 			{#if params.fn === 'package'}<label class="field"><span>{$t('fn.new_package')}</span><select bind:value={f.pkg} required>{#each packages as p}<option value={String(p.id)}>{p.name}</option>{/each}</select></label>{/if}
 			{#if params.fn === 'ip'}<label class="field"><span>{$t('fn.new_ip')}</span><select bind:value={f.ip}><option value="">{$t('fn.shared_ip')}</option>{#each ips as i}<option value={i}>{i}</option>{/each}</select></label>{/if}
-			{#if params.fn === 'rearrange'}<label class="field"><span>{$t('fn.new_partition')}</span><select bind:value={f.part} required>{#each parts as p}<option value={p.path ?? p}>{p.path ?? p}{p.free ? ' (' + $fmt.bytes(p.free) + ')' : ''}</option>{/each}</select></label>{/if}
+			{#if params.fn === 'rearrange'}<label class="field"><span>{$t('fn.new_partition')}</span><select bind:value={f.part} required>{#each parts as p}<option value={p.path ?? p}>{p.path ?? p}{p.free_bytes ? ' (' + $fmt.bytes(p.free_bytes) + ')' : ''}</option>{/each}</select></label>{/if}
 			{#if params.fn === 'suspension'}
 				<label class="field"><span>{$t('acc.reason')}</span><input bind:value={f.reason} maxlength="200" /></label>
 				<label class="row" style="margin-bottom:14px"><input type="checkbox" bind:checked={f.lock} /> {$t('fn.lock')}</label>
