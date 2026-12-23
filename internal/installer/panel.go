@@ -229,7 +229,11 @@ func (in *Installer) panel(ctx context.Context) error {
 		st.Close()
 		return err
 	}
-	if n == 0 {
+	if _, err := api.EnsureRoot(ctx, st, in.O.Email); err != nil {
+		st.Close()
+		return err
+	}
+	if n == 0 && in.O.AdminUser != "root" {
 		in.S.AdminPass = auth.RandomPassword(20)
 		if _, err := api.EnsureAdmin(ctx, st, in.O.AdminUser, in.S.AdminPass, in.O.Email); err != nil {
 			st.Close()

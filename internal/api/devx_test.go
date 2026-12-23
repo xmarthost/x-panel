@@ -218,7 +218,7 @@ func TestDevxTerminalWS(t *testing.T) {
 	ts := httptest.NewServer(e.user)
 	defer ts.Close()
 	dial := func(origin string) (*websocket.Conn, int) {
-		cfg, _ := websocket.NewConfig(strings.Replace(ts.URL, "http", "ws", 1)+"/api/v1/user/terminal/ws?cols=90&rows=20", origin)
+		cfg, _ := websocket.NewConfig(strings.Replace(ts.URL, "http", "ws", 1)+a.base+"/api/v1/user/terminal/ws?cols=90&rows=20", origin)
 		cfg.Header = http.Header{"Cookie": {a.cookie.Name + "=" + a.cookie.Value}}
 		ws, err := websocket.DialConfig(cfg)
 		if err != nil {

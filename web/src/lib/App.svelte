@@ -1,10 +1,10 @@
 <script>
+	import { bare, enter, toLogin } from '$lib/nav.js';
 	import Reauth from '$lib/components/Reauth.svelte';
 	import { brandOf } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
-	import { meta, session, loadMeta, loadSession, applyTheme } from './stores.js';
+		import { meta, session, loadMeta, loadSession, applyTheme } from './stores.js';
 	import { t } from './i18n/index.js';
 	import { match } from './router.js';
 	import { api } from './api.js';
@@ -50,7 +50,7 @@
 	let ready = $state(false);
 	let sys = $state(null);
 	let realm = $derived($meta?.realm ?? 'user');
-	let path = $derived(page.url.pathname.replace(/\/+$/, '') || '/');
+	let path = $derived(bare(page.url.pathname).replace(/\/+$/, '') || '/');
 	// Remount the page when the path OR the query string changes (/accounts?status=… -> /accounts?role=…),
 	// so pages that read ?new=1 / ?kind= / ?q= on init always reflect the URL. The File Manager keeps its
 	// own ?path= in sync without a remount.
@@ -82,13 +82,13 @@
 		try { await loadMeta(); } catch {}
 		await loadSession();
 		ready = true;
-		window.addEventListener('xp:unauthenticated', () => { session.set(null); goto('/login?next=' + encodeURIComponent(location.pathname)); });
+		window.addEventListener('xp:unauthenticated', () => { session.set(null); toLogin(bare(location.pathname) + location.search); });
 	});
 
 	$effect(() => {
 		if (!ready) return;
-		if (!$session && !isLogin) goto('/login?next=' + encodeURIComponent(path + page.url.search), { replaceState: true });
-		if ($session && path === '/login') goto(page.url.searchParams.get('next') || '/', { replaceState: true });
+		if (!$session && !isLogin) toLogin(path + page.url.search);
+		if ($session && path === '/login') enter(page.url.searchParams.get('next'));
 	});
 
 	$effect(() => {

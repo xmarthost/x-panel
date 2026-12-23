@@ -102,7 +102,7 @@ func New(o Options, version string) (*Installer, error) {
 		o.Lang = "en"
 	}
 	if o.AdminUser == "" {
-		o.AdminUser = "xpadmin"
+		o.AdminUser = "root"
 	}
 	if err := ValidateOptions(o); err != nil { // R2-WB-15
 		return nil, err

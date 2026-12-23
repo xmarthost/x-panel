@@ -1,9 +1,9 @@
 <script>
+	import { bare, enter, setSessionBase, toLogin } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
-	import { LogIn, ShieldCheck, Loader2 } from '@lucide/svelte';
+		import { LogIn, ShieldCheck, Loader2 } from '@lucide/svelte';
 	import { api, setCSRF } from '$lib/api.js';
 	import { loadSession, meta } from '$lib/stores.js';
 	import { t, te } from '$lib/i18n/index.js';
@@ -29,16 +29,17 @@
 
 	async function finish(res) {
 		setCSRF(res.csrf);
+		setSessionBase(res.session_path);
 		await loadSession();
-		goto(page.url.searchParams.get('next') || '/', { replaceState: true });
+		enter(page.url.searchParams.get('next'));
 	}
 
 	onMount(async () => {
-		const m = page.url.pathname.match(/^\/login\/once\/([a-f0-9]+)$/);
+		const m = bare(page.url.pathname).match(/^\/login\/once\/([a-f0-9]+)$/);
 		if (m) {
 			busy = true;
 			try { await finish(await api.post('/auth/once', { token: m[1] })); }
-			catch (e) { error = e; busy = false; goto('/login', { replaceState: true }); }
+			catch (e) { error = e; busy = false; toLogin(); }
 		}
 	});
 

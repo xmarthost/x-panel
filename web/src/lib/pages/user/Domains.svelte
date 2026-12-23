@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { Globe, Plus, ShieldCheck, Network, Pencil, Trash2 } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
@@ -113,7 +114,7 @@
 					<td>
 						<div class="actions">
 							{#if d.kind !== 'alias'}<button class="linkbtn" onclick={() => openEdit(d)} aria-label={$t('domains.manage_named', { name: d.name })}><Pencil size={13} /> {$t('common.manage')}</button>{/if}
-							{#if d.kind !== 'sub'}<a href={'/dns/' + d.name} aria-label={$t('domains.dns_named', { name: d.name })}><Network size={13} /> DNS</a>{/if}
+							{#if d.kind !== 'sub'}<a href={u('/dns/' + d.name)} aria-label={$t('domains.dns_named', { name: d.name })}><Network size={13} /> DNS</a>{/if}
 							{#if d.kind !== 'main'}<button class="linkbtn danger" onclick={() => del(d)} aria-label={$t('domains.delete_named', { name: d.name })}><Trash2 size={13} /> {$t('common.delete')}</button>{/if}
 						</div>
 					</td>

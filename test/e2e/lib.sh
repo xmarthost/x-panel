@@ -21,6 +21,8 @@ RESULTS="$XP_OUT/results.tsv"; COVER="$XP_OUT/coverage.tsv"
 CURL=(curl -sk --noproxy '*' -m 600)
 N=${N:-0}
 
+base_of() { cat "$XP_OUT/jars/$1.base" 2>/dev/null; }
+export -f base_of; export XP_OUT
 # api <session> <METHOD> <route-template> <path> [json-body]
 #   session = name of a cookie jar created by login; sets CODE, BODY.
 api() {
@@ -28,7 +30,7 @@ api() {
   url=$(cat "$XP_OUT/jars/$s.url"); csrf=$(cat "$XP_OUT/jars/$s.csrf" 2>/dev/null || true)
   local args=(-X "$m" -b "$XP_OUT/jars/$s.jar" -c "$XP_OUT/jars/$s.jar" -H "X-CSRF-Token: $csrf" -H "Origin: $url" -w '\n%{http_code}')
   [ -n "$body" ] && args+=(-H 'Content-Type: application/json' --data-binary "$body")
-  local out; out=$("${CURL[@]}" "${args[@]}" "$url$p")
+  local out; out=$("${CURL[@]}" "${args[@]}" "$url$(cat "$XP_OUT/jars/$s.base" 2>/dev/null)$p")
   CODE="${out##*$'\n'}"; BODY="${out%$'\n'*}"
   printf '%s\t%s\t%s\t%s\n' "$m" "$tpl" "$(cat "$XP_OUT/jars/$s.role")" "$CODE" >> "$COVER"
   printf '%s %s %s -> %s %s\n' "$s" "$m" "$p" "$CODE" "${BODY:0:600}" >> "$XP_OUT/ev/http.log"
@@ -46,6 +48,8 @@ login() {
   CODE="${out##*$'\n'}"; BODY="${out%$'\n'*}"
   cover POST /api/v1/auth/login "$(cat "$XP_OUT/jars/$s.role")" "$CODE"
   echo "$BODY" | jq -r '.csrf // empty' 2>/dev/null > "$XP_OUT/jars/$s.csrf"
+  # the session only answers under its own address: /xpsess<token>/...
+  echo "$BODY" | jq -r '.session_path // empty' 2>/dev/null > "$XP_OUT/jars/$s.base"
   printf '%s LOGIN %s@%s -> %s %s\n' "$s" "$u" "$realm" "$CODE" "${BODY:0:300}" >> "$XP_OUT/ev/http.log"
 }
 

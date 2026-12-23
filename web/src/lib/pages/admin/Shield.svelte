@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { ShieldCheck, Download, RotateCcw, Trash2, BadgeCheck, ScanSearch } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
@@ -137,7 +138,7 @@
 </div>
 
 <h2>{$t('shield.detections')}</h2>
-<div class="row"><a class="btn sm" href="/api/v1/admin/shield/detections?format=csv" download><Download size={14} /> CSV</a><a class="btn sm" href={`/api/v1/admin/shield/detections?limit=500&format=json`} target="_blank" rel="noopener">JSON</a></div>
+<div class="row"><a class="btn sm" href={u('/api/v1/admin/shield/detections?format=csv')} download><Download size={14} /> CSV</a><a class="btn sm" href={u(`/api/v1/admin/shield/detections?limit=500&format=json`)} target="_blank" rel="noopener">JSON</a></div>
 <div class="card tw">
 	<table class="table">
 		<thead><tr><th>{$t('shield.time')}</th><th>{$t('shield.account')}</th><th>{$t('shield.source')}</th><th>{$t('shield.path')}</th><th>{$t('shield.result')}</th><th>{$t('shield.signature')}</th><th>{$t('shield.action')}</th></tr></thead>

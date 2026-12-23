@@ -246,7 +246,7 @@ func (s *Server) reauth(w http.ResponseWriter, r *http.Request) (any, error) {
 		if len(in.Password) > 1024 {
 			return nil, &apiError{Status: 400, Code: "wrong_current_password", Field: "password"}
 		}
-		ok, err := s.checkPassword(r.Context(), u.PasswordHash, in.Password)
+		ok, err := s.verifyPassword(r.Context(), u, in.Password)
 		if err != nil {
 			return nil, err
 		}

@@ -1,4 +1,5 @@
 // Small fetch wrapper: JSON in/out, CSRF header, typed errors.
+import { sessionBase, bare } from './nav.js';
 let csrf = '';
 export function setCSRF(token) { csrf = token || ''; }
 // asks the user to confirm who they are; resolves true when the request may be repeated (Reauth.svelte)
@@ -20,7 +21,7 @@ async function request(method, path, body, opts = {}) {
 	if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;
 	let res;
 	try {
-		res = await fetch('/api/v1' + path, {
+		res = await fetch(sessionBase() + '/api/v1' + path, {
 			method,
 			headers,
 			credentials: 'same-origin',
@@ -33,7 +34,7 @@ async function request(method, path, body, opts = {}) {
 	const ct = res.headers.get('content-type') || '';
 	if (ct.includes('application/json')) { try { data = await res.json(); } catch { data = null; } }
 	if (!res.ok) {
-		if (res.status === 401 && !opts.noRedirect && typeof window !== 'undefined' && !location.pathname.startsWith('/login')) {
+		if (res.status === 401 && !opts.noRedirect && typeof window !== 'undefined' && !bare(location.pathname).startsWith('/login')) {
 			window.dispatchEvent(new CustomEvent('xp:unauthenticated'));
 		}
 		if (res.status === 403 && data?.error === 'reauth_required' && reauth && !opts.noReauth && (await reauth())) return request(method, path, body, { ...opts, noReauth: true });

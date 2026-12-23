@@ -1,4 +1,5 @@
 <script>
+	import { goto } from '$lib/nav.js';
 	import { Search, CornerDownLeft, User, Globe, Zap } from '@lucide/svelte';
 	import { paletteOpen, session } from '$lib/stores.js';
 	import { allTools } from '$lib/tools.js';
@@ -7,8 +8,7 @@
 	import { api } from '$lib/api.js';
 	import { norm, toolHaystack, matches, score } from '$lib/search.js';
 	import { trapFocus } from '$lib/a11y.js';
-	import { goto } from '$app/navigation';
-	import ToolIcon from './ToolIcon.svelte';
+		import ToolIcon from './ToolIcon.svelte';
 
 	let { realm } = $props();
 	let q = $state('');

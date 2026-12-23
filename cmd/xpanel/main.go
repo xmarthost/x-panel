@@ -65,7 +65,7 @@ func main() {
 	case "login-link":
 		fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 		realm := fs.String("realm", "admin", "admin or user")
-		user := fs.String("user", "xpadmin", "account name")
+		user := fs.String("user", "root", "account name")
 		ttl := fs.Duration("ttl", 15*time.Minute, "validity")
 		fs.Parse(args)
 		st := openStore(cfg)

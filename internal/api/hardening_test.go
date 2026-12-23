@@ -43,6 +43,7 @@ type fakeAgent struct {
 	fail   map[string]error
 	exists map[string]bool
 	homes  string
+	rootPW string // root password of the pretend server
 }
 
 func (a *fakeAgent) Call(ctx context.Context, method string, params any, result any) error {
@@ -98,6 +99,14 @@ func (a *fakeAgent) Call(ctx context.Context, method string, params any, result 
 		out = o
 	}
 	switch method {
+	case rpc.MRootVerify:
+		var p rpc.RootVerifyParams
+		_ = json.Unmarshal(b, &p)
+		out = rpc.RootVerifyResult{OK: a.rootPW != "" && p.Password == a.rootPW}
+	case rpc.MRootPassword:
+		var p rpc.RootPasswordParams
+		_ = json.Unmarshal(b, &p)
+		a.rootPW = p.Password
 	case rpc.MAccountExists:
 		var p rpc.AccountRef
 		_ = json.Unmarshal(b, &p)
@@ -220,6 +229,7 @@ type sess struct {
 	cookie *http.Cookie
 	csrf   string
 	ip     string
+	base   string // "/xpsess<token>", the address prefix of this session
 }
 
 type req struct {
@@ -237,7 +247,11 @@ func (e *env) do(h http.Handler, r req, s *sess) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(r.body)
 		rd = bytes.NewReader(b)
 	}
-	hr := httptest.NewRequest(r.method, r.path, rd)
+	path := r.path
+	if s != nil {
+		path = s.base + path // the token in the address (v12_session.go)
+	}
+	hr := httptest.NewRequest(r.method, path, rd)
 	ct := r.ctype
 	if ct == "" {
 		ct = "application/json"
@@ -279,7 +293,7 @@ func (e *env) login(h http.Handler, user, pw, totp, ip string) (*sess, int) {
 			if ip == "" {
 				ip = "198.51.100.7"
 			}
-			return &sess{e: e, h: h, cookie: c, csrf: m["csrf"].(string), ip: ip}, 200
+			return &sess{e: e, h: h, cookie: c, csrf: m["csrf"].(string), ip: ip, base: m["session_path"].(string)}, 200
 		}
 	}
 	return nil, w.Code

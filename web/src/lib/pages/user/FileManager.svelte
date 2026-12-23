@@ -1,4 +1,5 @@
 <script>
+	import { sessionBase } from '$lib/nav.js';
 	import {
 		Folder, FileText, FilePlus, FolderPlus, Upload, Download, Trash2, Pencil, Copy, MoveRight, Lock, Archive,
 		PackageOpen, RefreshCw, Home, ArrowUp, FileCode, FileImage, FileArchive, File, Link
@@ -58,7 +59,7 @@
 			pathInput = '/' + p;
 			sel = [];
 			cursor = -1;
-			const url = '/files?path=' + encodeURIComponent(p);
+			const url = sessionBase() + '/files?path=' + encodeURIComponent(p);
 			if (location.pathname + location.search !== url) { try { replaceState(url, {}); } catch { history.replaceState(history.state, '', url); } lastHref = location.href; }
 		} catch (e) { showErr(e); }
 		loading = false;
@@ -191,7 +192,7 @@
 	function download() {
 		for (const e of selected.filter((x) => !x.is_dir)) {
 			const a = document.createElement('a');
-			a.href = '/api/v1/user/files/download?path=' + encodeURIComponent(join(cwd, e.name));
+			a.href = sessionBase() + '/api/v1/user/files/download?path=' + encodeURIComponent(join(cwd, e.name));
 			a.download = e.name;
 			a.click();
 		}

@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { ShieldCheck, CheckCircle2, XCircle } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
@@ -19,7 +20,7 @@
 					{#each ['mx', 'spf', 'dkim', 'dmarc'] as k}
 						<td>{#if r[k]}<span class="badge green"><CheckCircle2 size={12} /> {$t('deliv.valid')}</span>{:else}<span class="badge red"><XCircle size={12} /> {$t('deliv.missing')}</span>{/if}</td>
 					{/each}
-					<td><div class="actions"><a href={'/dns/' + r.domain}>{$t('deliv.manage_records')}</a></div></td>
+					<td><div class="actions"><a href={u('/dns/' + r.domain)}>{$t('deliv.manage_records')}</a></div></td>
 				</tr>
 			{:else}<tr><td colspan="6" class="empty">{rows ? $t('common.none') : $t('common.loading')}</td></tr>{/each}
 		</tbody>

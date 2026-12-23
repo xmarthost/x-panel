@@ -68,9 +68,9 @@ s_files() {
   fop '{"op":"zip","paths":["public_html/fm/a.txt","public_html/fm/c.txt"],"dest":"public_html/fm/z.zip"}'; check files "zip" bash -c "[ -s $CH/public_html/fm/z.zip ] || { echo '$CODE ${BODY:0:200}'; false; }"
   fop '{"op":"list","path":"public_html/fm"}'; check files "list" bash -c "echo '$BODY' | grep -q c.txt"
   echo "uploaded $XP_TAG" > /tmp/up.txt
-  local out; out=$("${CURL[@]}" -b "$XP_OUT/jars/cu.jar" -H "X-CSRF-Token: $(cat $XP_OUT/jars/cu.csrf)" -H "Origin: $USER_URL" -F path=public_html/fm -F "file=@/tmp/up.txt" -w '\n%{http_code}' "$USER_URL/api/v1/user/files/upload"); CODE="${out##*$'\n'}"; BODY="${out%$'\n'*}"; cover POST /api/v1/user/files/upload user "$CODE"
+  local out; out=$("${CURL[@]}" -b "$XP_OUT/jars/cu.jar" -H "X-CSRF-Token: $(cat $XP_OUT/jars/cu.csrf)" -H "Origin: $USER_URL" -F path=public_html/fm -F "file=@/tmp/up.txt" -w '\n%{http_code}' "$USER_URL$(base_of cu)/api/v1/user/files/upload"); CODE="${out##*$'\n'}"; BODY="${out%$'\n'*}"; cover POST /api/v1/user/files/upload user "$CODE"
   check files "upload (multipart)" bash -c "[[ $CODE == 2* ]] && grep -q 'uploaded $XP_TAG' $CH/public_html/fm/up.txt"
-  check files "download" bash -c "curl -sk -m 30 --noproxy '*' -b $XP_OUT/jars/cu.jar '$USER_URL/api/v1/user/files/download?path=public_html/fm/up.txt' | grep -q 'uploaded $XP_TAG'"; cover GET /api/v1/user/files/download user 200
+  check files "download" bash -c "curl -sk -m 30 --noproxy '*' -b $XP_OUT/jars/cu.jar '$USER_URL$(base_of cu)/api/v1/user/files/download?path=public_html/fm/up.txt' | grep -q 'uploaded $XP_TAG'"; cover GET /api/v1/user/files/download user 200
   fop '{"op":"read","path":"../../etc/shadow"}'; check files "path traversal refused" code_4xx
   ln -sf /etc/shadow "$CH/public_html/fm/evil" 2>/dev/null; chown -h "$C:$C" "$CH/public_html/fm/evil"
   fop '{"op":"read","path":"public_html/fm/evil"}'; check files "symlink escape refused" bash -c "[[ $CODE == 4* ]] && ! echo '$BODY' | grep -q 'root:'"

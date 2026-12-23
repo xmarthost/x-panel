@@ -228,6 +228,20 @@ func (in *Installer) selftest(ctx context.Context) error {
 	return nil
 }
 
+// rootPasswordLocked reports whether root has no usable password (key-only servers).
+func rootPasswordLocked(shadow string) bool {
+	b, err := os.ReadFile(shadow)
+	if err != nil {
+		return false
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Split(l, ":"); len(f) > 1 && f[0] == "root" {
+			return f[1] == "" || strings.HasPrefix(f[1], "!") || strings.HasPrefix(f[1], "*")
+		}
+	}
+	return false
+}
+
 func (in *Installer) summary(ctx context.Context) error {
 	cfg := apiConfig()
 	link := ""
@@ -254,6 +268,12 @@ func (in *Installer) summary(ctx context.Context) error {
 	}
 	if in.S.AdminPass != "" {
 		fmt.Fprintf(in.out, T(in.O.Lang, "done_creds")+"\n", in.O.AdminUser, in.S.AdminPass)
+	}
+	if in.O.AdminUser == "root" {
+		fmt.Fprintln(in.out, T(in.O.Lang, "done_root"))
+		if rootPasswordLocked("/etc/shadow") {
+			fmt.Fprintln(in.out, T(in.O.Lang, "done_root_locked"))
+		}
 	}
 	fmt.Fprintf(in.out, T(in.O.Lang, "done_log")+"\n", LogFile)
 	if in.S.Reboot {

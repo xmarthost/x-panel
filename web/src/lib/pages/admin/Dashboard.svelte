@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { X, ChevronDown, ChevronRight, Star, Users, PauseCircle, Package, UserCog, ArrowRight, Pencil, Check, Plus, RotateCcw } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
@@ -67,7 +68,7 @@
 		<div class="row sh"><h2 class="grow">{$t('adash.next_steps')}</h2><button class="linkbtn" onclick={() => { hideSteps = true; localStorage.setItem('xp_hide_steps', '1'); }}><X size={13} /> {$t('adash.dismiss')}</button></div>
 		<div class="grid2">
 			{#each sum.next_steps as s}
-				<a class="card step" href={stepTool[s.key]}>
+				<a class="card step" href={u(stepTool[s.key])}>
 					<div class="grow"><b>{$t('adash.step_' + s.key)}</b><p class="muted small">{$t('adash.step_' + s.key + '_desc')}</p></div>
 					<ArrowRight size={16} />
 				</a>
@@ -131,10 +132,10 @@
 				</div>
 			{/if}
 			<div class="counts">
-				<a href="/accounts"><Users size={16} /><b>{sum?.accounts ?? '…'}</b><span>{$t('adash.accounts')}</span></a>
-				<a href="/accounts?status=suspended"><PauseCircle size={16} /><b>{sum?.suspended ?? '…'}</b><span>{$t('adash.suspended')}</span></a>
-				{#if isAdmin}<a href="/accounts?role=reseller"><UserCog size={16} /><b>{sum?.resellers ?? '…'}</b><span>{$t('adash.resellers')}</span></a>{/if}
-				<a href="/packages"><Package size={16} /><b>{(isAdmin ? sum?.packages : ownPackages) ?? '…'}</b><span>{$t('adash.packages')}</span></a>
+				<a href={u('/accounts')}><Users size={16} /><b>{sum?.accounts ?? '…'}</b><span>{$t('adash.accounts')}</span></a>
+				<a href={u('/accounts?status=suspended')}><PauseCircle size={16} /><b>{sum?.suspended ?? '…'}</b><span>{$t('adash.suspended')}</span></a>
+				{#if isAdmin}<a href={u('/accounts?role=reseller')}><UserCog size={16} /><b>{sum?.resellers ?? '…'}</b><span>{$t('adash.resellers')}</span></a>{/if}
+				<a href={u('/packages')}><Package size={16} /><b>{(isAdmin ? sum?.packages : ownPackages) ?? '…'}</b><span>{$t('adash.packages')}</span></a>
 			</div>
 		</div>
 	</aside>

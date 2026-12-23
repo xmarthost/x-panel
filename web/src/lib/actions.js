@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { showErr } from './util.js';
-import { goto } from '$app/navigation';
+import { goto } from './nav.js';
 
 /** Open a tool: navigate, open a link, or run an action. */
 export async function openTool(tool) {

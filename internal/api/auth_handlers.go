@@ -207,7 +207,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		hash = "$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaGhhc2hoYXNoaGFzaGhhc2g" // equalise timing
 	}
-	ok, herr := s.checkPassword(r.Context(), hash, in.Password) // bounded argon2 (R2-PERF-1)
+	var ok bool
+	var herr error
+	if err == nil && u.Username == rootUser { // v1.2: the root password of the server
+		ok, herr = s.verifyPassword(r.Context(), &u, in.Password)
+	} else {
+		ok, herr = s.checkPassword(r.Context(), hash, in.Password) // bounded argon2 (R2-PERF-1)
+	}
 	if herr != nil {
 		w.Header().Set("Retry-After", "2")
 		return nil, herr
@@ -256,10 +262,14 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.User, impersonator int64) (any, error) {
 	tok := auth.RandomToken(32)
 	csrf := auth.RandomToken(16)
+	urlTok, err := newURLToken()
+	if err != nil {
+		return nil, err
+	}
 	now := time.Now().Unix()
 	realm := realmOf(r)
-	_, err := s.Store.DB.Exec(`INSERT INTO sessions(id_hash,user_id,impersonator_id,realm,csrf,ip,user_agent,created_at,expires_at,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+12*3600, now)
+	_, err = s.Store.DB.Exec(`INSERT INTO sessions(id_hash,user_id,impersonator_id,realm,csrf,ip,user_agent,created_at,expires_at,last_seen,url_token) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+12*3600, now, urlTok)
 	if err != nil {
 		return nil, err
 	}
@@ -272,7 +282,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.U
 		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: 12 * 3600})
 	ctx := context.WithValue(r.Context(), kUser, u)
 	s.audit(r.WithContext(ctx), "auth.login", u.Username, "", true)
-	return map[string]any{"ok": true, "csrf": csrf}, nil
+	return map[string]any{"ok": true, "csrf": csrf, "session_path": sessPrefix + urlTok}, nil
 }
 
 func (s *Server) loginOnce(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -351,7 +361,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 	if len(in.Current) > 1024 {
 		return nil, &apiError{Status: 400, Code: "wrong_current_password", Field: "current"}
 	}
-	okPw, err := s.checkPassword(r.Context(), u.PasswordHash, in.Current)
+	okPw, err := s.verifyPassword(r.Context(), u, in.Current)
 	if err != nil {
 		return nil, err
 	}
@@ -362,6 +372,16 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 	}
 	if err := passwordErr(in.New, "new"); err != nil {
 		return nil, err
+	}
+	if u.Username == rootUser { // changes the root password of the server
+		if err := s.agentCall(r, rpc.MRootPassword, rpc.RootPasswordParams{Password: in.New}, nil); err != nil {
+			return nil, err
+		}
+		if _, err := s.Store.DB.Exec(`DELETE FROM sessions WHERE user_id=? AND id_hash<>?`, u.ID, sessionOf(r).IDHash); err != nil {
+			s.Log.Warn("end other sessions", "err", err)
+		}
+		s.audit(r, "account.password", u.Username, "system root password", true)
+		return nil, nil
 	}
 	h, err := s.hashPassword(r.Context(), in.New)
 	if err != nil {

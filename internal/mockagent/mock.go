@@ -32,6 +32,7 @@ type Mock struct {
 	php      map[string]bool
 	snaps    map[string][]rpc.BackupSnapshot
 	Calls    []string
+	RootPW   string // root password of the pretend server (v1.2)
 }
 
 func New(base string) *Mock {
@@ -420,6 +421,12 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return err
 		}
 		out = r
+	case rpc.MRootVerify:
+		p, _ := params.(rpc.RootVerifyParams)
+		out = rpc.RootVerifyResult{OK: m.RootPW != "" && p.Password == m.RootPW}
+	case rpc.MRootPassword:
+		p, _ := params.(rpc.RootPasswordParams)
+		m.RootPW = p.Password
 	default:
 		if slicesContains(V11Methods, method) { // v1.1 parity (v11.go)
 			r, err := m.mockV11(method, params)

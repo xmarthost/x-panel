@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { ChevronLeft } from '@lucide/svelte';
 	import ToolIcon from './ToolIcon.svelte';
 	import { pageTitle } from '$lib/stores.js';
@@ -14,13 +15,13 @@
 
 {#snippet trail()}
 		<nav class="crumbs small" aria-label={crumbs.label}>
-			<ol>{#each crumbs.items as c}<li>{#if c.href}<a href={c.href}>{c.text}</a>{:else}<span>{c.text}</span>{/if}</li>{/each}<li aria-current="page">{title}</li></ol>
+			<ol>{#each crumbs.items as c}<li>{#if c.href}<a href={u(c.href)}>{c.text}</a>{:else}<span>{c.text}</span>{/if}</li>{/each}<li aria-current="page">{title}</li></ol>
 		</nav>
 {/snippet}
 
 <header class="ph">
 	{#if crumbs?.items?.length && !crumbsBelow}{@render trail()}
-	{:else if back}<a class="back" href={back}><ChevronLeft size={14} /> {backLabel}</a>{/if}
+	{:else if back}<a class="back" href={u(back)}><ChevronLeft size={14} /> {backLabel}</a>{/if}
 	<div class="row head">
 		{#if icon}<span class="ic"><ToolIcon {icon} size={38} /></span>{/if}
 		<div class="grow">

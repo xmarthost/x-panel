@@ -147,6 +147,7 @@ type Session struct {
 	ExpiresAt      int64  `db:"expires_at"`
 	LastSeen       int64  `db:"last_seen"`
 	ReauthAt       int64  `db:"reauth_at"` // v0.4 step-up auth
+	URLToken       string `db:"url_token"` // v1.2: security token in the address
 }
 
 type Audit struct {

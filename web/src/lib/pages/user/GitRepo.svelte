@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { GitBranch, Download, Upload } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
@@ -58,5 +59,5 @@
 			</tbody>
 		</table>
 	</div>
-	<p class="small"><a href="/git">← {$t('devx.git_back')}</a></p>
+	<p class="small"><a href={u('/git')}>← {$t('devx.git_back')}</a></p>
 {/if}

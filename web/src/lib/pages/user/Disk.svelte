@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { PieChart, Folder, Database } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
@@ -23,7 +24,7 @@
 			<thead><tr><th>{$t('disk.location')}</th><th style="width:45%"><span class="sr-only">{$t('disk.share')}</span></th><th style="text-align:right">{$t('disk.size')}</th></tr></thead>
 			<tbody>
 				{#each d.usage.entries as e}
-					<tr><td><a href={'/files?path=' + encodeURIComponent(e.path)}><Folder size={14} /> ~/{e.path}</a></td>
+					<tr><td><a href={u('/files?path=' + encodeURIComponent(e.path))}><Folder size={14} /> ~/{e.path}</a></td>
 						<td><div class="progress"><div style="width:{Math.max(1, (e.bytes / max) * 100)}%"></div></div></td>
 						<td style="text-align:right">{$fmt.bytes(e.bytes)}</td></tr>
 				{/each}

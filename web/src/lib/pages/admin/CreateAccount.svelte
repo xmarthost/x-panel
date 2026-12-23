@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { UserPlus, Loader2, CheckCircle2 } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t, languages } from '$lib/i18n/index.js';
@@ -68,7 +69,7 @@
 {#if done}
 	<div class="alert ok" role="status"><CheckCircle2 size={18} aria-hidden="true" /><div><h2 class="okh" tabindex="-1" bind:this={successEl}>{$t('newacc.success', { user: done.account.username, domain: done.account.primary_domain })}</h2>
 		{#each done.warnings ?? [] as w}<div class="small">⚠ {warnText(w)}</div>{/each}
-		<div class="row" style="margin-top:8px"><a class="btn sm" href="/accounts">{$t('acc.title')}</a><button class="btn sm" onclick={() => { done = null; form = { ...form, domain: '', username: '', password: '', email: '' }; userTouched = false; }}>{$t('newacc.another')}</button></div></div></div>
+		<div class="row" style="margin-top:8px"><a class="btn sm" href={u('/accounts')}>{$t('acc.title')}</a><button class="btn sm" onclick={() => { done = null; form = { ...form, domain: '', username: '', password: '', email: '' }; userTouched = false; }}>{$t('newacc.another')}</button></div></div></div>
 {/if}
 
 <form class="layout" onsubmit={submit}>
@@ -108,7 +109,7 @@
 			<div class="card-head"><h2>{$t('acc.package')}</h2></div>
 			<div class="card-body">
 				<select bind:value={form.package_id} aria-label={$t('acc.package')}>{#each pkgs as p}<option value={p.id}>{p.name}</option>{/each}</select>
-				{#if !pkgs.length}<p class="small muted" style="margin:8px 0 0">{$t('newacc.no_packages')} <a href="/packages?new=1">{$t('tools.add_package')}</a></p>{/if}
+				{#if !pkgs.length}<p class="small muted" style="margin:8px 0 0">{$t('newacc.no_packages')} <a href={u('/packages?new=1')}>{$t('tools.add_package')}</a></p>{/if}
 				{#if pkg}
 					<div class="kv small" style="margin-top:12px">
 						<div>{$t('pkg.disk')}</div><div>{showLimit(pkg.disk_mb, 'MB')}</div>

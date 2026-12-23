@@ -1,4 +1,5 @@
 <script>
+	import { sessionBase } from '$lib/nav.js';
 	import { Terminal as TermIcon, Power } from '@lucide/svelte';
 	import { onDestroy } from 'svelte';
 	import { api } from '$lib/api.js';
@@ -36,7 +37,7 @@
 	function connect() {
 		if (!st?.recent_auth) { reauth = true; return; }
 		const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-		ws = new WebSocket(`${proto}//${location.host}/api/v1/user/terminal/ws?cols=100&rows=30`);
+		ws = new WebSocket(`${proto}//${location.host}${sessionBase()}/api/v1/user/terminal/ws?cols=100&rows=30`);
 		ws.binaryType = 'arraybuffer';
 		ws.onopen = () => { connected = true; out = ''; screen?.focus(); };
 		ws.onmessage = (m) => append(clean(typeof m.data === 'string' ? m.data : dec.decode(m.data, { stream: true })));

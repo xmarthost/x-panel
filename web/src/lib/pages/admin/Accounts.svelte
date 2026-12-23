@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	// List Accounts: search box, numbered pager, one row per account, and an inline panel
 	// (+ / −) with the account's actions. Every list operation runs on the server.
 	import { onDestroy } from 'svelte';
@@ -244,7 +245,7 @@
 <PageHead title={listTitle} icon={ListChecks} crumbsBelow
 	crumbs={{ label: $t('shell.breadcrumbs'), items: [{ href: '/', text: $t('nav.home') }, { text: $t(role && isAdmin ? 'groups.resellers' : 'groups.account_info') }] }} />
 
-<p class="new"><a class="btn primary" href={role && isAdmin ? '/accounts/new?role=reseller' : '/accounts/new'}>{role && isAdmin ? $t('tools.create_reseller') : $t('tools.create_account')}</a></p>
+<p class="new"><a class="btn primary" href={u(role && isAdmin ? '/accounts/new?role=reseller' : '/accounts/new')}>{role && isAdmin ? $t('tools.create_reseller') : $t('tools.create_account')}</a></p>
 
 {#if action}<div class="alert info" role="status">{$t('acc.pick_' + action)}</div>{/if}
 
@@ -300,7 +301,7 @@
 					<td class="c">{#if moving}<span class="mv" role="status"><Loader2 size={13} class="spin" /> {$t('acc.working')}</span>{:else}{part(a.partition)}{/if}</td>
 					<td class="r">{a.quota_mb < 0 ? $t('acc.unlimited') : a.quota_mb + ' MB'}</td>
 					<td class="r" title={a.disk_at ? $t('acc.measured', { at: $fmt.date(a.disk_at) }) : $t('acc.measuring')}>{mb(a.disk_bytes)}</td>
-					<td class="c pk"><a href={'/packages'}>{a.package_name}</a></td>
+					<td class="c pk"><a href={u('/packages')}>{a.package_name}</a></td>
 					<td class="c">{a.theme}</td>
 					<td class="c">{a.owner_name}</td>
 					<td class="c sd" title={a.suspend_reason}>{a.status === 'suspended' ? stamp(a.suspended_at) || $t('acc.suspended') : ''}</td>
@@ -343,7 +344,7 @@
 									{/if}
 									<button type="button" class="btn primary" disabled={moving} onclick={() => open('quota', a)}>{$t('acc.a_quota')}</button>
 									<button type="button" class="btn primary" disabled={moving} onclick={() => open('plan', a)}>{$t('acc.a_plan')}</button>
-									{#if moving}<button type="button" class="btn primary" disabled>{$t('acc.a_modify')}</button>{:else}<a class="btn primary" href={'/modify-account?id=' + a.id}>{$t('acc.a_modify')}</a>{/if}
+									{#if moving}<button type="button" class="btn primary" disabled>{$t('acc.a_modify')}</button>{:else}<a class="btn primary" href={u('/modify-account?id=' + a.id)}>{$t('acc.a_modify')}</a>{/if}
 									<button type="button" class="btn primary" disabled={moving} onclick={() => open('terminate', a)}>{$t('acc.a_terminate')}</button>
 								</div>
 							</div>

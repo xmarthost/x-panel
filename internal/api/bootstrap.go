@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/xmarthost/x-panel/internal/auth"
@@ -32,6 +33,9 @@ func Bootstrap(st *store.Store) error {
 // EnsureAdmin creates (or resets the password of) a panel administrator that
 // is not a system account. Used by the installer and `xpanel admin`.
 func EnsureAdmin(ctx context.Context, st *store.Store, username, password, email string) (int64, error) {
+	if username == rootUser {
+		return 0, errors.New("root signs in with the root password of the server; change it with passwd")
+	}
 	if err := validate.Password(password); err != nil {
 		return 0, err
 	}

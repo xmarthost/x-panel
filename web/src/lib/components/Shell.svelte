@@ -1,4 +1,5 @@
 <script>
+	import { bare, goto, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
 	import {
 		LayoutGrid, Globe, Mail, FolderOpen, Database, ShieldCheck, Archive, KeyRound, Search, Bell, Moon, Sun,
@@ -16,8 +17,7 @@
 	import { norm, toolHaystack, matches, score } from '$lib/search.js';
 	import { auditLabel } from '$lib/util.js';
 	import { trapFocus } from '$lib/a11y.js';
-	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
+		import { page } from '$app/state';
 
 	let { realm, sys = null, children } = $props();
 
@@ -54,7 +54,7 @@
 	let groups = $derived(visibleGroups('admin', me?.role, $session?.features));
 	// R2-SYS-16: the Email entry is hidden when the install profile has no mail
 	let userNavShown = $derived(userNav.filter((n) => n.to !== '/email/accounts' || hasFeature($session?.features, 'mail')));
-	let cur = $derived(page.url.pathname);
+	let cur = $derived(bare(page.url.pathname));
 	let curSearch = $derived(page.url.search.replace(/^\?/, ''));
 
 	// Exactly one highlighted entry: the longest matching prefix (user) / first exact match (admin).
@@ -134,7 +134,7 @@
 	}
 	async function doLogout() {
 		await logout();
-		goto('/login');
+		toLogin();
 	}
 	function closeAll() { userMenu = false; notifOpen = false; }
 	function onKey(e) {
@@ -207,7 +207,7 @@
 	{#if mobileNav}<div class="drawer-backdrop" role="presentation" onclick={() => (mobileNav = false)}></div>{/if}
 	<aside class:open={mobileNav} id="side-nav" aria-label={$t('shell.navigation')}>
 		<div class="brand-row">
-			<a class="brand" href="/"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={30} /><span class="sr-only"> — {$t('nav.home')}</span></a>
+			<a class="brand" href={u('/')}><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={30} /><span class="sr-only"> — {$t('nav.home')}</span></a>
 			<button class="btn ghost sm close-nav" aria-label={$t('common.close')} onclick={() => (mobileNav = false)}><X size={18} /></button>
 		</div>
 		{#if realm === 'admin'}
@@ -220,7 +220,7 @@
 				<button onclick={() => expandAll(false)}><ChevronsDownUp size={13} /> {$t('shell.collapse')}</button>
 			</div>
 			<nav class="cats" aria-label={$t('shell.navigation')}>
-				<a href="/" class="home" class:active={cur === '/'} aria-current={cur === '/' ? 'page' : undefined}><Home size={15} /> {$t('nav.home')}</a>
+				<a href={u('/')} class="home" class:active={cur === '/'} aria-current={cur === '/' ? 'page' : undefined}><Home size={15} /> {$t('nav.home')}</a>
 				{#each sideGroups as g}
 					{@const open = openCats.includes(g.id) || sideQ.trim() !== ''}
 					<div class="cat">
@@ -247,7 +247,7 @@
 		{:else}
 			<nav class="main-nav" aria-label={$t('shell.navigation')}>
 				{#each userNavShown as n}
-					<a href={n.to} class:active={activeUserNav === n.to} aria-current={activeUserNav === n.to ? 'page' : undefined}>
+					<a href={u(n.to)} class:active={activeUserNav === n.to} aria-current={activeUserNav === n.to ? 'page' : undefined}>
 						<n.icon size={18} strokeWidth={1.7} aria-hidden="true" /> <span>{$t(n.key)}</span>
 					</a>
 				{/each}
@@ -275,7 +275,7 @@
 		{/if}
 		<header class="topbar">
 			<button class="btn ghost sm burger" aria-label={$t('shell.menu')} aria-controls="side-nav" aria-expanded={mobileNav} onclick={(e) => { e.stopPropagation(); mobileNav = !mobileNav; }}><Menu size={18} /></button>
-			<a class="mlogo" href="/" aria-label={$t('nav.home')}><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} word={false} /></a>
+			<a class="mlogo" href={u('/')} aria-label={$t('nav.home')}><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} word={false} /></a>
 			<div class="search">
 				<Search size={16} aria-hidden="true" />
 				<input bind:this={searchEl} type="search" bind:value={q}
@@ -312,7 +312,7 @@
 					{#if notifOpen}
 						<!-- svelte-ignore a11y_click_events_have_key_events -->
 						<div class="menu notif card" role="dialog" aria-label={$t('shell.notifications')} tabindex="-1" onclick={(e) => e.stopPropagation()} use:trapFocus={{ onEscape: () => { notifOpen = false; document.querySelector('.bell')?.focus(); } }}>
-							<div class="nh"><b class="grow">{$t('shell.recent_activity')}</b>{#if fullAudit}<a href="/audit" onclick={() => (notifOpen = false)}>{$t('shell.view_all')}</a>{/if}</div>
+							<div class="nh"><b class="grow">{$t('shell.recent_activity')}</b>{#if fullAudit}<a href={u('/audit')} onclick={() => (notifOpen = false)}>{$t('shell.view_all')}</a>{/if}</div>
 							<ul>
 								{#each notif ?? [] as n}
 									<li>
@@ -336,8 +336,8 @@
 				</button>
 				{#if userMenu}
 					<div class="menu card" role="menu" tabindex="-1" onkeydown={menuKey} onclick={(e) => e.stopPropagation()} use:focusFirstItem>
-						<a href="/preferences" role="menuitem" onclick={() => (userMenu = false)}><UserCog size={15} /> {$t('nav.preferences')}</a>
-						<a href="/security" role="menuitem" onclick={() => (userMenu = false)}><KeyRound size={15} /> {$t('nav.security')}</a>
+						<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><UserCog size={15} /> {$t('nav.preferences')}</a>
+						<a href={u('/security')} role="menuitem" onclick={() => (userMenu = false)}><KeyRound size={15} /> {$t('nav.security')}</a>
 						<button role="menuitem" class="show-xs" onclick={() => { toggleTheme(); userMenu = false; }}>{#if theme === 'dark'}<Sun size={15} />{:else}<Moon size={15} />{/if} {$t('prefs.theme_toggle')}</button>
 						{#each languages.filter((l) => l.code !== $locale) as l}
 							<button role="menuitem" class="show-xs" onclick={() => { changeLang(l.code); userMenu = false; }}><Languages size={15} /> {l.name}</button>

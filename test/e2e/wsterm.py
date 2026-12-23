@@ -6,7 +6,12 @@ arithmetic echo in the account's shell and checks both answers."""
 import base64, json, os, socket, ssl, struct, sys, time
 
 jar, base, want = sys.argv[1], sys.argv[2].rstrip('/'), sys.argv[3]
-host, port = base.split('://', 1)[1].split(':')
+# base may carry the session path: https://host:2083/xpsess0123456789
+scheme, rest_ = base.split('://', 1)
+hostport, _, sess = rest_.partition('/')
+sess = '/' + sess if sess else ''
+base = scheme + '://' + hostport
+host, port = hostport.split(':')
 cookies = []
 for line in open(jar):
     if line.startswith('#HttpOnly_'):
@@ -19,8 +24,8 @@ for line in open(jar):
 ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
 s = ctx.wrap_socket(socket.create_connection((host, int(port)), timeout=20), server_hostname=host)
 key = base64.b64encode(os.urandom(16)).decode()
-s.sendall(('GET /api/v1/user/terminal/ws?cols=100&rows=30 HTTP/1.1\r\nHost: %s:%s\r\nUpgrade: websocket\r\n'
-           'Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nOrigin: %s\r\nCookie: %s\r\n\r\n'
+s.sendall(('GET ' + sess + ('/api/v1/user/terminal/ws?cols=100&rows=30 HTTP/1.1\r\nHost: %s:%s\r\nUpgrade: websocket\r\n'
+           'Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nOrigin: %s\r\nCookie: %s\r\n\r\n')
            % (host, port, key, base, '; '.join(cookies))).encode())
 resp = b''
 while b'\r\n\r\n' not in resp:

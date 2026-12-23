@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { GitBranch, Trash2, Plus } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
@@ -52,7 +53,7 @@
 			<thead><tr><th>{$t('devx.git_name')}</th><th>{$t('devx.git_path')}</th><th>{$t('devx.git_clone_url')}</th><th>{$t('devx.git_deploy_path')}</th><th></th></tr></thead>
 			<tbody>
 				{#each repos as g (g.id)}
-					<tr><td><a href={'/git/' + g.id}>{g.name}</a></td><td><code>{g.path}</code></td><td class="small">{g.clone_url || '—'}</td><td>{g.deploy_path || '—'}</td>
+					<tr><td><a href={u('/git/' + g.id)}>{g.name}</a></td><td><code>{g.path}</code></td><td class="small">{g.clone_url || '—'}</td><td>{g.deploy_path || '—'}</td>
 						<td class="right"><button class="btn ghost sm" aria-label={$t('common.delete')} onclick={() => remove(g)}><Trash2 size={14} /></button></td></tr>
 				{:else}<tr><td colspan="5" class="empty">{$t('devx.git_empty')}</td></tr>{/each}
 			</tbody>

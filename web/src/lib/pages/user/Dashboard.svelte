@@ -1,4 +1,5 @@
 <script>
+	import { u } from '$lib/nav.js';
 	import { ChevronUp, ChevronDown, ShieldCheck, ShieldAlert, ChevronRight } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
@@ -65,8 +66,8 @@
 						<div>{$t('dash.package')}</div><div>{sum.package}</div>
 						<div>{$t('dash.php_version')}</div><div>PHP {sum.php_version}</div>
 					</div>
-					<a class="btn outline sm ssl" href="/ssl"><ShieldCheck size={14} /> {$t('dash.ssl_status')}</a>
-					<a class="srv" href="/disk">{$t('dash.server_info')} <ChevronRight size={14} /></a>
+					<a class="btn outline sm ssl" href={u('/ssl')}><ShieldCheck size={14} /> {$t('dash.ssl_status')}</a>
+					<a class="srv" href={u('/disk')}>{$t('dash.server_info')} <ChevronRight size={14} /></a>
 				{:else}
 					<p class="muted">{$t('common.loading')}</p>
 				{/if}

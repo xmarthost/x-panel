@@ -1,4 +1,5 @@
 <script>
+	import { u as link } from '$lib/nav.js';
 	import { PlugZap } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
@@ -77,7 +78,7 @@
 			{/each}
 		</tbody>
 	</table>
-	{#if open}<iframe class="pframe" title={$t('tools.plugins')} src={open} sandbox="allow-scripts allow-forms"></iframe>{/if}
+	{#if open}<iframe class="pframe" title={$t('tools.plugins')} src={link(open)} sandbox="allow-scripts allow-forms"></iframe>{/if}
 </section>
 
 <section class="card">

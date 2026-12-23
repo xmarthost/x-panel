@@ -463,7 +463,7 @@ func (s *Server) loadSession(next http.Handler) http.Handler {
 		if err == nil && c.Value != "" {
 			ss, err := store.One[store.Session](r.Context(), s.Store.R, `SELECT * FROM sessions WHERE id_hash=?`, auth.SHA256Hex(c.Value))
 			now := time.Now().Unix()
-			if err == nil && ss.Realm == realm && ss.ExpiresAt > now && now-ss.LastSeen < 2*3600 {
+			if err == nil && ss.Realm == realm && ss.ExpiresAt > now && now-ss.LastSeen < 2*3600 && tokenMatches(r, &ss) {
 				u, uerr := s.userByID(r.Context(), ss.UserID)
 				if uerr == nil && (u.Status == "active" || ss.ImpersonatorID != 0) {
 					if now-ss.LastSeen > 60 {
@@ -624,10 +624,10 @@ func (s *Server) Handler(realm string) http.Handler {
 				dav.ServeHTTP(w, req)
 				return
 			}
-			r.ServeHTTP(w, req)
+			sessionPath{r}.ServeHTTP(w, req)
 		})
 	}
-	return r
+	return sessionPath{r}
 }
 
 func (s *Server) pmaProxy() http.Handler {

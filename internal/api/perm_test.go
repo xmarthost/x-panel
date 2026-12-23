@@ -23,7 +23,7 @@ var superAdminOnly = map[string]bool{}
 // super_admin-only route.
 func TestPermEveryMutatingAdminRouteGuarded(t *testing.T) {
 	e := newEnv(t)
-	rt, ok := e.admin.(chi.Routes)
+	rt, ok := e.admin.(sessionPath).next.(chi.Routes)
 	if !ok {
 		t.Fatal("admin handler is not a chi router")
 	}

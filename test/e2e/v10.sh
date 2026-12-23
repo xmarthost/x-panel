@@ -267,7 +267,7 @@ s_usage() {
 s_terminal() {
   api admin PUT '/api/v1/admin/accounts/{id}/modify' "/api/v1/admin/accounts/$WID/modify" '{"shell_access":true}'; check term "enable shell access" code_2xx
   api user2 GET /api/v1/user/terminal /api/v1/user/terminal; check term "terminal status" code_is 200; echo "$BODY" | ev terminal-status.json
-  ureauth; check term "WebSocket shell session runs as the account (id -un, arithmetic echo)" bash -c "set -o pipefail; python3 ./wsterm.py $XP_OUT/jars/user2.jar $USER_URL $W | tee $XP_OUT/ev/terminal-session.txt"
+  ureauth; check term "WebSocket shell session runs as the account (id -un, arithmetic echo)" bash -c "set -o pipefail; python3 ./wsterm.py $XP_OUT/jars/user2.jar $USER_URL$(base_of user2) $W | tee $XP_OUT/ev/terminal-session.txt"
   sleep 1; api admin GET /api/v1/admin/audit "/api/v1/admin/audit?q=terminal.open&limit=20"; check term "session audited (terminal.open)" bash -c "echo '$BODY' | grep -q 'terminal.open'"
 }
 
@@ -421,7 +421,7 @@ s_plugins() {
   reauth; api admin POST /api/v1/admin/plugins /api/v1/admin/plugins "{\"archive\":\"$a\"}"; check plug "install (disabled)" code_2xx
   local name; name=$(jq -r .name $d/plugin.json)
   api admin POST '/api/v1/admin/plugins/{name}/enable' "/api/v1/admin/plugins/$name/enable" '{"enabled":true}'; check plug "enable" code_2xx
-  check plug "plugin UI served sandboxed (CSP sandbox)" bash -c "curl -sk -D - -o /dev/null -b $XP_OUT/jars/admin.jar $ADMIN_URL/api/v1/admin/plugins/$name/ui/index.html | grep -qi 'content-security-policy:.*sandbox'"
+  check plug "plugin UI served sandboxed (CSP sandbox)" bash -c "curl -sk -D - -o /dev/null -b $XP_OUT/jars/admin.jar $ADMIN_URL$(base_of admin)/api/v1/admin/plugins/$name/ui/index.html | grep -qi 'content-security-policy:.*sandbox'"
   local bad; bad=$(base64 -w0 $d/unsigned.tar.gz)
   reauth; api admin POST /api/v1/admin/plugins /api/v1/admin/plugins "{\"archive\":\"$bad\"}"; check plug "unsigned/untrusted archive refused" code_4xx
   api admin DELETE '/api/v1/admin/plugins/{name}' "/api/v1/admin/plugins/$name"; check plug "remove" code_2xx
