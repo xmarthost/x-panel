@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -361,9 +362,27 @@ func (a *Agent) davRender(ctx context.Context) (rpc.DavStatusResult, error) {
 		if !a.Cfg.NoSystemd {
 			_ = a.systemctl(ctx, "enable", "radicale")
 			_ = a.systemctl(ctx, "restart", "radicale")
+			waitTCP(ctx, "127.0.0.1:5232", 15*time.Second) // systemd reports it active before it listens
 		}
 	}
 	return a.davStatusNow(ctx, n), nil
+}
+
+// waitTCP waits until addr accepts connections, at most d.
+func waitTCP(ctx context.Context, addr string, d time.Duration) {
+	ctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	var dl net.Dialer
+	for ctx.Err() == nil {
+		if c, err := dl.DialContext(ctx, "tcp", addr); err == nil {
+			_ = c.Close()
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
 
 func (a *Agent) davStatusNow(ctx context.Context, n int) rpc.DavStatusResult {

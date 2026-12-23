@@ -174,7 +174,7 @@ s_waf() {
   api user2 PUT '/api/v1/user/waf/{domain}' "/api/v1/user/waf/$WDOM" '{"mode":"block","exclusions":[]}'; check waf "user sets WAF block mode" code_2xx; sleep 3
   check waf "SQLi probe blocked by ModSecurity + CRS (403)" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' \"http://127.0.0.1/?id=1%27%20OR%20%271%27=%271%27%20UNION%20SELECT%20password%20FROM%20users--\") = 403 ]"
   check waf "normal request still 200" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' http://127.0.0.1/) = 200 ]"
-  check waf "audit log entry for the domain" bash -c "grep -rqs '$WDOM' /var/log/apache2/modsec_audit.log /var/log/modsec* 2>/dev/null"
+  check waf "audit log entry for the domain" bash -c "grep -rqs '$WDOM' /var/log/apache2/modsec_audit.log /var/log/httpd/modsec_audit.log /var/log/modsec* 2>/dev/null"
   api user2 PUT '/api/v1/user/waf/{domain}' "/api/v1/user/waf/$WDOM" '{"mode":"audit"}'; check waf "audit (DetectionOnly) mode" code_2xx; sleep 3
   check waf "audit mode lets the probe through (200)" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' \"http://127.0.0.1/?id=1%27%20OR%20%271%27=%271%27%20UNION%20SELECT%20password%20FROM%20users--\") = 200 ]"
   reauth; api admin PUT '/api/v1/admin/accounts/{id}/waf/{domain}' "/api/v1/admin/accounts/$WID/waf/$WDOM" '{"mode":"block","lock":true}'; check waf "admin locks block mode" code_2xx

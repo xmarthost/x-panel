@@ -272,6 +272,8 @@ func (in *Installer) panel(ctx context.Context) error {
 			return err
 		}
 	}
+	// Folders made after setupSELinux still carry their default label.
+	in.relabel(ctx, "/var/lib/xpanel", "/usr/share/xpanel", "/var/log/xpanel", "/etc/xpanel/ssl")
 	if in.O.NoSystemd {
 		return nil
 	}

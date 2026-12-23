@@ -53,7 +53,7 @@ s_routing() {
   { echo "## remote"; tq; } > "$XP_OUT/ev/routing-postfix.txt" 2>&1
   check routing "postfix transport_maps resolves $DOM -> smtp: (remote MX)" bash -c "grep -qx 'smtp:' $XP_OUT/ev/routing-postfix.txt"
   swaks -s 127.0.0.1 -t "info@$DOM" -f probe@example.org --h-Subject routing-remote-e2e >/dev/null 2>&1; sleep 4
-  check routing "remote mode: mail not delivered locally, handed to smtp (queued/deferred)" bash -c "! grep -rqs routing-remote-e2e /home/$U/mail && postqueue -j | jq -r 'select(.recipients[].address==\"info@$DOM\") | .queue_id' | grep -q ."
+  check routing "remote mode: mail not delivered locally, handed to smtp (queued/deferred)" bash -c "! grep -rqs routing-remote-e2e /home/$U/mail && { postqueue -j | jq -r 'select(.recipients[].address==\"info@$DOM\") | .queue_id' | grep -q . || grep -hsE 'postfix/smtp\[.*to=<info@$DOM>' /var/log/maillog /var/log/mail.log | grep -q .; }"
   postqueue -j | jq -r "select(.recipients[].address==\"info@$DOM\") | .queue_id" | while read -r q; do postsuper -d "$q" >/dev/null 2>&1; done
   api user GET /api/v1/user/email/routing /api/v1/user/email/routing; check routing "mode persisted = remote" bash -c "echo '$BODY' | jq -e '[.. | objects | select(.domain? == \"$DOM\")][0].mode == \"remote\"'"
   api user PUT '/api/v1/user/email/routing/{domain}' "/api/v1/user/email/routing/$DOM" '{"mode":"bogus"}'; check routing "invalid mode refused" code_4xx
