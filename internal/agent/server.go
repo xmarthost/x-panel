@@ -255,6 +255,7 @@ func (a *Agent) register() map[string]handler {
 		rpc.MMailboxDelete:     bind(a.mailboxDelete),
 		rpc.MMailboxPassword:   bind(a.mailboxPassword),
 		rpc.MMailboxQuota:      bind(a.mailboxQuota),
+		rpc.MMailboxRestrict:   bind(a.mailboxRestrict),
 		rpc.MMailForwardSet:    bind(a.mailForwardSet),
 		rpc.MMailForwardDel:    bind(a.mailForwardDelete),
 		rpc.MMailUsage:         bind(a.mailUsage),

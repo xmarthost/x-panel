@@ -410,7 +410,7 @@
 	.notif :global(.okc) { color: var(--green); flex: none; margin-top: 2px; }
 	.notif :global(.badc) { color: var(--red); flex: none; margin-top: 2px; }
 	.content { padding: 20px 28px 48px 19px; max-width: 1480px; width: 100%; }
-	.shell:not(.admin) .content { padding: 20px 24px 40px; }
+	.shell:not(.admin) .content { padding: 16px 24px 40px; }
 	.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding: 16px 28px 24px 22px; font-size: 13.5px; color: var(--text-2); }
 	.foot nav { margin-left: auto; display: flex; gap: 12px; }
 	.content:focus { outline: none; }

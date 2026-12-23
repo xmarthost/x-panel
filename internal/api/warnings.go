@@ -13,6 +13,8 @@ type Warning struct {
 // Warning codes (every one has an EN+TR translation under warnings.<code>).
 const (
 	WarnMailSetupFailed       = "mail_setup_failed"
+	WarnMailNotSent           = "mail_not_sent"
+	WarnPlusFoldersFailed     = "plus_folders_failed"
 	WarnDNSSetupFailed        = "dns_setup_failed"
 	WarnCleanupFailed         = "cleanup_failed"
 	WarnQuotaUpdateFailed     = "quota_update_failed"

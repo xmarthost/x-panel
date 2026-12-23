@@ -52,6 +52,10 @@ type MailboxReq struct {
 	Domain   string `json:"domain"`
 	Password string `json:"password"`
 	QuotaMB  Limit  `json:"quota_mb"`
+	// Invite: instead of Password, mail a link to this address to choose one
+	Invite      string `json:"invite,omitempty"`
+	Welcome     bool   `json:"welcome,omitempty"`      // put the mail program settings into the new mailbox
+	PlusFolders bool   `json:"plus_folders,omitempty"` // file mail for name+folder@domain into "folder"
 }
 
 type PasswordReq struct {
@@ -165,6 +169,7 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "POST", "/user/dns/{domain}/reset", "dns", "Reset a zone to the default template", nil, s.h(s.resetZone))
 		s.op(r, "GET", "/user/email/accounts", "email", "List email accounts", nil, s.h(s.listMailboxes))
 		s.op(r, "POST", "/user/email/accounts", "email", "Create an email account", MailboxReq{}, s.h(s.createMailbox))
+		s.op(r, "PUT", "/user/email/accounts/{id}", "email", "Change password, storage, restrictions and plus addressing of an email account", MailboxSettingsReq{}, s.h(s.mailboxSettings))
 		s.op(r, "PUT", "/user/email/accounts/{id}/password", "email", "Change an email account password", PasswordReq{}, s.h(s.mailboxPassword))
 		s.op(r, "PUT", "/user/email/accounts/{id}/quota", "email", "Change an email account quota", QuotaReq{}, s.h(s.mailboxQuota))
 		s.op(r, "DELETE", "/user/email/accounts/{id}", "email", "Delete an email account", nil, s.h(s.deleteMailbox))
@@ -927,7 +932,8 @@ func (s *Server) listMailboxes(w http.ResponseWriter, r *http.Request) (any, err
 	}
 	// package_quota_mb: the default quota of a new mailbox (the package's
 	// mailbox quota; -1 = unlimited), so the UI can pre-fill it
-	return map[string]any{"accounts": boxes, "domains": names, "package_quota_mb": s.packageOf(r.Context(), u).MailQuotaMB}, nil
+	pkg := s.packageOf(r.Context(), u)
+	return map[string]any{"accounts": boxes, "domains": names, "package_quota_mb": pkg.MailQuotaMB, "max_accounts": pkg.MaxEmail}, nil
 }
 
 func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -947,6 +953,12 @@ func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, err
 	d, err := s.ownDomainByName(r, in.Domain)
 	if err != nil || d.Kind == "sub" {
 		return nil, badField("invalid_domain", "domain")
+	}
+	if in.Invite = strings.TrimSpace(in.Invite); in.Invite != "" {
+		if validate.Email(in.Invite) != nil || strings.EqualFold(in.Invite, in.Local+"@"+d.Name) {
+			return nil, badField("invalid_email", "invite")
+		}
+		in.Password = "Aa1" + auth.RandomToken(24) // nobody knows it: the link sets the real one
 	}
 	if err := passwordErr(in.Password, "password"); err != nil {
 		return nil, err
@@ -981,7 +993,25 @@ func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, err
 		}
 	}
 	s.audit(r, "email.create", email, "", true)
-	return map[string]any{"id": id, "email": email}, nil
+	warnings := []Warning{}
+	if in.PlusFolders {
+		if _, err := s.setPlusFolders(r, store.Mailbox{ID: id, UserID: u.ID, Email: email}, true); err != nil {
+			warnings = append(warnings, warn(WarnPlusFoldersFailed, "mail", agentCode(err)))
+		}
+	}
+	if in.Welcome {
+		if err := s.welcomeMailbox(email); err != nil {
+			s.Log.Warn("welcome mail", "to", email, "err", err)
+			warnings = append(warnings, warn(WarnMailNotSent, "mail", ""))
+		}
+	}
+	if in.Invite != "" {
+		if err := s.inviteMailbox(r.Context(), u.ID, id, email, in.Invite); err != nil {
+			s.Log.Warn("mailbox invitation", "to", in.Invite, "err", err)
+			warnings = append(warnings, warn(WarnMailNotSent, "invite", ""))
+		}
+	}
+	return map[string]any{"id": id, "email": email, "warnings": warnings}, nil
 }
 
 // mailQuota checks a mailbox quota (G1: -1 unlimited, never 0) and caps it

@@ -331,6 +331,7 @@ var ErrorCodes = []string{
 	"package_not_owned",
 	"partition_not_found",
 	"password_bad_char",
+	"password_link_invalid",
 	"password_not_ascii",
 	"password_too_long",
 	"password_too_short",

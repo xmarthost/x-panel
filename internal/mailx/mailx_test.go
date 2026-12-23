@@ -236,7 +236,7 @@ func TestParseLogOwnership(t *testing.T) {
 
 func TestBoxTrapperSieve(t *testing.T) {
 	bt := &BoxTrapper{Enabled: true, Whitelist: []string{"Friend@Example.org", "@partner.test", "friend@example.org"}, Blacklist: []string{"spam@bad.test"}}
-	s, err := GenerateFull("me@site.test", nil, nil, bt)
+	s, err := GenerateFull("me@site.test", nil, nil, bt, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,13 +246,20 @@ func TestBoxTrapperSieve(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, s)
 		}
 	}
-	if s, _ := GenerateFull("me@site.test", nil, nil, &BoxTrapper{Enabled: false}); s != "" {
+	if s, _ := GenerateFull("me@site.test", nil, nil, &BoxTrapper{Enabled: false}, false); s != "" {
 		t.Fatalf("disabled: %q", s)
 	}
 	for _, b := range []BoxTrapper{{Enabled: true, Whitelist: []string{"not an address"}}, {Enabled: true, Folder: "../x"},
 		{Enabled: true, Blacklist: []string{"@\"; discard"}}} {
-		if _, err := GenerateFull("me@site.test", nil, nil, &b); err == nil {
+		if _, err := GenerateFull("me@site.test", nil, nil, &b, false); err == nil {
 			t.Errorf("accepted %+v", b)
 		}
+	}
+}
+
+func TestPlusFolders(t *testing.T) {
+	s, err := GenerateFull("me@site.test", nil, nil, nil, true)
+	if err != nil || !strings.Contains(s, `require ["envelope", "fileinto", "mailbox", "regex", "subaddress", "variables"]`) || !strings.Contains(s, `fileinto :create "${1}"`) {
+		t.Fatalf("%v\n%s", err, s)
 	}
 }

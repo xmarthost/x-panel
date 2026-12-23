@@ -26,7 +26,7 @@ func mockMailx(method string, params any) (any, error) {
 	case rpc.MMailSieveApply:
 		var p rpc.MailSieveReq
 		conv(params, &p)
-		s, err := mailx.Generate(p.Email, p.Vacation, p.Rules)
+		s, err := mailx.GenerateFull(p.Email, p.Vacation, p.Rules, p.BoxTrapper, p.PlusFolders)
 		if err != nil {
 			return nil, verr(err)
 		}

@@ -3,11 +3,12 @@
 	import { t } from '$lib/i18n/index.js';
 	import { trapFocus } from '$lib/a11y.js';
 	// canClose(): return false to keep the dialog open (e.g. unsaved changes).
-	let { open = $bindable(false), title = '', width = 520, children, footer, canClose = null, initial = null } = $props();
+	let { open = $bindable(false), title = '', width = 520, children, footer, canClose = null, initial = null, onclose = null } = $props();
 	const uid = 'dlg-' + Math.random().toString(36).slice(2, 8);
 	export function close() {
 		if (canClose && canClose() === false) return;
 		open = false;
+		onclose?.();
 	}
 </script>
 

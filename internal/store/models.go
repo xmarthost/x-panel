@@ -114,6 +114,11 @@ type Mailbox struct {
 	QuotaMB   int64  `db:"quota_mb" json:"quota_mb"`
 	CreatedAt int64  `db:"created_at" json:"created_at"`
 	UsedBytes int64  `db:"-" json:"used_bytes"`
+	// what the mailbox may do; OutMode: allow | suspend | hold
+	StopIn      bool   `db:"stop_in" json:"stop_in"`
+	StopLogin   bool   `db:"stop_login" json:"stop_login"`
+	OutMode     string `db:"out_mode" json:"out_mode"`
+	PlusFolders bool   `db:"plus_folders" json:"plus_folders"`
 }
 
 type Forwarder struct {

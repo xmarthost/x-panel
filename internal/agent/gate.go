@@ -41,7 +41,7 @@ var accountField = map[string]struct {
 	rpc.MDNSRRSetReplace: {"owner", false}, rpc.MDNSRRSetDelete: {"owner", false},
 	rpc.MMailDomainOn: {"user", false}, rpc.MMailDomainOff: {"user", false}, rpc.MMailDKIMKey: {"user", false},
 	rpc.MMailboxCreate: {"user", false}, rpc.MMailboxDelete: {"user", false}, rpc.MMailboxPassword: {"user", false},
-	rpc.MMailboxQuota: {"user", false}, rpc.MMailForwardSet: {"owner", false}, rpc.MMailForwardDel: {"owner", false},
+	rpc.MMailboxQuota: {"user", false}, rpc.MMailboxRestrict: {"user", false}, rpc.MMailForwardSet: {"owner", false}, rpc.MMailForwardDel: {"owner", false},
 	rpc.MMailUsage: {"user", false},
 	rpc.MFTPCreate: {"user", false}, rpc.MFTPDelete: {"owner", false}, rpc.MFTPPassword: {"user", false},
 	rpc.MCronSet:  {"user", false},

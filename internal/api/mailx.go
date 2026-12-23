@@ -140,11 +140,11 @@ func (s *Server) applySieve(r *http.Request, m store.Mailbox, vac *mailx.Vacatio
 
 // applySieveBT is applySieve with an explicit BoxTrapper state (nil = none).
 func (s *Server) applySieveBT(r *http.Request, m store.Mailbox, vac *mailx.Vacation, rules []mailx.Rule, bt *mailx.BoxTrapper) (rpc.MailxStatus, error) {
-	if _, err := mailx.GenerateFull(m.Email, vac, rules, bt); err != nil {
+	if _, err := mailx.GenerateFull(m.Email, vac, rules, bt, m.PlusFolders); err != nil {
 		return rpc.MailxStatus{}, mailxBad(err)
 	}
 	var st rpc.MailxStatus
-	if err := s.agentCall(r, rpc.MMailSieveApply, rpc.MailSieveReq{User: userOf(r).Username, Email: m.Email, Vacation: vac, Rules: rules, BoxTrapper: bt}, &st); err != nil {
+	if err := s.agentCall(r, rpc.MMailSieveApply, rpc.MailSieveReq{User: userOf(r).Username, Email: m.Email, Vacation: vac, Rules: rules, BoxTrapper: bt, PlusFolders: m.PlusFolders}, &st); err != nil {
 		return st, err
 	}
 	_, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_sieve_status(mailbox_id,status,reason,updated_at) VALUES(?,?,?,?)

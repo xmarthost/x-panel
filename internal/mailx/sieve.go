@@ -262,12 +262,13 @@ func splitSenders(list []string) (addrs, domains []string) {
 // Generate builds the managed Sieve script of one mailbox. vac may be nil;
 // rules may be empty. It returns "" when there is nothing to do.
 func Generate(mailbox string, vac *Vacation, rules []Rule) (string, error) {
-	return GenerateFull(mailbox, vac, rules, nil)
+	return GenerateFull(mailbox, vac, rules, nil, false)
 }
 
 // GenerateFull is Generate plus an optional BoxTrapper section, which runs
-// first (a quarantined message gets no autoresponse and no filter action).
-func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper) (string, error) {
+// first (a quarantined message gets no autoresponse and no filter action), and
+// folders for plus addressing (name+folder@domain), which run last.
+func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper, plus bool) (string, error) {
 	if !IsEmail(mailbox) {
 		return "", bad("invalid_email", "email")
 	}
@@ -298,7 +299,7 @@ func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper) (
 		}
 		nbt = &x
 	}
-	if nv == nil && len(nr) == 0 && nbt == nil {
+	if nv == nil && len(nr) == 0 && nbt == nil && !plus {
 		return "", nil
 	}
 	req := map[string]bool{}
@@ -375,10 +376,15 @@ func GenerateFull(mailbox string, vac *Vacation, rules []Rule, bt *BoxTrapper) (
 		}
 		fmt.Fprintf(&body, "# filter %d: %s\nif %s {\n  %s\n  stop;\n}\n", i+1, comment(r.Name), test, act)
 	}
+	if plus {
+		// the sender chooses the name: only plain, short ones become a folder
+		req["envelope"], req["fileinto"], req["mailbox"], req["regex"], req["subaddress"], req["variables"] = true, true, true, true, true, true
+		body.WriteString("# plus addressing\nif envelope :detail :regex \"to\" \"^([A-Za-z0-9_-]{1,40})$\" {\n  fileinto :create \"${1}\";\n  stop;\n}\n")
+	}
 	var b strings.Builder
 	b.WriteString("# Managed by xPanel (autoresponder + filters for " + comment(mailbox) + ").\n# Changes made here are overwritten.\n")
 	var names []string
-	for _, n := range []string{"date", "fileinto", "mailbox", "relational", "vacation"} {
+	for _, n := range []string{"date", "envelope", "fileinto", "mailbox", "regex", "relational", "subaddress", "vacation", "variables"} {
 		if req[n] {
 			names = append(names, Quote(n))
 		}

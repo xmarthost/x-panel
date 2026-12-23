@@ -57,7 +57,9 @@
 		"last_page": "Last page",
 		"list_settings": "List settings",
 		"copy": "Copy",
-		"refresh": "Refresh"
+		"refresh": "Refresh",
+		"select_all": "Select all",
+		"select_named": "Select {name}"
 	},
 	"nav": {
 		"home": "Home",
@@ -124,7 +126,16 @@
 		"totp_code": "Security code",
 		"open_other_panel": "Open the other panel",
 		"username_ph": "Enter your username.",
-		"password_ph": "Enter your account password."
+		"password_ph": "Enter your account password.",
+		"reset": "Reset Password",
+		"reset_text": "Enter your user name. A link to choose a new password goes to the contact address of the account.",
+		"reset_sent": "If this account exists and has a contact address, a link is on its way. It works once, for one hour.",
+		"back": "Back to the login page",
+		"set_title": "Set Password",
+		"set_text": "Choose a new password for {name}.",
+		"set_done": "The password of {name} was changed. You can log in with it now.",
+		"set_done_mail": "The password of {name} was set. Use it in webmail and in your mail program.",
+		"new_password": "New Password"
 	},
 	"groups": {
 		"email": "Email",
@@ -1266,7 +1277,10 @@
 		"realm_webmail": "Webmail",
 		"realm_system": "System",
 		"email_deliverability_repair": "Mail DNS records repaired",
-		"email_dkim_key_view": "DKIM private key viewed"
+		"email_dkim_key_view": "DKIM private key viewed",
+		"email": {
+			"settings": "Email account settings changed"
+		}
 	},
 	"set": {
 		"desc": "Server-wide defaults. They apply to new accounts and to users who have not chosen their own setting.",
@@ -1548,7 +1562,9 @@
 		"root_alias_update_failed": "Saved, but system mail for root could not be redirected to the new contact address ({detail}).",
 		"ssh_jail_not_applied": "Shell access was saved, but the SSH configuration could not be updated ({detail}).",
 		"quota_not_enforced": "The new partition has no disk quota, so the account's quota is not enforced there.",
-		"backup_password": "The backup password could not be carried over to the new username. Check this account's backups."
+		"backup_password": "The backup password could not be carried over to the new username. Check this account's backups.",
+		"mail_not_sent": "The account was created, but a message could not be sent.",
+		"plus_folders_failed": "The account was created, but folders for plus addressing could not be turned on ({detail})."
 	},
 	"clusterx": {
 		"action_line": "Declares the read-only agent action {action}",
@@ -2137,7 +2153,8 @@
 		"spam_box_failed": "The spam folder rule could not be saved.",
 		"invalid_spf": "This is not a valid SPF record.",
 		"dkim_key_unavailable": "The DKIM key of this domain could not be read.",
-		"clipboard": "The browser did not allow copying. Select the text and copy it."
+		"clipboard": "The browser did not allow copying. Select the text and copy it.",
+		"password_link_invalid": "This link is not valid any more. Ask for a new one."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -4014,5 +4031,91 @@
 		"spf_inc": "Include the list of another domain (+include)",
 		"spf_only": "Refuse mail from every other server (-all)",
 		"preview": "Preview"
+	},
+	"pwb": {
+		"enter": "Enter Password",
+		"options": "Password generator options",
+		"length": "Length",
+		"upper": "Uppercase letters",
+		"lower": "Lowercase letters",
+		"digits": "Numbers",
+		"signs": "Symbols"
+	},
+	"eml": {
+		"list": "List Email Accounts",
+		"create_title": "Create an Email Account",
+		"manage_title": "Manage an Email Account",
+		"lead": "Create mailboxes for your domains and manage them here.",
+		"create_lead": "Make a new address at one of the domains of this account.",
+		"manage_lead": "Change the password, storage and permissions of this mailbox.",
+		"available": "Available",
+		"used": "Used",
+		"alloc": "Allocated",
+		"account": "Account",
+		"storage_col": "Storage:",
+		"filter": "Filter:",
+		"f_all": "All",
+		"f_restricted": "Restricted",
+		"f_exceeded": "Exceeded Storage",
+		"restrictions": "Restrictions",
+		"unrestricted": "Unrestricted",
+		"is_restricted": "Restricted",
+		"receiving": "Receiving Incoming Mail",
+		"receiving_help": "Suspend: mail to this address is returned to its sender. Mail already in the mailbox stays.",
+		"sending": "Sending Outgoing Email",
+		"sending_help": "Suspend refuses new messages. Hold accepts them but keeps them in the queue; they leave as soon as sending is allowed again.",
+		"login": "Logging In",
+		"login_help": "Suspend: nobody can log in to this mailbox with webmail or a mail program, so it cannot send either. New mail still arrives.",
+		"allow": "Allow",
+		"suspend": "Suspend",
+		"hold": "Hold",
+		"details": "Details of {email}",
+		"created_on": "Created",
+		"show_help": "Show/Hide Help",
+		"username_ph": "The part before the @ sign",
+		"username_help": "Letters, digits, dots, hyphens and underscores.",
+		"missing_domain": "Missing a domain?",
+		"missing_domain_text": "All domains of the account are on the Domains page.",
+		"pw_now": "Set password now.",
+		"pw_link": "Send login link to alternate email address.",
+		"pw_link_help": "The person who gets the message chooses the password. The link works once, for three days.",
+		"alt_ph": "Alternate email address",
+		"optional": "Optional Settings",
+		"edit": "Edit Settings",
+		"reset": "Reset Settings",
+		"storage_space": "Storage Space",
+		"storage_help": "How much mail this mailbox can hold. When it is full, new messages are refused.",
+		"package_max": "The hosting package allows at most {n} MB.",
+		"unit": "Unit",
+		"plus": "Automatically Create Folders for Plus Addressing",
+		"plus_title": "Plus Addressing",
+		"plus_on": "Automatically Create Folders",
+		"plus_off": "Do Not Automatically Create Folders",
+		"plus_help": "Mail for name+shop@domain is put into a folder named \"shop\", which is made when the first message arrives. Turned off, it goes to the inbox.",
+		"welcome": "Send a welcome email with instructions to set up a mail client.",
+		"stay": "Stay on this page after I click {button}.",
+		"maxed": "This account already has all {n} email accounts its package allows.",
+		"security": "Security",
+		"new_password": "New Password",
+		"current_usage": "Current Storage Usage",
+		"allocated": "Allocated Storage Space",
+		"update": "Update Email Settings",
+		"updated": "The settings of {email} were saved.",
+		"updated_released": "The settings of {email} were saved. Held messages on their way: {n}.",
+		"delete_title": "Delete Email Account",
+		"delete_text": "Deleting the account removes all of its mail for good.",
+		"confirm_many": "Delete {n} email accounts and all of their mail? This cannot be undone.",
+		"deleted_n": "Deleted email accounts: {n}",
+		"free_storage": "Free up Email Storage",
+		"go_filters": "Manage Email Filters",
+		"go_auto": "Send Automated Responses",
+		"go_cal": "Calendars and Contacts",
+		"configure": "Configure",
+		"use_password": "The password of this mailbox",
+		"q_quota": "What happens when the storage is full?",
+		"q_plus": "What is plus addressing?",
+		"q_hold": "How do Suspend and Hold differ?",
+		"storage_h": "Storage",
+		"email_account": "Email Account"
 	}
 }

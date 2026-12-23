@@ -289,6 +289,9 @@ func (a *Agent) mailDomainDisable(ctx context.Context, p rpc.MailDomain) (rpc.Em
 	if err := a.editReject(ctx, remove(inDomain)); err != nil {
 		return rpc.Empty{}, err
 	}
+	if err := a.dropRestrictions(ctx, inDomain); err != nil {
+		return rpc.Empty{}, err
+	}
 	if err := os.Remove(filepath.Join(DKIMDir, p.Domain+"."+DKIMSelector+".key")); err != nil && !os.IsNotExist(err) {
 		a.Log.Warn("dkim key removal", "domain", p.Domain, "err", err)
 	}
@@ -479,6 +482,9 @@ func (a *Agent) mailboxDelete(ctx context.Context, p rpc.MailboxRef) (rpc.Empty,
 	if err := a.dropIdentityAlias(ctx, addr); err != nil {
 		return rpc.Empty{}, err
 	}
+	if err := a.dropRestrictions(ctx, is); err != nil {
+		return rpc.Empty{}, err
+	}
 	if herr == nil {
 		// never rm -rf through a tenant symlink (SEC-2): mail/<domain> -> / would be rm -rf /etc
 		root, err := openHome(e)
@@ -613,11 +619,8 @@ func (a *Agent) mailboxPassword(ctx context.Context, p rpc.Mailbox) (rpc.Empty, 
 		stored = HashMailPassword(p.Password)
 	}
 	err = a.updatePasswd(local+"@"+domain, func(f []string) []string {
-		if strings.HasPrefix(f[0], mailLockPrefix) { // suspended: stay locked
-			f[0] = mailLockPrefix + stored
-		} else {
-			f[0] = stored
-		}
+		acct, login, _ := passwordLocks(f[0]) // suspended: stay locked
+		f[0] = withLocks(acct, login, stored)
 		return f
 	})
 	a.fixDovecotPerms()

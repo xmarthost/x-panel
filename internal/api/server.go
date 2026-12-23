@@ -847,6 +847,7 @@ func (s *Server) prune(ctx context.Context) {
 	}{
 		{`DELETE FROM sessions WHERE expires_at<? OR last_seen<?`, []any{now, now - 2*3600}},
 		{`DELETE FROM once_tokens WHERE expires_at<?`, []any{now}},
+		{`DELETE FROM password_links WHERE expires_at<?`, []any{now}},
 		{`DELETE FROM pma_tokens WHERE expires_at<?`, []any{now}},
 		{`DELETE FROM login_failures WHERE at<?`, []any{now - 86400}},
 		{`DELETE FROM audit_log WHERE at<?`, []any{now - s.obsxAuditDays()*86400}}, // v0.4 obsx retention (default 180)

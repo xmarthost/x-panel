@@ -57,7 +57,9 @@
 		"last_page": "Son sayfa",
 		"list_settings": "Liste ayarları",
 		"copy": "Kopyala",
-		"refresh": "Yenile"
+		"refresh": "Yenile",
+		"select_all": "Tümünü seç",
+		"select_named": "{name} seç"
 	},
 	"nav": {
 		"home": "Ana Sayfa",
@@ -124,7 +126,16 @@
 		"totp_code": "Güvenlik kodu",
 		"open_other_panel": "Diğer paneli aç",
 		"username_ph": "Kullanıcı adınızı girin.",
-		"password_ph": "Hesap parolanızı girin."
+		"password_ph": "Hesap parolanızı girin.",
+		"reset": "Parolayı Sıfırla",
+		"reset_text": "Kullanıcı adınızı girin. Yeni parola seçme bağlantısı hesabın iletişim adresine gönderilir.",
+		"reset_sent": "Bu hesap varsa ve iletişim adresi kayıtlıysa bağlantı gönderildi. Bir kez ve bir saat boyunca çalışır.",
+		"back": "Giriş sayfasına dön",
+		"set_title": "Parolayı Belirle",
+		"set_text": "{name} için yeni bir parola seçin.",
+		"set_done": "{name} parolası değiştirildi. Artık bununla giriş yapabilirsiniz.",
+		"set_done_mail": "{name} parolası belirlendi. Web postada ve e-posta programınızda kullanın.",
+		"new_password": "Yeni Parola"
 	},
 	"groups": {
 		"email": "E-posta",
@@ -1266,7 +1277,10 @@
 		"realm_webmail": "Webmail",
 		"realm_system": "Sistem",
 		"email_deliverability_repair": "Posta DNS kayıtları onarıldı",
-		"email_dkim_key_view": "DKIM özel anahtarı görüntülendi"
+		"email_dkim_key_view": "DKIM özel anahtarı görüntülendi",
+		"email": {
+			"settings": "E-posta hesabı ayarları değiştirildi"
+		}
 	},
 	"set": {
 		"desc": "Sunucu geneli varsayılanlar. Yeni hesaplara ve kendi ayarını seçmemiş kullanıcılara uygulanır.",
@@ -1548,7 +1562,9 @@
 		"root_alias_update_failed": "Kaydedildi, ancak root için sistem postası yeni iletişim adresine yönlendirilemedi ({detail}).",
 		"ssh_jail_not_applied": "Kabuk erişimi kaydedildi ancak SSH yapılandırması güncellenemedi ({detail}).",
 		"quota_not_enforced": "Yeni bölümde disk kotası yok, bu yüzden hesabın kotası orada uygulanmıyor.",
-		"backup_password": "Yedek parolası yeni kullanıcı adına aktarılamadı. Bu hesabın yedeklerini kontrol edin."
+		"backup_password": "Yedek parolası yeni kullanıcı adına aktarılamadı. Bu hesabın yedeklerini kontrol edin.",
+		"mail_not_sent": "Hesap oluşturuldu, ancak bir ileti gönderilemedi.",
+		"plus_folders_failed": "Hesap oluşturuldu, ancak artı adresleme klasörleri açılamadı ({detail})."
 	},
 	"clusterx": {
 		"action_line": "Salt okunur ajan eylemini bildirir: {action}",
@@ -2137,7 +2153,8 @@
 		"spam_box_failed": "Spam klasörü kuralı kaydedilemedi.",
 		"invalid_spf": "Bu geçerli bir SPF kaydı değil.",
 		"dkim_key_unavailable": "Bu alan adının DKIM anahtarı okunamadı.",
-		"clipboard": "Tarayıcı kopyalamaya izin vermedi. Metni seçip kopyalayın."
+		"clipboard": "Tarayıcı kopyalamaya izin vermedi. Metni seçip kopyalayın.",
+		"password_link_invalid": "Bu bağlantı artık geçerli değil. Yeni bir tane isteyin."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -4014,5 +4031,91 @@
 		"spf_inc": "Başka bir alan adının listesini ekle (+include)",
 		"spf_only": "Diğer tüm sunuculardan gelen postayı reddet (-all)",
 		"preview": "Önizleme"
+	},
+	"pwb": {
+		"enter": "Parola girin",
+		"options": "Parola oluşturucu seçenekleri",
+		"length": "Uzunluk",
+		"upper": "Büyük harfler",
+		"lower": "Küçük harfler",
+		"digits": "Rakamlar",
+		"signs": "Semboller"
+	},
+	"eml": {
+		"list": "E-posta Hesaplarını Listele",
+		"create_title": "E-posta Hesabı Oluştur",
+		"manage_title": "E-posta Hesabını Yönet",
+		"lead": "Alan adlarınız için posta kutuları oluşturun ve buradan yönetin.",
+		"create_lead": "Bu hesabın alan adlarından birinde yeni bir adres oluşturun.",
+		"manage_lead": "Bu posta kutusunun parolasını, alanını ve izinlerini değiştirin.",
+		"available": "Kullanılabilir",
+		"used": "Kullanılan",
+		"alloc": "Ayrılan",
+		"account": "Hesap",
+		"storage_col": "Depolama:",
+		"filter": "Filtre:",
+		"f_all": "Tümü",
+		"f_restricted": "Kısıtlı",
+		"f_exceeded": "Alanı Dolmuş",
+		"restrictions": "Kısıtlamalar",
+		"unrestricted": "Kısıtlama yok",
+		"is_restricted": "Kısıtlı",
+		"receiving": "Gelen Postayı Alma",
+		"receiving_help": "Askıya al: bu adrese gelen posta gönderene geri döner. Kutudaki posta kalır.",
+		"sending": "Giden Posta Gönderme",
+		"sending_help": "Askıya al yeni iletileri reddeder. Beklet, iletileri kabul eder ama kuyrukta tutar; gönderime izin verilince giderler.",
+		"login": "Oturum Açma",
+		"login_help": "Askıya al: web posta veya e-posta programıyla bu kutuya girilemez, dolayısıyla gönderim de yapılamaz. Yeni posta gelmeye devam eder.",
+		"allow": "İzin ver",
+		"suspend": "Askıya al",
+		"hold": "Beklet",
+		"details": "{email} ayrıntıları",
+		"created_on": "Oluşturulma",
+		"show_help": "Yardımı Göster/Gizle",
+		"username_ph": "@ işaretinden önceki bölüm",
+		"username_help": "Harf, rakam, nokta, tire ve alt çizgi.",
+		"missing_domain": "Alan adı eksik mi?",
+		"missing_domain_text": "Hesabın tüm alan adları Alan Adları sayfasındadır.",
+		"pw_now": "Parolayı şimdi belirle.",
+		"pw_link": "Giriş bağlantısını başka bir adrese gönder.",
+		"pw_link_help": "İletiyi alan kişi parolayı seçer. Bağlantı bir kez ve üç gün boyunca çalışır.",
+		"alt_ph": "Diğer e-posta adresi",
+		"optional": "İsteğe Bağlı Ayarlar",
+		"edit": "Ayarları Düzenle",
+		"reset": "Ayarları Sıfırla",
+		"storage_space": "Depolama Alanı",
+		"storage_help": "Bu kutunun tutabileceği posta miktarı. Dolunca yeni iletiler reddedilir.",
+		"package_max": "Barındırma paketi en fazla {n} MB izin verir.",
+		"unit": "Birim",
+		"plus": "Artı Adresleme için Klasörleri Otomatik Oluştur",
+		"plus_title": "Artı Adresleme",
+		"plus_on": "Klasörleri Otomatik Oluştur",
+		"plus_off": "Klasörleri Otomatik Oluşturma",
+		"plus_help": "ad+magaza@alanadi adresine gelen posta \"magaza\" klasörüne konur; klasör ilk iletiyle oluşturulur. Kapalıyken gelen kutusuna gider.",
+		"welcome": "E-posta programı kurulum bilgileriyle hoş geldiniz iletisi gönder.",
+		"stay": "{button} düğmesine bastıktan sonra bu sayfada kal.",
+		"maxed": "Bu hesap, paketinin izin verdiği {n} e-posta hesabının tümünü kullanıyor.",
+		"security": "Güvenlik",
+		"new_password": "Yeni Parola",
+		"current_usage": "Geçerli Depolama Kullanımı",
+		"allocated": "Ayrılan Depolama Alanı",
+		"update": "E-posta Ayarlarını Güncelle",
+		"updated": "{email} ayarları kaydedildi.",
+		"updated_released": "{email} ayarları kaydedildi. Yola çıkan bekletilmiş ileti: {n}.",
+		"delete_title": "E-posta Hesabını Sil",
+		"delete_text": "Hesabı silmek tüm postasını kalıcı olarak kaldırır.",
+		"confirm_many": "{n} e-posta hesabı ve tüm postaları silinsin mi? Bu geri alınamaz.",
+		"deleted_n": "Silinen e-posta hesabı: {n}",
+		"free_storage": "E-posta Alanı Aç",
+		"go_filters": "E-posta Filtrelerini Yönet",
+		"go_auto": "Otomatik Yanıt Gönder",
+		"go_cal": "Takvimler ve Kişiler",
+		"configure": "Yapılandır",
+		"use_password": "Bu posta kutusunun parolası",
+		"q_quota": "Alan dolunca ne olur?",
+		"q_plus": "Artı adresleme nedir?",
+		"q_hold": "Askıya alma ile bekletme arasındaki fark nedir?",
+		"storage_h": "Depolama",
+		"email_account": "E-posta Hesabı"
 	}
 }

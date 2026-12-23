@@ -20,6 +20,8 @@ type MailSieveReq struct {
 	Rules    []mailx.Rule    `json:"rules"`
 	// BoxTrapper (v1.1): optional quarantine section, nil/disabled = none.
 	BoxTrapper *mailx.BoxTrapper `json:"boxtrapper,omitempty"`
+	// PlusFolders files mail for name+folder@domain into "folder".
+	PlusFolders bool `json:"plus_folders,omitempty"`
 }
 
 // MailxStatus: active | inactive (nothing configured) | not_installed.

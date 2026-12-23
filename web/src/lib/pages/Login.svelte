@@ -9,6 +9,8 @@
 	import { t, te, languages, locale, setLocale } from '$lib/i18n/index.js';
 	import Logo from '$lib/components/Logo.svelte';
 	import { digitsOnly } from '$lib/a11y.js';
+	import { goto as kitGoto } from '$app/navigation';
+	import PasswordBox from '$lib/components/PasswordBox.svelte';
 
 	let { realm } = $props();
 	const focusNow = (node) => { setTimeout(() => node.focus(), 0); };
@@ -25,6 +27,29 @@
 		const port = realm === 'admin' ? p.user : p.admin;
 		return port ? `${location.protocol}//${location.hostname}:${port}/login` : '';
 	});
+
+	// Reset Password (/login/reset) and choosing a password with a mailed link (/login/set/<token>)
+	let path = $derived(bare(page.url.pathname));
+	let token = $derived(path.match(/^\/login\/set\/([a-f0-9]+)$/)?.[1] ?? '');
+	let view = $derived(token ? 'set' : path === '/login/reset' && realm !== 'admin' ? 'reset' : 'login');
+	let link = $state(null); // { name, mailbox } of the link
+	let done = $state(false);
+	$effect(() => {
+		if (!token) return;
+		link = null; done = false; error = null;
+		api.post('/auth/password-link', { token }, { noRedirect: true }).then((r) => (link = r), (e) => (error = e));
+	});
+	function show(to) { error = null; done = false; password = ''; kitGoto(to); }
+	async function reset(e) {
+		e.preventDefault(); error = null; busy = true;
+		try { await api.post('/auth/reset', { username }, { noRedirect: true }); done = true; } catch (err) { error = err; }
+		busy = false;
+	}
+	async function choose(e) {
+		e.preventDefault(); error = null; busy = true;
+		try { await api.post('/auth/password-link/set', { token, password }, { noRedirect: true }); done = true; password = ''; } catch (err) { error = err; }
+		busy = false;
+	}
 
 	async function finish(res) {
 		setCSRF(res.csrf);
@@ -60,6 +85,30 @@
 <div class="wrap" class:admin={realm === 'admin'}>
 	<main>
 		<div class="logo"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={44} light={realm === 'admin'} /></div>
+		{#if view === 'reset'}
+			<form onsubmit={reset} aria-label={$t('login.reset')}>
+				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}</div></div>{/if}
+				{#if done}<div class="msg" role="status"><CircleAlert size={18} /><div>{$t('login.reset_sent')}</div></div>
+				{:else}
+					<p class="say">{$t('login.reset_text')}</p>
+					<label for="reset-user">{$t('login.username')}</label>
+					<div class="inp"><UserRound size={16} fill="currentColor" /><input id="reset-user" bind:value={username} placeholder={$t('login.username_ph')} autocomplete="username" required maxlength="64" autocapitalize="off" spellcheck="false" use:focusNow /></div>
+					<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.reset')}</button>
+				{/if}
+			</form>
+			<button type="button" class="rl" onclick={() => show('/login')}>{$t('login.back')}</button>
+		{:else if view === 'set'}
+			<form onsubmit={choose} aria-label={$t('login.set_title')}>
+				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}</div></div>{/if}
+				{#if done}<div class="msg" role="status"><ShieldCheck size={18} /><div>{$t(link?.mailbox ? 'login.set_done_mail' : 'login.set_done', { name: link?.name })}</div></div>
+				{:else if link}
+					<p class="say">{$t('login.set_text', { name: link.name })}</p>
+					<div class="np"><PasswordBox id="set-pw" label={$t('login.new_password')} bind:value={password} /></div>
+					<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.set_title')}</button>
+				{/if}
+			</form>
+			{#if !link?.mailbox}<button type="button" class="rl" onclick={() => show('/login')}>{$t('login.back')}</button>{/if}
+		{:else}
 		<form onsubmit={submit} aria-label={$t('login.submit')}>
 			{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}
 				{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>{/if}
@@ -75,6 +124,8 @@
 			{/if}
 			<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.submit')}</button>
 		</form>
+		{#if realm !== 'admin' && !needTotp}<button type="button" class="rl" onclick={() => show('/login/reset')}>{$t('login.reset')}</button>{/if}
+		{/if}
 	</main>
 	<ul class="langs" aria-label={$t('prefs.language')}>{#each languages as l}<li><button type="button" lang={l.code} aria-current={$locale === l.code ? 'true' : undefined} onclick={() => setLocale(l.code)}>{l.name}</button></li>{/each}</ul>
 	<footer><Logo word={false} size={22} /><div>{brandOf(realm)} {$meta?.version ?? ''} · Apache-2.0</div><div>{$meta?.hostname ?? ''}</div></footer>
@@ -92,6 +143,10 @@
 	.inp input { width: 100%; height: 36px; padding: 0 10px 0 41px; background: #fff; color: #333; border: 2px solid #bdbdbd; border-radius: 4px; font: inherit; }
 	.inp input::placeholder { color: #6b6b6b; }
 	.inp input:focus { border-color: #2a78b3; outline: 2px solid color-mix(in srgb, #2a78b3 45%, transparent); }
+	.rl { display: block; margin: 18px auto 0; background: none; border: 0; color: #1f5f90; font: inherit; cursor: pointer; }
+	.rl:hover { text-decoration: underline; }
+	.say { margin: 0 0 20px 4px; line-height: 1.5; }
+	.np { color: #333; margin-bottom: 14px; }
 	.go { width: 100%; height: 34px; display: flex; gap: 6px; align-items: center; justify-content: center; border: 1px solid #1f5f90; border-radius: 3px; background: #2a78b3; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 	.go:hover { background: #236899; }
 	.go:disabled { opacity: 0.7; cursor: default; }

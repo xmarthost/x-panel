@@ -57,7 +57,7 @@
 	// so pages that read ?new=1 / ?kind= / ?q= on init always reflect the URL. The File Manager keeps its
 	// own ?path= in sync without a remount.
 	let viewKey = $derived(path === '/files' ? path : path + page.url.search);
-	let isLogin = $derived(path === '/login' || path.startsWith('/login/once/'));
+	let isLogin = $derived(path === '/login' || path === '/login/reset' || path.startsWith('/login/once/') || path.startsWith('/login/set/'));
 	let role = $derived($session?.user?.role);
 	let resolved = $derived.by(() => {
 		for (const [pat, load] of routes[realm] ?? []) {

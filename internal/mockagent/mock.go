@@ -120,7 +120,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 	case rpc.MAccountSuspend, rpc.MAccountPassword, rpc.MAccountQuota, rpc.MVhostApply, rpc.MVhostRemove,
 		rpc.MPHPPoolApply, rpc.MPHPPoolRemove, rpc.MDBCreate, rpc.MDBDrop, rpc.MDBUserCreate, rpc.MDBUserDrop,
 		rpc.MDBUserPassword, rpc.MDBGrant, rpc.MDBRevoke, rpc.MMailDomainOff, rpc.MMailboxCreate, rpc.MMailboxDelete,
-		rpc.MMailboxPassword, rpc.MMailboxQuota, rpc.MMailForwardSet, rpc.MMailForwardDel, rpc.MFTPCreate, rpc.MFTPDelete,
+		rpc.MMailboxPassword, rpc.MMailboxQuota, rpc.MMailboxRestrict, rpc.MMailForwardSet, rpc.MMailForwardDel, rpc.MFTPCreate, rpc.MFTPDelete,
 		rpc.MFTPPassword, rpc.MCronSet, rpc.MMailRootAlias:
 		// accepted; state lives in the API database
 		if method == rpc.MDBGrant {

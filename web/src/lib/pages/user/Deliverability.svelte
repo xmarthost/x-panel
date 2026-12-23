@@ -144,11 +144,11 @@
 	</table></div>
 {/if}
 
-<Modal open={!!key} title={$t('dlv.private')} width={640}>
+<Modal open={!!key} title={$t('dlv.private')} width={640} onclose={() => (key = '')}>
 	<div class="callout">{$t('dlv.private_note')}</div><pre class="k">{key}</pre>
 	{#snippet footer()}<button class="btn" onclick={() => copy(key)}>{$t('common.copy')}</button><button class="btn primary" onclick={() => (key = '')}>{$t('common.close')}</button>{/snippet}
 </Modal>
-<Modal open={!!custom} title={$t('dlv.customize_spf')} width={560}>
+<Modal open={!!custom} title={$t('dlv.customize_spf')} width={560} onclose={() => (custom = null)}>
 	{#if custom}<form id="spf" onsubmit={saveSpf}>
 		<label class="ck"><input type="checkbox" bind:checked={custom.a} /> {$t('dlv.spf_a')}</label>
 		<label class="ck"><input type="checkbox" bind:checked={custom.mx} /> {$t('dlv.spf_mx')}</label>
@@ -160,7 +160,6 @@
 </Modal>
 
 <style>
-	.bc { margin: -12px 0 24px; font-size: 13.5px; color: var(--muted); }
 	.st { display: inline-flex; align-items: center; gap: 6px; }
 	.st :global(.bad) { color: #e0a030; }
 	.st :global(.good) { color: #3c8d40; }

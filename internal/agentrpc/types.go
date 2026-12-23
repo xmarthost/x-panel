@@ -70,6 +70,7 @@ const (
 	MMailboxDelete     = "mail.box.delete"
 	MMailboxPassword   = "mail.box.password"
 	MMailboxQuota      = "mail.box.quota"
+	MMailboxRestrict   = "mail.box.restrict"
 	MMailForwardSet    = "mail.forward.set"
 	MMailForwardDel    = "mail.forward.delete"
 	MMailUsage         = "mail.usage"
@@ -345,6 +346,21 @@ type Mailbox struct {
 	// instead of hashing Password: the Transfer Tool keeps migrated
 	// mailboxes' passwords. $6$, $5$, $2y$ (bcrypt) and legacy $1$.
 	CryptHash string `json:"crypt_hash,omitempty"`
+}
+
+// MailRestrict sets what one mailbox may do. Outgoing: allow | suspend | hold
+// (accepted, but kept in the queue until it is allowed again).
+type MailRestrict struct {
+	User         string `json:"user"`
+	Email        string `json:"email"`
+	StopIncoming bool   `json:"stop_incoming"`
+	StopLogin    bool   `json:"stop_login"`
+	Outgoing     string `json:"outgoing"`
+}
+
+// MailRestrictResult: held messages put back in the queue.
+type MailRestrictResult struct {
+	Released int `json:"released"`
 }
 
 type MailboxRef struct {

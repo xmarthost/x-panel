@@ -327,8 +327,9 @@ func PostfixSettings(hostname, mapType, mapDir, cert, key string) []string {
 		"smtpd_tls_cert_file=" + cert, "smtpd_tls_key_file=" + key,
 		"smtpd_tls_security_level=may", "smtp_tls_security_level=may", "smtpd_tls_auth_only=yes",
 		// ":fail:" forwarders are rejected at RCPT time, before any permit
-		// (handoff-backend I-2): the agent writes <mapDir>/vreject
-		"smtpd_recipient_restrictions=check_recipient_access " + mapType + ":" + mapDir + "/vreject,permit_mynetworks,permit_sasl_authenticated,reject_unauth_destination",
+		// (handoff-backend I-2): the agent writes <mapDir>/vreject. vnorecv and
+		// vnosend: mailboxes that may not receive or send
+		"smtpd_recipient_restrictions=check_recipient_access " + mapType + ":" + mapDir + "/vreject,check_recipient_access " + mapType + ":" + mapDir + "/vnorecv,check_sasl_access " + mapType + ":" + mapDir + "/vnosend,permit_mynetworks,permit_sasl_authenticated,reject_unauth_destination",
 		"smtpd_milters=inet:127.0.0.1:11332", "non_smtpd_milters=inet:127.0.0.1:11332",
 		"milter_default_action=accept", "milter_protocol=6",
 		"message_size_limit=52428800", "mailbox_size_limit=0", "recipient_delimiter=+",
