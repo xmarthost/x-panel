@@ -224,7 +224,7 @@ func (s *Server) OpenAPI() map[string]any {
 			op["description"] = "Newest first; limit defaults to 200. q of 3+ characters uses the full-text (trigram) index, same substring semantics as before. X-Total-Count = matching rows (cached up to 10 s)."
 		case o.Method == "GET" && o.Path == "/user/dns/{domain}":
 			op["parameters"] = append([]any{map[string]any{"name": "domain", "in": "path", "required": true, "schema": map[string]any{"type": "string"}}},
-				pageQuery(map[string]any{"name": "type", "in": "query", "schema": map[string]any{"type": "string", "enum": []string{"A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA", "NS"}}})...)
+				pageQuery(map[string]any{"name": "type", "in": "query", "schema": map[string]any{"type": "string", "enum": []string{"A", "AAAA", "CNAME", "MX", "TXT", "SRV", "CAA", "NS", "SVCB", "HTTPS"}}})...)
 			op["description"] = "Server-side paging of records (R2-PERF-8). The response is the zone object as before ({zone, records, serial}) plus total (matching records), offset and limit (-1 = all); X-Total-Count = total. q matches record name or content. Without limit every record is returned."
 		case o.Method == "PUT" && o.Path == "/user/dns/{domain}/rrset":
 			op["description"] = "name: \"\" or \"@\" = apex; a relative name (www) is placed in the zone; a name with a trailing dot is absolute (FQDN) and must lie inside the zone, else 400 record_outside_zone (R2-UX-18). IDN labels are converted to punycode."

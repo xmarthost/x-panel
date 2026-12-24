@@ -375,7 +375,7 @@ journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=ss
 enabled = true
 backend = systemd
 filter = xpanel
-port = 2082,2083,2086,2087,2095,2096
+port = 2077,2078,2082,2083,2086,2087,2095,2096
 maxretry = 8
 `
 	}
@@ -494,7 +494,7 @@ func FirewallPorts(sshPorts []string, full, web, panel bool) []string {
 	tcp := append([]string{}, sshPorts...)
 	tcp = append(tcp, "80", "443")
 	if panel {
-		tcp = append(tcp, "2082", "2083", "2086", "2087")
+		tcp = append(tcp, "2077", "2078", "2082", "2083", "2086", "2087")
 	}
 	if web {
 		tcp = append(tcp, "21", "53", "30000-30100")
@@ -541,7 +541,7 @@ table inet xpanel {
 // Port 53 is not listed when systemd-resolved is the only listener (it is
 // handled by turning its stub listener off, SYS-2).
 func RequiredPorts(profile string) []int {
-	p := []int{80, 443, 2082, 2083, 2086, 2087, 3306}
+	p := []int{80, 443, 2077, 2078, 2082, 2083, 2086, 2087, 3306}
 	if profile != "minimal" {
 		p = append(p, 21, 53)
 	}

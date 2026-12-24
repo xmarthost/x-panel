@@ -19,7 +19,7 @@ import (
 
 // ImportTypes are the record types an import may carry. NS only for a
 // delegation below the apex (the apex NS set belongs to the server).
-var ImportTypes = map[string]bool{"A": true, "AAAA": true, "CNAME": true, "MX": true, "TXT": true, "SRV": true, "CAA": true, "NS": true}
+var ImportTypes = map[string]bool{"A": true, "AAAA": true, "CNAME": true, "MX": true, "TXT": true, "SRV": true, "CAA": true, "NS": true, "SVCB": true, "HTTPS": true}
 
 // skipped types: accepted in a pasted file but never imported (server managed).
 var skipTypes = map[string]bool{"SOA": true, "DNSKEY": true, "RRSIG": true, "NSEC": true, "NSEC3": true, "NSEC3PARAM": true, "DS": true, "CDS": true, "CDNSKEY": true}
@@ -128,6 +128,8 @@ func Normalize(t, c string) string {
 		if f := strings.Fields(c); len(f) == 4 {
 			return f[0] + " " + f[1] + " " + f[2] + " " + fqdn(f[3])
 		}
+	case "SVCB", "HTTPS":
+		return validate.SvcbForm(c)
 	case "TXT":
 		if strings.HasPrefix(c, `"`) {
 			return c
@@ -637,6 +639,22 @@ func rdataFor(zone, typ string, f []string) (string, string) {
 			return "", "dnsx_bad_caa"
 		}
 		return strconv.Itoa(fl) + " " + tag + " " + v, ""
+	case "SVCB", "HTTPS":
+		if len(f) < 2 {
+			return "", "dnsx_bad_rdata"
+		}
+		t, ok := f[1], true
+		if t != "." {
+			t, ok = target(zone, t)
+		}
+		if !ok {
+			return "", "dnsx_bad_target"
+		}
+		c := strings.Join(append([]string{f[0], t}, f[2:]...), " ")
+		if validate.RecordContent(typ, c) != nil {
+			return "", "dnsx_bad_rdata"
+		}
+		return c, ""
 	}
 	return "", "dnsx_type_unsupported"
 }

@@ -70,7 +70,7 @@ func pdnsPurge(ctx context.Context, zone string) {
 }
 
 func (a *Agent) dnssec(ctx context.Context, p rpc.DNSSECReq) (rpc.DNSSECStatus, error) {
-	res := rpc.DNSSECStatus{DS: []string{}, DNSKEY: []string{}}
+	res := rpc.DNSSECStatus{DS: []string{}, DNSKEY: []string{}, Keys: []rpc.DNSKey{}}
 	if err := checkZone(p.Zone); err != nil {
 		return res, err
 	}
@@ -108,6 +108,14 @@ func (a *Agent) dnssec(ctx context.Context, p rpc.DNSSECReq) (rpc.DNSSECStatus, 
 		_, _ = dnsxCmd(ctx, "pdnsutil", "increase-serial", zone)
 		pdnsPurge(ctx, zone)
 		a.Log.Info("dnssec disabled", "zone", zone, "owner", p.Owner)
+	case "create", "import", "activate", "deactivate", "remove":
+		if err := a.dnssecKey(ctx, zone, p); err != nil {
+			return res, err
+		}
+		_, _ = dnsxCmd(ctx, "pdnsutil", "rectify-zone", zone)
+		_, _ = dnsxCmd(ctx, "pdnsutil", "increase-serial", zone)
+		pdnsPurge(ctx, zone)
+		a.Log.Info("dnssec key", "action", p.Action, "zone", zone, "owner", p.Owner)
 	default:
 		return res, errf("invalid_action", "%s", p.Action)
 	}
@@ -121,7 +129,72 @@ func (a *Agent) dnssec(ctx context.Context, p rpc.DNSSECReq) (rpc.DNSSECStatus, 
 		res.Status = "active"
 	}
 	res.DS, res.DNSKEY = info.DS, info.DNSKEY
+	for _, k := range info.List {
+		res.Keys = append(res.Keys, rpc.DNSKey{ID: k.ID, Type: k.Type, Tag: k.Tag, Algo: k.Algo, Bits: k.Bits, Active: k.Active, DNSKEY: k.DNSKEY, DS: k.DS})
+	}
 	return res, nil
+}
+
+// dnssecAlgos: number -> name and key size for pdnsutil.
+var dnssecAlgos = map[int][2]string{8: {"rsasha256", "2048"}, 10: {"rsasha512", "2048"}, 13: {"ecdsa256", "256"}, 14: {"ecdsa384", "384"}, 15: {"ed25519", "256"}}
+
+// dnssecKey changes one key. Key ids are global in PowerDNS, so an id must
+// first be seen in this zone's own list.
+func (a *Agent) dnssecKey(ctx context.Context, zone string, p rpc.DNSSECReq) error {
+	out, err := dnsxCmd(ctx, "pdnsutil", "show-zone", zone)
+	if err != nil && !strings.Contains(out, "not actively secured") {
+		return errf("dnssec_failed", "show-zone: %s", lastLines(err.Error(), 2))
+	}
+	keys := dnsx.ParseShowZone(out).List
+	fail := func(what string, err error) error {
+		if err == nil {
+			return nil
+		}
+		return errf("dnssec_failed", "%s: %s", what, lastLines(err.Error(), 2))
+	}
+	switch p.Action {
+	case "create":
+		al, ok := dnssecAlgos[p.Algo]
+		if !ok {
+			return errf("invalid_action", "algorithm %d", p.Algo)
+		}
+		if len(keys) >= 6 {
+			return errf("dnssec_too_many_keys", "")
+		}
+		_, err = dnsxCmd(ctx, "pdnsutil", "add-zone-key", zone, "ksk", al[1], "active", al[0])
+		return fail("add-zone-key", err)
+	case "import":
+		if len(keys) >= 6 {
+			return errf("dnssec_too_many_keys", "")
+		}
+		if len(p.Key) > 16<<10 || !strings.HasPrefix(strings.TrimSpace(p.Key), "Private-key-format:") {
+			return errf("dnssec_bad_key", "")
+		}
+		f, err := os.CreateTemp("", "xpanel-dnskey-") // 0600
+		if err != nil {
+			return errf("internal_error", "%v", err)
+		}
+		defer os.Remove(f.Name())
+		_, werr := f.WriteString(strings.TrimSpace(p.Key) + "\n")
+		if cerr := f.Close(); werr != nil || cerr != nil {
+			return errf("internal_error", "write key")
+		}
+		kind := "ksk"
+		if p.ZSK {
+			kind = "zsk"
+		}
+		if _, err = dnsxCmd(ctx, "pdnsutil", "import-zone-key", zone, f.Name(), "active", kind); err != nil {
+			return errf("dnssec_bad_key", "") // the message may quote the key
+		}
+		return nil
+	}
+	for _, k := range keys {
+		if k.ID == p.KeyID {
+			_, err = dnsxCmd(ctx, "pdnsutil", p.Action+"-zone-key", zone, strconv.Itoa(k.ID))
+			return fail(p.Action, err)
+		}
+	}
+	return errf("not_found", "key %d", p.KeyID)
 }
 
 // ---- mlmmj ----------------------------------------------------------------

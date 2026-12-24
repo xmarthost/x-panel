@@ -58,6 +58,8 @@ type Config struct {
 	AdminHTTPPort     int           `json:"admin_http_port"`
 	WebmailPort       int           `json:"webmail_port"`
 	WebmailHTTPPort   int           `json:"webmail_http_port"`
+	WebDiskPort       int           `json:"webdisk_port"`      // WebDAV over HTTPS
+	WebDiskHTTPPort   int           `json:"webdisk_http_port"` // redirects
 	RoundcubeUpstream string        `json:"roundcube_upstream"`
 	TLSCert           string        `json:"tls_cert"`
 	TLSKey            string        `json:"tls_key"`
@@ -74,7 +76,7 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{DBPath: "/var/lib/xpanel/db/xpanel.db", AgentSocket: "/run/xpanel/agent.sock", UserPort: 2083, UserHTTPPort: 2082,
-		AdminPort: 2087, AdminHTTPPort: 2086, WebmailPort: 2096, WebmailHTTPPort: 2095, RoundcubeUpstream: "http://127.0.0.1:2091", TLSCert: "/etc/xpanel/ssl/panel/fullchain.pem",
+		AdminPort: 2087, AdminHTTPPort: 2086, WebmailPort: 2096, WebmailHTTPPort: 2095, WebDiskPort: 2078, WebDiskHTTPPort: 2077, RoundcubeUpstream: "http://127.0.0.1:2091", TLSCert: "/etc/xpanel/ssl/panel/fullchain.pem",
 		TLSKey: "/etc/xpanel/ssl/panel/privkey.pem", PMAUpstream: "http://127.0.0.1:2090"}
 }
 
@@ -193,7 +195,7 @@ func agentStatus(code string) int {
 	case "not_found", "no_such_user", "invalid_token":
 		return http.StatusNotFound
 	case "already_exists", "user_exists", "home_exists", "zone_exists", "php_version_in_use", "not_empty", "mail_domain_disabled",
-		"ip_exists", "ssh_key_exists", "owned_by_another_account":
+		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account":
 		return http.StatusConflict
 	case "permission_denied", "unit_not_allowed", "not_managed", "symlink_in_path", "refused", "helper_must_not_run_as_root":
 		return http.StatusForbidden
@@ -203,7 +205,7 @@ func agentStatus(code string) int {
 		return http.StatusInsufficientStorage
 	case "is_directory", "not_a_directory", "binary_file", "not_regular_file", "bad_upload", "bad_upload_offset", "bad_offset",
 		"pipe_program_missing", "pipe_program_not_executable", "filter_test_failed", "mailbox_login_off", "bad_zip", "bad_zip_entry", "copy_into_self", "unknown_op", "bad_params", "reserved_username", "db_prefix_required",
-		"php_not_installed", "unknown_php_version", "snapshot_kind_mismatch",
+		"php_not_installed", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch",
 		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed":
 		return http.StatusUnprocessableEntity
 	case "private_dir", "bad_request", "too_long":
@@ -753,6 +755,7 @@ func (s *Server) Run(ctx context.Context) error {
 	ls := []lis{
 		{s.Cfg.UserPort, s.Handler(RealmUser), true},
 		{s.Cfg.AdminPort, s.Handler(RealmAdmin), true},
+		{s.Cfg.WebDiskPort, s.WebDiskHandler(), true},
 	}
 	web := s.featureOn("webmail") && s.featureOn("mail")
 	if web {
@@ -762,7 +765,7 @@ func (s *Server) Run(ctx context.Context) error {
 		if web {
 			ls = append(ls, lis{s.Cfg.WebmailHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.WebmailPort), false})
 		}
-		ls = append(ls, lis{s.Cfg.UserHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.UserPort), false},
+		ls = append(ls, lis{s.Cfg.WebDiskHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.WebDiskPort), false}, lis{s.Cfg.UserHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.UserPort), false},
 			lis{s.Cfg.AdminHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.AdminPort), false})
 	}
 	errc := make(chan error, len(ls))

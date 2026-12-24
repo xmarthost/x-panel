@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -205,17 +206,20 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "DELETE", "/user/ftp/{id}", "ftp", "Delete an FTP account (?files=1: with its directory)", nil, s.h(s.deleteFTP))
 		s.op(r, "GET", "/user/cron", "cron", "List cron jobs", nil, s.h(s.listCron))
 		s.op(r, "POST", "/user/cron", "cron", "Add a cron job", CronReq{}, s.h(s.createCron))
+		s.op(r, "PUT", "/user/cron/{id}", "cron", "Change a cron job", CronReq{}, s.h(s.updateCron))
 		s.op(r, "DELETE", "/user/cron/{id}", "cron", "Delete a cron job", nil, s.h(s.deleteCron))
 		s.op(r, "PUT", "/user/cron/email", "cron", "Set the cron notification email", CronEmailReq{}, s.h(s.cronEmail))
 		s.op(r, "GET", "/user/ssl", "ssl", "SSL/TLS status of every domain", nil, s.h(s.sslStatus))
 		s.op(r, "POST", "/user/ssl/autossl", "ssl", "Run AutoSSL (Let's Encrypt) for one domain", SSLReq{}, s.h(s.runAutoSSL))
 		s.op(r, "GET", "/user/php", "php", "Installed PHP versions and per-domain selection", nil, s.h(s.userPHP))
-		s.op(r, "GET", "/user/disk", "metrics", "Disk usage by directory, databases and mail", nil, s.h(s.diskUsage))
+		s.op(r, "GET", "/user/disk", "metrics", "Disk usage by directory, databases and mail (?path= one folder)", nil, s.h(s.diskUsage))
 		s.op(r, "GET", "/user/logs", "metrics", "Access or error log tail (?domain=&kind=access|error)", nil, s.h(s.logs))
 		s.op(r, "GET", "/user/backups", "backup", "List restic snapshots", nil, s.h(s.listBackups))
 		s.op(r, "POST", "/user/backups", "backup", "Run a backup now", BackupReq{}, s.h(s.runBackup))
 		s.op(r, "POST", "/user/backups/restore", "backup", "Restore files, a directory or a database from a snapshot", RestoreReq{}, s.h(s.restoreBackup))
 		s.mountBackupVerifyUser(r) // v0.4 backup_verify.go
+		s.mountBackupParts(r)
+		s.mountWebDisk(r)
 		s.op(r, "GET", "/user/webmail", "email", "Webmail URL", nil, s.h(s.webmailURL))
 		s.op(r, "POST", "/user/webmail", "email", "One-time address of the webmail page of an own mailbox", WebmailOpenReq{}, s.h(s.openWebmail))
 		s.mountDevice(r)
@@ -1997,7 +2001,7 @@ func (s *Server) deleteFTP(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	files := r.URL.Query().Get("files") == "1"
 	if files {
-		if err := s.ftpDirFree(r, f); err != nil {
+		if err := s.ftpDirFree(r, f, 0); err != nil {
 			return nil, err
 		}
 	}
@@ -2022,7 +2026,16 @@ func (s *Server) listCron(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"jobs": jobs, "email": s.Store.Get(fmt.Sprintf("cron_email:%d", u.ID), u.Email)}, nil
+	php := []map[string]string{}
+	for _, v := range s.accountPHPVersions(r.Context(), u) {
+		for _, p := range []string{"/usr/bin/php" + v, "/opt/remi/php" + strings.ReplaceAll(v, ".", "") + "/root/usr/bin/php"} {
+			if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
+				php = append(php, map[string]string{"version": v, "path": p})
+				break
+			}
+		}
+	}
+	return map[string]any{"jobs": jobs, "email": s.Store.Get(fmt.Sprintf("cron_email:%d", u.ID), u.Email), "home": u.Home, "php": php}, nil
 }
 
 func (s *Server) syncCron(r *http.Request) error {
@@ -2038,10 +2051,10 @@ func (s *Server) syncCron(r *http.Request) error {
 	return s.agentCall(r, rpc.MCronSet, set, nil)
 }
 
-func (s *Server) createCron(w http.ResponseWriter, r *http.Request) (any, error) {
+func cronInput(r *http.Request) (CronReq, error) {
 	var in CronReq
 	if err := decode(r, &in); err != nil {
-		return nil, err
+		return in, err
 	}
 	// " 5 " is 5 (R2-UX-14); a value is never cut (R2-UX-10)
 	for i, f := range []struct {
@@ -2050,22 +2063,30 @@ func (s *Server) createCron(w http.ResponseWriter, r *http.Request) (any, error)
 	}{{"minute", &in.Minute}, {"hour", &in.Hour}, {"dom", &in.Dom}, {"month", &in.Month}, {"dow", &in.Dow}} {
 		*f.v = strings.TrimSpace(*f.v)
 		if len(*f.v) > 40 {
-			return nil, tooLong(f.k, 40)
+			return in, tooLong(f.k, 40)
 		}
 		one := []string{"*", "*", "*", "*", "*"}
 		one[i] = *f.v
 		if err := validate.CronSchedule(one); err != nil {
-			return nil, badField("invalid_cron", f.k)
+			return in, badField("invalid_cron", f.k)
 		}
 	}
 	if err := validate.CronSchedule([]string{in.Minute, in.Hour, in.Dom, in.Month, in.Dow}); err != nil {
-		return nil, bad("invalid_cron")
+		return in, bad("invalid_cron")
 	}
 	if len(in.Command) > 1000 {
-		return nil, tooLong("command", 1000)
+		return in, tooLong("command", 1000)
 	}
 	if err := validate.CronCommand(in.Command); err != nil {
-		return nil, badField("invalid_cron_command", "command")
+		return in, badField("invalid_cron_command", "command")
+	}
+	return in, nil
+}
+
+func (s *Server) createCron(w http.ResponseWriter, r *http.Request) (any, error) {
+	in, err := cronInput(r)
+	if err != nil {
+		return nil, err
 	}
 	u := userOf(r)
 	id, err := s.insertLimited(r.Context(), 100, "cron_jobs", `SELECT COUNT(*) FROM cron_jobs WHERE user_id=?`, []any{u.ID}, "", nil,
@@ -2080,6 +2101,32 @@ func (s *Server) createCron(w http.ResponseWriter, r *http.Request) (any, error)
 	}
 	s.audit(r, "cron.create", in.Command, "", true)
 	return map[string]any{"id": id}, nil
+}
+
+func (s *Server) updateCron(w http.ResponseWriter, r *http.Request) (any, error) {
+	in, err := cronInput(r)
+	if err != nil {
+		return nil, err
+	}
+	old, err := store.One[store.CronJob](r.Context(), s.Store.DB, `SELECT * FROM cron_jobs WHERE id=? AND user_id=?`, idParam(r, "id"), userOf(r).ID)
+	if err != nil {
+		return nil, notFound()
+	}
+	set := func(ctx context.Context, m, h, dom, mon, dow, cmd string) error {
+		_, err := s.Store.DB.ExecContext(ctx, `UPDATE cron_jobs SET minute=?,hour=?,dom=?,month=?,dow=?,command=? WHERE id=?`, m, h, dom, mon, dow, cmd, old.ID)
+		return err
+	}
+	if err := set(r.Context(), in.Minute, in.Hour, in.Dom, in.Month, in.Dow, in.Command); err != nil {
+		return nil, err
+	}
+	if err := s.syncCron(r); err != nil {
+		ctx, cancel := undoCtx(r.Context())
+		defer cancel()
+		_ = set(ctx, old.Minute, old.Hour, old.Dom, old.Month, old.Dow, old.Command)
+		return nil, err
+	}
+	s.audit(r, "cron.update", in.Command, "", true)
+	return nil, nil
 }
 
 func (s *Server) deleteCron(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -2183,8 +2230,11 @@ func (s *Server) userPHP(w http.ResponseWriter, r *http.Request) (any, error) {
 func (s *Server) diskUsage(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
 	var du rpc.DiskUsage
-	if err := s.agentCall(r, rpc.MDiskUsage, rpc.DiskUsageReq{User: u.Username}, &du); err != nil {
+	if err := s.agentCall(r, rpc.MDiskUsage, rpc.DiskUsageReq{User: u.Username, Path: r.URL.Query().Get("path")}, &du); err != nil {
 		return nil, err
+	}
+	if r.URL.Query().Get("path") != "" {
+		return map[string]any{"usage": du}, nil
 	}
 	var sizes rpc.DBSizes
 	if err := s.agentCall(r, rpc.MDBSizes, rpc.DBSizesReq{Prefix: u.Username}, &sizes); err != nil {

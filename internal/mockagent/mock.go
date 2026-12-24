@@ -6,6 +6,8 @@
 package mockagent
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -299,7 +301,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		var p rpc.DiskUsageReq
 		conv(params, &p)
 		var du rpc.DiskUsage
-		root := m.home(p.User)
+		root := filepath.Join(m.home(p.User), filepath.Clean("/"+p.Path))
 		ents, _ := os.ReadDir(root)
 		for _, e := range ents {
 			var sz int64
@@ -310,7 +312,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 				}
 				return nil
 			})
-			du.Entries = append(du.Entries, rpc.DiskEntry{Path: e.Name(), Bytes: sz})
+			du.Entries = append(du.Entries, rpc.DiskEntry{Path: e.Name(), Bytes: sz, Size: sz, Dir: e.IsDir(), Sub: e.IsDir() && hasDirs(filepath.Join(root, e.Name()))})
 			du.TotalBytes += sz
 		}
 		sort.Slice(du.Entries, func(i, j int) bool { return du.Entries[i].Bytes > du.Entries[j].Bytes })
@@ -388,6 +390,35 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return err
 		}
 		out = r
+	case rpc.MBackupPart, rpc.MBackupPartRead:
+		var b bytes.Buffer
+		gz := gzip.NewWriter(&b)
+		_, _ = gz.Write([]byte("-- development build\n"))
+		_ = gz.Close()
+		conv(rpc.BackupPartData{Content: base64.StdEncoding.EncodeToString(b.Bytes()), Size: int64(b.Len())}, result)
+		return nil
+	case rpc.MBackupPartDrop, rpc.MDBLoadFile:
+		conv(rpc.Empty{}, result)
+		return nil
+	case rpc.MBackupDeliver:
+		var p rpc.BackupDeliver
+		conv(params, &p)
+		return os.WriteFile(filepath.Join(m.home(p.User), filepath.Base(p.Name)), []byte("development build"), 0o600)
+	case rpc.MBackupFind:
+		var p rpc.BackupFind
+		conv(params, &p)
+		res := rpc.BackupVersions{Versions: []rpc.BackupVersion{}}
+		if fi, err := os.Stat(filepath.Join(m.home(p.User), filepath.Clean("/"+p.Path))); err == nil {
+			var l rpc.BackupList
+			if err := m.Call(ctx, rpc.MBackupList, rpc.AccountRef{User: p.User}, &l); err != nil {
+				return err
+			}
+			for _, s := range l.Snapshots {
+				res.Versions = append(res.Versions, rpc.BackupVersion{Snapshot: s.ID, Dir: fi.IsDir(), Size: fi.Size(), ModTime: fi.ModTime().Format(time.RFC3339)})
+			}
+		}
+		conv(res, result)
+		return nil
 	case rpc.MMailFolders:
 		conv(rpc.MailFolders{Folders: []rpc.MailFolder{{Name: "INBOX", Messages: 12, Bytes: 4 << 20}, {Name: "Junk", Messages: 3, Bytes: 90 << 10}, {Name: "Sent"}}}, result)
 		return nil
@@ -496,6 +527,16 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 func slicesContains(s []string, v string) bool {
 	for _, x := range s {
 		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func hasDirs(p string) bool {
+	l, _ := os.ReadDir(p)
+	for _, e := range l {
+		if e.IsDir() {
 			return true
 		}
 	}

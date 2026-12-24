@@ -53,6 +53,11 @@ func (m *Mock) mockDnsx(method string, params any) (any, error) {
 			return nil, &rpc.Error{Code: "pdns_error", Message: "zone not found"}
 		}
 		switch p.Action {
+		case "create", "import":
+			st.secured[p.Zone] = true
+		case "activate", "deactivate":
+		case "remove":
+			delete(st.secured, p.Zone)
 		case "enable":
 			st.secured[p.Zone] = true
 		case "disable":
@@ -65,6 +70,7 @@ func (m *Mock) mockDnsx(method string, params any) (any, error) {
 		if st.secured[p.Zone] {
 			r.Status = "active"
 			r.DS = []string{p.Zone + ". IN DS 0 13 2 00 ; mock"}
+			r.Keys = []rpc.DNSKey{{ID: 1, Type: "CSK", Tag: 1234, Algo: 13, Bits: 256, Active: p.Action != "deactivate", DNSKEY: p.Zone + ". IN DNSKEY 257 3 13 mock", DS: r.DS}}
 		}
 		return r, nil
 	case rpc.MListApply:

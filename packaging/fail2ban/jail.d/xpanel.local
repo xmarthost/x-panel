@@ -17,7 +17,7 @@ journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=ss
 enabled = true
 backend = systemd
 filter = xpanel
-port = 2082,2083,2086,2087,2095,2096
+port = 2077,2078,2082,2083,2086,2087,2095,2096
 maxretry = 8
 
 [roundcube-auth]

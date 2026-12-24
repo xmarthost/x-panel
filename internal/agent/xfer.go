@@ -418,6 +418,9 @@ func xferAddHome(ctx context.Context, w *xfer.Writer, e passwdEntry, files *int)
 		if rel == ".ssh" {
 			return fs.SkipDir
 		}
+		if reFullBackup.MatchString(rel) { // not the backups inside the backup
+			return nil
+		}
 		name := "homedir/" + rel
 		switch {
 		case d.Type()&fs.ModeSymlink != 0:
@@ -455,6 +458,15 @@ func xferAddHome(ctx context.Context, w *xfer.Writer, e passwdEntry, files *int)
 	})
 }
 
+// dumpCmd writes one database without --databases: the dump carries no
+// CREATE DATABASE / USE statements.
+func dumpCmd(ctx context.Context, bin, dbName string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, bin, "--single-transaction", "--quick", "--routines", "--triggers", "--events",
+		"--no-tablespaces", "--skip-lock-tables", "--default-character-set=utf8mb4", "--", dbName)
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root"}
+	return cmd
+}
+
 func xferAddDump(ctx context.Context, w *xfer.Writer, bin, dbName, tmp string) error {
 	out := filepath.Join(tmp, "dump.sql")
 	f, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
@@ -463,10 +475,7 @@ func xferAddDump(ctx context.Context, w *xfer.Writer, bin, dbName, tmp string) e
 	}
 	cctx, cancel := context.WithTimeout(ctx, 4*time.Hour)
 	defer cancel()
-	// no --databases: the dump carries no CREATE DATABASE / USE statements
-	cmd := exec.CommandContext(cctx, bin, "--single-transaction", "--quick", "--routines", "--triggers", "--events",
-		"--no-tablespaces", "--skip-lock-tables", "--default-character-set=utf8mb4", "--", dbName)
-	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root"}
+	cmd := dumpCmd(cctx, bin, dbName)
 	cmd.Stdout = f
 	var stderr strings.Builder
 	cmd.Stderr = &stderr

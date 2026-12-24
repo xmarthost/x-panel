@@ -477,7 +477,57 @@ func Mode(m uint32) error {
 }
 
 // DNSType is the set of record types the zone editor accepts.
-var DNSTypes = map[string]bool{"A": true, "AAAA": true, "CNAME": true, "MX": true, "TXT": true, "SRV": true, "CAA": true, "NS": true}
+var DNSTypes = map[string]bool{"A": true, "AAAA": true, "CNAME": true, "MX": true, "TXT": true, "SRV": true, "CAA": true, "NS": true, "SVCB": true, "HTTPS": true}
+
+var reSvcParam = regexp.MustCompile(`^[a-z0-9-]{1,63}(=("[^"\s;]*"|[^"\s;]+))?$`)
+
+// svcb checks "priority target key=value ..." (RFC 9460).
+func svcb(c string) bool {
+	f := strings.Fields(c)
+	if len(f) < 2 {
+		return false
+	}
+	n, err := strconv.ParseUint(f[0], 10, 16)
+	if err != nil || (n == 0 && len(f) > 2) || (f[1] != "." && Domain(strings.TrimPrefix(strings.TrimSuffix(strings.ToLower(f[1]), "."), "_")) != nil) {
+		return false
+	}
+	for _, p := range f[2:] {
+		if !reSvcParam.MatchString(p) {
+			return false
+		}
+	}
+	return true
+}
+
+var svcKeys = map[string]int{"mandatory": 0, "alpn": 1, "no-default-alpn": 2, "port": 3, "ipv4hint": 4, "ech": 5, "ipv6hint": 6, "dohpath": 7}
+
+// SvcbForm writes SVCB/HTTPS content the way PowerDNS stores it: the
+// parameters in the order of their numbers and without needless quotes.
+func SvcbForm(c string) string {
+	f := strings.Fields(c)
+	if len(f) < 2 {
+		return c
+	}
+	if f[1] = strings.ToLower(f[1]); !strings.HasSuffix(f[1], ".") {
+		f[1] += "."
+	}
+	num := func(p string) int {
+		k, _, _ := strings.Cut(p, "=")
+		if n, ok := svcKeys[k]; ok {
+			return n
+		}
+		if n, err := strconv.Atoi(strings.TrimPrefix(k, "key")); err == nil {
+			return n
+		}
+		return 1 << 16
+	}
+	p := f[2:]
+	for i := range p {
+		p[i] = strings.ReplaceAll(p[i], `"`, "")
+	}
+	sort.SliceStable(p, func(a, b int) bool { return num(p[a]) < num(p[b]) })
+	return strings.Join(f, " ")
+}
 
 func RecordName(zone, name string) error {
 	name = strings.TrimSuffix(strings.ToLower(name), ".")
@@ -510,6 +560,10 @@ func RecordContent(t, c string) error {
 	case "AAAA":
 		if ip := net.ParseIP(c); ip == nil || ip.To4() != nil {
 			return errors.New("invalid_ipv6")
+		}
+	case "SVCB", "HTTPS":
+		if !svcb(c) {
+			return errors.New("invalid_record_content")
 		}
 	}
 	return nil

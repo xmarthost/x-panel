@@ -352,7 +352,7 @@ func (a *Agent) relocate(ctx context.Context, e passwdEntry, r relocation) (res 
 	if err := a.targetFree(r.To); err != nil {
 		return res, err
 	}
-	use, err := walkUsage(ctx, r.From)
+	use, err := walkUsage(ctx, r.From, ".")
 	if err != nil {
 		return res, err
 	}

@@ -546,11 +546,15 @@ type LogLines struct {
 
 type DiskUsageReq struct {
 	User string `json:"user"`
+	Path string `json:"path,omitempty"` // a folder below the home
 }
 
 type DiskEntry struct {
 	Path  string `json:"path"`
-	Bytes int64  `json:"bytes"`
+	Bytes int64  `json:"bytes"` // space on the disk
+	Size  int64  `json:"size"`  // sum of the file sizes
+	Dir   bool   `json:"dir,omitempty"`
+	Sub   bool   `json:"sub,omitempty"` // has folders of its own
 }
 
 type DiskUsage struct {

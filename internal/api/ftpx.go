@@ -66,13 +66,14 @@ func (s *Server) ftpQuota(w http.ResponseWriter, r *http.Request) (any, error) {
 // ftpDirFree reports whether the directory of an FTP account can go with it:
 // never the home, a directory the account needs, or one that holds (or is
 // part of) a website or belongs to another FTP account.
-func (s *Server) ftpDirFree(r *http.Request, f store.FTPAccount) error {
+func (s *Server) ftpDirFree(r *http.Request, f store.FTPAccount, webDisk int64) error {
 	dir := strings.Trim(path.Clean("/"+f.Dir), "/")
 	if dir == "" || dir == "public_html" {
 		return conflict("dir_in_use")
 	}
 	var used []string
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT docroot FROM domains WHERE user_id=?1 UNION ALL SELECT dir FROM ftp_accounts WHERE user_id=?1 AND id<>?2`, f.UserID, f.ID)
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT docroot FROM domains WHERE user_id=?1 UNION ALL SELECT dir FROM ftp_accounts WHERE user_id=?1 AND id<>?2
+		UNION ALL SELECT dir FROM webdisk_accounts WHERE user_id=?1 AND id<>?3`, f.UserID, f.ID, webDisk)
 	if err != nil {
 		return err
 	}

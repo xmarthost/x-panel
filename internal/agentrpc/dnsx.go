@@ -12,7 +12,11 @@ const (
 type DNSSECReq struct {
 	Owner  string `json:"owner"`
 	Zone   string `json:"zone"`
-	Action string `json:"action"` // status | enable | disable
+	Action string `json:"action"`           // status | enable | disable | create | import | activate | deactivate | remove
+	Algo   int    `json:"algo,omitempty"`   // create: 8 | 10 | 13 | 14 | 15
+	KeyID  int    `json:"key_id,omitempty"` // activate | deactivate | remove
+	Key    string `json:"key,omitempty"`    // import: private key file in the BIND format
+	ZSK    bool   `json:"zsk,omitempty"`    // import: a zone-signing key
 }
 
 // DNSSECStatus: active | inactive | not_installed.
@@ -21,6 +25,19 @@ type DNSSECStatus struct {
 	Reason string   `json:"reason,omitempty"`
 	DS     []string `json:"ds"`
 	DNSKEY []string `json:"dnskey"`
+	Keys   []DNSKey `json:"keys"`
+}
+
+type DNSKey struct {
+	ID      int      `json:"id"`
+	Type    string   `json:"type"` // KSK | ZSK | CSK
+	Tag     int      `json:"tag"`
+	Algo    int      `json:"algo"`
+	Bits    int      `json:"bits"`
+	Active  bool     `json:"active"`
+	DNSKEY  string   `json:"dnskey"`
+	DS      []string `json:"ds"`
+	Created int64    `json:"created,omitempty"` // filled in by the API
 }
 
 type ListReq struct {

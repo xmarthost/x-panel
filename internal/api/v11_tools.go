@@ -45,6 +45,8 @@ type SitePublishReq struct {
 type ImageReq struct {
 	Path string `json:"path"`
 	imagex.Params
+	Replace bool `json:"replace,omitempty"` // scale: write over the image itself
+	Keep    bool `json:"keep,omitempty"`    // replace: first copy it to old_images/
 }
 
 type PGQueryReq struct {
@@ -175,6 +177,20 @@ func (s *Server) imageProcess(w http.ResponseWriter, r *http.Request) (any, erro
 		dst = path.Join(dir, "thumbnails", "tn_"+stem+"."+imagex.Ext(format))
 		_ = s.agentCall(r, rpc.MFiles, rpc.FileOp{User: u, Op: "mkdir", Path: path.Join(dir, "thumbnails")}, nil)
 	case "scale":
+		if in.Replace {
+			dst = path.Join(dir, stem+"."+imagex.Ext(format))
+			if in.Format == "" {
+				dst = p
+			}
+			if in.Keep {
+				old := path.Join(dir, "old_images")
+				_ = s.agentCall(r, rpc.MFiles, rpc.FileOp{User: u, Op: "mkdir", Path: old}, nil)
+				if err := s.agentCall(r, rpc.MFiles, rpc.FileOp{User: u, Op: "copy", Path: p, Dest: path.Join(old, base)}, nil); err != nil {
+					return nil, err
+				}
+			}
+			break
+		}
 		dst = path.Join(dir, stem+"-"+strconv.Itoa(info.Width)+"x"+strconv.Itoa(info.Height)+"."+imagex.Ext(format))
 	default:
 		dst = path.Join(dir, stem+"."+imagex.Ext(format))

@@ -1,22 +1,24 @@
 <script>
-	import { Archive, Play, History, Loader2, Database, ShieldCheck } from '@lucide/svelte';
+	// Backup: the full backup, the automatic backups, and single parts. /backups/full is the page of the full backup.
+	import { Archive, Play, Database, ShieldCheck, CircleArrowLeft } from '@lucide/svelte';
+	import { page } from '$app/state';
+	import { bare } from '$lib/nav.js';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import Modal from '$lib/components/Modal.svelte';
+	import FullBackup from '$lib/components/FullBackup.svelte';
+	import PartBackup from '$lib/components/PartBackup.svelte';
 
-	let snaps = $state(null);
-	let withDB = $state(true);
-	let running = $state(false);
-	let open = $state(false);
-	let cur = $state(null);
-	let rpath = $state('');
-	let inPlace = $state(false);
+	let full = $state(bare(page.url.pathname) === '/backups/full');
+	let snaps = $state(null), dbs = $state([]), domains = $state([]), ver = $state(undefined);
+	let withDB = $state(true), running = $state(false), all = $state(false);
+	let open = $state(false), cur = $state(null), rpath = $state(''), inPlace = $state(false);
 	async function load() { try { snaps = (await api.get('/user/backups')).snapshots; } catch (e) { showErr(e); snaps = []; } }
 	load();
-	// v0.4: last automatic restore test of this account
-	let ver = $state(undefined);
+	api.get('/user/databases').then((r) => (dbs = r.databases.map((d) => d.name))).catch(showErr);
+	api.get('/user/domains').then((l) => (domains = l.filter((d) => d.kind !== 'sub').map((d) => d.name))).catch(showErr);
 	api.get('/user/backups/verification').then((r) => (ver = r.verification)).catch(() => (ver = null));
 	const verBadge = { ok: 'teal', failed: 'red', error: 'red', no_snapshot: 'gray', no_manifest: 'amber', running: 'blue' };
 	async function run() {
@@ -24,46 +26,44 @@
 		try { await api.post('/user/backups', { databases: withDB }); ok('backup.done'); load(); } catch (e) { showErr(e); }
 		running = false;
 	}
-	function isDB(s) { return s.tags?.includes('db'); }
+	const isDB = (s) => s.tags?.includes('db');
 	function restoreDlg(s) { cur = s; rpath = isDB(s) ? 'db:' + s.tags.find((x) => x !== 'db') : ''; inPlace = false; open = true; }
 	async function restore(e) {
 		e.preventDefault();
 		if (inPlace && !ask('backup.confirm_inplace')) return;
 		try { const r = await api.post('/user/backups/restore', { snapshot: cur.id, path: rpath, in_place: inPlace }); ok('backup.restored', { to: r.restored_to }); open = false; } catch (err) { showErr(err); }
 	}
+	const shown = $derived(all ? snaps ?? [] : (snaps ?? []).slice(0, 10));
 </script>
 
-<PageHead title={$t('backup.title')} desc={$t('backup.desc')} icon={Archive} />
-<div class="stack">
-	<section class="card card-body row" style="flex-wrap:wrap">
-		<label class="row small"><input type="checkbox" bind:checked={withDB} /> {$t('backup.include_dbs')}</label>
-		<span class="grow"></span>
-		<button class="btn primary" onclick={run} disabled={running}>{#if running}<Loader2 size={15} class="spin" />{:else}<Play size={15} />{/if} {$t('backup.run_now')}</button>
-	</section>
-	{#if ver !== undefined}
-		<section class="card card-body row small" style="flex-wrap:wrap" data-testid="backup-verification">
-			<ShieldCheck size={16} /> <strong>{$t('backup.verify_title')}</strong>
-			{#if ver}
-				<span class="badge {verBadge[ver.status] ?? 'gray'}">{$t('backup.verify_' + ver.status)}</span>
-				<span class="muted">{$t('backup.verify_last', { date: $fmt.date(ver.finished_at || ver.started_at), files: ver.files_checked, bad: ver.mismatches })}</span>
-			{:else}
-				<span class="muted">{$t('backup.verify_none')}</span>
-			{/if}
-		</section>
-	{/if}
-	<section class="card">
-		<div class="card-head"><History size={17} /><h2>{$t('backup.snapshots')}</h2></div>
-		<div class="tw"><table class="table">
-			<thead><tr><th>{$t('backup.id')}</th><th>{$t('backup.time')}</th><th>{$t('backup.contents')}</th><th><span class="sr-only">{$t('common.actions')}</span></th></tr></thead>
-			<tbody>
-				{#each snaps ?? [] as s}
-					<tr><td class="mono">{s.short_id}</td><td>{$fmt.date(Date.parse(s.time) / 1000)}</td>
-						<td>{#if isDB(s)}<span class="badge blue"><Database size={11} /> {s.tags.find((x) => x !== 'db')}</span>{:else}<span class="badge teal">{$t('backup.files')}</span> <span class="mono small">{s.paths.join(', ')}</span>{/if}</td>
-						<td><div class="actions"><button class="linkbtn" onclick={() => restoreDlg(s)} aria-label={$t('backup.restore') + ' ' + s.short_id}>{$t('backup.restore')}</button></div></td></tr>
-				{:else}<tr><td colspan="4" class="empty">{snaps ? $t('backup.none') : $t('common.loading')}</td></tr>{/each}
-			</tbody>
-		</table></div>
-	</section>
+<PageHead title={$t('tools.backups')} icon={Archive} />
+<div class="cl">
+{#if full}
+	<p>{$t('bkp.full_page')}</p>
+	<FullBackup />
+	<p class="back"><button class="linkbtn" onclick={() => (full = false)}><CircleArrowLeft size={15} /> {$t('common.go_back')}</button></p>
+{:else}
+	<p>{$t('bkp.lead')}</p>
+	<h2>{$t('bkp.full')}</h2>
+	<p>{$t('bkp.full_text')}</p>
+	<button class="btn primary sh" onclick={() => (full = true)}>{$t('bkp.full_button')}</button>
+
+	<h2>{$t('bkp.account')}</h2>
+	<p>{$t('bkp.account_text')}</p>
+	<div class="ln"><button class="btn primary sh" onclick={run} disabled={running} aria-busy={running}><Play size={14} /> {$t('backup.run_now')}</button><label><input type="checkbox" bind:checked={withDB} /> {$t('backup.include_dbs')}</label></div>
+	<div class="tw"><table class="ct">
+		<thead><tr><th>{$t('backup.time')}</th><th>{$t('backup.contents')}</th><th>{$t('common.actions')}</th></tr></thead>
+		<tbody>{#each shown as s (s.id)}
+			<tr><td>{$fmt.date(Date.parse(s.time) / 1000)}</td><td>{#if isDB(s)}<Database size={13} /> {s.tags.find((x) => x !== 'db')}{:else}{$t('backup.files')}{/if}</td>
+				<td><button class="linkbtn" onclick={() => restoreDlg(s)} aria-label={$t('backup.restore') + ' ' + s.short_id}>{$t('backup.restore')}</button></td></tr>
+		{:else}<tr><td colspan="3" class="none">{$t(snaps ? 'backup.none' : 'common.loading')}</td></tr>{/each}</tbody>
+	</table></div>
+	{#if !all && snaps?.length > 10}<p class="more"><button class="linkbtn" onclick={() => (all = true)}>{$t('bkp.all', { n: snaps.length })}</button></p>{/if}
+	{#if ver !== undefined}<p class="more" data-testid="backup-verification"><ShieldCheck size={15} /> <b>{$t('backup.verify_title')}</b> {#if ver}<span class="badge {verBadge[ver.status] ?? 'gray'}">{$t('backup.verify_' + ver.status)}</span> {$t('backup.verify_last', { date: $fmt.date(ver.finished_at || ver.started_at), files: ver.files_checked, bad: ver.mismatches })}{:else}{$t('backup.verify_none')}{/if}</p>{/if}
+
+	<h2>{$t('bkp.partial')}</h2>
+	<div class="grid">{#each [['home', []], ['database', dbs], ['forwarders', domains], ['filters', []]] as [k, names]}<div><PartBackup kind={k} {names} /></div><div><PartBackup kind={k} restore /></div>{/each}</div>
+{/if}
 </div>
 
 <Modal bind:open title={$t('backup.restore') + ' ' + (cur?.short_id ?? '')}>
@@ -77,3 +77,9 @@
 	</form>
 	{#snippet footer()}<button class="btn" onclick={() => (open = false)}>{$t('common.cancel')}</button><button class="btn primary" form="rst">{$t('backup.restore')}</button>{/snippet}
 </Modal>
+
+<style>
+	.ln { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; } .more { margin: 12px 0 0 !important; }
+	.grid { display: grid; grid-template-columns: 553px minmax(0, 1fr); gap: 0 30px; } .grid > div { min-width: 0; }
+	@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+</style>

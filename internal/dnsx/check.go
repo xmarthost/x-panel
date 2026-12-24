@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -251,7 +252,19 @@ type DNSSECInfo struct {
 	DS      []string `json:"ds"`
 	DNSKEY  []string `json:"dnskey"`
 	Keys    []string `json:"keys"`
+	List    []Key    `json:"list"`
 }
+
+// Key is one signing key.
+type Key struct {
+	ID, Tag, Algo, Bits int
+	Type                string
+	Active              bool
+	DNSKEY              string
+	DS                  []string
+}
+
+var reKeyLine = regexp.MustCompile(`^ID = (\d+) \((\w+)\).* tag = (\d+), algo = (\d+), bits = (\d+)\s+(\w+)`)
 
 // ParseShowZone parses `pdnsutil show-zone ZONE`.
 func ParseShowZone(out string) DNSSECInfo {
@@ -266,14 +279,28 @@ func ParseShowZone(out string) DNSSECInfo {
 				v = strings.TrimSpace(v[:i])
 			}
 			info.DS = append(info.DS, v)
+			if n := len(info.List); n > 0 {
+				info.List[n-1].DS = append(info.List[n-1].DS, v)
+			}
 		case strings.Contains(l, "DNSKEY = "):
 			v := l[strings.Index(l, "DNSKEY = ")+9:]
 			if i := strings.Index(v, ";"); i > 0 {
 				v = strings.TrimSpace(v[:i])
 			}
 			info.DNSKEY = append(info.DNSKEY, v)
+			if n := len(info.List); n > 0 {
+				info.List[n-1].DNSKEY = v
+			}
 		case strings.HasPrefix(l, "ID = "):
 			info.Keys = append(info.Keys, l)
+			if m := reKeyLine.FindStringSubmatch(l); m != nil {
+				k := Key{Type: m[2], Active: m[6] == "Active"}
+				k.ID, _ = strconv.Atoi(m[1])
+				k.Tag, _ = strconv.Atoi(m[3])
+				k.Algo, _ = strconv.Atoi(m[4])
+				k.Bits, _ = strconv.Atoi(m[5])
+				info.List = append(info.List, k)
+			}
 		}
 	}
 	info.Secured = !notSecured && (len(info.Keys) > 0 || len(info.DS) > 0)

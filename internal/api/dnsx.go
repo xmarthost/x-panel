@@ -29,6 +29,16 @@ type DNSSECReq struct {
 	Enabled bool `json:"enabled"`
 }
 
+type DNSSECKeyReq struct {
+	Algo int    `json:"algo,omitempty"` // 8 | 10 | 13 (default) | 14 | 15
+	Key  string `json:"key,omitempty"`  // instead: a private key file in the BIND format
+	ZSK  bool   `json:"zsk,omitempty"`  // the imported key signs the zone only
+}
+
+type DNSSECKeyState struct {
+	Active bool `json:"active"`
+}
+
 type ZoneImportReq struct {
 	Text  string `json:"text"`
 	Mode  string `json:"mode"`  // merge (default) | replace
@@ -53,6 +63,9 @@ type ListSubReq struct {
 func (s *Server) mountDnsx(r chi.Router) {
 	s.op(r, "GET", "/user/dnsx/{domain}/dnssec", "dns", "DNSSEC state and DS records of an own zone", nil, s.h(s.getDNSSEC))
 	s.op(r, "POST", "/user/dnsx/{domain}/dnssec", "dns", "Enable or disable DNSSEC (pdnsutil)", DNSSECReq{}, s.h(s.setDNSSEC))
+	s.op(r, "POST", "/user/dnsx/{domain}/dnssec/keys", "dns", "Create or import a DNSSEC key", DNSSECKeyReq{}, s.h(s.addDNSKey))
+	s.op(r, "PUT", "/user/dnsx/{domain}/dnssec/keys/{key}", "dns", "Activate or deactivate a DNSSEC key", DNSSECKeyState{}, s.h(s.setDNSKey))
+	s.op(r, "DELETE", "/user/dnsx/{domain}/dnssec/keys/{key}", "dns", "Delete a DNSSEC key", nil, s.h(s.deleteDNSKey))
 	s.op(r, "GET", "/user/dnsx/{domain}/export", "dns", "Export an own zone as a BIND zone file", nil, s.h(s.exportZone))
 	s.op(r, "POST", "/user/dnsx/{domain}/import/preview", "dns", "Parse BIND zone text and preview the changes + checks", ZoneImportReq{}, s.h(s.previewImport))
 	s.op(r, "POST", "/user/dnsx/{domain}/import/apply", "dns", "Apply a BIND zone import", ZoneImportReq{}, s.h(s.applyImport))
@@ -167,11 +180,88 @@ func (s *Server) dnssecCall(r *http.Request, action string) (rpc.DNSSECStatus, e
 	if st.DNSKEY == nil {
 		st.DNSKEY = []string{}
 	}
-	return st, nil
+	if st.Keys == nil {
+		st.Keys = []rpc.DNSKey{}
+	}
+	return s.dnsKeyDates(d.Name, st, action == "enable"), nil
 }
 
 func (s *Server) getDNSSEC(w http.ResponseWriter, r *http.Request) (any, error) {
 	return s.dnssecCall(r, "status")
+}
+
+func (s *Server) dnsKeyCall(r *http.Request, p rpc.DNSSECReq) (any, error) {
+	d, err := s.zoneDomain(r)
+	if err != nil {
+		return nil, err
+	}
+	p.Owner, p.Zone = userOf(r).Username, d.Name
+	st := rpc.DNSSECStatus{DS: []string{}, DNSKEY: []string{}, Keys: []rpc.DNSKey{}}
+	if err := s.agentCall(r, rpc.MDNSSEC, p, &st); err != nil {
+		return nil, err
+	}
+	if st.Status == "not_installed" {
+		return nil, &apiError{Status: 409, Code: "dnssec_not_installed", Message: st.Reason}
+	}
+	s.audit(r, "dns.dnssec", d.Name, p.Action, true)
+	return s.dnsKeyDates(d.Name, st, p.Action == "create" || p.Action == "import"), nil
+}
+
+// dnsKeyDates adds when a key was made here; PowerDNS does not keep it.
+func (s *Server) dnsKeyDates(zone string, st rpc.DNSSECStatus, fresh bool) rpc.DNSSECStatus {
+	known := map[string]int64{}
+	_ = json.Unmarshal([]byte(s.Store.Get("dnssec_keys_"+zone, "{}")), &known)
+	now := map[string]int64{}
+	for i, k := range st.Keys {
+		id := strconv.Itoa(k.ID) + ":" + strconv.Itoa(k.Tag)
+		if known[id] == 0 && fresh {
+			known[id] = s.Now().Unix()
+		}
+		if known[id] > 0 {
+			now[id], st.Keys[i].Created = known[id], known[id]
+		}
+	}
+	if fresh {
+		b, _ := json.Marshal(now)
+		if err := s.Store.Set("dnssec_keys_"+zone, string(b)); err != nil {
+			s.Log.Warn("dnssec: key dates", "err", err)
+		}
+	}
+	return st
+}
+
+func (s *Server) addDNSKey(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in DNSSECKeyReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Key != "" {
+		return s.dnsKeyCall(r, rpc.DNSSECReq{Action: "import", Key: in.Key, ZSK: in.ZSK})
+	}
+	switch in.Algo {
+	case 0:
+		in.Algo = 13
+	case 8, 10, 13, 14, 15:
+	default:
+		return nil, badField("bad_params", "algo")
+	}
+	return s.dnsKeyCall(r, rpc.DNSSECReq{Action: "create", Algo: in.Algo})
+}
+
+func (s *Server) setDNSKey(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in DNSSECKeyState
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	act := "deactivate"
+	if in.Active {
+		act = "activate"
+	}
+	return s.dnsKeyCall(r, rpc.DNSSECReq{Action: act, KeyID: int(idParam(r, "key"))})
+}
+
+func (s *Server) deleteDNSKey(w http.ResponseWriter, r *http.Request) (any, error) {
+	return s.dnsKeyCall(r, rpc.DNSSECReq{Action: "remove", KeyID: int(idParam(r, "key"))})
 }
 
 func (s *Server) setDNSSEC(w http.ResponseWriter, r *http.Request) (any, error) {

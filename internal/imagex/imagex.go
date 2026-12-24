@@ -68,6 +68,9 @@ func Target(in Info, p Params) (int, int, error) {
 	case "convert":
 		return w, h, nil
 	case "thumbnail":
+		if p.Percent > 0 && p.Percent <= 100 && p.Width <= 0 && p.Height <= 0 {
+			return max(1, w*p.Percent/100), max(1, h*p.Percent/100), nil
+		}
 		if p.Width <= 0 && p.Height <= 0 {
 			p.Width, p.Height = 200, 200
 		}

@@ -228,6 +228,8 @@ export function dnsRecordProblem(type, r) {
 		case 'A': return IPV4_RE.test(String(r.value ?? '').trim()) ? null : 'errors.invalid_ipv4';
 		case 'AAAA': return isIPv6(String(r.value ?? '').trim()) ? null : 'errors.invalid_ipv6';
 		case 'CNAME': return hostProblem(r.value);
+		case 'SVCB': case 'HTTPS': return !intIn(r.priority, 0, 65535) ? 'val.dns_priority' : String(r.host).trim() !== '.' && hostProblem(r.host) ? hostProblem(r.host) : /[;\\\r\n]/.test(r.params ?? '') ? 'val.dns_params' : null;
+		case 'DMARC': return r.mail && !/^[^\s@,;]+@[^\s@,;]+$/.test(r.mail.trim()) ? 'errors.invalid_email' : null;
 		case 'MX': return !intIn(r.priority, 0, 65535) ? 'val.dns_priority' : hostProblem(r.host);
 		case 'SRV': return !intIn(r.priority, 0, 65535) ? 'val.dns_priority' : !intIn(r.weight, 0, 65535) ? 'val.dns_weight' : !intIn(r.port, 0, 65535) ? 'val.dns_port' : String(r.host).trim() === '.' ? null : hostProblem(r.host);
 		case 'CAA': return !intIn(r.flag, 0, 255) ? 'val.dns_flag' : !['issue', 'issuewild', 'iodef'].includes(r.tag) ? 'val.dns_tag' : !String(r.value ?? '').trim() ? 'val.required' : /["\\]/.test(r.value) ? 'val.dns_caa_value' : null;
@@ -238,6 +240,8 @@ export function dnsRecordProblem(type, r) {
 export function dnsCompose(type, r) {
 	const h = (x) => asciiName(String(x ?? '').trim().replace(/\.$/, ''));
 	switch (type) {
+		case 'SVCB': case 'HTTPS': return `${Number(r.priority)} ${String(r.host).trim() === '.' ? '.' : h(r.host)} ${String(r.params ?? '').trim()}`.trim();
+		case 'DMARC': return `v=DMARC1; p=${r.policy}` + (r.mail?.trim() ? `; rua=mailto:${r.mail.trim()}` : '');
 		case 'MX': return `${Number(r.priority)} ${h(r.host)}`;
 		case 'SRV': return `${Number(r.priority)} ${Number(r.weight)} ${Number(r.port)} ${String(r.host).trim() === '.' ? '.' : h(r.host)}`;
 		case 'CAA': return `${Number(r.flag)} ${r.tag} "${String(r.value).trim()}"`;
@@ -250,10 +254,11 @@ export function dnsParse(type, c) {
 	const s = String(c ?? '').trim();
 	const strip = (x) => String(x ?? '').replace(/\.$/, '');
 	if (type === 'MX') { const [p, ...h] = s.split(/\s+/); return { priority: p ?? '10', host: strip(h.join(' ')) }; }
+	if (type === 'SVCB' || type === 'HTTPS') { const [p, h, ...x] = s.split(/\s+/); return { priority: p ?? '1', host: h === '.' ? '.' : strip(h), params: x.join(' ') }; }
 	if (type === 'SRV') { const [p, w, port, ...h] = s.split(/\s+/); return { priority: p ?? '0', weight: w ?? '0', port: port ?? '', host: strip(h.join(' ')) }; }
 	if (type === 'CAA') { const m = s.match(/^(\d+)\s+(\S+)\s+"?(.*?)"?$/); return m ? { flag: m[1], tag: m[2], value: m[3] } : { flag: '0', tag: 'issue', value: s }; }
 	if (type === 'TXT') return { value: s.replace(/^"|"$/g, '').replace(/"\s*"/g, '') };
 	if (type === 'CNAME') return { value: strip(s) };
 	return { value: s };
 }
-export const blankRecord = (type) => (type === 'MX' ? { priority: '10', host: '' } : type === 'SRV' ? { priority: '0', weight: '5', port: '', host: '' } : type === 'CAA' ? { flag: '0', tag: 'issue', value: 'letsencrypt.org' } : { value: '' });
+export const blankRecord = (type) => (type === 'SVCB' || type === 'HTTPS' ? { priority: '1', host: '.', params: 'alpn=h2' } : type === 'DMARC' ? { policy: 'none', mail: '' } : type === 'MX' ? { priority: '10', host: '' } : type === 'SRV' ? { priority: '0', weight: '5', port: '', host: '' } : type === 'CAA' ? { flag: '0', tag: 'issue', value: 'letsencrypt.org' } : { value: '' });

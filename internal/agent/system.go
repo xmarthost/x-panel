@@ -678,14 +678,27 @@ func (a *Agent) diskUsage(ctx context.Context, p rpc.DiskUsageReq) (rpc.DiskUsag
 	if err != nil {
 		return out, err
 	}
-	return walkUsage(ctx, e.home)
+	rel, err := cleanRel(p.Path)
+	if err != nil {
+		return out, err
+	}
+	return walkUsage(ctx, e.home, rel)
 }
 
-// walkUsage sums allocated bytes per top-level entry without following symlinks.
-func walkUsage(ctx context.Context, root string) (rpc.DiskUsage, error) {
+// walkUsage sums what the entries of the folder rel hold, without following
+// symlinks; the root keeps the walk inside the home.
+func walkUsage(ctx context.Context, home, rel string) (rpc.DiskUsage, error) {
 	var out rpc.DiskUsage
-	per := map[string]int64{}
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	root, err := os.OpenRoot(home)
+	if err != nil {
+		return out, err
+	}
+	defer root.Close()
+	if err := checkNoSymlinks(root, rel); err != nil {
+		return out, err
+	}
+	per := map[string]*rpc.DiskEntry{}
+	err = fs.WalkDir(root.FS(), rel, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -702,16 +715,28 @@ func walkUsage(ctx context.Context, root string) (rpc.DiskUsage, error) {
 		}
 		out.Inodes++
 		out.TotalBytes += sz
-		rel, rerr := filepath.Rel(root, p)
-		if rerr != nil || rel == "." {
+		if p == rel {
 			return nil
 		}
-		top, _, _ := strings.Cut(rel, string(filepath.Separator))
-		per[top] += sz
+		if rel != "." {
+			p = strings.TrimPrefix(p, rel+"/")
+		}
+		top, rest, _ := strings.Cut(p, "/")
+		x := per[top]
+		if x == nil {
+			x = &rpc.DiskEntry{Path: top, Dir: d.IsDir()}
+			per[top] = x
+		}
+		x.Bytes += sz
+		if !d.IsDir() {
+			x.Size += info.Size()
+		} else if rest != "" {
+			x.Sub = true
+		}
 		return nil
 	})
-	for k, v := range per {
-		out.Entries = append(out.Entries, rpc.DiskEntry{Path: k, Bytes: v})
+	for _, x := range per {
+		out.Entries = append(out.Entries, *x)
 	}
 	sort.Slice(out.Entries, func(i, j int) bool { return out.Entries[i].Bytes > out.Entries[j].Bytes })
 	return out, err

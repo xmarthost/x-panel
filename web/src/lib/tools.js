@@ -39,11 +39,13 @@ export const userGroups = [
 		{ id: 'images', icon: Image, to: '/images', kw: 'thumbnail scale convert resize görsel küçük resim', feature: 'images' },
 		{ id: 'directory_privacy', icon: Lock, to: '/web/privacy', kw: 'password protect htpasswd basic auth parola koruma' },
 		{ id: 'disk_usage', icon: PieChart, to: '/disk', kw: 'space quota' },
+		{ id: 'web_disk', icon: HardDrive, to: '/webdisk', kw: 'webdav network drive map mount ağ sürücüsü' },
 		{ id: 'ftp_accounts', icon: Server, to: '/ftp', kw: 'sftp', feature: 'ftp' },
 		{ id: 'ftp_connections', icon: Server, to: '/ftp/sessions', kw: 'ftp session connected disconnect', feature: 'ftp' },
 		{ id: 'backups', icon: Archive, to: '/backups', kw: 'restic snapshot' },
+		{ id: 'backup_wizard', icon: Archive, to: '/backups/wizard', kw: 'backup restore download yedek sihirbaz' },
 		{ id: 'git', icon: GitBranch, to: '/git', kw: 'git version control repository clone deploy depo sürüm' },
-		{ id: 'file_restore', icon: History, to: '/backups', kw: 'restore' }
+		{ id: 'file_restore', icon: History, to: '/backups/files', kw: 'restore' }
 	] },
 	{ id: 'databases', icon: Database, tools: [
 		{ id: 'phpmyadmin', icon: Table2, action: 'phpmyadmin', kw: 'sql' },

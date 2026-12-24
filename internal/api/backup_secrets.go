@@ -122,7 +122,7 @@ func (s *Server) loadBackupCreds(ctx context.Context, user string) error {
 // on an account's repository.
 func (s *Server) preBackupCall(ctx context.Context, method string, params any) error {
 	switch method {
-	case rpc.MBackupRun, rpc.MBackupList, rpc.MBackupRestore, rpc.MBackupVerify, rpc.MBackupDelete, rpc.MBackupForget:
+	case rpc.MBackupRun, rpc.MBackupList, rpc.MBackupFind, rpc.MBackupRestore, rpc.MBackupVerify, rpc.MBackupDelete, rpc.MBackupForget:
 	default:
 		return nil
 	}

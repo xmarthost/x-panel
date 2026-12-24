@@ -165,3 +165,14 @@ func TestLangOnlyShippedLanguages(t *testing.T) {
 		}
 	}
 }
+
+func TestSvcbForm(t *testing.T) {
+	if got := SvcbForm(`1 SVC.example.com port=443 alpn="h2,h3"`); got != "1 svc.example.com. alpn=h2,h3 port=443" {
+		t.Fatal(got)
+	}
+	for c, ok := range map[string]bool{"0 .": true, "1 . alpn=h2": true, "0 . alpn=h2": false, "x .": false, "1 . a;b": false, "1": false} {
+		if (RecordContent("HTTPS", c) == nil) != ok {
+			t.Errorf("%q", c)
+		}
+	}
+}

@@ -28,7 +28,7 @@
 <style>
 	.backdrop { position: fixed; inset: 0; background: rgba(10, 15, 25, 0.5); display: grid; place-items: start center; padding: 8vh 16px; z-index: 50; overflow: auto; }
 	.modal { width: 100%; box-shadow: var(--shadow-lg); }
-	.modal:focus { outline: none; }
-	.foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--card-2); border-radius: 0 0 var(--radius) var(--radius); flex-wrap: wrap; }
+	.modal:focus { outline: none; } .modal > .card-head { background: #333; color: #fff; padding: 7px 10px; border: 0; } .modal > .card-head h2 { font-size: 16px; font-weight: 600; margin: 0; } .modal > .card-head .btn { color: #fff; }
+	.foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--card); border-radius: 0 0 var(--radius) var(--radius); flex-wrap: wrap; }
 	@media (max-width: 600px) { .backdrop { padding: 12px 8px; } }
 </style>

@@ -97,6 +97,8 @@ func NormalizeContent(t, c string) string {
 		if len(f) == 4 {
 			return f[0] + " " + f[1] + " " + f[2] + " " + fqdn(f[3])
 		}
+	case "SVCB", "HTTPS":
+		return validate.SvcbForm(c)
 	case "TXT":
 		if strings.HasPrefix(c, `"`) {
 			return c
