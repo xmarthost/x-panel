@@ -334,23 +334,14 @@ func (a *Agent) pgBackup(ctx context.Context, env []string, user string, res *rp
 		dump.Env = []string{"PATH=/usr/bin:/bin", "HOME=/nonexistent"}
 		bk := exec.CommandContext(ctx, a.Cfg.ResticBin, "backup", "--json", "--tag", "pgdb,"+db, "--stdin", "--stdin-filename", "pg_"+db+".dump")
 		bk.Env = env
-		pipe, err := dump.StdoutPipe()
-		if err != nil {
-			return err
-		}
-		bk.Stdin = pipe
 		var bout, berr, derr bytes.Buffer
 		bk.Stdout, bk.Stderr, dump.Stderr = &bout, &berr, &derr
-		if err := bk.Start(); err != nil {
-			return err
+		serr, bkerr := pipeCmds(dump, bk, nil)
+		if serr != nil {
+			return errf("dump_failed", "%s: %v %s", db, serr, lastLines(derr.String(), 5))
 		}
-		if err := dump.Run(); err != nil {
-			_ = bk.Process.Kill()
-			_ = bk.Wait()
-			return errf("dump_failed", "%s: %v %s", db, err, lastLines(derr.String(), 5))
-		}
-		if err := bk.Wait(); err != nil {
-			return errf("backup_failed", "%s: %v %s", db, err, lastLines(berr.String(), 5))
+		if bkerr != nil {
+			return errf("backup_failed", "%s: %v %s", db, bkerr, lastLines(berr.String(), 5))
 		}
 		res.SnapshotIDs = append(res.SnapshotIDs, snapshotFromJSON(bout.String()))
 	}
@@ -379,22 +370,13 @@ func (a *Agent) restorePG(ctx context.Context, env []string, p rpc.BackupRestore
 		"--exit-on-error", "--single-transaction", "--role="+db, "-d", db)
 	imp.Dir = "/"
 	imp.Env = []string{"PATH=/usr/bin:/bin", "HOME=/nonexistent"}
-	pipe, err := dump.StdoutPipe()
-	if err != nil {
-		return res, err
-	}
-	imp.Stdin = pipe
 	var ierr bytes.Buffer
 	imp.Stderr = &ierr
-	if err := imp.Start(); err != nil {
-		return res, err
+	serr, err := pipeCmds(dump, imp, nil)
+	if serr != nil {
+		return res, errf("restore_failed", "%v", serr)
 	}
-	if err := dump.Run(); err != nil {
-		_ = imp.Process.Kill()
-		_ = imp.Wait()
-		return res, errf("restore_failed", "%v", err)
-	}
-	if err := imp.Wait(); err != nil {
+	if err != nil {
 		return res, errf("restore_failed", "%s: %v %s", db, err, lastLines(ierr.String(), 5))
 	}
 	res.RestoredTo = "postgresql database " + db

@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -26,6 +27,10 @@ func TestKindOf(t *testing.T) {
 		}
 		return d
 	}
+	asMe := func(argv ...string) (string, error) {
+		out, err := exec.Command(argv[0], argv[1:]...).Output()
+		return string(out), err
+	}
 	all := []string{}
 	for k := range unwanted {
 		all = append(all, k)
@@ -34,11 +39,11 @@ func TestKindOf(t *testing.T) {
 	for _, x := range []struct{ pid, comm, exe, body, want string }{
 		{"10", "psybnc", "psybnc", "x", "psyBNC"}, {"11", "pine", "pine", "\x7fELF psyBNC2.3", "psyBNC"}, {"12", "php-fpm", "php-fpm", "\x7fELF", ""}, {"13", "services", "services", "\x7fELF own program", ""},
 	} {
-		if got := kindOf(mk(x.pid, x.comm, x.exe, x.body), all, map[progFile]string{}); got != x.want {
+		if got := kindOf(mk(x.pid, x.comm, x.exe, x.body), all, map[string]string{}, asMe); got != x.want {
 			t.Errorf("%s: %q, want %q", x.exe, got, x.want)
 		}
 	}
-	if got := kindOf(filepath.Join(proc, "11"), []string{"ircd"}, map[progFile]string{}); got != "" {
+	if got := kindOf(filepath.Join(proc, "11"), []string{"ircd"}, map[string]string{}, asMe); got != "" {
 		t.Error("a program that was not chosen:", got)
 	}
 }

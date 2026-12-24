@@ -299,13 +299,10 @@ var unwanted = map[string]struct{ names, marks []string }{
 
 const huntRead = 32 << 20
 
-type progFile struct {
-	dev, ino uint64
-	mtime    int64
-}
-
 // kindOf says which unwanted program a process is; "" = none of them.
-func kindOf(dir string, kinds []string, seen map[progFile]string) string {
+// The agent may not look into the programs of others (CAP_SYS_PTRACE), so run
+// does it as the account itself.
+func kindOf(dir string, kinds []string, seen map[string]string, run func(argv ...string) (string, error)) string {
 	comm, _ := os.ReadFile(filepath.Join(dir, "comm")) // #nosec G304 -- below /proc
 	args, _ := os.ReadFile(filepath.Join(dir, "cmdline"))
 	first, _, _ := bytes.Cut(args, []byte{0})
@@ -321,29 +318,21 @@ func kindOf(dir string, kinds []string, seen map[progFile]string) string {
 			}
 		}
 	}
-	f, err := os.Open(filepath.Join(dir, "exe")) // #nosec G304 -- the program of the process, also when deleted
-	if err != nil {
+	st, err := run("stat", "-L", "-c", "%d %i %Y %u", filepath.Join(dir, "exe")) // the program itself, also when deleted
+	id := strings.TrimSpace(st)
+	if err != nil || strings.HasSuffix(id, " 0") { // programs of the system are what their name says
 		return ""
 	}
-	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return ""
-	}
-	st, ok := fi.Sys().(*syscall.Stat_t)
-	if !ok || st.Uid == 0 { // programs of the system are what their name says
-		return ""
-	}
-	id := progFile{uint64(st.Dev), st.Ino, fi.ModTime().UnixNano()} //nolint:unconvert // 32 bit on some systems
 	if k, ok := seen[id]; ok {
 		return k
 	}
-	b, _ := io.ReadAll(io.LimitReader(f, huntRead))
 	kind := ""
-	for _, k := range kinds {
-		for _, m := range unwanted[k].marks {
-			if kind == "" && bytes.Contains(b, []byte(m)) {
-				kind = k
+	if b, err := run("head", "-c", strconv.Itoa(huntRead), filepath.Join(dir, "exe")); err == nil {
+		for _, k := range kinds {
+			for _, m := range unwanted[k].marks {
+				if kind == "" && strings.Contains(b, m) {
+					kind = k
+				}
 			}
 		}
 	}
@@ -363,7 +352,7 @@ func (a *Agent) procHunt(ctx context.Context, p rpc.ProcHuntReq) (rpc.ProcHuntRe
 	if err != nil {
 		return res, errf("action_failed", "cannot read the process list")
 	}
-	owners, seen := map[int]string{}, map[progFile]string{}
+	owners, seen := map[int]*passwdEntry{}, map[string]string{}
 	for _, d := range ents {
 		pid, err := strconv.Atoi(d.Name())
 		if err != nil || pid < 2 || ctx.Err() != nil {
@@ -373,20 +362,25 @@ func (a *Agent) procHunt(ctx context.Context, p rpc.ProcHuntReq) (rpc.ProcHuntRe
 		if err != nil || uid < 1000 {
 			continue
 		}
-		name, ok := owners[uid]
+		e, ok := owners[uid]
 		if !ok {
 			if u, err := user.LookupId(strconv.Itoa(uid)); err == nil {
-				if e, err := lookupUser(u.Username); err == nil && a.isManaged(e) && !slices.Contains(p.Trusted, e.name) {
-					name = e.name
+				if x, err := lookupUser(u.Username); err == nil && a.isManaged(x) && !slices.Contains(p.Trusted, x.name) {
+					e = &x
 				}
 			}
-			owners[uid] = name
+			owners[uid] = e
 		}
-		if name == "" {
+		if e == nil {
 			continue
 		}
 		dir := filepath.Join(procDir, d.Name())
-		kind := kindOf(dir, p.Kinds, seen)
+		kind := kindOf(dir, p.Kinds, seen, func(argv ...string) (string, error) {
+			c, cancel := context.WithTimeout(ctx, 20*time.Second)
+			defer cancel()
+			out, err := userCmd(c, *e, argv...).Output()
+			return string(out), err
+		})
 		if kind == "" {
 			continue
 		}
@@ -398,7 +392,7 @@ func (a *Agent) procHunt(ctx context.Context, p rpc.ProcHuntReq) (rpc.ProcHuntRe
 		if err := killPID(pid, syscall.SIGKILL); err != nil {
 			continue
 		}
-		res.Killed = append(res.Killed, rpc.ProcHit{PID: pid, User: name, Kind: kind, Command: cmd})
+		res.Killed = append(res.Killed, rpc.ProcHit{PID: pid, User: e.name, Kind: kind, Command: cmd})
 	}
 	if len(res.Killed) > 0 {
 		b, _ := json.Marshal(res.Killed)
