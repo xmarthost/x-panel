@@ -515,12 +515,8 @@ func (s *Server) extFinish(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	byIP, byUserIP, _, err := s.recentFailures(ip, u.Username)
-	if err != nil {
+	if _, err := s.loginGate(r.Context(), ip, u.Username); err != nil {
 		return nil, err
-	}
-	if byIP >= maxFailuresPerIP || byUserIP >= maxFailuresPerUserIP {
-		return nil, &apiError{Status: 429, Code: "too_many_attempts"}
 	}
 	out, err := s.finishLogin(w, r, &u, LoginReq{Username: u.Username, TOTP: in.TOTP, RecoveryCode: in.RecoveryCode, Answers: in.Answers}, ip)
 	if m, ok := out.(map[string]any); ok && err == nil && m["csrf"] != nil {

@@ -618,12 +618,12 @@ func (s *Server) davAuth(r *http.Request, seen *davSeen, name, pw string) (strin
 	}
 	if !known {
 		ip := s.clientIP(r)
-		byIP, byUserIP, byUser, ferr := s.recentFailures(ip, name)
+		byUser, ferr := s.loginGate(r.Context(), ip, name)
+		if errors.Is(ferr, errTooMany) {
+			return "", errDavLogin
+		}
 		if ferr != nil {
 			return "", ferr
-		}
-		if byIP >= maxFailuresPerIP || byUserIP >= maxFailuresPerUserIP {
-			return "", errDavLogin
 		}
 		softDelay(byUser)
 		ok := false
@@ -645,7 +645,7 @@ func (s *Server) davAuth(r *http.Request, seen *davSeen, name, pw string) (strin
 		}
 		seen.put(k, ok)
 		if !ok {
-			s.recordFailure(ip, name)
+			s.recordFailure(r, ip, name)
 			s.authFailure(r, name, ip, "calendars")
 			return "", errDavLogin
 		}

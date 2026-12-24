@@ -361,51 +361,8 @@ journalmatch = _SYSTEMD_UNIT=xpanel-api.service
 // Fail2banJail renders /etc/fail2ban/jail.d/xpanel.local (panel=false after
 // uninstall: SSH and mail jails stay, the panel jail goes).
 func Fail2banJail(sshPorts []string, full, panel bool) string {
-	s := fmt.Sprintf(`# Managed by xPanel
-[DEFAULT]
-banaction = nftables-multiport
-banaction_allports = nftables-allports
-bantime = 1h
-findtime = 10m
-maxretry = 6
-ignoreip = 127.0.0.1/8 ::1
-
-[sshd]
-enabled = true
-backend = systemd
-port = %s
-journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=sshd + _COMM=sshd-session
-`, strings.Join(sshPorts, ","))
-	if panel {
-		s += `
-[xpanel]
-enabled = true
-backend = systemd
-filter = xpanel
-port = 2077,2078,2082,2083,2086,2087,2095,2096
-maxretry = 8
-`
-	}
-	if full {
-		s += `
-[roundcube-auth]
-enabled = true
-backend = systemd
-port = 2095,2096
-
-[dovecot]
-enabled = true
-backend = systemd
-port = pop3,pop3s,imap,imaps,submission,465,sieve
-
-[postfix-sasl]
-enabled = true
-backend = systemd
-filter = postfix[mode=auth]
-port = smtp,465,submission,imap,imaps,pop3,pop3s
-`
-	}
-	return s
+	b := svcconf.DefaultBrute()
+	return b.Jails(sshPorts, full, panel, nil)
 }
 
 // ------------------------------------------------------------ logrotate ----

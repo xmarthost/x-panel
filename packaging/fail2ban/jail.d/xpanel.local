@@ -2,9 +2,9 @@
 [DEFAULT]
 banaction = nftables-multiport
 banaction_allports = nftables-allports
-bantime = 1h
-findtime = 10m
-maxretry = 6
+bantime = 15m
+findtime = 15m
+maxretry = 10
 ignoreip = 127.0.0.1/8 ::1
 
 [sshd]
@@ -16,9 +16,30 @@ journalmatch = _SYSTEMD_UNIT=ssh.service + _SYSTEMD_UNIT=sshd.service + _COMM=ss
 [xpanel]
 enabled = true
 backend = systemd
-filter = xpanel
 port = 2077,2078,2082,2083,2086,2087,2095,2096
-maxretry = 8
+filter = xpanel
+
+[pure-ftpd]
+enabled = true
+backend = systemd
+port = 21,30000:30100
+journalmatch = _SYSTEMD_UNIT=pure-ftpd.service + _COMM=pure-ftpd
+
+[xpanel-ip]
+enabled = true
+backend = systemd
+port = 22,21,110,143,465,587,993,995,2077,2078,2082,2083,2086,2087,2095,2096
+filter = xpanel
+maxretry = 1000000
+
+[xpanel-day]
+enabled = true
+backend = systemd
+port = 22,21,110,143,465,587,993,995,2077,2078,2082,2083,2086,2087,2095,2096
+banaction = %(banaction_allports)s
+filter = xpanel
+maxretry = 1000000
+bantime = 1d
 
 [roundcube-auth]
 enabled = true
@@ -33,5 +54,5 @@ port = pop3,pop3s,imap,imaps,submission,465,sieve
 [postfix-sasl]
 enabled = true
 backend = systemd
-filter = postfix[mode=auth]
 port = smtp,465,submission,imap,imaps,pop3,pop3s
+filter = postfix[mode=auth]

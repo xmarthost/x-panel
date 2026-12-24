@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"runtime/debug"
 	"strconv"
@@ -86,6 +87,7 @@ type Server struct {
 	tickets  rootTicketMem // v12_session.go
 	ext      extState      // logins on their way to an external provider
 	ssl      autoSSLState  // autossl.go
+	geo      geoDB         // bruteforce.go
 	Cfg      Config
 	Store    *store.Store
 	Agent    rpc.Caller
@@ -123,6 +125,7 @@ func New(cfg Config, st *store.Store, agent rpc.Caller, static fs.FS, log *slog.
 		loginIP: auth.NewLimiter(10, 10), apiLim: auth.NewLimiter(1200, 300), Now: time.Now,
 		hashGate: newGate(hashSlots()), uploadGate: newGate(uploadSlots), logSample: newSampler(10 * time.Second),
 		auditCount: countCache{ttl: 10 * time.Second}, startedAt: time.Now(), usageWake: make(chan struct{}, 1)}
+	s.geo.file = filepath.Join(filepath.Dir(cfg.DBPath), "country.csv")
 	for _, p := range cfg.TrustedProxies {
 		if !strings.Contains(p, "/") {
 			if ip := net.ParseIP(p); ip != nil && ip.To4() != nil {
@@ -842,7 +845,7 @@ func (s *Server) Run(ctx context.Context) error {
 	s.virusRecover(ctx)   // virusscan.go
 	go s.procLogLoop(ctx) // proclog.go
 	go s.noticeLoop(ctx)  // contact.go: limits and certificates
-	go s.bfLoop(ctx)      // v1.1 usagex.go: re-push the fail2ban allowlist
+	go s.bruteLoop(ctx)   // bruteforce.go
 	select {
 	case <-ctx.Done():
 	case err := <-errc:
@@ -951,7 +954,8 @@ func (s *Server) prune(ctx context.Context) {
 		{`DELETE FROM once_tokens WHERE expires_at<?`, []any{now}},
 		{`DELETE FROM password_links WHERE expires_at<?`, []any{now}},
 		{`DELETE FROM pma_tokens WHERE expires_at<?`, []any{now}},
-		{`DELETE FROM login_failures WHERE at<?`, []any{now - 86400}},
+		{`DELETE FROM login_failures WHERE at<?`, []any{now - int64(max(s.bruteConf().HistoryMinutes, 1440))*60}},
+		{`DELETE FROM bf_blocks WHERE until<?`, []any{now}},
 		{`DELETE FROM audit_log WHERE at<?`, []any{now - s.obsxAuditDays()*86400}}, // v0.4 obsx retention (default 180)
 		{`DELETE FROM autossl_runs WHERE started<?`, []any{now - autoSSLLogDays*86400}},
 	} {

@@ -15,6 +15,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/svcconf"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
 
@@ -430,7 +431,7 @@ func TestAdversarialV02(t *testing.T) {
 	e := newEnv(t)
 	// XFF from an untrusted peer is ignored: the attacker's failures land on
 	// its own IP, so rotating XFF values does not escape the per-IP lock...
-	for i := 0; i < maxFailuresPerIP; i++ {
+	for i := 0; i < svcconf.DefaultBrute().IPMax; i++ {
 		e.do(e.admin, req{method: "POST", path: "/api/v1/auth/login", body: map[string]string{"username": "rootadmin", "password": "nope"},
 			ip: "203.0.113.200", headers: map[string]string{"X-Forwarded-For": fmt.Sprintf("10.9.9.%d", i)}}, nil)
 	}

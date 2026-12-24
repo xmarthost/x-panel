@@ -99,7 +99,7 @@ func (s *Server) webOwner(ctx context.Context, name string) (store.User, error) 
 // the lockout are those of login().
 func (s *Server) webmailLogin(w http.ResponseWriter, r *http.Request, in LoginReq, ip string) (any, error) {
 	refuse := func(why string) (any, error) {
-		s.recordFailure(ip, in.Username)
+		s.recordFailure(r, ip, in.Username)
 		s.authFailure(r, in.Username, ip, why)
 		s.audit(r, "auth.login", in.Username, why, false)
 		return nil, &apiError{Status: 401, Code: "invalid_credentials"}
@@ -130,9 +130,7 @@ func (s *Server) webmailLogin(w http.ResponseWriter, r *http.Request, in LoginRe
 	if u.Status != "active" {
 		return nil, &apiError{Status: 403, Code: "account_suspended"}
 	}
-	if _, err := s.Store.DB.Exec(`DELETE FROM login_failures WHERE username=? AND ip=?`, in.Username, ip); err != nil {
-		s.Log.Warn("clear login failures", "err", err)
-	}
+	s.loginOK(ip, in.Username)
 	return s.startBoxSession(w, r, &u, 0, in.Username)
 }
 

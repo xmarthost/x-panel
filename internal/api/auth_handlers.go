@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -105,22 +106,9 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) (any, error) {
 // account+IP, so nobody can lock the administrator out from elsewhere.
 // Failures for an account from many IPs only add a small, capped delay.
 const (
-	maxFailuresPerIP     = 10
 	maxFailuresPerUserIP = 5
 	softDelayAfter       = 8
 )
-
-func (s *Server) recentFailures(ip, user string) (byIP, byUserIP, byUser int, err error) {
-	since := s.Now().Add(-15 * time.Minute).Unix()
-	if err = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM login_failures WHERE ip=? AND at>?`, ip, since).Scan(&byIP); err != nil {
-		return
-	}
-	if err = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM login_failures WHERE username=? AND ip=? AND at>?`, user, ip, since).Scan(&byUserIP); err != nil {
-		return
-	}
-	err = s.Store.DB.QueryRow(`SELECT COUNT(*) FROM login_failures WHERE username=? AND at>?`, user, since).Scan(&byUser)
-	return
-}
 
 // authFailure writes the line the fail2ban [xpanel] filter matches
 // (msg="auth failure" ... ip=<addr>); never the password (H-1).
@@ -148,12 +136,6 @@ func normTOTP(code string) string {
 		}
 		return r
 	}, code)
-}
-
-func (s *Server) recordFailure(ip, user string) {
-	if _, err := s.Store.DB.Exec(`INSERT INTO login_failures(ip,username,at) VALUES(?,?,?)`, ip, user, s.Now().Unix()); err != nil {
-		s.Log.Warn("record login failure", "err", err)
-	}
 }
 
 // softDelay slows down distributed guessing against one account without
@@ -210,14 +192,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	if len(in.Username) > 254 || len(in.Username) > 64 && realmOf(r) != RealmWebmail || len(in.Password) > 1024 {
 		return nil, &apiError{Status: 401, Code: "invalid_credentials"}
 	}
-	byIP, byUserIP, byUser, err := s.recentFailures(ip, in.Username)
+	byUser, err := s.loginGate(r.Context(), ip, in.Username)
 	if err != nil {
+		if errors.Is(err, errTooMany) {
+			s.authFailure(r, in.Username, ip, "locked")
+			s.audit(r, "auth.locked", in.Username, ip, false)
+		}
 		return nil, err
-	}
-	if byIP >= maxFailuresPerIP || byUserIP >= maxFailuresPerUserIP {
-		s.authFailure(r, in.Username, ip, "locked")
-		s.audit(r, "auth.locked", in.Username, ip, false)
-		return nil, &apiError{Status: 429, Code: "too_many_attempts"}
 	}
 	softDelay(byUser)
 	if realmOf(r) == RealmWebmail {
@@ -243,7 +224,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	ok = ok && err == nil
 	if !ok {
-		s.recordFailure(ip, in.Username)
+		s.recordFailure(r, ip, in.Username)
 		s.authFailure(r, in.Username, ip, "bad credentials")
 		s.audit(r, "auth.login", in.Username, "bad credentials", false)
 		return nil, &apiError{Status: 401, Code: "invalid_credentials"}
@@ -275,7 +256,7 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, u *store.Us
 			return nil, err
 		}
 		if !ok {
-			s.recordFailure(ip, in.Username)
+			s.recordFailure(r, ip, in.Username)
 			s.authFailure(r, in.Username, ip, "bad totp")
 			s.audit(r, "auth.login", in.Username, "bad or reused totp", false)
 			return nil, &apiError{Status: 401, Code: "invalid_totp"}
@@ -296,9 +277,7 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, u *store.Us
 	if in.Password != "" {
 		s.loginPolicy(r.Context(), u, in.Password)
 	}
-	if _, err := s.Store.DB.Exec(`DELETE FROM login_failures WHERE username=? AND ip=?`, in.Username, ip); err != nil {
-		s.Log.Warn("clear login failures", "err", err)
-	}
+	s.loginOK(ip, in.Username)
 	return s.startSession(w, r, u, 0)
 }
 
@@ -342,6 +321,9 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 		who = box
 	}
 	s.audit(r.WithContext(ctx), "auth.login", who, "", true)
+	if impersonator == 0 && u.Username == rootUser {
+		go s.bruteRootLogin(s.clientIP(r))
+	}
 	if impersonator == 0 && box == "" && u.SystemUser {
 		c := *u
 		go s.noticeLogin(&c, s.clientIP(r))

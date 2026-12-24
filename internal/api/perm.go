@@ -19,6 +19,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -233,13 +234,11 @@ func (s *Server) reauth(w http.ResponseWriter, r *http.Request) (any, error) {
 		w.Header().Set("Retry-After", "10")
 		return nil, &apiError{Status: 429, Code: "rate_limited"}
 	}
-	byIP, byUserIP, _, err := s.recentFailures(ip, u.Username)
-	if err != nil {
+	if _, err := s.loginGate(r.Context(), ip, u.Username); err != nil {
+		if errors.Is(err, errTooMany) {
+			s.authFailure(r, u.Username, ip, "reauth locked")
+		}
 		return nil, err
-	}
-	if byIP >= maxFailuresPerIP || byUserIP >= maxFailuresPerUserIP {
-		s.authFailure(r, u.Username, ip, "reauth locked")
-		return nil, &apiError{Status: 429, Code: "too_many_attempts"}
 	}
 	switch {
 	case in.Password != "":
@@ -251,7 +250,7 @@ func (s *Server) reauth(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 		if !ok {
-			s.recordFailure(ip, u.Username)
+			s.recordFailure(r, ip, u.Username)
 			s.authFailure(r, u.Username, ip, "reauth bad password")
 			s.audit(r, "account.reauth", u.Username, "wrong password", false)
 			return nil, &apiError{Status: 400, Code: "wrong_current_password", Field: "password"}
@@ -265,7 +264,7 @@ func (s *Server) reauth(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 		if !ok {
-			s.recordFailure(ip, u.Username)
+			s.recordFailure(r, ip, u.Username)
 			s.authFailure(r, u.Username, ip, "reauth bad totp")
 			s.audit(r, "account.reauth", u.Username, "wrong totp", false)
 			return nil, bad("invalid_totp")

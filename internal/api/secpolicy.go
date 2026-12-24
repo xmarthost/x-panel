@@ -318,7 +318,7 @@ func (s *Server) checkAddress(r *http.Request, u *store.User, ip string, answers
 		ok = ok && good
 	}
 	if !ok {
-		s.recordFailure(ip, u.Username)
+		s.recordFailure(r, ip, u.Username)
 		s.authFailure(r, u.Username, ip, "bad answer")
 		s.audit(r, "auth.login", u.Username, "wrong security answer", false)
 		return nil, &apiError{Status: 401, Code: "wrong_answer"}

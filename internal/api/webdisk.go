@@ -252,12 +252,12 @@ func (s *Server) webDiskAuth(r *http.Request, seen *davSeen, name, pw string) (*
 	hit, known := seen.get(k)
 	if !known {
 		ip := s.clientIP(r)
-		byIP, byUserIP, byUser, ferr := s.recentFailures(ip, name)
+		byUser, ferr := s.loginGate(r.Context(), ip, name)
+		if errors.Is(ferr, errTooMany) {
+			return nil, errDavLogin
+		}
 		if ferr != nil {
 			return nil, ferr
-		}
-		if byIP >= maxFailuresPerIP || byUserIP >= maxFailuresPerUserIP {
-			return nil, errDavLogin
 		}
 		softDelay(byUser)
 		if err != nil {
@@ -270,7 +270,7 @@ func (s *Server) webDiskAuth(r *http.Request, seen *davSeen, name, pw string) (*
 		hit.ok = ok && err == nil
 		seen.put(k, hit.ok)
 		if !hit.ok {
-			s.recordFailure(ip, name)
+			s.recordFailure(r, ip, name)
 			s.authFailure(r, name, ip, "webdisk")
 		}
 	}

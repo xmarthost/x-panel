@@ -141,6 +141,14 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			note = "The storage engine for the table doesn't support repair"
 		}
 		out = rpc.DBCheckResult{Tables: []rpc.DBTableState{{Table: "wp_options", Text: note, NoRepair: p.Repair}, {Table: "wp_posts", Text: note, NoRepair: p.Repair}}}
+	case rpc.MBruteApply:
+		out = rpc.BruteApplied{Status: "done", Guard: "done"}
+	case rpc.MBruteScan:
+		out = rpc.BruteFailures{Failures: []rpc.BruteFailure{}}
+	case rpc.MBruteBans:
+		out = rpc.BruteBans{Status: "ok", Bans: []rpc.BruteBanned{{Jail: "sshd", IP: "203.0.113.77", Since: time.Now().Unix() - 300, Until: time.Now().Unix() + 600}}}
+	case rpc.MBruteBan, rpc.MBruteClear:
+		out = rpc.F2BActionResult{Status: "done"}
 	case rpc.MPanelUpState:
 		out = rpc.PanelUpState{Installer: true, Key: true, Version: "1.2.1"}
 	case rpc.MPanelUpStart:

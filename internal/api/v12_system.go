@@ -7,6 +7,7 @@ package api
 // authentication and the audit record.
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -172,19 +173,17 @@ func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, 
 		w.Header().Set("Retry-After", "10")
 		return nil, &apiError{Status: 429, Code: "rate_limited"}
 	}
-	byIP, byUserIP, _, err := s.recentFailures(ip, rootUser)
-	if err != nil {
+	if _, err := s.loginGate(r.Context(), ip, rootUser); err != nil {
+		if errors.Is(err, errTooMany) {
+			s.authFailure(r, rootUser, ip, "terminal locked")
+		}
 		return nil, err
 	}
-	if byIP >= maxFailuresPerIP || byUserIP >= maxFailuresPerUserIP {
-		s.authFailure(r, rootUser, ip, "terminal locked")
-		return nil, &apiError{Status: 429, Code: "too_many_attempts"}
-	}
 	var out rpc.TermOpenResult
-	err = s.Agent.Call(r.Context(), rpc.MTermRootOpen, rpc.TermRootOpen{Password: in.Password, Cols: in.Cols, Rows: in.Rows}, &out)
+	err := s.Agent.Call(r.Context(), rpc.MTermRootOpen, rpc.TermRootOpen{Password: in.Password, Cols: in.Cols, Rows: in.Rows}, &out)
 	if err != nil {
 		if agentCode(err) == "wrong_current_password" {
-			s.recordFailure(ip, rootUser)
+			s.recordFailure(r, ip, rootUser)
 			s.authFailure(r, rootUser, ip, "terminal bad password")
 		}
 		s.audit(r, "terminal.open", rootUser, agentCode(err), false)

@@ -38,7 +38,7 @@ var (
 var serverNotices = map[string]string{
 	"account_create": "low", "account_terminate": "medium", "account_suspend": "low", "account_unsuspend": "low", "account_package": "low",
 	"account_quota": "medium", "account_bandwidth": "medium", "account_ip": "low", "autossl": "medium", "reseller": "low", "package": "disabled",
-	"root_login": "disabled", "root_password": "high", "api_token": "medium", "service_recover": "high", "server_change": "medium", "updates": "low", "proc_killer": "high",
+	"root_login": "disabled", "root_password": "high", "api_token": "medium", "service_recover": "high", "server_change": "medium", "updates": "low", "proc_killer": "high", "root_new_address": "high", "brute_user": "medium",
 }
 
 // noticeActions: entries of the audit log that are told.

@@ -174,11 +174,12 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.webPageRoutes())
 	mergeRoutes(a.routes, a.metricsRoutes())
 	mergeRoutes(a.routes, a.sslInstallRoutes())
-	mergeRoutes(a.routes, a.dbmRoutes())                                                                                        // dbm.go
-	mergeRoutes(a.routes, a.ftpxRoutes())                                                                                       // ftpx.go
-	mergeRoutes(a.routes, a.dbAdminRoutes())                                                                                    // dbadmin.go
-	mergeRoutes(a.routes, a.webCacheRoutes())                                                                                   // webcache.go
-	mergeRoutes(a.routes, a.srvModRoutes())                                                                                     // srvmods.go
+	mergeRoutes(a.routes, a.dbmRoutes())      // dbm.go
+	mergeRoutes(a.routes, a.ftpxRoutes())     // ftpx.go
+	mergeRoutes(a.routes, a.dbAdminRoutes())  // dbadmin.go
+	mergeRoutes(a.routes, a.webCacheRoutes()) // webcache.go
+	mergeRoutes(a.routes, a.srvModRoutes())   // srvmods.go
+	mergeRoutes(a.routes, a.bruteRoutes())
 	mergeRoutes(a.routes, map[string]handler{rpc.MPanelUpState: bind(a.panelUpState), rpc.MPanelUpStart: bind(a.panelUpStart)}) // panelup.go
 	mergeRoutes(a.routes, a.prefRoutes())                                                                                       // mods.go
 	mergeRoutes(a.routes, a.mailConfRoutes())                                                                                   // mailconf.go
