@@ -25,6 +25,7 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 
 ### Fixed
 - phpMyAdmin and one-click webmail did not open on servers with EasyApache 4 packages.
+- Visitors could get a 503 page for a moment when PHP-FPM was reloaded for another account.
 - With SELinux on, mail of accounts on another home partition stopped when the disk behind it had been replaced.
 - New servers with EasyApache 4 had no `mod_env` and no fileinfo, exif, sodium, gettext, calendar and gmp for PHP.
 

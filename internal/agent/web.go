@@ -522,6 +522,10 @@ func (a *Agent) phpVersions(ctx context.Context, _ rpc.Empty) (rpc.PHPVersionsRe
 func placeholderPool(ph distro.PHP) string {
 	sock := ph.Socket("placeholder")
 	return fmt.Sprintf(`; Managed by xPanel: idle placeholder so PHP-FPM can start with no accounts.
+; A reload (any account changed) lets requests that run finish first instead of answering them with an error.
+[global]
+process_control_timeout = 5s
+
 [xpanel-placeholder]
 user = nobody
 group = nogroup

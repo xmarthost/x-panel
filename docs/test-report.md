@@ -5,7 +5,8 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 ## 1.3.0
 
 Test machine: AlmaLinux 9.9 in a systemd container on Docker (SELinux off, overlay file system), EasyApache 4 packages,
-PHP 8.3 and 8.4, MariaDB 10.11.
+PHP 8.3 and 8.4, MariaDB 10.11. Then again in a virtual machine (AlmaLinux 9 cloud image in QEMU, software emulation) with SELinux enforcing
+and an XFS root.
 
 | Check | Result | Notes |
 | --- | --- | --- |
@@ -16,8 +17,11 @@ PHP 8.3 and 8.4, MariaDB 10.11.
 | End-to-end: `v10.sh`, `v11.sh`, `extra.sh` | PASS | After the scripts were brought up to date; PostgreSQL section NOT RUN (not installed) |
 | phpMyAdmin and webmail with one click | PASS | Failed before: PHP of EasyApache does not open addresses |
 | Softaculous: install, WordPress, backup, update, remove | PASS | With the compatibility layer |
-| SELinux enforcing with EasyApache 4 packages | NOT RUN | Needs a VM or VPS |
-| Disk quotas on the root partition | NOT RUN | Needs a real XFS or ext4 root |
+| VM, SELinux enforcing: installation, self-test, restart | PASS | No denials in the audit log |
+| VM: `core.sh` | PASS | 127 checks; the 3 certificate checks need Pebble and were not run there. The relay check failed in the script and was repeated by hand: refused |
+| VM: `accounts.sh` (disk quotas on XFS, move to `/home2` and back, rename) | FAIL | 99 passed, 4 failed: mail of accounts on `/home2` after its disk was replaced. Fixed; see the next row |
+| VM: upgrade, then `accounts.sh` after the fix | PASS | 103 checks |
+| VM: `apps.sh` | PASS | 80 checks; the first page of Mautic took longer than the 30 seconds of the check there |
 | Archive made by a real server of another panel | NOT RUN | |
 | LiteSpeed, CloudLinux | NOT RUN | Licence and a VPS with a snapshot |
 | Mail to and from the internet, public DNS, Let's Encrypt | NOT RUN | Needs a public server |

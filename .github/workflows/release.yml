@@ -1,0 +1,29 @@
+# A tag vX.Y.Z builds the archives and publishes them as a GitHub release.
+# They are not signed: the signing key never leaves the maintainer's machine,
+# so signatures are added to the release by hand (see the Makefile).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build the archives
+        run: make release-unsigned VERSION="${GITHUB_REF_NAME#v}"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "xPanel $v (unsigned test release)" \
+            --notes-file "docs/release-notes/$GITHUB_REF_NAME.md" dist/xpanel-"$v"-linux-*.tar.gz dist/xpanel-"$v"-linux-*.tar.gz.sha256
