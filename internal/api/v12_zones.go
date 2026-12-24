@@ -66,17 +66,18 @@ func (s *Server) mountV12Zones(r chi.Router) {
 // ---- template of new zones ---------------------------------------------------------
 
 // defaultZoneTemplate: one record per line, "name TTL type content". {ns}
-// repeats the line for every nameserver; a line with {dkim} is left out for a
+// repeats the line for every nameserver, {ttl} and {nsttl} are the times of
+// Basic Server Setup; a line with {dkim} is left out for a
 // domain without a DKIM key.
-const defaultZoneTemplate = `@ 86400 NS {ns}
-@ 3600 A {ip}
-www 3600 CNAME {domain}
-mail 3600 A {ip}
-ftp 3600 A {ip}
-@ 3600 MX 10 mail.{domain}
-@ 3600 TXT v=spf1 +a +mx +ip4:{ip} ~all
-_dmarc 3600 TXT v=DMARC1; p=none; rua=mailto:postmaster@{domain}
-xpanel._domainkey 3600 TXT {dkim}
+const defaultZoneTemplate = `@ {nsttl} NS {ns}
+@ {ttl} A {ip}
+www {ttl} CNAME {domain}
+mail {ttl} A {ip}
+ftp {ttl} A {ip}
+@ {ttl} MX 10 mail.{domain}
+@ {ttl} TXT v=spf1 +a +mx +ip4:{ip} ~all
+_dmarc {ttl} TXT v=DMARC1; p=none; rua=mailto:postmaster@{domain}
+xpanel._domainkey {ttl} TXT {dkim}
 `
 
 func (s *Server) zoneTemplateIP(domain, ip, dkim string) []rpc.DNSRecord {
@@ -84,10 +85,10 @@ func (s *Server) zoneTemplateIP(domain, ip, dkim string) []rpc.DNSRecord {
 }
 
 func (s *Server) zoneTemplateNS(domain, ip, dkim string, ns []string) []rpc.DNSRecord {
-	recs, err := renderZoneTemplate(s.Store.Get("dns_zone_template", defaultZoneTemplate), domain, ip, dkim, ns)
+	recs, err := renderZoneTemplate(s.withTTL(s.Store.Get("dns_zone_template", defaultZoneTemplate)), domain, ip, dkim, ns)
 	if err != nil { // checked when it was saved; the built-in one always works
 		s.Log.Error("zone template", "err", err)
-		recs, _ = renderZoneTemplate(defaultZoneTemplate, domain, ip, dkim, ns)
+		recs, _ = renderZoneTemplate(s.withTTL(defaultZoneTemplate), domain, ip, dkim, ns)
 	}
 	if main := s.serverIP(); ip != main && !strings.Contains(main, ":") { // mail leaves from the main address
 		for i, rc := range recs {
@@ -174,7 +175,7 @@ func (s *Server) putZoneTemplate(w http.ResponseWriter, r *http.Request) (any, e
 	if strings.TrimSpace(in.Text) == "" {
 		in.Text = defaultZoneTemplate
 	}
-	recs, err := renderZoneTemplate(in.Text, "example.com", "192.0.2.1", "v=DKIM1; k=rsa; p=AAAA", []string{"ns1.example.net", "ns2.example.net"})
+	recs, err := renderZoneTemplate(s.withTTL(in.Text), "example.com", "192.0.2.1", "v=DKIM1; k=rsa; p=AAAA", []string{"ns1.example.net", "ns2.example.net"})
 	if err != nil {
 		return nil, err
 	}
@@ -448,7 +449,7 @@ func (s *Server) postHostnameRecord(w http.ResponseWriter, r *http.Request) (any
 		if strings.Contains(s.serverIP(), ":") {
 			typ = "AAAA"
 		}
-		if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: owner, Zone: z, Name: h, Type: typ, TTL: 3600, Records: []string{s.serverIP()}}, nil); err != nil {
+		if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: owner, Zone: z, Name: h, Type: typ, TTL: s.newTTL(), Records: []string{s.serverIP()}}, nil); err != nil {
 			return nil, err
 		}
 	} else if err := s.createServerZone(r.Context(), h, s.serverIP()); err != nil {
@@ -556,7 +557,7 @@ func (s *Server) runMailAuth(ctx context.Context, j *jobs.Job) (any, error) {
 			}
 		}
 		set := func(name string, recs []string) string {
-			if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: d.Username, Zone: d.Name, Name: name, Type: "TXT", TTL: 3600, Records: recs}, nil); err != nil {
+			if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: d.Username, Zone: d.Name, Name: name, Type: "TXT", TTL: s.newTTL(), Records: recs}, nil); err != nil {
 				return agentCode(err)
 			}
 			return "added"

@@ -36,6 +36,8 @@ func (a *Agent) mailConfRoutes() map[string]handler {
 type mailState struct {
 	SRS    string   `json:"srs"` // domain of rewritten senders, "" = off
 	Params []string `json:"params"`
+	// Before: values that own parameters replaced, "" = it was not set.
+	Before map[string]string `json:"before,omitempty"`
 }
 
 func (a *Agent) mailStateFile() string {
@@ -61,7 +63,7 @@ var clamdSocket = func() string {
 }
 
 func (a *Agent) mailConfStatus(ctx context.Context, _ rpc.Empty) (rpc.MailConfStatus, error) {
-	st := rpc.MailConfStatus{Params: []mailconf.Param{}, Clamd: clamdSocket(), Rspamd: lookPathFn("rspamd")}
+	st := rpc.MailConfStatus{Params: []rpc.MailParam{}, Known: []rpc.MailParam{}, Clamd: clamdSocket(), Rspamd: lookPathFn("rspamd")}
 	if !lookPathFn("postconf") {
 		return st, nil
 	}
@@ -70,16 +72,41 @@ func (a *Agent) mailConfStatus(ctx context.Context, _ rpc.Empty) (rpc.MailConfSt
 		return st, err
 	}
 	st.Postfix = strings.TrimSpace(v)
-	out, err := run(ctx, nil, "postconf", "-n")
+	set, err := postconfAll(ctx, "-n")
 	if err != nil {
 		return st, err
 	}
-	for _, l := range strings.Split(out, "\n") {
-		if k, v, ok := strings.Cut(l, " ="); ok {
-			st.Params = append(st.Params, mailconf.Param{Name: strings.TrimSpace(k), Value: strings.TrimSpace(v)})
+	defs, err := postconfAll(ctx, "-d")
+	if err != nil {
+		return st, err
+	}
+	for k, v := range set {
+		st.Params = append(st.Params, rpc.MailParam{Name: k, Value: v, Default: defs[k], May: mailconf.PostfixMayChange(k)})
+	}
+	for k, v := range defs {
+		if _, ok := set[k]; !ok && mailconf.PostfixMayChange(k) {
+			st.Known = append(st.Known, rpc.MailParam{Name: k, Default: v, May: true})
 		}
 	}
+	for _, l := range [][]rpc.MailParam{st.Params, st.Known} {
+		slices.SortFunc(l, func(a, b rpc.MailParam) int { return strings.Compare(a.Name, b.Name) })
+	}
 	return st, nil
+}
+
+// postconfAll reads parameters: -n the ones that are set, -d the built-in values.
+func postconfAll(ctx context.Context, which string) (map[string]string, error) {
+	out, err := run(ctx, nil, "postconf", which)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]string{}
+	for _, l := range strings.Split(out, "\n") {
+		if k, v, ok := strings.Cut(l, " ="); ok && !strings.HasPrefix(l, "postconf:") {
+			m[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	return m, nil
 }
 
 func (a *Agent) mailRefused(ctx context.Context, q rpc.MailRefusedReq) (rpc.MailRefusedResult, error) {
@@ -210,7 +237,21 @@ func (a *Agent) mailConfApply(ctx context.Context, c mailconf.Conf) (rpc.MailxSt
 		undo()
 		return res, err
 	}
-	if err := a.setMain(ctx, out, a.mailState().Params); err != nil {
+	was := a.mailState()
+	st := mailState{Before: map[string]string{}}
+	now, err := postconfAll(ctx, "-n")
+	if err != nil {
+		undo()
+		return res, err
+	}
+	for _, x := range c.Extra {
+		if v, ok := was.Before[x.Name]; ok {
+			st.Before[x.Name] = v
+		} else if !slices.Contains(was.Params, x.Name) {
+			st.Before[x.Name] = now[x.Name]
+		}
+	}
+	if err := a.setMain(ctx, out, was); err != nil {
 		undo()
 		return res, err
 	}
@@ -232,7 +273,6 @@ func (a *Agent) mailConfApply(ctx context.Context, c mailconf.Conf) (rpc.MailxSt
 			touched["postfix"] = true
 		}
 	}
-	st := mailState{}
 	if c.SRS {
 		st.SRS = c.Hostname
 	}
@@ -259,7 +299,7 @@ func (a *Agent) mailConfApply(ctx context.Context, c mailconf.Conf) (rpc.MailxSt
 }
 
 // setMain writes the parameters and the transports with an address of their own.
-func (a *Agent) setMain(ctx context.Context, out mailconf.Out, before []string) error {
+func (a *Agent) setMain(ctx context.Context, out mailconf.Out, was mailState) error {
 	set, reset := []string{"postconf", "-e"}, []string{"postconf", "-X"}
 	named := map[string]bool{}
 	for _, x := range out.Params {
@@ -270,8 +310,13 @@ func (a *Agent) setMain(ctx context.Context, out mailconf.Out, before []string) 
 			set = append(set, x.Name+"="+x.Value)
 		}
 	}
-	for _, n := range before { // own parameters that were taken out of the editor
-		if !named[n] && mailconf.PostfixMayChange(n) {
+	for _, n := range was.Params { // own parameters that were taken out of the editor
+		if named[n] || !mailconf.PostfixMayChange(n) {
+			continue
+		}
+		if v := was.Before[n]; v != "" {
+			set = append(set, n+"="+v)
+		} else {
 			reset = append(reset, n)
 		}
 	}

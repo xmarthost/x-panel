@@ -162,7 +162,7 @@ func (s *Server) deliverabilityRepair(w http.ResponseWriter, r *http.Request) (a
 				}
 			}
 		}
-		if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: d.Name, Name: c.Name, Type: "TXT", TTL: 3600, Records: recs}, nil); err != nil {
+		if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: d.Name, Name: c.Name, Type: "TXT", TTL: s.newTTL(), Records: recs}, nil); err != nil {
 			return nil, err
 		}
 		s.dnsxRecord(r, d.Name, c.Name, "TXT", "replace", before, normSet(c.Name, "TXT", 3600, recs), 0)

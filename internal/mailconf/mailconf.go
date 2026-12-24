@@ -110,7 +110,63 @@ type Conf struct {
 	Hourly          map[string]int `json:"hourly"`           // domains with their own limit; 0 = none
 	HourlyPercent   int            `json:"hourly_percent"`   // queue up to this share of the limit, then refuse
 
-	Extra []Param `json:"extra"` // the advanced editor
+	Extra []Param             `json:"extra"` // the advanced editor
+	Rules map[string]OwnRules `json:"rules"` // by stage: connect | helo | mail | rcpt | data | end
+}
+
+// OwnRules stand before and after the rules of the panel.
+type OwnRules struct {
+	Begin []string `json:"begin"`
+	End   []string `json:"end"`
+}
+
+// Stages of a delivery with the parameter that holds their rules.
+var Stages = [][2]string{{"connect", "smtpd_client_restrictions"}, {"helo", "smtpd_helo_restrictions"}, {"mail", "smtpd_sender_restrictions"},
+	{"rcpt", "smtpd_recipient_restrictions"}, {"data", "smtpd_data_restrictions"}, {"end", "smtpd_end_of_data_restrictions"}}
+
+// RuleWords are the rules without an argument. All of them only refuse: an
+// own rule can never open the server for relaying or read a file.
+var RuleWords = []string{"reject_unknown_client_hostname", "reject_unknown_reverse_client_hostname", "reject_invalid_helo_hostname", "reject_non_fqdn_helo_hostname", "reject_unknown_helo_hostname",
+	"reject_non_fqdn_sender", "reject_unknown_sender_domain", "reject_unlisted_sender", "reject_unverified_sender", "reject_non_fqdn_recipient", "reject_unknown_recipient_domain",
+	"reject_unlisted_recipient", "reject_unauth_pipelining", "reject_multi_recipient_bounce", "reject_plaintext_session"}
+
+// RuleLists take the zone of a DNS list.
+var RuleLists = []string{"reject_rbl_client", "reject_rhsbl_client", "reject_rhsbl_reverse_client", "reject_rhsbl_helo", "reject_rhsbl_sender", "reject_rhsbl_recipient"}
+
+// RuleOK tells whether an own rule is allowed.
+func RuleOK(rule string) bool {
+	f := strings.Split(rule, " ")
+	if f[0] == "warn_if_reject" {
+		f = f[1:]
+	}
+	switch {
+	case len(f) == 1:
+		return slices.Contains(RuleWords, f[0])
+	case len(f) == 2 && f[0] == "sleep" && len(f) == len(strings.Split(rule, " ")):
+		n, err := strconv.Atoi(f[1])
+		return err == nil && n >= 1 && n <= 30 && strconv.Itoa(n) == f[1]
+	case len(f) == 2:
+		return slices.Contains(RuleLists, f[0]) && reRBL.MatchString(f[1]) && strings.Contains(f[1], ".")
+	}
+	return false
+}
+
+// CheckRules names the first rule or stage that is not allowed.
+func CheckRules(r map[string]OwnRules) string {
+	for stage, x := range r {
+		if !slices.ContainsFunc(Stages, func(s [2]string) bool { return s[0] == stage }) {
+			return stage
+		}
+		for _, v := range slices.Concat(x.Begin, x.End) {
+			if !RuleOK(v) {
+				return v
+			}
+		}
+		if len(x.Begin)+len(x.End) > 50 {
+			return stage
+		}
+	}
+	return ""
 }
 
 // Paths tells where things are on this server.
@@ -226,7 +282,7 @@ func ValueFits(def, v string) bool {
 }
 
 // Managed are the parameters this package sets.
-var Managed = []string{"parent_domain_matches_subdomains", "mynetworks", "smtpd_client_restrictions", "smtpd_helo_required", "smtpd_helo_restrictions", "smtpd_sender_restrictions", "smtpd_recipient_restrictions",
+var Managed = []string{"smtpd_data_restrictions", "smtpd_end_of_data_restrictions", "parent_domain_matches_subdomains", "mynetworks", "smtpd_client_restrictions", "smtpd_helo_required", "smtpd_helo_restrictions", "smtpd_sender_restrictions", "smtpd_recipient_restrictions",
 	"smtpd_soft_error_limit", "smtpd_hard_error_limit", "smtpd_client_connection_rate_limit", "smtpd_client_event_limit_exceptions", "smtpd_recipient_limit",
 	"sender_dependent_default_transport_maps", "smtp_helo_name", "mime_header_checks", "relayhost", "smtp_sasl_auth_enable", "smtp_sasl_password_maps", "smtp_sasl_security_options",
 	"smtp_sasl_tls_security_options", "smtpd_sasl_authenticated_header", "smtputf8_enable", "smtpd_discard_ehlo_keywords", "smtp_discard_ehlo_keywords", "smtp_line_length_limit",
@@ -332,6 +388,9 @@ func (c *Conf) Check() error {
 			return &Err{"extra", p.Name}
 		}
 	}
+	if bad := CheckRules(c.Rules); bad != "" {
+		return &Err{"rules", bad}
+	}
 	return nil
 }
 
@@ -369,7 +428,18 @@ func Neighbours(ip string) string {
 // Render makes everything out of a checked configuration.
 func Render(c *Conf, p Paths) Out {
 	var o Out
-	set := func(name, value string) { o.Params = append(o.Params, Param{name, value}) }
+	set := func(name, value string) {
+		for _, st := range Stages {
+			if own := c.Rules[st[0]]; st[1] == name {
+				l := slices.Clone(own.Begin)
+				if value != "" {
+					l = append(l, value)
+				}
+				value = strings.Join(append(l, own.End...), ",")
+			}
+		}
+		o.Params = append(o.Params, Param{name, value})
+	}
 	num := func(name string, n int, def string) {
 		if n == 0 {
 			set(name, def)
@@ -479,6 +549,8 @@ func Render(c *Conf, p Paths) Out {
 		rcpt += ",check_client_access " + trustMap + ",check_client_access " + quickMap + ",sleep " + strconv.Itoa(c.DelaySeconds) + ",reject_unauth_pipelining"
 	}
 	set("smtpd_recipient_restrictions", rcpt)
+	set("smtpd_data_restrictions", "")
+	set("smtpd_end_of_data_restrictions", "")
 
 	if c.Dictionary {
 		set("smtpd_soft_error_limit", "4")

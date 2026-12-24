@@ -112,7 +112,15 @@ func TestCheckRefuses(t *testing.T) {
 		"helo with option":        func(c *Conf) { c.Routes = []Route{{"a.test", "", "x -o y"}} },
 		"command":                 func(c *Conf) { c.Extra = []Param{{"mailbox_command", "/bin/sh"}} },
 		"value over two lines":    func(c *Conf) { c.Extra = []Param{{"smtp_connect_timeout", "1s\nmailbox_command=x"}} },
-		"srs without port":        func(c *Conf) { c.SRS = true },
+		"rule that lets in":       func(c *Conf) { c.Rules = map[string]OwnRules{"rcpt": {Begin: []string{"permit"}}} },
+		"rule with a table": func(c *Conf) {
+			c.Rules = map[string]OwnRules{"rcpt": {End: []string{"check_client_access pcre:/etc/shadow"}}}
+		},
+		"two rules in one": func(c *Conf) {
+			c.Rules = map[string]OwnRules{"mail": {End: []string{"reject_rbl_client a.test,permit"}}}
+		},
+		"unknown stage":    func(c *Conf) { c.Rules = map[string]OwnRules{"quit": {}} },
+		"srs without port": func(c *Conf) { c.SRS = true },
 	} {
 		c := base()
 		f(&c)
@@ -129,5 +137,25 @@ func TestCheckRefuses(t *testing.T) {
 		if !PostfixMayChange(n) {
 			t.Errorf("%s may not be changed", n)
 		}
+	}
+}
+
+func TestOwnRules(t *testing.T) {
+	c := base()
+	c.Rules = map[string]OwnRules{"rcpt": {Begin: []string{"reject_unknown_recipient_domain"}, End: []string{"warn_if_reject reject_rbl_client bl.test", "sleep 2"}},
+		"data": {Begin: []string{"reject_unauth_pipelining"}}}
+	if err := c.Check(); err != nil {
+		t.Fatal(err)
+	}
+	o := Render(&c, Paths{MapType: "lmdb", Dir: "/etc/postfix/xpanel"})
+	r := param(o, "smtpd_recipient_restrictions")
+	if !strings.HasPrefix(r, "reject_unknown_recipient_domain,"+RecipientBase("lmdb", "/etc/postfix/xpanel")) || !strings.HasSuffix(r, ",warn_if_reject reject_rbl_client bl.test,sleep 2") {
+		t.Error(r)
+	}
+	if d := param(o, "smtpd_data_restrictions"); d != "reject_unauth_pipelining" {
+		t.Error(d)
+	}
+	if d := param(o, "smtpd_end_of_data_restrictions"); d != "" {
+		t.Error(d)
 	}
 }

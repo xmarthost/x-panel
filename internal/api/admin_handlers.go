@@ -57,15 +57,6 @@ type ChangePackageReq struct {
 	Version   *int64 `json:"version,omitempty"`
 }
 
-type SettingsReq struct {
-	DefaultLang  *string `json:"default_lang,omitempty"`
-	DefaultPHP   *string `json:"default_php,omitempty"`
-	Nameservers  *string `json:"nameservers,omitempty"`
-	ServerIP     *string `json:"server_ip,omitempty"`
-	ACMEEmail    *string `json:"acme_email,omitempty"`
-	ContactEmail *string `json:"contact_email,omitempty"`
-}
-
 func (s *Server) adminRoutes(r chi.Router) {
 	s.op(r, "GET", "/admin/summary", "admin", "Server meta strip, statistics and next steps", nil, s.h(s.adminSummary))
 	s.op(r, "GET", "/admin/packages", "packages", "List hosting packages", nil, s.h(s.listPackages))
@@ -824,79 +815,4 @@ func (s *Server) auditLog(w http.ResponseWriter, r *http.Request) (any, error) {
 	})
 	w.Header().Set("X-Total-Count", strconv.FormatInt(total, 10))
 	return store.Select[store.Audit](r.Context(), s.Store.R, `SELECT * FROM audit_log`+where+` ORDER BY id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
-}
-
-var settingKeys = []string{"default_lang", "default_php", "nameservers", "server_ip", "acme_email", "contact_email"}
-
-func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) (any, error) {
-	out := map[string]string{}
-	for _, k := range settingKeys {
-		out[k] = s.Store.Get(k, "")
-	}
-	if out["default_lang"] == "" {
-		out["default_lang"] = "en"
-	}
-	if out["default_php"] == "" {
-		out["default_php"] = "8.3"
-	}
-	if out["server_ip"] == "" {
-		out["server_ip"] = s.serverIP()
-	}
-	if out["nameservers"] == "" {
-		out["nameservers_suggested"] = strings.Join(s.nameservers(), " ")
-	}
-	return out, nil
-}
-
-func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in SettingsReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	set := func(k string, v *string, check func(string) error) error {
-		if v == nil {
-			return nil
-		}
-		val := strings.TrimSpace(*v)
-		if val != "" && check != nil {
-			if err := check(val); err != nil {
-				return bad("invalid_" + k)
-			}
-		}
-		return s.Store.Set(k, val)
-	}
-	checkNS := func(v string) error {
-		for _, n := range strings.Fields(v) {
-			if err := validate.Domain(n); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	checkIP := func(v string) error { return validate.RecordContent("A", v) }
-	for _, e := range []error{
-		set("default_lang", in.DefaultLang, validate.Lang),
-		set("default_php", in.DefaultPHP, validate.PHPVersion),
-		set("nameservers", in.Nameservers, checkNS),
-		set("server_ip", in.ServerIP, checkIP),
-		set("acme_email", in.ACMEEmail, validate.Email),
-		set("contact_email", in.ContactEmail, validate.Email),
-	} {
-		if e != nil {
-			return nil, e
-		}
-	}
-	s.audit(r, "settings.update", "", "", true)
-	warnings := []Warning{}
-	if in.ContactEmail != nil && *in.ContactEmail != "" && s.Store.Get("feature_mail", "1") == "1" {
-		// root's mail (cron, fail2ban) follows the contact email (handoff-installer H-10)
-		if err := s.agentCall(r, rpc.MMailRootAlias, rpc.RootAlias{Email: *in.ContactEmail}, nil); err != nil {
-			warnings = append(warnings, warn(WarnRootAliasUpdateFailed, "mail", agentCode(err)))
-		}
-	}
-	if in.ServerIP != nil || in.Nameservers != nil || in.DefaultPHP != nil {
-		// CODE-21 (deferred): existing zones/vhosts are not re-rendered automatically
-		warnings = append(warnings, warn(WarnExistingNotUpdated, "settings", ""))
-	}
-	return map[string]any{"ok": true, "warnings": warnings}, nil
 }

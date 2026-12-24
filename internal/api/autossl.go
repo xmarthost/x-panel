@@ -218,11 +218,8 @@ func (x *sslRun) finish(ctx context.Context) {
 	if _, err := s.Store.DB.ExecContext(context.WithoutCancel(ctx), `UPDATE autossl_runs SET finished=?, issued=?, problems=? WHERE id=?`, s.Now().Unix(), x.issued, x.problems, x.id); err != nil {
 		s.Log.Warn("autossl log", "err", err)
 	}
-	to := s.Store.Get("contact_email", "")
-	if len(x.news) > 0 && to != "" {
-		if err := s.panelMail(to, "["+s.Cfg.Hostname+"] AutoSSL", strings.Join(x.news, "\n")+"\n\nThe whole log is under SSL/TLS, Manage AutoSSL, Logs.\n"); err != nil {
-			s.Log.Warn("autossl notice", "err", err)
-		}
+	if len(x.news) > 0 {
+		s.noticeServer(ctx, "autossl", "AutoSSL", strings.Join(x.news, "\n")+"\n\nThe whole log is under SSL/TLS, Manage AutoSSL, Logs.")
 	}
 }
 
@@ -455,7 +452,13 @@ func (s *Server) autoSSLGet(http.ResponseWriter, *http.Request) (any, error) {
 }
 
 func (s *Server) acmeMail() string {
-	return s.Store.Get("acme_email", s.Store.Get("contact_email", ""))
+	if a := s.Store.Get("acme_email", ""); a != "" {
+		return a
+	}
+	if l := addressList(s.Store.Get("contact_email", "")); len(l) > 0 {
+		return l[0]
+	}
+	return ""
 }
 
 func (s *Server) autoSSLAccount(_ http.ResponseWriter, r *http.Request) (any, error) {

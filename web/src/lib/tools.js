@@ -152,6 +152,8 @@ export const adminGroups = [
 		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp password' }
 	] },
 	{ id: 'server_contacts', icon: Contact, adminOnly: true, tools: [
+		{ id: 'contact_manager', icon: Contact, to: '/contact-manager', kw: 'notify email pushbullet slack importance alert bildirim', adminOnly: true },
+		{ id: 'system_mail', icon: Mail, to: '/system-mail', kw: 'root nobody forward alias posta', adminOnly: true },
 		{ id: 'alerts', icon: FileWarning, to: '/alerts', kw: 'alert incident telegram slack discord notification uyarı olay bildirim', adminOnly: true },
 		{ id: 'webhooks', icon: Webhook, to: '/webhooks', kw: 'webhook hmac notify bildirim', adminOnly: true }
 	] },

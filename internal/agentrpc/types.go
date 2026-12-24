@@ -144,6 +144,8 @@ type AccountCreate struct {
 	// instead of refusing with user_exists (R2-PERF-15). Accounts without
 	// the marker are never adopted.
 	Adopt bool `json:"adopt,omitempty"`
+	// Base is a home partition (MHomePartitions); empty = the usual one.
+	Base string `json:"base,omitempty"`
 }
 
 type AccountCreateResult struct {
@@ -429,9 +431,11 @@ type MailForwardRef struct {
 	Source string `json:"source"`
 }
 
-// RootAlias sets /etc/aliases "root: <email>" (panel contact email).
+// RootAlias sets an entry of /etc/aliases: mail of a system user goes to
+// these addresses. No address removes the entry (not for root).
 type RootAlias struct {
-	Email string `json:"email"`
+	User string   `json:"user"` // root | nobody | xpanel
+	To   []string `json:"to"`
 }
 
 type MailUsageReq struct {

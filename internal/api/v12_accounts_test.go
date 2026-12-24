@@ -132,7 +132,7 @@ func TestAnnounce(t *testing.T) {
 
 func TestZoneTemplateRender(t *testing.T) {
 	ns := []string{"ns1.x.test", "ns2.x.test"}
-	r, err := renderZoneTemplate(defaultZoneTemplate, "a.test", "192.0.2.1", "", ns)
+	r, err := renderZoneTemplate(strings.NewReplacer("{ttl}", "3600", "{nsttl}", "86400").Replace(defaultZoneTemplate), "a.test", "192.0.2.1", "", ns)
 	if err != nil || len(r) != 9 {
 		t.Fatalf("%v %+v", err, r)
 	}

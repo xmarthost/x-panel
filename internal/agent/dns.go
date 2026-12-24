@@ -151,6 +151,7 @@ func (a *Agent) dnsZoneCreate(ctx context.Context, p rpc.DNSZone) (_ rpc.Empty, 
 	zone := strings.TrimSuffix(strings.ToLower(p.Zone), ".")
 	groups := map[string]*pdnsRRSet{}
 	var nameservers []string
+	nsTTL := 0
 	for _, r := range p.Records {
 		if !validate.DNSTypes[r.Type] {
 			return rpc.Empty{}, errf("invalid_record_type", "%s", r.Type)
@@ -164,6 +165,7 @@ func (a *Agent) dnsZoneCreate(ctx context.Context, p rpc.DNSZone) (_ rpc.Empty, 
 		}
 		if r.Type == "NS" && name == zone {
 			nameservers = append(nameservers, fqdn(r.Content))
+			nsTTL = r.TTL
 			continue
 		}
 		k := name + "|" + r.Type
@@ -178,7 +180,17 @@ func (a *Agent) dnsZoneCreate(ctx context.Context, p rpc.DNSZone) (_ rpc.Empty, 
 		}
 		g.Records = append(g.Records, pdnsRecord{Content: NormalizeContent(r.Type, r.Content)})
 	}
-	z := pdnsZone{Name: fqdn(zone), Kind: "Native", Nameservers: nameservers, SOAEditAPI: "DEFAULT"}
+	if nsTTL <= 0 {
+		nsTTL = 86400
+	}
+	z := pdnsZone{Name: fqdn(zone), Kind: "Native", Nameservers: []string{}, SOAEditAPI: "DEFAULT"}
+	if len(nameservers) > 0 {
+		ns := pdnsRRSet{Name: fqdn(zone), Type: "NS", TTL: nsTTL}
+		for _, n := range nameservers {
+			ns.Records = append(ns.Records, pdnsRecord{Content: n})
+		}
+		z.RRSets = append(z.RRSets, ns)
+	}
 	for _, g := range groups {
 		z.RRSets = append(z.RRSets, *g)
 	}
@@ -215,14 +227,6 @@ func (a *Agent) replaceZone(ctx context.Context, zone string, existing pdnsZone,
 		rr.ChangeType = "REPLACE"
 		want[rr.Name+"|"+rr.Type] = true
 		patch = append(patch, rr)
-	}
-	if len(z.Nameservers) > 0 {
-		ns := pdnsRRSet{Name: fqdn(zone), Type: "NS", TTL: 86400, ChangeType: "REPLACE"}
-		for _, n := range z.Nameservers {
-			ns.Records = append(ns.Records, pdnsRecord{Content: n})
-		}
-		want[ns.Name+"|NS"] = true
-		patch = append(patch, ns)
 	}
 	for _, rr := range existing.RRSets {
 		if rr.Type == "SOA" || want[rr.Name+"|"+rr.Type] {

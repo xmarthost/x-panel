@@ -167,7 +167,7 @@ func (s *Server) renewHostnameCert(ctx context.Context) {
 	cctx, cancel := context.WithTimeout(ctx, rpc.MethodTimeout(rpc.MSSLIssue)+time.Minute)
 	defer cancel()
 	var out rpc.SSLInfo
-	err := s.Agent.Call(cctx, rpc.MSSLIssue, rpc.SSLIssue{Domain: host, Email: s.Store.Get("acme_email", s.Store.Get("contact_email", ""))}, &out)
+	err := s.Agent.Call(cctx, rpc.MSSLIssue, rpc.SSLIssue{Domain: host, Email: s.acmeMail()}, &out)
 	if err != nil {
 		s.Log.Warn("hostname certificate renewal failed", "host", host, "err", err)
 		s.auditSystem("ssl.renew_hostname", host, agentCode(err), false)
@@ -182,4 +182,5 @@ func (s *Server) auditSystem(action, target, detail string, ok bool) {
 		s.Now().Unix(), 0, "system", "", "", action, target, detail, ok); err != nil {
 		s.Log.Error("audit write", "err", err)
 	}
+	s.noticeAudit(context.Background(), "system", "", action, target, detail)
 }

@@ -224,6 +224,9 @@ func (s *Server) poolOf(ctx context.Context) (list []*poolIP, dev string, err er
 			}
 		}
 	}
+	if d := s.Store.Get("net_dev", ""); d != "" && slices.ContainsFunc(nets.Interfaces, func(i rpc.NetIface) bool { return i.Name == d }) {
+		dev = d
+	}
 	return list, dev, nil
 }
 
@@ -529,6 +532,9 @@ func (s *Server) ip6RangeDelete(w http.ResponseWriter, r *http.Request) (any, er
 
 // sharedIP6 is the first public IPv6 address no account has for itself.
 func (s *Server) sharedIP6(ctx context.Context, list []*poolIP) string {
+	if v := s.Store.Get("shared_ip6", ""); v != "" && slices.ContainsFunc(list, func(p *poolIP) bool { return p.IP == v }) {
+		return v
+	}
 	for _, p := range list {
 		a, err := netip.ParseAddr(p.IP)
 		if err != nil || !a.Is6() || !a.IsGlobalUnicast() || a.IsPrivate() {

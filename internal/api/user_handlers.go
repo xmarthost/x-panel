@@ -591,7 +591,7 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 		}
 		s.newDomainIP6(ctx, u, in.Name)
 	case "sub":
-		if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: parent.Name, Name: in.Name, Type: "A", TTL: 3600, Records: []string{s.accountIP(ctx, u.ID)}}, nil); err != nil {
+		if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: parent.Name, Name: in.Name, Type: "A", TTL: s.newTTL(), Records: []string{s.accountIP(ctx, u.ID)}}, nil); err != nil {
 			warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", agentCode(err)))
 		}
 		s.newDomainIP6(ctx, u, parent.Name)
@@ -909,7 +909,7 @@ func (s *Server) putRRSet(w http.ResponseWriter, r *http.Request) (any, error) {
 		}
 	}
 	if in.TTL == 0 {
-		in.TTL = 3600
+		in.TTL = s.newTTL()
 	}
 	if in.TTL < 60 || in.TTL > 604800 {
 		return nil, bad("invalid_ttl")
@@ -998,11 +998,11 @@ func (s *Server) resetRecords(ctx context.Context, uid int64, zone, dkim string)
 		if !strings.HasSuffix(d.Name, "."+zone) || have[d.Name+"/A"] || have[d.Name+"/CNAME"] {
 			continue
 		}
-		recs = append(recs, rpc.DNSRecord{Name: d.Name, Type: "A", TTL: 3600, Content: ip})
+		recs = append(recs, rpc.DNSRecord{Name: d.Name, Type: "A", TTL: s.newTTL(), Content: ip})
 		have[d.Name+"/A"] = true
 		if d.Kind == "addon" || d.Kind == "alias" {
 			if w := "www." + d.Name; !have[w+"/CNAME"] && !have[w+"/A"] {
-				recs = append(recs, rpc.DNSRecord{Name: w, Type: "CNAME", TTL: 3600, Content: d.Name})
+				recs = append(recs, rpc.DNSRecord{Name: w, Type: "CNAME", TTL: s.newTTL(), Content: d.Name})
 				have[w+"/CNAME"] = true
 			}
 		}

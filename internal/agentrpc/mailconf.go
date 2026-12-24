@@ -3,7 +3,6 @@
 package agentrpc
 
 import (
-	"github.com/xmarthost/x-panel/internal/mailconf"
 	"github.com/xmarthost/x-panel/internal/mailx"
 )
 
@@ -15,10 +14,18 @@ const (
 )
 
 type MailConfStatus struct {
-	Postfix string           `json:"postfix"` // version, "" = not installed
-	Rspamd  bool             `json:"rspamd"`
-	Clamd   string           `json:"clamd"` // socket of a running virus scanner, "" = none
-	Params  []mailconf.Param `json:"params"`
+	Postfix string      `json:"postfix"` // version, "" = not installed
+	Rspamd  bool        `json:"rspamd"`
+	Clamd   string      `json:"clamd"`  // socket of a running virus scanner, "" = none
+	Params  []MailParam `json:"params"` // set in main.cf
+	Known   []MailParam `json:"known"`  // others the advanced editor may set
+}
+
+type MailParam struct {
+	Name    string `json:"name"`
+	Value   string `json:"value,omitempty"`
+	Default string `json:"default"`
+	May     bool   `json:"may,omitempty"` // the advanced editor may set it
 }
 
 type MailRefusedReq struct {

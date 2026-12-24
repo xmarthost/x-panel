@@ -382,7 +382,7 @@ func (s *Server) limitNotice(ctx context.Context, u *store.User, kind, period, w
 		subject, text := fmt.Sprintf("%d%% of the %s is used", pct, what), fmt.Sprintf("The account uses %d MB of %d MB %s (%d%%).", used>>20, limitMB, what, pct)
 		s.notify(ctx, u, kind, subject, text)
 		if admin {
-			s.noticeAdmin(ctx, u, subject, text)
+			s.noticeAdmin(ctx, u, kind, subject, text)
 		}
 	}
 }

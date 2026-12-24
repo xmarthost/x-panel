@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -136,7 +137,14 @@ func (a *Agent) accountCreate(ctx context.Context, p rpc.AccountCreate) (rpc.Acc
 	if o := a.formerOwner(p.User); o != "" {
 		return res, errf("user_exists", "%s is the former name of %s", p.User, o)
 	}
-	home := filepath.Join(a.Cfg.HomeBase, p.User)
+	base := a.Cfg.HomeBase
+	if p.Base != "" {
+		if !slices.Contains(a.homeBases(), p.Base) {
+			return res, errf("partition_not_found", "%s is not a home partition of this server", p.Base)
+		}
+		base = p.Base
+	}
+	home := filepath.Join(base, p.User)
 	if _, err := os.Lstat(home); err == nil {
 		return res, errf("home_exists", "%s already exists", home)
 	}

@@ -51,6 +51,8 @@ func (s *Server) mountV12Accounts(r chi.Router) {
 	}
 	s.mountV12Zones(r)
 	s.mountResellers(r)
+	s.mountBasic(r)
+	s.mountNotices(r)
 }
 
 // ---- account flags --------------------------------------------------------------

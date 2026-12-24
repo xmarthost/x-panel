@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
@@ -15,46 +16,50 @@ var AliasesFile = "/etc/aliases"
 // AliasesWithRoot returns /etc/aliases content with "root: <email>" (the
 // panel's previous root line replaced) and a postmaster alias. Shared by the
 // installer (--email) and the mail.root_alias action (handoff-installer H-10).
-func AliasesWithRoot(orig, email string) string {
+func AliasesWithRoot(orig, email string) string { return aliasesWith(orig, "root", email) }
+
+func aliasesWith(orig, user, to string) string {
 	var out []string
+	hasPostmaster := false
+	note := "# xPanel: mail for " + user
 	for _, l := range strings.Split(strings.TrimRight(orig, "\n"), "\n") {
 		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "root:") || strings.HasPrefix(t, "root ") || t == "root" || strings.HasPrefix(t, "# xPanel: mail for root") {
+		name, _, _ := strings.Cut(t, ":")
+		if strings.TrimSpace(name) == user || strings.HasPrefix(t, note+" ") || t == "" && len(out) == 0 {
 			continue
 		}
-		if t == "" && len(out) == 0 {
-			continue
-		}
+		hasPostmaster = hasPostmaster || strings.HasPrefix(t, "postmaster:")
 		out = append(out, l)
-	}
-	hasPostmaster := false
-	for _, l := range out {
-		if strings.HasPrefix(strings.TrimSpace(l), "postmaster:") {
-			hasPostmaster = true
-		}
 	}
 	if !hasPostmaster {
 		out = append(out, "postmaster: root")
 	}
-	out = append(out, "# xPanel: mail for root goes to the administrator", "root: "+email)
-	return strings.Join(out, "\n") + "\n"
+	return strings.Join(append(out, note+" goes to the administrator", user+": "+to), "\n") + "\n"
 }
 
-// mailRootAlias points root's mail (cron, fail2ban, unattended-upgrades) at
+// mailRootAlias points the mail of a system user, first of all root's (cron, fail2ban, unattended-upgrades) at
 // the panel's contact email and rebuilds the alias database. Only a
 // syntactically valid address is written (no ':' / newline / '|' injection
 // into /etc/aliases).
 func (a *Agent) mailRootAlias(ctx context.Context, p rpc.RootAlias) (rpc.Empty, error) {
-	email := strings.TrimSpace(p.Email)
-	if err := validate.Email(email); err != nil || strings.ContainsAny(email, ":|\"\\,\n\r ") {
-		return rpc.Empty{}, errf("invalid_email", "%s", p.Email)
+	if !slices.Contains([]string{"root", "nobody", "xpanel"}, p.User) || len(p.To) > 10 || len(p.To) == 0 && p.User == "root" {
+		return rpc.Empty{}, errf("bad_params", "%s", p.User)
+	}
+	for _, email := range p.To {
+		if err := validate.Email(email); err != nil || strings.ContainsAny(email, ":|\"\\,\n\r ") {
+			return rpc.Empty{}, errf("invalid_email", "%s", email)
+		}
+	}
+	to := strings.Join(p.To, ", ")
+	if to == "" {
+		to = "root"
 	}
 	defer a.lock("aliases")()
 	orig, err := os.ReadFile(AliasesFile)
 	if err != nil && !os.IsNotExist(err) {
 		return rpc.Empty{}, err
 	}
-	if err := writeAtomic(AliasesFile, []byte(AliasesWithRoot(string(orig), email)), 0o644, -1, -1); err != nil {
+	if err := writeAtomic(AliasesFile, []byte(aliasesWith(string(orig), p.User, to)), 0o644, -1, -1); err != nil {
 		return rpc.Empty{}, err
 	}
 	if AliasesFile != "/etc/aliases" { // tests: rebuild only the given map

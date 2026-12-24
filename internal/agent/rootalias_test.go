@@ -20,11 +20,11 @@ func TestMailRootAlias(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, bad := range []string{"a@b.test\nevil: |/bin/sh", "x@y.test:z", "|/bin/sh@x.test", "a b@c.test", ""} {
-		if _, err := e.a.mailRootAlias(context.Background(), rpc.RootAlias{Email: bad}); code(err) != "invalid_email" {
+		if _, err := e.a.mailRootAlias(context.Background(), rpc.RootAlias{User: "root", To: []string{bad}}); code(err) != "invalid_email" {
 			t.Errorf("%q: %v", bad, err)
 		}
 	}
-	if _, err := e.a.mailRootAlias(context.Background(), rpc.RootAlias{Email: "admin@example.com"}); err != nil {
+	if _, err := e.a.mailRootAlias(context.Background(), rpc.RootAlias{User: "root", To: []string{"admin@example.com"}}); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(AliasesFile)

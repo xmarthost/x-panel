@@ -413,6 +413,9 @@ func (s *Server) audit(r *http.Request, action, target, detail string, ok bool) 
 	if err != nil {
 		s.Log.Error("audit write", "err", err)
 	}
+	if ok {
+		s.noticeAudit(r.Context(), actor, s.clientIP(r), action, target, detail)
+	}
 }
 
 // ---- middleware ------------------------------------------------------------------

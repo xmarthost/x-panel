@@ -51,7 +51,11 @@ func mockMailx(method string, params any) (any, error) {
 	case rpc.MMailRefused:
 		return rpc.MailRefusedResult{Entries: []mailx.Refused{{Time: "2026-12-24T10:00:01+00:00", Host: "mail.example.net", IP: "192.0.2.44", From: "news@example.net", To: "info@example.com", Reason: "4.7.1 Try again later", Delayed: true}}}, nil
 	case rpc.MMailConfStatus:
-		return rpc.MailConfStatus{Postfix: "3.8.6", Rspamd: true, Params: []mailconf.Param{{Name: "myhostname", Value: "server.example.com"}, {Name: "smtpd_helo_required", Value: "yes"}, {Name: "message_size_limit", Value: "52428800"}}}, nil
+		return rpc.MailConfStatus{Postfix: "3.8.6", Rspamd: true, Params: []rpc.MailParam{{Name: "message_size_limit", Value: "52428800", Default: "10240000"}, {Name: "myhostname", Value: "server.example.com", Default: "localhost.localdomain"},
+			{Name: "smtp_tls_security_level", Value: "may", May: true}, {Name: "smtpd_client_restrictions", Value: "check_client_access cidr:/etc/postfix/xpanel/client_block,permit_mynetworks,permit_sasl_authenticated"},
+			{Name: "smtpd_helo_required", Value: "yes", Default: "no"}, {Name: "smtpd_helo_restrictions", Value: "permit_mynetworks,permit_sasl_authenticated,reject_invalid_helo_hostname"},
+			{Name: "smtpd_recipient_restrictions", Value: "permit_mynetworks,permit_sasl_authenticated,reject_unauth_destination"}},
+			Known: []rpc.MailParam{{Name: "smtp_connect_timeout", Default: "30s", May: true}, {Name: "smtpd_timeout", Default: "300s", May: true}}}, nil
 	case rpc.MMailSpamApply:
 		var p rpc.MailSpamReq
 		conv(params, &p)

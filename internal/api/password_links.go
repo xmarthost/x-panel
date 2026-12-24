@@ -57,7 +57,15 @@ func (s *Server) panelMail(to, subject, body string) error {
 		host = "localhost"
 	}
 	from := s.Store.Get("obsx_mail_from", "xpanel@"+host)
-	msg := "From: " + from + "\r\nTo: " + to + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", subject) +
+	name := s.Store.Get("contact_name", "")
+	if name == "" {
+		name = "xPanel on " + host
+	}
+	reply := ""
+	if a := s.Store.Get("contact_reply", ""); a != "" {
+		reply = "\r\nReply-To: " + a
+	}
+	msg := "From: \"" + mime.QEncoding.Encode("utf-8", name) + "\" <" + from + ">" + reply + "\r\nTo: " + to + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", subject) +
 		"\r\nDate: " + s.Now().Format(time.RFC1123Z) + "\r\nMessage-ID: <" + auth.RandomToken(12) + "@" + host + ">\r\nAuto-Submitted: auto-generated\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + wrap76(body)
 	return obsxSendMail(obsxSMTPAddr, nil, from, []string{to}, []byte(msg))
 }

@@ -389,19 +389,16 @@ func (s *Server) bandwidthLevels() []noticeLevel {
 }
 
 // noticeAdmin tells the owner of an account (the reseller, else the server contact).
-func (s *Server) noticeAdmin(ctx context.Context, u *store.User, subject, text string) {
-	to := s.Store.Get("contact_email", "")
+func (s *Server) noticeAdmin(ctx context.Context, u *store.User, kind, subject, text string) {
 	if u.OwnerID != nil {
-		if o, err := s.userByID(ctx, *u.OwnerID); err == nil && o.Role == "reseller" && o.Email != "" {
-			to = o.Email
+		if o, err := s.userByID(ctx, *u.OwnerID); err == nil && o.Role == "reseller" && validate.Email(o.Email) == nil {
+			if err := s.panelMail(o.Email, "["+s.Cfg.Hostname+"] "+u.Username+": "+subject, text); err != nil {
+				s.Log.Warn("notice to the owner", "user", u.Username, "err", err)
+			}
+			return
 		}
 	}
-	if validate.Email(to) != nil {
-		return
-	}
-	if err := s.panelMail(to, "["+s.Cfg.Hostname+"] "+u.Username+": "+subject, text); err != nil {
-		s.Log.Warn("notice to the owner", "user", u.Username, "err", err)
-	}
+	s.noticeServer(ctx, "account_"+kind, u.Username+": "+subject, text)
 }
 
 // ---- trash --------------------------------------------------------------------------

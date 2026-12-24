@@ -737,7 +737,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	}
 	var cr rpc.AccountCreateResult
 	if err := rec("account", in.Username, func() error {
-		return s.Agent.Call(ctx, rpc.MAccountCreate, rpc.AccountCreate{User: in.Username, Password: in.Password, QuotaMB: agentLimit(pkg.DiskMB),
+		return s.Agent.Call(ctx, rpc.MAccountCreate, rpc.AccountCreate{Base: s.newHome(ctx), User: in.Username, Password: in.Password, QuotaMB: agentLimit(pkg.DiskMB),
 			CPUQuota: int(agentLimit(pkg.CPUPercent)), MemoryMB: agentLimit(pkg.MemoryMB), MaxTasks: int(agentLimit(pkg.MaxTasks)), ShellSFTP: true, Adopt: ex.Managed}, &cr)
 	}); err != nil {
 		return fail(err)

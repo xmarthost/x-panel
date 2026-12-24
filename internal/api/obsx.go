@@ -352,17 +352,18 @@ func (s *Server) obsxPutRule(w http.ResponseWriter, r *http.Request) (any, error
 		}
 		rule.Cooldown = *in.Cooldown
 	}
-	en := 0
-	if rule.Enabled {
-		en = 1
-	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO obsx_rules(id,enabled,severity,threshold,cooldown_sec) VALUES(?,?,?,?,?)
-		ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, severity=excluded.severity, threshold=excluded.threshold, cooldown_sec=excluded.cooldown_sec`,
-		rule.ID, en, rule.Severity, rule.Threshold, rule.Cooldown); err != nil {
+	if err := s.obsxSaveRule(r.Context(), rule); err != nil {
 		return nil, err
 	}
 	s.audit(r, "obsx.rule.update", rule.ID, "", true)
 	return map[string]any{"rule": rule}, nil
+}
+
+func (s *Server) obsxSaveRule(ctx context.Context, rule obsx.Rule) error {
+	_, err := s.Store.DB.ExecContext(ctx, `INSERT INTO obsx_rules(id,enabled,severity,threshold,cooldown_sec) VALUES(?,?,?,?,?)
+		ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, severity=excluded.severity, threshold=excluded.threshold, cooldown_sec=excluded.cooldown_sec`,
+		rule.ID, rule.Enabled, rule.Severity, rule.Threshold, rule.Cooldown)
+	return err
 }
 
 // ---- incidents: raise / dedup / cooldown --------------------------------------------
@@ -402,7 +403,10 @@ func (s *Server) obsxRaise(ctx context.Context, rule obsx.Rule, key, title, deta
 	if notify {
 		events.Publish(ctx, events.Event{Type: "alert.fired", Severity: rule.Severity, AccountID: accountID,
 			Data: map[string]any{"incident_id": id, "rule": rule.ID, "title": title}})
-		go s.obsxNotify(context.WithoutCancel(ctx), rule.Severity, fmt.Sprintf("[%s] %s", strings.ToUpper(rule.Severity), title), detail)
+		go func(ctx context.Context) {
+			s.obsxNotify(ctx, rule.Severity, fmt.Sprintf("[%s] %s", strings.ToUpper(rule.Severity), title), detail)
+			s.noticeSend(ctx, sevLevel[rule.Severity], title, title+"\n"+trunc(detail, 1500))
+		}(context.WithoutCancel(ctx))
 	}
 	return id, notify
 }

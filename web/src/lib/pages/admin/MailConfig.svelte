@@ -1,6 +1,6 @@
 <script>
 	// The mail server's configuration: typed settings, own parameters, copies, defaults.
-	import { Mail } from '@lucide/svelte';
+	import { Mail, Lock, Pencil, CircleCheck, Trash2 } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
@@ -23,9 +23,20 @@
 		tab = x;
 		if (x === 'advanced' && !adv) api.get('/admin/mail-config/advanced').then(takeAdv).catch(showErr);
 	}
-	const takeAdv = (r) => { adv = { ...r, extra: r.extra.map((x) => ({ ...x })) }; };
-	const saveAdv = (e) => { e.preventDefault(); run('adv', async () => takeAdv(await api.put('/admin/mail-config/advanced', { extra: adv.extra.filter((x) => x.name.trim()) })), 'tw.saved'); };
-	const params = $derived((adv?.params ?? []).filter((p) => !q.trim() || (p.name + ' ' + p.value).toLowerCase().includes(q.trim().toLowerCase())));
+	let rows = $state([]), more = $state([]), stages = $state([]);
+	function takeAdv(r) {
+		adv = r;
+		rows = r.params.map((p) => ({ ...p, was: p.value, own: r.extra.some((x) => x.name === p.name) }));
+		more = [];
+		stages = r.stages.map((x) => ({ ...x, begin: x.begin.join('\n'), end: x.end.join('\n') }));
+	}
+	const lines = (x) => x.split('\n').map((l) => l.trim().replace(/\s+/g, ' ')).filter(Boolean);
+	const saveAdv = (e) => { e.preventDefault(); run('adv', async () => {
+		const extra = [...rows.filter((x) => x.may && !x.gone && (x.own || x.value !== x.was)), ...more.filter((x) => x.name.trim())].map((x) => ({ name: x.name.trim(), value: x.value.trim() }));
+		takeAdv(await api.put('/admin/mail-config/advanced', { extra, rules: Object.fromEntries(stages.map((x) => [x.stage, { begin: lines(x.begin), end: lines(x.end) }])) }));
+	}, 'tw.saved'); };
+	const defOf = (n) => (adv.known ?? []).find((x) => x.name === n)?.default;
+	const shown = $derived(rows.filter((p) => !q.trim() || (p.name + ' ' + p.value).toLowerCase().includes(q.trim().toLowerCase())));
 	const rblSwitch = (b, on) => run('rbl', async () => { d = await api.post('/admin/mail-config/rbls', { name: b.name, zone: '', url: '', on }); }, 'tw.saved');
 	const rblAdd = (e) => { e.preventDefault(); run('rbl', async () => { d = await api.post('/admin/mail-config/rbls', nb); nb = { name: '', zone: '', url: '' }; }, 'mcf.rbl_added'); };
 	const rblDrop = async (b) => { if (await ask($t('mcf.rbl_drop', { name: b.name }))) run('rbl', async () => { d = await api.del('/admin/mail-config/rbls/' + b.name); }, 'mcf.rbl_dropped'); };
@@ -68,20 +79,32 @@
 {:else if tab === 'advanced'}
 	{#if !adv}<p class="muted">{$t('common.loading')}</p>
 	{:else}
-		<h3>{$t('mcf.own')}</h3><p>{$t('mcf.own_text')}</p>
+		<div class="bx"><h4>{$t('mcf.instr')}</h4><div class="tx"><p>{$t('mcf.instr_1')}</p><p>{$t('mcf.instr_2')} <a href="https://www.postfix.org/postconf.5.html" target="_blank" rel="noreferrer">{$t('mcf.docs')}</a></p><p><b><i>{$t('mcf.instr_3')}</i></b></p></div></div>
 		<form onsubmit={saveAdv}>
-			<table class="lt"><thead><tr><th>{$t('mcf.param')}</th><th>{$t('mcf.value')}</th><th class="n"></th></tr></thead><tbody>
-				{#each adv.extra as x, i}<tr><td><input bind:value={x.name} required pattern="[a-z][a-z0-9_]+" aria-label={$t('mcf.param')} placeholder="smtp_connect_timeout" /></td><td><input bind:value={x.value} required maxlength="1000" aria-label={$t('mcf.value')} placeholder="30s" /></td>
-					<td class="n"><button type="button" class="linkbtn" onclick={() => adv.extra.splice(i, 1)}>{$t('common.delete')}</button></td></tr>
-				{:else}<tr><td colspan="3" class="empty">{$t('mcf.own_none')}</td></tr>{/each}
-			</tbody></table>
-			<p class="acts"><button type="button" class="btn" onclick={() => adv.extra.push({ name: '', value: '' })}>{$t('mcf.add')}</button> <button class="btn primary" disabled={!!busy} aria-busy={busy === 'adv'}>{$t('common.save')}</button></p>
+			<div class="bx"><h4>{$t('mcf.combined')} {#if adv.version}<small>Postfix {adv.version}</small>{/if}<label class="fd">{$t('tw.find')} <input type="search" bind:value={q} /></label></h4>
+				<div class="cf"><b>{$t('mcf.section')} CONFIG</b>
+				{#each shown as p (p.name)}
+					<div class="pr" class:gone={p.gone}><input value={p.name} readonly aria-label={$t('mcf.param')} /><span>=</span><textarea rows={Math.min(6, Math.ceil(p.value.length / 52) || 1)} readonly={!p.may || p.gone} bind:value={p.value} aria-label={p.name} spellcheck="false" maxlength="1000"></textarea>
+						<span class="ic">{#if !p.may}<Lock size={15} aria-label={$t('mcf.locked')} />{:else if p.value !== p.was || p.gone}<Pencil size={15} class="ch" aria-label={$t('mcf.changed')} />{:else}<CircleCheck size={16} class="ok" aria-label={$t('mcf.valid')} />{/if}</span>
+						<span class="ic">{#if p.own}<button type="button" class="linkbtn" aria-pressed={!!p.gone} aria-label={$t('mcf.back_to', { name: p.name })} title={$t('mcf.back_to', { name: p.name })} onclick={() => (p.gone = !p.gone)}><Trash2 size={16} /></button>{/if}</span></div>
+					<p class="df">{$t('mcf.def', { v: p.default || $t('mcf.empty') })}{#if p.own} &nbsp; <b>{$t('mcf.yours')}</b>{/if}{#if !p.may} &nbsp; {$t('mcf.locked')}{/if}</p>
+				{:else}<p>{$t('tw.nothing')}</p>{/each}
+				{#each more as x, i}
+					<div class="pr"><input list="mc-known" bind:value={x.name} required pattern="[a-z][a-z0-9_]+" aria-label={$t('mcf.param')} placeholder="smtp_connect_timeout" /><span>=</span><textarea rows="1" required bind:value={x.value} aria-label={$t('mcf.value')} maxlength="1000"></textarea><span class="ic"></span>
+						<span class="ic"><button type="button" class="linkbtn" aria-label={$t('common.delete')} onclick={() => more.splice(i, 1)}><Trash2 size={16} /></button></span></div>
+					{#if defOf(x.name) !== undefined}<p class="df">{$t('mcf.def', { v: defOf(x.name) || $t('mcf.empty') })}</p>{/if}
+				{/each}
+				<datalist id="mc-known">{#each adv.known as k (k.name)}<option value={k.name}></option>{/each}</datalist>
+				<p><button type="button" class="btn sm" onclick={() => more.push({ name: '', value: '' })}>{$t('mcf.add_param')}</button></p>
+				<b>{$t('mcf.section')} ACL</b><p>{$t('mcf.acl_text')} <code>{adv.rule_words.join(', ')}</code></p>
+				{#each stages as x (x.stage)}
+					<div class="st"><div class="nm">{x.param}: <small>{$t('mcf.st_' + x.stage)}</small></div>
+						<fieldset><legend>custom_begin_{x.stage}</legend><textarea rows={Math.max(1, x.begin.split('\n').length)} bind:value={x.begin} spellcheck="false" aria-label="custom_begin_{x.stage}"></textarea></fieldset>
+						{#each x.fixed as f}<div class="fx">{f}</div>{/each}
+						<fieldset><legend>custom_end_{x.stage}</legend><textarea rows={Math.max(1, x.end.split('\n').length)} bind:value={x.end} spellcheck="false" aria-label="custom_end_{x.stage}"></textarea></fieldset></div>
+				{/each}</div></div>
+			<button class="btn primary" disabled={!!busy} aria-busy={busy === 'adv'}>{$t('common.save')}</button>
 		</form>
-		<h3>{$t('mcf.in_use')} {#if adv.version}<small>Postfix {adv.version}</small>{/if}</h3><p>{$t('mcf.in_use_text')}</p>
-		<label class="fd">{$t('tw.find')} <input type="search" bind:value={q} /></label>
-		<table class="lt mono"><thead><tr><th>{$t('mcf.param')}</th><th>{$t('mcf.value')}</th></tr></thead><tbody>
-			{#each params as p (p.name)}<tr><td>{p.name}</td><td class="wrap">{p.value}</td></tr>{:else}<tr><td colspan="2" class="empty">{$t('tw.nothing')}</td></tr>{/each}
-		</tbody></table>
 	{/if}
 {:else if tab === 'backup'}
 	<h3>{$t('mcf.t_backup')}</h3><p>{$t('mcf.backup_text')}</p>
@@ -128,4 +151,11 @@
 	.acts { display: flex; gap: 8px; margin: 14px 0 0; } .fd { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin: 0 0 6px; } .fd input { width: 220px; }
 	.nb { display: grid; grid-template-columns: 1fr 1.4fr 1.4fr auto; gap: 10px; align-items: end; margin-top: 16px; } .nb input { width: 100%; }
 	@media (max-width: 700px) { .row, .nb { grid-template-columns: 1fr; } .row > div:last-child { border-left: 0; padding-top: 0; } }
+	.bx { border: 1px solid #ccc; margin-bottom: 26px; font-size: 13px; } h4 { margin: 0; padding: 6px; background: #e4e4e4; color: #333; font-size: 13px; border-bottom: 1px solid #ccc; display: flex; gap: 10px; align-items: center; } h4 .fd { margin: 0 0 0 auto; font-weight: 400; } h4 .fd input { height: 24px; }
+	.tx { padding: 8px 36px; } .cf { padding: 10px 14px; }
+	.pr { display: grid; grid-template-columns: 300px 24px minmax(0, 480px) 26px 26px; gap: 8px; align-items: start; margin-top: 10px; } .pr > span { padding-top: 5px; text-align: center; } .pr input, .pr textarea, .st textarea { width: 100%; font-family: var(--mono, monospace); font-size: 12px; padding: 5px 7px; min-height: 28px; } .pr input { height: 28px; } .pr textarea, .st textarea { border: 1px dotted #555; resize: vertical; } .pr textarea[readonly] { background: var(--card-2, #f3f3f3); } .gone textarea { text-decoration: line-through; }
+	.pr :global(.ok) { color: #3c9a3c; } .pr :global(.ch) { color: #b06a00; } .df { margin: 4px 0 0; padding: 2px 12px; border: 1px dashed #ddd; max-width: 815px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+	.st { margin: 14px 0; max-width: 870px; } .nm { font-family: var(--mono, monospace); font-size: 13px; margin-bottom: 4px; } fieldset { border: 1px solid #aaa; margin: 6px 0 6px 12px; padding: 2px 10px 8px; } legend { font-weight: 700; padding: 0 5px; } .fx { font-family: var(--mono, monospace); font-size: 12px; margin-left: 36px; padding: 2px 0; overflow-wrap: anywhere; }
+	:global([data-theme='dark']) h4 { background: #2a2f3a; color: inherit; border-color: #3a4150; }
+	@media (max-width: 800px) { .pr { grid-template-columns: 1fr; } }
 </style>

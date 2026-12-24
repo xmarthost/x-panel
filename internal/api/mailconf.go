@@ -37,6 +37,7 @@ import (
 const (
 	setMailRBLs  = "mc_rbl_custom"
 	setMailExtra = "mc_extra"
+	setMailRules = "mc_rules"
 	setMailCopy  = "mc_copies"
 	setMailSPF   = "mc_spf_applied"
 	setGreyNets  = "mg_known_nets"
@@ -164,7 +165,8 @@ type MailRBLReq struct {
 }
 
 type MailExtraReq struct {
-	Extra []mailconf.Param `json:"extra"`
+	Extra []mailconf.Param             `json:"extra"`
+	Rules map[string]mailconf.OwnRules `json:"rules"` // by stage: rules before and after the ones of the panel
 }
 
 type MailCopyReq struct {
@@ -332,6 +334,7 @@ func (s *Server) buildMailConf(ctx context.Context) (mailconf.Conf, error) {
 		}
 	}
 	s.mailJSON(setMailExtra, &c.Extra)
+	s.mailJSON(setMailRules, &c.Rules)
 	if l, _, err := s.poolOf(ctx); err == nil {
 		for _, x := range l {
 			c.OwnIPs = append(c.OwnIPs, x.IP)
@@ -647,10 +650,11 @@ type mailCopy struct {
 
 // mailSnapshot is what a copy holds: values that differ from the default.
 type mailSnapshot struct {
-	Kind   string            `json:"kind"` // xpanel-mail-config
-	Values map[string]string `json:"values"`
-	RBLs   []mailRBL         `json:"rbls"`
-	Extra  []mailconf.Param  `json:"extra"`
+	Kind   string                       `json:"kind"` // xpanel-mail-config
+	Values map[string]string            `json:"values"`
+	RBLs   []mailRBL                    `json:"rbls"`
+	Extra  []mailconf.Param             `json:"extra"`
+	Rules  map[string]mailconf.OwnRules `json:"rules,omitempty"`
 }
 
 func (s *Server) mailConfGet(http.ResponseWriter, *http.Request) (any, error) {
@@ -685,28 +689,59 @@ func (s *Server) mailExtraGet(_ http.ResponseWriter, r *http.Request) (any, erro
 	}
 	extra := []mailconf.Param{}
 	s.mailJSON(setMailExtra, &extra)
-	return map[string]any{"version": st.Postfix, "params": st.Params, "clamd": st.Clamd != "", "extra": extra}, nil
+	rules := map[string]mailconf.OwnRules{}
+	s.mailJSON(setMailRules, &rules)
+	type stage struct {
+		Stage string   `json:"stage"`
+		Param string   `json:"param"`
+		Begin []string `json:"begin"`
+		Fixed []string `json:"fixed"` // the rules of the panel, in use now
+		End   []string `json:"end"`
+	}
+	stages := []stage{}
+	for _, x := range mailconf.Stages {
+		own := rules[x[0]]
+		v := stage{Stage: x[0], Param: x[1], Begin: append([]string{}, own.Begin...), End: append([]string{}, own.End...), Fixed: []string{}}
+		for _, p := range st.Params {
+			if p.Name == x[1] {
+				for _, r := range strings.Split(p.Value, ",") {
+					if r = strings.TrimSpace(r); r != "" {
+						v.Fixed = append(v.Fixed, r)
+					}
+				}
+			}
+		}
+		if n := len(v.Begin) + len(v.End); n <= len(v.Fixed) {
+			v.Fixed = v.Fixed[len(v.Begin) : len(v.Fixed)-len(v.End)]
+		}
+		stages = append(stages, v)
+	}
+	return map[string]any{"version": st.Postfix, "params": st.Params, "known": st.Known, "clamd": st.Clamd != "", "extra": extra, "stages": stages,
+		"rule_words": slices.Concat(mailconf.RuleWords, mailconf.RuleLists)}, nil
 }
 
-// swapSetting stores a JSON setting and applies it, or keeps the old one.
-func (s *Server) swapSetting(ctx context.Context, key string, v any) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
+// swapSetting stores JSON settings and applies them, or keeps the old ones.
+func (s *Server) swapSetting(ctx context.Context, values map[string]any) error {
 	s.mail.mu.Lock()
 	defer s.mail.mu.Unlock()
-	old := s.Store.Get(key, "")
-	if err := s.Store.Set(key, string(b)); err != nil {
-		return err
-	}
-	if err := s.applyMailLocked(ctx, false); err != nil {
-		if e := s.Store.Set(key, old); e != nil {
-			s.Log.Error("mail settings: could not go back", "key", key, "err", e)
+	keys, old, clean := []string{}, map[string]string{}, map[string]string{}
+	for k, v := range values {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return err
 		}
-		return err
+		keys, old[k], clean[k] = append(keys, k), s.Store.Get(k, ""), string(b)
 	}
-	return nil
+	err := s.setAll(keys, clean)
+	if err == nil {
+		err = s.applyMailLocked(ctx, false)
+	}
+	if err != nil {
+		if e := s.setAll(keys, old); e != nil {
+			s.Log.Error("mail settings: could not go back", "err", e)
+		}
+	}
+	return err
 }
 
 func (s *Server) mailExtraPut(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -728,7 +763,10 @@ func (s *Server) mailExtraPut(w http.ResponseWriter, r *http.Request) (any, erro
 	if len(names) > 100 {
 		return nil, limitReached("mail_params")
 	}
-	err := s.swapSetting(r.Context(), setMailExtra, append([]mailconf.Param{}, in.Extra...))
+	if bad := mailconf.CheckRules(in.Rules); bad != "" {
+		return nil, &apiError{Status: 400, Code: "mail_rule", Field: "rules", Message: truncLog(bad)}
+	}
+	err := s.swapSetting(r.Context(), map[string]any{setMailExtra: append([]mailconf.Param{}, in.Extra...), setMailRules: in.Rules})
 	s.audit(r, "mail.config", "advanced", strings.Join(names, ","), err == nil)
 	if err != nil {
 		return nil, err
@@ -767,7 +805,7 @@ func (s *Server) mailRBLPut(w http.ResponseWriter, r *http.Request) (any, error)
 		}
 		l = append(l, mailRBL{in.Name, in.Zone, in.URL, in.On == nil || *in.On})
 	}
-	err := s.swapSetting(r.Context(), setMailRBLs, l)
+	err := s.swapSetting(r.Context(), map[string]any{setMailRBLs: l})
 	s.audit(r, "mail.config", "rbl "+in.Name, in.Zone, err == nil)
 	if err != nil {
 		return nil, err
@@ -782,7 +820,7 @@ func (s *Server) mailRBLDelete(w http.ResponseWriter, r *http.Request) (any, err
 	if i < 0 {
 		return nil, notFound()
 	}
-	err := s.swapSetting(r.Context(), setMailRBLs, slices.Delete(l, i, i+1))
+	err := s.swapSetting(r.Context(), map[string]any{setMailRBLs: slices.Delete(l, i, i+1)})
 	s.audit(r, "mail.config", "rbl "+name, "deleted", err == nil)
 	if err != nil {
 		return nil, err
@@ -806,6 +844,7 @@ func (s *Server) mailSnapshot() mailSnapshot {
 	}
 	s.mailJSON(setMailRBLs, &c.RBLs)
 	s.mailJSON(setMailExtra, &c.Extra)
+	s.mailJSON(setMailRules, &c.Rules)
 	return c
 }
 
@@ -905,11 +944,15 @@ func (s *Server) replaceMail(r *http.Request, c mailSnapshot) error {
 			return &apiError{Status: 400, Code: "mail_param", Field: x.Name}
 		}
 	}
+	if bad := mailconf.CheckRules(c.Rules); bad != "" {
+		return &apiError{Status: 400, Code: "mail_rule", Field: "rules", Message: truncLog(bad)}
+	}
 	s.mail.mu.Lock()
 	defer s.mail.mu.Unlock()
 	write := func(ctx context.Context, c mailSnapshot) error {
 		rb, _ := json.Marshal(append([]mailRBL{}, c.RBLs...))
 		ex, _ := json.Marshal(append([]mailconf.Param{}, c.Extra...))
+		ru, _ := json.Marshal(c.Rules)
 		return s.Store.Tx(ctx, func(tx *sql.Tx) error {
 			for k, t := range tweakByKey {
 				if isMailSetting(k) && t.Kind != "secret" {
@@ -918,7 +961,7 @@ func (s *Server) replaceMail(r *http.Request, c mailSnapshot) error {
 					}
 				}
 			}
-			set := map[string]string{setMailRBLs: string(rb), setMailExtra: string(ex)}
+			set := map[string]string{setMailRBLs: string(rb), setMailExtra: string(ex), setMailRules: string(ru)}
 			for k, v := range c.Values {
 				set[k] = v
 			}
