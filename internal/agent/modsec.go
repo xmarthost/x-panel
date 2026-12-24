@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/modsec"
 )
 
@@ -24,7 +25,7 @@ var (
 	modsecDir  = "/etc/xpanel/modsec" // state.json and vendors/<id>/
 	modsecLogs = []string{"/var/log/httpd/modsec_audit.log", "/var/log/apache2/modsec_audit.log"}
 	// include lines of the distribution that load the built-in rules
-	modsecCRSLines = map[string][]string{"/etc/httpd/conf.d/mod_security.conf": {"modsecurity.d/activated_rules/", "modsecurity.d/*.conf"}, "/etc/apache2/mods-available/security2.conf": {"/usr/share/modsecurity-crs/"}}
+	modsecCRSLines = map[string][]string{"/etc/httpd/conf.d/mod_security.conf": {"modsecurity.d/activated_rules/", "modsecurity.d/*.conf"}, ea4.ModSecConf: {ea4.ModSecCRS + "/"}, "/etc/apache2/mods-available/security2.conf": {"/usr/share/modsecurity-crs/"}}
 	reProducer     = regexp.MustCompile(`ver:'OWASP_CRS/([0-9.]+)'`)
 )
 
@@ -82,7 +83,7 @@ func (a *Agent) modsecGet(ctx context.Context, _ rpc.Empty) (rpc.ModSec, error) 
 	if !r.Available {
 		return r, nil
 	}
-	for _, q := range [][]string{{"rpm", "-q", "--qf", "%{VERSION}", "mod_security"}, {"dpkg-query", "-W", "-f", "${Version}", "libapache2-mod-security2"}} {
+	for _, q := range [][]string{{"rpm", "-q", "--qf", "%{VERSION}", "mod_security"}, {"rpm", "-q", "--qf", "%{VERSION}", "ea-apache24-mod_security2"}, {"dpkg-query", "-W", "-f", "${Version}", "libapache2-mod-security2"}} {
 		if v11Have(q[0]) {
 			if o, err := run(ctx, nil, q...); err == nil {
 				r.Version, _, _ = strings.Cut(strings.TrimSpace(string(o)), "-")

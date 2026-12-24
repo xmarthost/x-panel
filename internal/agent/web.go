@@ -14,6 +14,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/svcconf"
 	"github.com/xmarthost/x-panel/internal/validate"
 	"github.com/xmarthost/x-panel/templates"
@@ -531,6 +532,8 @@ pm.max_children = 1
 pm.process_idle_timeout = 10s
 `, sock)
 }
+
+func init() { ea4.PHPReady = EnsurePHPBase }
 
 // EnsurePHPBase disables the distro www pool and writes the placeholder (used by installer too).
 func EnsurePHPBase(l *distro.Layout, v string) error {

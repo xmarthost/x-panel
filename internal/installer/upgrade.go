@@ -95,7 +95,7 @@ func (in *Installer) phpInstalled(v string) bool {
 // the extra and common versions; "" when none is (test mode).
 func (in *Installer) detectPHP() string {
 	cands := appendUnique([]string{in.L.DefaultPHP}, in.O.ExtraPHP...)
-	cands = appendUnique(cands, "8.4", "8.3", "8.2", "8.1", "8.5")
+	cands = appendUnique(cands, "8.4", "8.3", "8.2", "8.1", "8.5", "8.6", "8.0")
 	for _, v := range cands {
 		if in.phpInstalled(v) {
 			return v

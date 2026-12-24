@@ -107,6 +107,11 @@ func (a *Agent) srvModTool(p rpc.SrvModReq) (string, []string) {
 	pre := "php-"
 	if ph := a.L.PHPFor(p.PHP); strings.HasPrefix(ph.Binary, "/opt/") {
 		pre = "php" + strings.ReplaceAll(p.PHP, ".", "") + "-php-"
+		if a.L.EA4 && p.Kind == rpc.ModPEAR {
+			pre = distro.EAName(p.PHP) + "-" // ea-php83-pear
+		} else if a.L.EA4 {
+			pre = distro.EAName(p.PHP) + "-php-"
+		}
 	}
 	pk := []string{pre + "pear"}
 	bin := a.phpTool(p.PHP, p.Kind)

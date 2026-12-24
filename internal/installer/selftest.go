@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -47,8 +48,20 @@ func SelfTestUnits(ctx context.Context, cfg api.Config, socket string, e2e bool,
 	var ping rpc.PingResult
 	add("agent socket", cl.Call(cctx, rpc.MPing, rpc.Empty{}, &ping))
 	var svc rpc.ServiceStatus
-	if err := cl.Call(cctx, rpc.MServiceStatus, rpc.ServiceStatusReq{Units: units}, &svc); err != nil {
-		add("service status", err)
+	// a service that is being restarted (new certificate) gets some time
+	for try := 0; ; try++ {
+		svc = rpc.ServiceStatus{}
+		if err := cl.Call(cctx, rpc.MServiceStatus, rpc.ServiceStatusReq{Units: units}, &svc); err != nil {
+			add("service status", err)
+			break
+		}
+		moving := slices.ContainsFunc(svc.Services, func(s rpc.ServiceState) bool {
+			return s.Active == "activating" || s.Active == "deactivating" || s.Active == "reloading"
+		})
+		if !moving || try == 15 {
+			break
+		}
+		time.Sleep(time.Second)
 	}
 	for _, s := range svc.Services {
 		var err error

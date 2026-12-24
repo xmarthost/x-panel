@@ -10,7 +10,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"os"
 	"path"
 	"slices"
 	"strconv"
@@ -21,6 +20,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/distro"
 	"github.com/xmarthost/x-panel/internal/fileops"
 	"github.com/xmarthost/x-panel/internal/mailx"
 	"github.com/xmarthost/x-panel/internal/store"
@@ -2072,11 +2072,8 @@ func (s *Server) listCron(w http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	php := []map[string]string{}
 	for _, v := range s.accountPHPVersions(r.Context(), u) {
-		for _, p := range []string{"/usr/bin/php" + v, "/opt/remi/php" + strings.ReplaceAll(v, ".", "") + "/root/usr/bin/php"} {
-			if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-				php = append(php, map[string]string{"version": v, "path": p})
-				break
-			}
+		if p := distro.PHPCLI(v); p != "" {
+			php = append(php, map[string]string{"version": v, "path": p})
 		}
 	}
 	return map[string]any{"jobs": jobs, "email": s.Store.Get(fmt.Sprintf("cron_email:%d", u.ID), u.Email), "home": u.Home, "php": php}, nil

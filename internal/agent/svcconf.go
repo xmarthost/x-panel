@@ -93,7 +93,7 @@ const nginxTuning = "/etc/nginx/conf.d/xpanel-tuning.conf"
 // apacheConfDir is where Apache reads additional files, in the order of their names.
 func (a *Agent) apacheConfDir() string {
 	if a.L.Family == distro.RHEL {
-		return "/etc/httpd/conf.d"
+		return filepath.Join(a.L.ApacheDir, "conf.d")
 	}
 	return "/etc/apache2/conf-enabled"
 }

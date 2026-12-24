@@ -65,6 +65,7 @@ func (s *Server) mountAdminx(r chi.Router) {
 	s.mountServerConf(r)
 	s.mountSoftware(r)
 	s.mountPanelGroup(r)
+	s.mountEasyApache(r)
 	s.mountLocales(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/defaults", "accounts", "What a new account gets: address, name servers and SPF record", nil, s.h(s.accountDefaults))
 	s.opPerm(r, rbac.AccountsWrite, "GET", "/admin/accounts/{id}/mail-records", "accounts", "DKIM, SPF and DMARC records of the primary domain", nil, s.h(s.getMailRecords))

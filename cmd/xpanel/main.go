@@ -118,6 +118,10 @@ func main() {
 		os.Exit(secretsCmd(cfg, args))
 	case "db-upgrade": // started by the agent in a unit of its own
 		os.Exit(dbUpgrade(args))
+	case "ea4-rebuild": // after every change of the ea-* packages (dnf action)
+		os.Exit(ea4Rebuild())
+	case "ea4-apply": // started by the agent in a unit of its own
+		os.Exit(ea4Apply())
 	case "openapi":
 		st, _ := store.Open(":memory:")
 		srv := api.New(cfg, st, nil, nil, slog.Default(), version.Version)

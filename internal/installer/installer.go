@@ -337,6 +337,18 @@ func (in *Installer) stages() []stage {
 }
 
 // Run executes the pending stages and prints the summary.
+// settleApache takes Apache and PHP from EasyApache 4 on a new AlmaLinux
+// server. A server that already has the distribution's Apache keeps it.
+func (in *Installer) settleApache() {
+	if in.L.Family != distro.RHEL || in.L.EA4 || !in.web() || in.O.SkipRepos || in.installed() {
+		return
+	}
+	if _, err := os.Stat("/usr/sbin/httpd"); err == nil {
+		return
+	}
+	in.L.UseEA4("8.3")
+}
+
 func (in *Installer) Run(ctx context.Context) error {
 	// A strict root umask (077) made the unpacked web apps unreadable for the
 	// web server. Secret files set their own mode.
@@ -353,6 +365,7 @@ func (in *Installer) Run(ctx context.Context) error {
 	if len(only) == 0 && in.installed() && VersionLess(in.S.Version, in.Version) {
 		return in.Upgrade(ctx)
 	}
+	in.settleApache()
 	if err := in.settleDB(); err != nil {
 		in.say("stage_fail", "--db", err)
 		return err

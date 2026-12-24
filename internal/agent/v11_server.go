@@ -640,14 +640,11 @@ func (a *Agent) phpExtList(ctx context.Context, p rpc.PHPExtListParams) (rpc.PHP
 	}
 	// modules compiled in / loaded: php -m of that version (when present)
 	loaded := map[string]bool{}
-	for _, bin := range []string{"/usr/bin/php" + p.Version, "/opt/remi/php" + strings.ReplaceAll(p.Version, ".", "") + "/root/usr/bin/php"} {
-		if regularFile(bin) {
-			if out, err := v11Cmd(ctx, nil, bin, "-m"); err == nil {
-				for _, l := range strings.Split(out, "\n") {
-					loaded[strings.ToLower(strings.TrimSpace(l))] = true
-				}
+	if bin := distro.PHPCLI(p.Version); bin != "" {
+		if out, err := v11Cmd(ctx, nil, bin, "-m"); err == nil {
+			for _, l := range strings.Split(out, "\n") {
+				loaded[strings.ToLower(strings.TrimSpace(l))] = true
 			}
-			break
 		}
 	}
 	for _, e := range distro.PHPExtensions {

@@ -22,6 +22,7 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
@@ -33,10 +34,10 @@ var (
 	wafApacheBins = []string{"/usr/sbin/apache2ctl", "/usr/sbin/apachectl"}
 	// fixed module / package paths probed by netsec.waf.status
 	wafNginxModules  = []string{"/usr/lib/nginx/modules/ngx_http_modsecurity_module.so", "/usr/lib64/nginx/modules/ngx_http_modsecurity_module.so"}
-	wafApacheModules = []string{"/usr/lib/apache2/modules/mod_security2.so", "/usr/lib64/httpd/modules/mod_security2.so"}
+	wafApacheModules = []string{"/usr/lib/apache2/modules/mod_security2.so", "/usr/lib64/httpd/modules/mod_security2.so", ea4.ModSecModule}
 	wafModSecConfs   = []string{"/etc/nginx/modsec/modsecurity.conf", "/etc/modsecurity/modsecurity.conf"}
-	wafCRSSetups     = []string{"/etc/modsecurity/crs/crs-setup.conf", "/usr/share/modsecurity-crs/crs-setup.conf", "/etc/httpd/modsecurity.d/crs-setup.conf"}
-	wafCRSRuleDirs   = []string{"/usr/share/modsecurity-crs/rules", "/usr/share/mod_modsecurity_crs/rules"}
+	wafCRSSetups     = []string{"/etc/modsecurity/crs/crs-setup.conf", "/usr/share/modsecurity-crs/crs-setup.conf", "/etc/httpd/modsecurity.d/crs-setup.conf", ea4.ModSecCRS + "/crs-setup.conf"}
+	wafCRSRuleDirs   = []string{"/usr/share/modsecurity-crs/rules", "/usr/share/mod_modsecurity_crs/rules", ea4.ModSecCRS + "/rules"}
 	wafRulesDir      = "/etc/xpanel/waf"
 	wafNginxSnippets = "/etc/nginx/xpanel-waf.d"
 	// wafReload reloads the web server after a successful wired apply.
@@ -309,6 +310,9 @@ func crsLoadedGlobally() bool {
 	if b, err := os.ReadFile(wp(wafDebianModule)); err == nil && strings.Contains(string(b), wafDebianCRS) && regularFile(wp("/usr/share/modsecurity-crs/owasp-crs.load")) {
 		return true
 	}
+	if firstFile([]string{ea4.ModSecConf}) != "" && firstFile([]string{ea4.ModSecCRS + "/crs-setup.conf"}) != "" {
+		return true
+	}
 	return firstFile([]string{wafApacheBaseRHEL}) != "" && firstFile([]string{wafRHELActiveCRS}) != ""
 }
 
@@ -333,6 +337,9 @@ func modSecGlobalOff(conf string) string {
 // own include (SecRuleEngine On / DetectionOnly), so sites without a WAF
 // setting are not inspected. An existing modsecurity.conf is never touched.
 func EnsureApacheModSecBase() error {
+	if firstFile([]string{ea4.ModSecModule}) != "" {
+		return ea4.ModSecBase()
+	}
 	if b, err := os.ReadFile(wp(wafApacheBaseRHEL)); err == nil {
 		if strings.Contains(string(b), wafRHELMarker) {
 			return nil // later edits by an administrator are kept

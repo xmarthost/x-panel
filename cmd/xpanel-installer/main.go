@@ -38,7 +38,7 @@ func main() {
 	fs.StringVar(&o.DB, "db", "", "database server: mariadb-10.11 | mariadb-11.4 | mariadb-11.8 | mysql-8.4 | mysql-8.0 (default: ask, or the package of the distribution)")
 	fs.StringVar(&o.Lang, "lang", "en", "installer output and panel default language: en | tr")
 	fs.StringVar(&o.AdminUser, "admin", "root", "panel administrator; root signs in with the root password of this server")
-	fs.StringVar(&php, "php", "", "extra PHP versions, e.g. 8.2,8.4 (needs ondrej/php on Ubuntu, Remi on AlmaLinux)")
+	fs.StringVar(&php, "php", "", "extra PHP versions, e.g. 8.2,8.4 (ondrej/php on Ubuntu, EasyApache 4 packages on AlmaLinux)")
 	fs.StringVar(&o.BinDir, "bin-dir", "", "directory holding xpanel-api, xpanel-agent and xpanel (default: next to the installer)")
 	fs.StringVar(&o.Stages, "stages", "", "run only these stages (comma separated; for development)")
 	fs.BoolVar(&o.Yes, "yes", false, "do not ask for confirmation")

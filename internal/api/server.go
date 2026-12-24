@@ -204,7 +204,7 @@ func agentStatus(code string) int {
 	case "not_found", "no_such_user", "invalid_token":
 		return http.StatusNotFound
 	case "already_exists", "user_exists", "home_exists", "zone_exists", "php_version_in_use", "not_empty", "mail_domain_disabled",
-		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account", "db_upgrade_running", "own_file_exists", "panel_upgrade_running":
+		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account", "db_upgrade_running", "own_file_exists", "panel_upgrade_running", "ea4_running", "ea4_profile_exists", "ea4_needed", "ea4_conflict", "ea4_not_used":
 		return http.StatusConflict
 	case "permission_denied", "unit_not_allowed", "not_managed", "symlink_in_path", "refused", "helper_must_not_run_as_root":
 		return http.StatusForbidden
@@ -217,7 +217,7 @@ func agentStatus(code string) int {
 		"php_not_installed", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch", "invalid_backup_target", "backup_target_failed", "backup_no_space", "no_backup",
 		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed", "modsec_invalid", "modsec_test_failed", "db_setting_refused", "db_setting_memory", "db_root_socket_only",
 		"clamd_missing", "mail_config_invalid", "rspamd_config_invalid", "mail_value",
-		"nginx_config_invalid", "apache_config_invalid", "ftp_config_invalid", "dovecot_config_invalid", "acl_unsupported", "svc_ciphers", "root_password_needed", "ssl_key_mismatch", "panel_upgrade_unsigned", "panel_upgrade_older":
+		"nginx_config_invalid", "apache_config_invalid", "ftp_config_invalid", "dovecot_config_invalid", "acl_unsupported", "svc_ciphers", "root_password_needed", "ssl_key_mismatch", "panel_upgrade_unsigned", "panel_upgrade_older", "ea4_unknown_package", "ea4_profile_invalid", "ea4_no_source", "ea4_source_failed":
 		return http.StatusUnprocessableEntity
 	case "private_dir", "bad_request", "too_long":
 		return http.StatusBadRequest

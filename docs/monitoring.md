@@ -67,7 +67,7 @@ State changes are optimistic (`UPDATE … WHERE status=<read>`); a concurrent ch
 ## File integrity monitoring
 The agent fingerprints a fixed allowlist (the API cannot pass paths): panel binaries
 (`/usr/local/bin/xpanel*`, `/usr/bin/xpanel*`, `/opt/xpanel/bin`), `/etc/xpanel`, `/etc/ssh/sshd_config(.d)`,
-`/etc/nginx`, `/etc/php` (php-fpm pool.d), `/etc/opt/remi`, `/etc/php-fpm.d` by SHA-256; `/etc/passwd`,
+`/etc/nginx`, `/etc/php` (php-fpm pool.d), `/etc/opt/remi`, `/opt/cpanel/ea-phpNN/root/etc`, `/etc/php-fpm.d` by SHA-256; `/etc/passwd`,
 `/etc/shadow`, `/etc/group`, `/etc/sudoers` by metadata only (size, mtime, owner, mode — never read).
 Max 5000 files, files > 256 MiB are metadata-only. `POST /admin/obsx/fim/baseline` stores the baseline;
 checks run every `obsx_fim_interval_min` (default 360, 0 = off) or `POST /admin/obsx/fim/check`. Changes raise

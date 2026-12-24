@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 )
 
 // ---------------------------------------------------------------- nginx ----
@@ -225,11 +226,7 @@ func phpAtLeast(v string, maj, min int) bool {
 // PHPFPMDropIn gives every PHP-FPM master its own /tmp, separate from the
 // host and from other services. Per-account isolation inside FPM comes from
 // the pool's TMPDIR/upload_tmp_dir/session.save_path (= ~/tmp, mode 0700).
-const PHPFPMDropIn = `# Managed by xPanel
-[Service]
-PrivateTmp=yes
-Slice=xpanel-php.slice
-`
+const PHPFPMDropIn = ea4.PHPUnitDropIn
 
 // UnitPHPSlice groups every PHP-FPM master: PHP of all tenants together can
 // never starve the panel, SSH or the database (handoff-backend I-4b).
@@ -512,6 +509,9 @@ func Render(l *distro.Layout, o RenderOpts) map[string]string {
 		o.AppsSocket = "/run/php/xpanel-apps.sock"
 		if l.Family == distro.RHEL {
 			o.AppsSocket = "/run/php-fpm/xpanel-apps.sock"
+			if l.EA4 {
+				o.AppsSocket = l.PHPFor(l.DefaultPHP).Socket("apps")
+			}
 		}
 	}
 	apache := ""
@@ -542,7 +542,7 @@ func Render(l *distro.Layout, o RenderOpts) map[string]string {
 			m["/etc/apache2/ports.conf"] = ApachePortsDebian
 			m["/etc/apache2/conf-available/xpanel.conf"] = ApacheBase(l.ApacheVhosts)
 		} else {
-			m["/etc/httpd/conf.d/xpanel.conf"] = ApacheBase(l.ApacheVhosts)
+			m[l.ApacheDir+"/conf.d/xpanel.conf"] = ApacheBase(l.ApacheVhosts)
 		}
 	}
 	if full && o.Email != "" {

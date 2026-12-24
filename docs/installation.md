@@ -44,7 +44,7 @@ installer is staged and resumable: re-running it after an interruption continues
 | `--with-crowdsec` | CrowdSec engine + nftables bouncer (MIT; free community blocklists only). Ubuntu: `crowdsec`, `crowdsec-firewall-bouncer` from universe. AlmaLinux 9: not in base/EPEL – the installer warns and you add the free official CrowdSec repository yourself |
 | `--with-smart` | smartmontools (disk health in Monitoring) |
 | `--node` | multi-server **node**: the agent only, with an mTLS remote listener (`--remote-listen`, default `:8445`); the panel API is disabled and join instructions are printed |
-| `--php 8.2,8.4` | extra PHP versions (ondrej/php on Ubuntu, Remi on AlmaLinux) |
+| `--php 8.2,8.4` | extra PHP versions (ondrej/php on Ubuntu, EasyApache 4 packages on AlmaLinux) |
 | `--skip-repos`, `--no-systemd`, `--stages` | development / test helpers |
 
 Distribution package names used for v0.4 features:

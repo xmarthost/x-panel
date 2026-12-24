@@ -62,14 +62,14 @@ Runtime deps from `web/package.json`; licence from `node_modules/<pkg>/package.j
 ## 3. Programs installed by the installer (separate processes)
 
 Package names from `internal/installer/packages.go` (Debian/Ubuntu ↔ EL9). Installed from distro repos,
-plus vendor repos for PowerDNS (`auth-50`), Rspamd (`rspamd-stable`), Remi (extra PHP on EL). Not
+plus vendor repos for PowerDNS (`auth-50`), Rspamd (`rspamd-stable`), EasyApache 4 (Apache and PHP on EL; Remi on servers installed before it). Not
 redistributed by xPanel. Licences are the upstream project licences (not re-fetched this round).
 
 | Component | Packages | Use | License | Shipped | Notes | Verified |
 |---|---|---|---|---|---|---|
 | nginx | nginx | front web server / reverse proxy | BSD-2-Clause | pkg | — | no |
 | Apache httpd | apache2 / httpd | .htaccess backend (standard/full profile) | Apache-2.0 | pkg | — | no |
-| PHP-FPM | php*-fpm, php-pdo, php-sqlite3 | PHP runtime | PHP-3.01 (Zend parts: Zend Engine License) | pkg | Remi repo on EL for extra versions | no |
+| PHP-FPM | php*-fpm, php-pdo, php-sqlite3 | PHP runtime | PHP-3.01 (Zend parts: Zend Engine License) | pkg | EasyApache 4 on EL | no |
 | MariaDB | mariadb-server, mariadb(-client) | customer databases | GPL-2.0 | pkg | Talked to over socket via MPL driver — separate process | no |
 | PowerDNS Authoritative | pdns-server/pdns + sqlite backend | DNS | GPL-2.0 | pkg | Controlled through its HTTP API | no |
 | Postfix | postfix, postfix-lmdb | SMTP (full profile) | IPL-1.0 / EPL-2.0 (dual) | pkg | — | no |

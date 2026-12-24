@@ -61,6 +61,8 @@ func DefaultFIMTargets(panelBin []string) []FIMTarget {
 		{"/etc/php", FIMHash}, // php-fpm pool dirs live under /etc/php/<v>/fpm/pool.d
 		{"/etc/opt/remi", FIMHash},
 		{"/etc/php-fpm.d", FIMHash},
+		{"/etc/apache2", FIMHash},
+		{"/etc/httpd", FIMHash},
 		{"/etc/passwd", FIMMeta},
 		{"/etc/shadow", FIMMeta},
 		{"/etc/group", FIMMeta},

@@ -13,10 +13,13 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 - Own logo, colours, links and default theme for the hosting panel; upgrade of the panel from its own page.
 - Brute-force protection with lists, countries and reports; root SSH keys; server information; bandwidth and domain lists.
 - Modify an Account: a new primary domain, language, start date, mailbox sizes, and DKIM, SPF and DMARC on or off.
+- EasyApache 4: Apache and PHP packages with profiles, a review before each change and an automatic way back when the
+  new configuration does not work. Used on new AlmaLinux installations (docs/easyapache.md).
 - Hosting panel: file manager, mail, databases, domains, metrics and security tools in the same places as people know them.
 
 ### Changed
 - The administrator is root and logs in with the root password of the server.
+- New AlmaLinux installations use the EasyApache 4 packages and their paths; existing servers keep theirs.
 - The installer asks which database server and version to install.
 
 ## v1.2.1 — 2026-10-11 (signed releases, one-command install)

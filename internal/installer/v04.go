@@ -86,7 +86,11 @@ func V04OptionalPackages(l *distro.Layout, o Options) []OptionalPackage {
 	if l.Family == distro.RHEL && o.Profile != "minimal" {
 		// EPEL's nginx module is built for nginx 1.20, not the 1.26 stream:
 		// the WAF runs in Apache.
-		p = append(p, OptionalPackage{"mod_security", "web application firewall"}, OptionalPackage{"mod_security_crs", "web application firewall (OWASP rules)"})
+		if l.EA4 {
+			p = append(p, OptionalPackage{"ea-apache24-mod_security2", "web application firewall"}, OptionalPackage{"ea-modsec2-rules-owasp-crs", "web application firewall (OWASP rules)"})
+		} else {
+			p = append(p, OptionalPackage{"mod_security", "web application firewall"}, OptionalPackage{"mod_security_crs", "web application firewall (OWASP rules)"})
+		}
 	}
 	if o.Smart {
 		p = append(p, OptionalPackage{"smartmontools", "disk health (obsx)"})

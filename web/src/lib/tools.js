@@ -8,7 +8,7 @@ import { Wrench, ChartLine, ShieldBan, ListFilter,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
 	Truck, LayoutGrid, Layers, Shield, Webhook, MonitorCog, PlugZap,
-	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp, Megaphone } from '@lucide/svelte';
+	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp, Megaphone, Feather } from '@lucide/svelte';
 
 import { get } from 'svelte/store';
 import { session } from './stores.js';
@@ -328,7 +328,7 @@ export const adminGroups = [
 		{ id: 'rebuild_rpmdb', icon: Database, to: '/distro-packages?rebuild=1', kw: 'rpm rebuilddb', adminOnly: true },
 		{ id: 'system_update', icon: RefreshCw, to: '/update-packages/system', kw: 'dnf yum upgrade kernel güncelleme' },
 		{ id: 'server_software', icon: RefreshCw, to: '/update-packages/software', kw: 'dnf yum upgrade apache mysql php güncelleme' },
-		{ id: 'php_extensions', icon: Puzzle, to: '/php-extensions', kw: 'easyapache extension module pecl intl imagick eklenti' }
+		{ id: 'easyapache', icon: Feather, to: '/easyapache', kw: 'apache php extensions modules mpm profile provision nodejs eklenti modül', adminOnly: true }
 	] },
 	{ id: 'mail_admin', icon: Mail, adminOnly: true, tools: [
 		{ id: 'email_deliverability', icon: ShieldCheck, to: '/email-deliverability', kw: 'spf dkim dmarc ptr' },

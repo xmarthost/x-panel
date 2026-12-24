@@ -13,6 +13,7 @@ import (
 
 	"github.com/xmarthost/x-panel/internal/agent"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/mailx"
 	"github.com/xmarthost/x-panel/internal/svcconf"
 )
@@ -197,12 +198,19 @@ func (in *Installer) cfgApache(ctx context.Context) error {
 			return err
 		}
 	} else {
-		if b, err := os.ReadFile("/etc/httpd/conf/httpd.conf"); err == nil {
+		if in.L.EA4 {
+			if err := ea4.Configure(); err != nil {
+				return err
+			}
+			if err := in.systemctl(ctx, "daemon-reload"); err != nil {
+				return err
+			}
+		} else if b, err := os.ReadFile("/etc/httpd/conf/httpd.conf"); err == nil {
 			if err := in.writeFile("/etc/httpd/conf/httpd.conf", ApacheListenRHEL(string(b)), 0o644); err != nil {
 				return err
 			}
 		}
-		for _, f := range []string{"/etc/httpd/conf.d/ssl.conf", "/etc/httpd/conf.d/welcome.conf", "/etc/httpd/conf.d/userdir.conf"} {
+		for _, f := range []string{in.L.ApacheDir + "/conf.d/ssl.conf", in.L.ApacheDir + "/conf.d/welcome.conf", in.L.ApacheDir + "/conf.d/userdir.conf"} {
 			if err := in.disable(f); err != nil {
 				return err
 			}
@@ -210,20 +218,20 @@ func (in *Installer) cfgApache(ctx context.Context) error {
 		// These packages publish their pages below every site, for "local"
 		// visitors; behind nginx everyone is local. Emptied, not removed: a
 		// package update would bring a missing file back.
-		for _, f := range []string{"/etc/httpd/conf.d/awstats.conf", "/etc/httpd/conf.d/webalizer.conf"} {
+		for _, f := range []string{in.L.ApacheDir + "/conf.d/awstats.conf", in.L.ApacheDir + "/conf.d/webalizer.conf"} {
 			if _, err := os.Stat(f); err == nil {
 				if err := in.writeFile(f, "# Managed by xPanel: the statistics are shown in the panel only.\n", 0o644); err != nil {
 					return err
 				}
 			}
 		}
-		if err := in.writeFile("/etc/httpd/conf.d/xpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
+		if err := in.writeFile(in.L.ApacheDir+"/conf.d/xpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
 			return err
 		}
 		if err := agent.EnsureApacheModSecBase(); err != nil {
 			return err
 		}
-		if err := in.sh(ctx, "apachectl", "configtest"); err != nil {
+		if err := in.sh(ctx, "/usr/sbin/httpd", "-t"); err != nil {
 			return err
 		}
 	}

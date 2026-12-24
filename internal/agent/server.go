@@ -198,6 +198,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.obsxRoutes())                                                                                       // v0.4 obsx (obsx.go)
 	mergeRoutes(a.routes, a.rootKeyRoutes())
 	mergeRoutes(a.routes, map[string]handler{rpc.MHardware: bind(a.hardware)})
+	mergeRoutes(a.routes, a.ea4Routes())      // ea4x.go
 	mergeRoutes(a.routes, a.relocateRoutes()) // move/rename accounts (relocate.go)
 	mergeRoutes(a.routes, a.clusterxRoutes()) // v0.4 clusterx (DNS cluster, plugins)
 	a.netsecRecover()                         // roll back a change left pending by a previous process

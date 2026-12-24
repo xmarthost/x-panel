@@ -73,7 +73,7 @@ code_4xx() { [[ "$CODE" == 4* ]] || { echo "HTTP $CODE (want 4xx): ${BODY:0:400}
 if [ -d /etc/php ]; then
   PHPV=$(ls /etc/php | sort -V | tail -1); PHPBIN=php$PHPV; php_ext_pkg() { dpkg -s "php$PHPV-$1"; }
 else
-  PHPV=$(ls -d /etc/opt/remi/php* | sed -E 's/.*php([0-9])([0-9]+)$/\1.\2/' | sort -V | tail -1); PHPBIN=php${PHPV/./}
+  PHPV=$(ls -d /etc/opt/remi/php* /opt/cpanel/ea-php* 2>/dev/null | sed -E 's/.*php([0-9])([0-9]+)$/\1.\2/' | sort -V | tail -1); PHPBIN=php${PHPV/./}
   php_ext_pkg() { rpm -q "$PHPBIN-php-$1"; }
 fi
 export PHPV PHPBIN; export -f php_ext_pkg

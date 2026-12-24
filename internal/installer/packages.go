@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 )
 
 // Pinned third-party sources (verified 2026-10-09). Keys are checked by fingerprint.
@@ -285,7 +286,12 @@ func (in *Installer) repos(ctx context.Context) error {
 		{"dnf", "-y", "install", "epel-release", "dnf-plugins-core", "ca-certificates", "gnupg2", "tar", "bzip2"},
 		{"dnf", "config-manager", "--set-enabled", "crb"},
 		{"dnf", "-y", "module", "reset", "nginx", "php", "mariadb", "mysql"},
-		{"dnf", "-y", "module", "enable", "nginx:1.26", "php:8.3"},
+		{"dnf", "-y", "module", "enable", "nginx:1.26"},
+	}
+	if in.L.EA4 {
+		steps = append(steps, []string{"dnf", "-y", "module", "disable", "php"}, []string{"dnf", "-y", "install", "python3-dnf-plugin-post-transaction-actions"})
+	} else {
+		steps = append(steps, []string{"dnf", "-y", "module", "enable", "php:8.3"})
 	}
 	if c, _, _ := in.dbParts(); c.Own {
 		steps = append(steps, []string{"dnf", "-y", "module", "enable", "mariadb:10.11"})
@@ -339,7 +345,23 @@ gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-rspamd
 		}
 		in.S.Repos = appendUnique(in.S.Repos, "rspamd-stable")
 	}
-	if len(in.O.ExtraPHP) > 0 {
+	if in.L.EA4 {
+		if err := in.importKey(ctx, ea4.KeyURL, ea4.KeyFPR, ea4.KeyFile); err != nil {
+			return err
+		}
+		if err := ea4.Prepare(); err != nil {
+			return err
+		}
+		rpm := filepath.Join(CacheDir, "xpanel-ea4-config.rpm")
+		if err := os.WriteFile(rpm, ea4.RPM, 0o644); err != nil {
+			return err
+		}
+		if err := in.sh(ctx, "dnf", "-y", "install", rpm); err != nil {
+			return err
+		}
+		in.S.Repos = appendUnique(in.S.Repos, "EA4")
+	}
+	if len(in.O.ExtraPHP) > 0 && !in.L.EA4 {
 		rpm := filepath.Join(CacheDir, filepath.Base(RemiRelease))
 		if err := download(ctx, RemiRelease, rpm, RemiSHA); err != nil {
 			return err
@@ -371,7 +393,12 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 		p = []string{"nginx", "mariadb-server", "mariadb", "quota", "acl", "rsync", "cronie", "nftables", "fail2ban-server", "fail2ban-systemd",
 			"unzip", "zip", "bzip2", "logrotate", "openssl", "sqlite", "policycoreutils-python-utils", "openssh-server", "strace", "bubblewrap"}
 		if profile != "minimal" {
-			p = append(p, "httpd", "pdns", "pdns-backend-sqlite", "pure-ftpd", "php-pdo", "awstats", "webalizer", "php-pear", "perl-App-cpanminus", "gcc", "make", "perl-devel")
+			p = append(p, "pdns", "pdns-backend-sqlite", "pure-ftpd", "awstats", "webalizer", "perl-App-cpanminus", "gcc", "make", "perl-devel")
+			if l.EA4 {
+				p = append(p, ea4.Packages()...)
+			} else {
+				p = append(p, "httpd", "php-pdo", "php-pear")
+			}
 		}
 		if profile == "full" {
 			p = append(p, "postfix", "postfix-lmdb", "dovecot", "dovecot-pigeonhole", "rspamd", "redis")

@@ -149,6 +149,12 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		out = rpc.BruteBans{Status: "ok", Bans: []rpc.BruteBanned{{Jail: "sshd", IP: "203.0.113.77", Since: time.Now().Unix() - 300, Until: time.Now().Unix() + 600}}}
 	case rpc.MBruteBan, rpc.MBruteClear:
 		out = rpc.F2BActionResult{Status: "done"}
+	case rpc.MEA4State, rpc.MEA4List, rpc.MEA4Plan, rpc.MEA4Apply, rpc.MEA4ProfileSave, rpc.MEA4ProfileDelete:
+		r, err := m.mockEA4(method, params)
+		if err != nil {
+			return err
+		}
+		out = r
 	case rpc.MPanelUpState:
 		out = rpc.PanelUpState{Installer: true, Key: true, Version: "1.2.1"}
 	case rpc.MPanelUpStart:

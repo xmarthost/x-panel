@@ -37,6 +37,9 @@ func (in *Installer) appsSocket() string {
 	if in.L.Family == distro.Debian {
 		return "/run/php/xpanel-apps.sock"
 	}
+	if in.L.EA4 {
+		return in.L.PHPFor(in.L.DefaultPHP).Socket("apps")
+	}
 	return "/run/php-fpm/xpanel-apps.sock"
 }
 

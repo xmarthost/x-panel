@@ -28,7 +28,9 @@ type Layout struct {
 	NginxUnit    string
 	NginxVhosts  string // directory included by our nginx snippet
 	ApacheUnit   string
+	ApacheDir    string // /etc/apache2 or /etc/httpd
 	ApacheVhosts string
+	EA4          bool // Apache and PHP come from EasyApache 4 packages, see ea4.go
 	ApacheUser   string
 	WebGroup     string // group nginx/apache run as
 	MariaDBUnit  string
@@ -76,6 +78,7 @@ func Detect() (*Layout, error) {
 	l, err := ForRelease(m)
 	if err == nil {
 		l.DetectDB("/")
+		l.DetectEA4("/")
 	}
 	return l, err
 }
@@ -111,7 +114,7 @@ func ForRelease(m map[string]string) (*Layout, error) {
 	switch {
 	case id == "ubuntu" || id == "debian" || strings.Contains(like, " debian "):
 		l = &Layout{Family: Debian, DefaultPHP: "8.3", NginxUnit: "nginx", NginxVhosts: "/etc/nginx/xpanel.d",
-			ApacheUnit: "apache2", ApacheVhosts: "/etc/apache2/xpanel.d", ApacheUser: "www-data", WebGroup: "xpanel-web",
+			ApacheUnit: "apache2", ApacheDir: "/etc/apache2", ApacheVhosts: "/etc/apache2/xpanel.d", ApacheUser: "www-data", WebGroup: "xpanel-web",
 			MariaDBUnit: "mariadb", MySQLSocket: "/run/mysqld/mysqld.sock", PDNSUnit: "pdns", PDNSDir: "/etc/powerdns", PDNSData: "/var/lib/powerdns", PostfixDir: "/etc/postfix",
 			DovecotDir: "/etc/dovecot", RspamdUnit: "rspamd", RedisUnit: "redis-server", FTPUnit: "pure-ftpd",
 			FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb", SSHUnit: "ssh",
@@ -121,7 +124,7 @@ func ForRelease(m map[string]string) (*Layout, error) {
 		}
 	case id == "almalinux" || id == "rocky" || id == "rhel" || strings.Contains(like, " rhel "):
 		l = &Layout{Family: RHEL, DefaultPHP: "8.3", NginxUnit: "nginx", NginxVhosts: "/etc/nginx/xpanel.d",
-			ApacheUnit: "httpd", ApacheVhosts: "/etc/httpd/xpanel.d", ApacheUser: "apache", WebGroup: "xpanel-web",
+			ApacheUnit: "httpd", ApacheDir: "/etc/httpd", ApacheVhosts: "/etc/httpd/xpanel.d", ApacheUser: "apache", WebGroup: "xpanel-web",
 			MariaDBUnit: "mariadb", MySQLSocket: "/var/lib/mysql/mysql.sock", PDNSUnit: "pdns", PDNSDir: "/etc/pdns", PDNSData: "/var/lib/pdns", PostfixDir: "/etc/postfix",
 			DovecotDir: "/etc/dovecot", RspamdUnit: "rspamd", RedisUnit: "redis", FTPUnit: "pure-ftpd",
 			FTPPasswd: "/etc/pure-ftpd/pureftpd.passwd", FTPPDB: "/etc/pure-ftpd/pureftpd.pdb", SSHUnit: "sshd",
@@ -164,6 +167,9 @@ func (l *Layout) PHPFor(v string) PHP {
 			PoolDir: "/etc/php/" + v + "/fpm/pool.d",
 			Socket:  func(u string) string { return "/run/php/xpanel-" + u + "-" + nodot(v) + ".sock" }}
 	}
+	if l.EA4 {
+		return eaPHP(v)
+	}
 	if v == l.DefaultPHP {
 		return PHP{Version: v, Unit: "php-fpm", Binary: "/usr/sbin/php-fpm", PoolDir: "/etc/php-fpm.d",
 			Socket: func(u string) string { return "/run/php-fpm/xpanel-" + u + "-" + nodot(v) + ".sock" }}
@@ -179,6 +185,9 @@ func (l *Layout) PHPFor(v string) PHP {
 // (php85-php-opcache) ship that package, and apt/dnf abort the whole
 // transaction on a missing name (SYS: PHP install), so it is left out.
 func (l *Layout) PHPPackages(v string) []string {
+	if l.EA4 {
+		return eaPHPPackages(v)
+	}
 	opcache := !phpAtLeast(v, 8, 5)
 	keep := func(exts []string) []string {
 		out := exts[:0:0]
@@ -251,7 +260,7 @@ func (l *Layout) UnitsNotInProfile(profile string) []string {
 }
 
 // KnownPHP is the set of versions the panel offers to manage.
-var KnownPHP = []string{"8.1", "8.2", "8.3", "8.4", "8.5"}
+var KnownPHP = []string{"8.0", "8.1", "8.2", "8.3", "8.4", "8.5", "8.6"}
 
 // PHPExtensions is the allowlist of the EasyApache-style extension manager
 // (free distro / Sury / Remi packages only).
@@ -267,6 +276,9 @@ var rhelExt = map[string]string{"mysql": "mysqlnd", "zip": "pecl-zip", "imagick"
 func (l *Layout) PHPExtPackage(v, ext string) string {
 	if l.Family == Debian {
 		return "php" + v + "-" + ext
+	}
+	if l.EA4 {
+		return eaPackage(v, ext)
 	}
 	suf := ext
 	if s, ok := rhelExt[ext]; ok {
