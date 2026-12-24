@@ -67,6 +67,10 @@ func NewWatcher(roots []string, account func(path string) string, onEvent func(F
 	return w, nil
 }
 
+// watchBudget leaves a quarter of root's inotify watches to the other programs
+// of root: without a free one systemd cannot start or restart a service.
+func watchBudget(max int) int { return max - max/4 }
+
 func readProcInt(p string) int {
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -99,7 +103,14 @@ func (w *Watcher) addRecursive(dir string, emit bool) {
 		if d.IsDir() {
 			w.mu.Lock()
 			_, have := w.byPath[p]
+			full := !have && w.cov.MaxUserWatches > 0 && len(w.wds) >= watchBudget(w.cov.MaxUserWatches)
+			if full {
+				w.degrade(fmt.Sprintf("the share of max_user_watches (%d) is used up; some folders are not monitored", w.cov.MaxUserWatches))
+			}
 			w.mu.Unlock()
+			if full {
+				return fs.SkipDir
+			}
 			if have {
 				return nil
 			}

@@ -17,6 +17,8 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 - Terminal of the server administration: browsers could not connect to it, and each try left a shell open until
   "too many terminals" appeared. A shell that no browser picks up now ends after 30 seconds.
 - With SELinux on, pages and hooks of plugins (Softaculous), the installation of gems and the quota setup did not start.
+- The file monitoring could use up all file watches of a server with many website folders; services then failed to start
+  or restart ("No space left on device"). It leaves a quarter free now, and the installer raises the limit.
 - With SELinux on, PHP could not compile regular expressions.
 - Email Deliverability and other DNS checks said "lookup failed" and took long on servers whose own domain has slow name
   servers.

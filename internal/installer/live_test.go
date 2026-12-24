@@ -42,3 +42,11 @@ func TestSELinuxContexts(t *testing.T) {
 		t.Errorf("ports: %s", got)
 	}
 }
+
+func TestWatchesFor(t *testing.T) {
+	for kb, want := range map[int]int{1 << 20: 65536, 4 << 20: 167772, 64 << 20: 1 << 20} {
+		if got := watchesFor(kb); got != want {
+			t.Errorf("%d kB: %d", kb, got)
+		}
+	}
+}

@@ -44,6 +44,10 @@ func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 		_ = os.Remove("/etc/systemd/system/" + u + ".service.xpanel-orig")
 	}
 	_ = os.RemoveAll("/run/xpanel")
+	_ = os.Remove(sysctlFile)
+	if have("semodule") {
+		_ = in.sh(ctx, "semodule", "-r", "xpanel") // absent without SELinux
+	}
 
 	in.uninstallFirewall(ctx, note)
 	in.uninstallFail2ban(ctx)

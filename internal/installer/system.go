@@ -165,12 +165,39 @@ func (in *Installer) system(ctx context.Context) error {
 	if err := in.step("system:hidepid", func() error { return in.hidepid(ctx) }); err != nil { // isolation
 		return err
 	}
+	in.watchLimit(ctx)
 	return in.setupSELinux(ctx)
 }
 
 // selinuxEnabled reports whether SELinux is enforcing or permissive.
 func selinuxEnabled() bool {
 	return have("selinuxenabled") && exec.Command("selinuxenabled").Run() == nil
+}
+
+const sysctlFile = "/etc/sysctl.d/60-xpanel.conf"
+
+// watchesFor is the limit of file watches for a server with this memory: 4 %
+// of it when all of them are used. The kernel's own limit is 1 %.
+func watchesFor(memKB int) int { return min(max(memKB*4/100, 65536), 1<<20) }
+
+// watchLimit raises the limit of file watches. The file monitoring takes one
+// per folder of the websites, and systemd needs free ones to start a service.
+func (in *Installer) watchLimit(ctx context.Context) {
+	const key = "fs.inotify.max_user_watches"
+	var now int
+	b, _ := os.ReadFile("/proc/sys/fs/inotify/max_user_watches")
+	_, _ = fmt.Sscanf(string(b), "%d", &now)
+	want := watchesFor(memMB() * 1024)
+	if now >= want || in.O.NoSystemd {
+		return
+	}
+	if err := in.writeFile(sysctlFile, fmt.Sprintf("# xPanel: file watches for the monitoring of website folders\n%s = %d\n", key, want), 0o644); err != nil {
+		in.warn(sysctlFile + ": " + err.Error())
+		return
+	}
+	if err := in.sh(ctx, "sysctl", "-q", "-p", sysctlFile); err != nil { // a container has the limit of its host
+		in.warn(key + ": " + err.Error())
+	}
 }
 
 // setupSELinux labels the panel's paths and enables the booleans the stack
