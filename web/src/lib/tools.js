@@ -8,7 +8,7 @@ import { ListFilter,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
 	Truck, LayoutGrid, Layers, Shield, Webhook, MonitorCog, PlugZap,
-	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog
+	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog
 } from '@lucide/svelte';
 
 export const userGroups = [
@@ -23,11 +23,15 @@ export const userGroups = [
 		{ id: 'global_filters', icon: ListFilter, to: '/email/filters/global', kw: 'sieve rules all account', feature: 'mail' },
 		{ id: 'email_filters', icon: Filter, to: '/email/filters', kw: 'sieve rules folder', feature: 'mail' },
 		{ id: 'deliverability', icon: ShieldCheck, to: '/email/deliverability', kw: 'spf dkim dmarc', feature: 'mail' },
+		{ id: 'address_importer', icon: Import, to: '/email/import', kw: 'csv xlsx excel bulk import', feature: 'mail' },
 		{ id: 'spam_filters', icon: ShieldAlert, to: '/email/spam', kw: 'rspamd junk whitelist blacklist', feature: 'mail' },
 		{ id: 'encryption', icon: KeySquare, to: '/email/encryption', kw: 'gpg gnupg pgp encryption şifreleme anahtar', feature: 'encryption' },
 		{ id: 'boxtrapper', icon: ShieldQuestion, to: '/email/boxtrapper', kw: 'whitelist quarantine challenge karantina beyaz liste', feature: 'boxtrapper' },
+		{ id: 'greylisting', icon: Hourglass, to: '/email/greylisting', kw: 'greylist gri liste rspamd', feature: 'mail' },
 		{ id: 'calendars', icon: CalendarDays, to: '/calendars', kw: 'caldav carddav calendar contacts radicale takvim kişiler', feature: 'calendars' },
-		{ id: 'email_disk_usage', icon: PieChart, to: '/email/accounts?sort=-usage', kw: 'quota', feature: 'mail' },
+		{ id: 'calendars_sharing', icon: Share2, to: '/calendars/sharing', kw: 'caldav carddav share paylaş', feature: 'calendars' },
+		{ id: 'calendars_manage', icon: CalendarCog, to: '/calendars/manage', kw: 'caldav carddav address book create', feature: 'calendars' },
+		{ id: 'email_disk_usage', icon: PieChart, to: '/email/disk', kw: 'quota', feature: 'mail' },
 		{ id: 'webmail', icon: Inbox, action: 'webmail', kw: 'roundcube', feature: 'webmail' }
 	] },
 	{ id: 'files', icon: FolderOpen, tools: [

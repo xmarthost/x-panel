@@ -400,7 +400,7 @@ func (s *Server) deviceText(email, device string, mail, cal, card bool) string {
 	}
 	if cal || card {
 		what := map[[2]bool]string{{true, false}: "Calendars (CalDAV)", {false, true}: "Contacts (CardDAV)", {true, true}: "Calendars and contacts (CalDAV, CardDAV)"}[[2]bool{cal, card}]
-		fmt.Fprintf(&b, "\n%s\n\nServer:           %s\nUser name:        %s\nPassword:         the calendar password of this mailbox\n", what, s.davURL(), email)
+		fmt.Fprintf(&b, "\n%s\n\nServer:           %s\nUser name:        %s\nPassword:         the password of this mailbox\n", what, s.davURL(), email)
 	}
 	return strings.TrimLeft(b.String(), "\n")
 }

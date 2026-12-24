@@ -14,6 +14,7 @@
 	import Toasts from './components/Toasts.svelte';
 	import CommandPalette from './components/CommandPalette.svelte';
 	import Login from './pages/Login.svelte';
+	import ConfirmSender from './pages/ConfirmSender.svelte';
 	import LoadFailed from './pages/LoadFailed.svelte';
 	import NotFound from './pages/NotFound.svelte';
 	import AdminOnly from './pages/AdminOnly.svelte';
@@ -34,7 +35,7 @@
 			['/files', () => import('./pages/user/FileManager.svelte')], ['/files/upload', () => import('./pages/user/Upload.svelte')], ['/ftp', () => import('./pages/user/FTP.svelte')], ['/ftp/sessions', () => import('./pages/user/FTPSessions.svelte')], ['/cron', () => import('./pages/user/Cron.svelte')],
 			['/ssl', () => import('./pages/user/SSL.svelte')], ['/php', () => import('./pages/user/PHP.svelte')], ['/disk', () => import('./pages/user/Disk.svelte')], ['/usage', () => import('./pages/user/Usage.svelte')], ['/bandwidth', () => import('./pages/user/Bandwidth.svelte')], ['/php-ini', () => import('./pages/user/PHPIni.svelte')], ['/api-tokens', () => import('./pages/user/ApiTokens.svelte')], ['/modsecurity', () => import('./pages/user/ModSecurity.svelte')], ['/malware-scans', () => import('./pages/user/MalwareScans.svelte')], ['/web/:section', () => import('./pages/user/WebExtras.svelte')], ['/git', () => import('./pages/user/Git.svelte')], ['/git/:id', () => import('./pages/user/GitRepo.svelte')], ['/terminal', () => import('./pages/user/Terminal.svelte')], ['/track-dns', () => import('./pages/user/TrackDNS.svelte')], ['/ddns', () => import('./pages/user/DynamicDNS.svelte')], ['/apps', () => import('./pages/user/Apps.svelte')], ['/installer', () => import('./pages/user/Installer.svelte')], ['/wordpress', () => import('./pages/user/WordPress.svelte')],
 			['/logs/:kind', () => import('./pages/user/Logs.svelte')], ['/backups', () => import('./pages/user/Backups.svelte')], ['/contact-email', () => import('./pages/user/ContactEmail.svelte')], ['/user-manager', () => import('./pages/user/UserManager.svelte')],
-			['/stats/visitors', () => import('./pages/user/Visitors.svelte')], ['/email/device/:id', () => import('./pages/user/Device.svelte')], ['/email/routing', () => import('./pages/user/EmailRouting.svelte')], ['/email/boxtrapper', () => import('./pages/user/BoxTrapper.svelte')], ['/email/encryption', () => import('./pages/user/Encryption.svelte')], ['/calendars', () => import('./pages/user/Calendars.svelte')], ['/ssh-keys', () => import('./pages/user/SSHKeys.svelte')], ['/site-publisher', () => import('./pages/user/SitePublisher.svelte')], ['/images', () => import('./pages/user/Images.svelte')], ['/postgresql/browser', () => import('./pages/user/PgBrowser.svelte')], ['/cloudflare', () => import('./pages/user/Cloudflare.svelte')], // v1.1
+			['/stats/visitors', () => import('./pages/user/Visitors.svelte')], ['/email/device/:id', () => import('./pages/user/Device.svelte')], ['/email/routing', () => import('./pages/user/EmailRouting.svelte')], ['/email/boxtrapper', () => import('./pages/user/BoxTrapper.svelte')], ['/email/encryption', () => import('./pages/user/Encryption.svelte')], ['/calendars', () => import('./pages/user/Calendars.svelte')], ['/calendars/sharing', () => import('./pages/user/Calendars.svelte')], ['/calendars/manage', () => import('./pages/user/Calendars.svelte')], ['/email/disk', () => import('./pages/user/EmailDisk.svelte')], ['/email/greylisting', () => import('./pages/user/Greylisting.svelte')], ['/email/import', () => import('./pages/user/AddressImport.svelte')], ['/ssh-keys', () => import('./pages/user/SSHKeys.svelte')], ['/site-publisher', () => import('./pages/user/SitePublisher.svelte')], ['/images', () => import('./pages/user/Images.svelte')], ['/postgresql/browser', () => import('./pages/user/PgBrowser.svelte')], ['/cloudflare', () => import('./pages/user/Cloudflare.svelte')], // v1.1
 			['/security', P.Security], ['/preferences', P.Preferences]
 		],
 		admin: [
@@ -64,7 +65,9 @@
 	// so pages that read ?new=1 / ?kind= / ?q= on init always reflect the URL. The File Manager keeps its
 	// own ?path= in sync without a remount.
 	let viewKey = $derived(path === '/files' ? path : path + page.url.search);
-	let isLogin = $derived(path === '/login' || path === '/login/reset' || path.startsWith('/login/once/') || path.startsWith('/login/set/'));
+	let isSender = $derived(path.startsWith('/login/sender/')); // opened by strangers from a BoxTrapper message
+	let isLogin = $derived(isSender || isLoginPage);
+	let isLoginPage = $derived(path === '/login' || path === '/login/reset' || path.startsWith('/login/once/') || path.startsWith('/login/set/'));
 	let role = $derived($session?.user?.role);
 	let resolved = $derived.by(() => {
 		for (const [pat, load] of routes[realm] ?? []) {
@@ -152,6 +155,8 @@
 
 {#if !ready}
 	<div class="boot" aria-busy="true"></div>
+{:else if isSender}
+	<ConfirmSender />
 {:else if isLogin || !$session}
 	<Login {realm} />
 {:else}

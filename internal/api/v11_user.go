@@ -10,21 +10,14 @@ package api
 
 import (
 	"context"
-	"database/sql"
-	"encoding/json"
 	"net"
 	"net/http"
-	"net/http/httputil"
-	"net/url"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"golang.org/x/crypto/bcrypt"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
-	"github.com/xmarthost/x-panel/internal/mailx"
 )
 
 type EmailRoutingReq struct {
@@ -36,10 +29,13 @@ type BoxTrapperReq struct {
 	Whitelist []string `json:"whitelist"`
 	Blacklist []string `json:"blacklist"`
 	Folder    string   `json:"folder"`
-}
-
-type DavPasswordReq struct {
-	Password string `json:"password"`
+	Ignore    []string `json:"ignorelist"`
+	Forwards  []string `json:"forwards"`
+	KeepDays  int      `json:"keep_days"`
+	Confirm   bool     `json:"confirm"`
+	Subject   string   `json:"subject"`
+	Body      string   `json:"body"`
+	BlackBody string   `json:"black_body"`
 }
 
 type GPGImportReq struct {
@@ -55,14 +51,12 @@ func (s *Server) mountV11User(r chi.Router) {
 	s.op(r, "GET", "/user/email/routing", "email", "Email routing (local / remote / backup MX / automatic) of the own mail domains", nil, s.h(s.emailRoutingList))
 	s.op(r, "PUT", "/user/email/routing/{domain}", "email", "Set the email routing of one own mail domain", EmailRoutingReq{}, s.h(s.emailRoutingSet))
 	s.mountBoxTrapper(r)
+	s.mountDav(r)
 	s.op(r, "GET", "/user/gpg", "email", "GnuPG keys of the own keyring (email encryption)", nil, s.h(s.gpgList))
 	s.op(r, "POST", "/user/gpg/generate", "email", "Generate a GnuPG key pair", rpc.GPGGenerateParams{}, s.h(s.gpgGenerate))
 	s.op(r, "POST", "/user/gpg/import", "email", "Import an ASCII-armored GnuPG key", GPGImportReq{}, s.h(s.gpgImport))
 	s.op(r, "GET", "/user/gpg/{fpr}/export", "email", "Export the ASCII-armored public key", nil, s.h(s.gpgExport))
 	s.op(r, "DELETE", "/user/gpg/{fpr}", "email", "Delete a GnuPG key (and its secret part)", nil, s.h(s.gpgDelete))
-	s.op(r, "GET", "/user/calendars", "email", "Calendars & contacts (CalDAV/CardDAV, Radicale): status, URL and the DAV logins of the own mailboxes", nil, s.h(s.davList))
-	s.op(r, "PUT", "/user/calendars/{id}", "email", "Enable CalDAV/CardDAV for one own mailbox or change its DAV password", DavPasswordReq{}, s.h(s.davPut))
-	s.op(r, "DELETE", "/user/calendars/{id}", "email", "Disable CalDAV/CardDAV for one own mailbox", nil, s.h(s.davDelete))
 	s.op(r, "GET", "/user/ssh-keys", "ssh", "SSH keys of the own account (~/.ssh, authorized_keys)", nil, s.h(s.sshKeyList))
 	s.op(r, "POST", "/user/ssh-keys/import", "ssh", "Import a public (and optional private) SSH key", rpc.SSHKeyImportParams{}, s.h(s.sshKeyImport))
 	s.op(r, "POST", "/user/ssh-keys/generate", "ssh", "Generate an ed25519 or RSA key pair (the private key is returned once)", rpc.SSHKeyGenerateParams{}, s.h(s.sshKeyGenerate))
@@ -197,82 +191,6 @@ func (s *Server) emailRoutingSet(w http.ResponseWriter, r *http.Request) (any, e
 	return map[string]any{"domain": d, "mode": in.Mode, "effective": eff, "status": res.Status, "reason": res.Reason}, nil
 }
 
-func (s *Server) mountBoxTrapper(r chi.Router) {
-	s.op(r, "GET", "/user/email/boxtrapper", "email", "BoxTrapper (sender whitelist quarantine) of the own mailboxes", nil, s.h(s.boxTrapperList))
-	s.op(r, "PUT", "/user/email/boxtrapper/{id}", "email", "Configure BoxTrapper of one own mailbox (id = mailbox id)", BoxTrapperReq{}, s.h(s.boxTrapperPut))
-}
-
-// ---- BoxTrapper ----------------------------------------------------------------------
-
-func (s *Server) boxTrapperOf(ctx context.Context, boxID int64) *mailx.BoxTrapper {
-	var en int
-	var wl, bl, folder string
-	if err := s.Store.DB.QueryRowContext(ctx, `SELECT enabled, whitelist, blacklist, folder FROM mail_boxtrapper WHERE mailbox_id=?`, boxID).Scan(&en, &wl, &bl, &folder); err != nil {
-		return nil
-	}
-	bt := &mailx.BoxTrapper{Enabled: en == 1, Folder: folder, Whitelist: []string{}, Blacklist: []string{}}
-	_ = json.Unmarshal([]byte(wl), &bt.Whitelist)
-	_ = json.Unmarshal([]byte(bl), &bt.Blacklist)
-	return bt
-}
-
-func (s *Server) boxTrapperList(w http.ResponseWriter, r *http.Request) (any, error) {
-	boxes, err := s.ownBoxes(r.Context(), userOf(r).ID)
-	if err != nil {
-		return nil, err
-	}
-	st := s.sieveStatus(r.Context(), userOf(r).ID)
-	out := []map[string]any{}
-	for _, b := range boxes {
-		bt := s.boxTrapperOf(r.Context(), b.ID)
-		if bt == nil {
-			bt = &mailx.BoxTrapper{Folder: "BoxTrapper", Whitelist: []string{}, Blacklist: []string{}}
-		}
-		out = append(out, map[string]any{"mailbox_id": b.ID, "email": b.Email, "enabled": bt.Enabled, "whitelist": bt.Whitelist,
-			"blacklist": bt.Blacklist, "folder": bt.Folder, "status": st[b.ID].Status, "reason": st[b.ID].Reason})
-	}
-	return map[string]any{"mailboxes": out}, nil
-}
-
-func (s *Server) boxTrapperPut(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in BoxTrapperReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	m, err := s.ownBox(r, idParam(r, "id"))
-	if err != nil {
-		return nil, err
-	}
-	bt, err := mailx.BoxTrapper{Enabled: in.Enabled, Whitelist: in.Whitelist, Blacklist: in.Blacklist, Folder: in.Folder}.Normalize()
-	if err != nil {
-		return nil, mailxBad(err)
-	}
-	vac, en, err := s.boxVacation(r.Context(), m.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !en {
-		vac = nil
-	}
-	filters, err := s.boxFilters(r.Context(), m)
-	if err != nil {
-		return nil, err
-	}
-	st, err := s.applySieveBT(r, m, vac, filters, &bt)
-	if err != nil {
-		s.audit(r, "email.boxtrapper", m.Email, nsAgentCode(err), false)
-		return nil, err
-	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_boxtrapper(mailbox_id,enabled,whitelist,blacklist,folder,updated_at) VALUES(?,?,?,?,?,?)
-		ON CONFLICT(mailbox_id) DO UPDATE SET enabled=excluded.enabled, whitelist=excluded.whitelist, blacklist=excluded.blacklist, folder=excluded.folder, updated_at=excluded.updated_at`,
-		m.ID, boolInt(bt.Enabled), mustJSON(bt.Whitelist), mustJSON(bt.Blacklist), bt.Folder, s.Now().Unix()); err != nil {
-		return nil, err
-	}
-	s.audit(r, "email.boxtrapper", m.Email, map[bool]string{true: "enabled", false: "disabled"}[bt.Enabled], true)
-	return map[string]any{"mailbox_id": m.ID, "email": m.Email, "enabled": bt.Enabled, "whitelist": bt.Whitelist, "blacklist": bt.Blacklist,
-		"folder": bt.Folder, "status": st.Status, "reason": st.Reason}, nil
-}
-
 // ---- GnuPG -----------------------------------------------------------------------------
 
 func (s *Server) gpgList(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -329,149 +247,6 @@ func (s *Server) gpgDelete(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	s.audit(r, "gpg.delete", f, "", true)
 	return s.gpgList(w, r)
-}
-
-// ---- calendars & contacts (Radicale) ------------------------------------------------------
-
-// DavURL is where clients connect (the user panel port; /dav/ is proxied).
-func (s *Server) davURL() string {
-	h := s.Cfg.Hostname
-	if h == "" {
-		h = "localhost"
-	}
-	port := s.Cfg.UserPort
-	if port == 0 {
-		port = 2083
-	}
-	return "https://" + h + ":" + strconv.Itoa(port) + "/dav/"
-}
-
-func (s *Server) davSyncUser(r *http.Request) (rpc.DavStatusResult, error) {
-	u := userOf(r)
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT m.email, d.hash FROM dav_logins d JOIN mailboxes m ON m.id=d.mailbox_id WHERE m.user_id=? ORDER BY m.email`, u.ID)
-	if err != nil {
-		return rpc.DavStatusResult{}, err
-	}
-	logins := []rpc.DavLogin{}
-	for rows.Next() {
-		var l rpc.DavLogin
-		if rows.Scan(&l.Name, &l.Hash) == nil {
-			logins = append(logins, l)
-		}
-	}
-	rows.Close()
-	var st rpc.DavStatusResult
-	err = s.agentCall(r, rpc.MDavSync, rpc.DavSyncParams{User: u.Username, Logins: logins}, &st)
-	return st, err
-}
-
-func (s *Server) davList(w http.ResponseWriter, r *http.Request) (any, error) {
-	boxes, err := s.ownBoxes(r.Context(), userOf(r).ID)
-	if err != nil {
-		return nil, err
-	}
-	var st rpc.DavStatusResult
-	if err := s.agentCall(r, rpc.MDavStatus, struct{}{}, &st); err != nil {
-		return nil, err
-	}
-	out := []map[string]any{}
-	for _, b := range boxes {
-		var n int
-		_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM dav_logins WHERE mailbox_id=?`, b.ID).Scan(&n)
-		out = append(out, map[string]any{"mailbox_id": b.ID, "email": b.Email, "enabled": n > 0,
-			"calendar_url": s.davURL() + b.Email + "/", "addressbook_url": s.davURL() + b.Email + "/"})
-	}
-	return map[string]any{"status": st.Status, "reason": st.Reason, "url": s.davURL(), "mailboxes": out}, nil
-}
-
-func (s *Server) davPut(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in DavPasswordReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	m, err := s.ownBox(r, idParam(r, "id"))
-	if err != nil {
-		return nil, err
-	}
-	if len(in.Password) < 10 || len(in.Password) > 72 {
-		return nil, badField("weak_password", "password")
-	}
-	h, err := bcrypt.GenerateFromPassword([]byte(in.Password), 10)
-	if err != nil {
-		return nil, err
-	}
-	hash := "$2y$" + strings.TrimPrefix(string(h), "$2a$")
-	var prev sql.NullString
-	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT hash FROM dav_logins WHERE mailbox_id=?`, m.ID).Scan(&prev)
-	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO dav_logins(mailbox_id,hash,updated_at) VALUES(?,?,?)
-		ON CONFLICT(mailbox_id) DO UPDATE SET hash=excluded.hash, updated_at=excluded.updated_at`, m.ID, hash, s.Now().Unix()); err != nil {
-		return nil, err
-	}
-	st, err := s.davSyncUser(r)
-	if err != nil {
-		if prev.Valid {
-			_, _ = s.Store.DB.ExecContext(r.Context(), `UPDATE dav_logins SET hash=? WHERE mailbox_id=?`, prev.String, m.ID)
-		} else {
-			_, _ = s.Store.DB.ExecContext(r.Context(), `DELETE FROM dav_logins WHERE mailbox_id=?`, m.ID)
-		}
-		s.audit(r, "dav.enable", m.Email, nsAgentCode(err), false)
-		return nil, err
-	}
-	s.audit(r, "dav.enable", m.Email, st.Status, true)
-	return map[string]any{"status": st.Status, "reason": st.Reason, "url": s.davURL() + m.Email + "/"}, nil
-}
-
-func (s *Server) davDelete(w http.ResponseWriter, r *http.Request) (any, error) {
-	m, err := s.ownBox(r, idParam(r, "id"))
-	if err != nil {
-		return nil, err
-	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM dav_logins WHERE mailbox_id=?`, m.ID); err != nil {
-		return nil, err
-	}
-	st, err := s.davSyncUser(r)
-	if err != nil {
-		return nil, err
-	}
-	s.audit(r, "dav.disable", m.Email, st.Status, true)
-	return map[string]any{"status": st.Status}, nil
-}
-
-// davProxy forwards /dav/* (user panel port) to Radicale on 127.0.0.1:5232.
-// Radicale authenticates every request itself (htpasswd of DAV logins).
-func (s *Server) davProxy() http.Handler {
-	up := s.Cfg.DavUpstream
-	if up == "" {
-		up = "http://127.0.0.1:5232"
-	}
-	u, err := url.Parse(up)
-	if err != nil {
-		return http.NotFoundHandler()
-	}
-	p := &httputil.ReverseProxy{
-		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.SetURL(u)
-			pr.Out.URL.Path = strings.TrimPrefix(pr.In.URL.Path, "/dav")
-			if pr.Out.URL.Path == "" {
-				pr.Out.URL.Path = "/"
-			}
-			pr.Out.URL.RawPath = ""
-			pr.Out.Header.Set("X-Script-Name", "/dav")
-			pr.Out.Header.Del("Cookie")
-			pr.SetXForwarded()
-		},
-		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			http.Error(w, "calendar service unavailable", http.StatusBadGateway)
-		},
-	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !s.featureOn("calendars") {
-			http.NotFound(w, r)
-			return
-		}
-		r.Body = http.MaxBytesReader(w, r.Body, 32<<20)
-		p.ServeHTTP(w, r)
-	})
 }
 
 // ---- SSH keys -------------------------------------------------------------------------------

@@ -190,6 +190,7 @@ The PTY is allocated with stdlib syscalls (/dev/ptmx, TIOCSPTLCK/TIOCGPTN) — n
 
 | Name | Repo | License | Version | Maintenance | Telemetry | How used |
 |---|---|---|---|---|---|---|
+| MySQL Community Server | https://github.com/mysql/mysql-server | GPL-2.0 | 8.4 / 8.0 from repo.mysql.com | active (8.0: ended) | none | optional, installed with `--db mysql-…` instead of MariaDB; external process only |
 | PostgreSQL (server, psql, pg_dump, pg_restore) | https://git.postgresql.org/gitweb/?p=postgresql.git | PostgreSQL License (permissive, free) | distribution package (13+) | active, PGDG | none | optional, installed with `--with-postgresql`; external processes only |
 | MariaDB (existing) | https://github.com/MariaDB/server | GPL-2.0 | distribution package | active | none | external server; no new Go dependency (driver go-sql-driver/mysql MPL-2.0 already present) |
 

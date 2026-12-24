@@ -172,7 +172,7 @@
 			</div>{@render foot($t('eml.update'), Pencil)}</form>
 			<section class="pnl del"><h2>{$t('eml.delete_title')}</h2><div><p>{$t('eml.delete_text')}</p><button class="btn line" disabled={busy} onclick={() => drop([cur])}><Trash2 size={13} /> {$t('eml.delete_title')}</button></div></section>
 		</div>
-		<SideHelp links={[{ to: '/email/accounts?sort=-usage', text: $t('eml.free_storage'), icon: HardDrive }, { to: '/email/filters', text: $t('eml.go_filters'), icon: Filter }, { to: '/email/autoresponders', text: $t('eml.go_auto'), icon: Reply }]} help={[[$t('eml.q_hold'), $t('eml.sending_help')], [$t('eml.q_quota'), $t('eml.storage_help')], [$t('eml.q_plus'), $t('eml.plus_help')]]}>
+		<SideHelp links={[{ to: '/email/disk', text: $t('eml.free_storage'), icon: HardDrive }, { to: '/email/filters', text: $t('eml.go_filters'), icon: Filter }, { to: '/email/autoresponders', text: $t('eml.go_auto'), icon: Reply }]} help={[[$t('eml.q_hold'), $t('eml.sending_help')], [$t('eml.q_quota'), $t('eml.storage_help')], [$t('eml.q_plus'), $t('eml.plus_help')]]}>
 			{#snippet after()}<section><h2>{$t('eml.configure')}</h2><ul><li><button class="linkbtn" onclick={() => goto('/email/device/' + (cur.id || 0))}><Smartphone size={13} /> {$t('email.connect_devices')}</button></li><li><a href={u('/calendars')}><CalendarDays size={13} /> {$t('eml.go_cal')}</a></li></ul></section>{/snippet}
 		</SideHelp>
 	</div>

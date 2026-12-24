@@ -49,6 +49,7 @@ func (s *Server) mountMailx(r chi.Router) {
 	s.op(r, "GET", "/user/email/spam", "email", "Spam filter settings of the own account (Rspamd)", nil, s.h(s.getSpam))
 	s.op(r, "PUT", "/user/email/spam", "email", "Change the spam filter settings of the own account", SpamReq{}, s.h(s.putSpam))
 	s.mountMailTools(r)
+	s.mountMailFolders(r)
 }
 
 // mountMailTools are the tools that also work for a single mailbox (webmail.go).
@@ -300,14 +301,14 @@ func mxSplitList(s string) []string {
 // spamPolicy reads the saved spam settings of an account (sql.ErrNoRows: it
 // never changed them, the server's defaults apply).
 func (s *Server) spamPolicy(ctx context.Context, uid int64) (mailx.Spam, string, string, error) {
-	p := mailx.Spam{Enabled: true, RequiredScore: 6, Allow: []string{}, Deny: []string{}}
+	p := mailx.Spam{Enabled: true, RequiredScore: 6, Allow: []string{}, Deny: []string{}, GreyOff: []string{}}
 	en, box := 1, 1
-	var allow, deny, status, reason string
-	err := s.Store.DB.QueryRowContext(ctx, `SELECT enabled, required_score, allow_list, deny_list, status, reason, box, delete_score FROM mail_spam WHERE user_id=?`, uid).
-		Scan(&en, &p.RequiredScore, &allow, &deny, &status, &reason, &box, &p.DeleteScore)
+	var allow, deny, status, reason, grey string
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT enabled, required_score, allow_list, deny_list, status, reason, box, delete_score, grey_off FROM mail_spam WHERE user_id=?`, uid).
+		Scan(&en, &p.RequiredScore, &allow, &deny, &status, &reason, &box, &p.DeleteScore, &grey)
 	if err == nil {
 		p.Enabled, p.NoBox = en == 1, box == 0
-		p.Allow, p.Deny = mxSplitList(allow), mxSplitList(deny)
+		p.Allow, p.Deny, p.GreyOff = mxSplitList(allow), mxSplitList(deny), mxSplitList(grey)
 	}
 	return p, status, reason, err
 }
@@ -345,21 +346,32 @@ func (s *Server) putSpam(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, mailxBad(err)
 	}
-	doms := s.mailDomainNames(r.Context(), u.ID)
-	mailxMu.Lock()
-	defer mailxMu.Unlock()
-	var st rpc.MailxStatus
-	if err := s.agentCall(r, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: doms, Policy: p}, &st); err != nil {
+	old, _, _, err := s.spamPolicy(r.Context(), u.ID)
+	if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_spam(user_id,enabled,required_score,allow_list,deny_list,status,reason,updated_at,box,delete_score) VALUES(?,?,?,?,?,?,?,?,?,?)
-		ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled, required_score=excluded.required_score, allow_list=excluded.allow_list,
-		deny_list=excluded.deny_list, status=excluded.status, reason=excluded.reason, updated_at=excluded.updated_at, box=excluded.box, delete_score=excluded.delete_score`,
-		u.ID, boolInt(p.Enabled), p.RequiredScore, strings.Join(p.Allow, "\n"), strings.Join(p.Deny, "\n"), st.Status, st.Reason, s.Now().Unix(), boolInt(!p.NoBox), p.DeleteScore); err != nil {
+	p.GreyOff = old.GreyOff
+	st, err := s.saveSpam(r, u, p)
+	if err != nil {
 		return nil, err
 	}
 	s.audit(r, "email.spam", u.Username, strconv.FormatBool(p.Enabled), true)
 	return map[string]any{"policy": p, "status": st.Status, "reason": st.Reason}, nil
+}
+
+// saveSpam applies the settings on the server and keeps them.
+func (s *Server) saveSpam(r *http.Request, u *store.User, p mailx.Spam) (rpc.MailxStatus, error) {
+	mailxMu.Lock()
+	defer mailxMu.Unlock()
+	var st rpc.MailxStatus
+	if err := s.agentCall(r, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: s.mailDomainNames(r.Context(), u.ID), Policy: p}, &st); err != nil {
+		return st, err
+	}
+	_, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_spam(user_id,enabled,required_score,allow_list,deny_list,status,reason,updated_at,box,delete_score,grey_off) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled, required_score=excluded.required_score, allow_list=excluded.allow_list,
+		deny_list=excluded.deny_list, status=excluded.status, reason=excluded.reason, updated_at=excluded.updated_at, box=excluded.box, delete_score=excluded.delete_score, grey_off=excluded.grey_off`,
+		u.ID, boolInt(p.Enabled), p.RequiredScore, strings.Join(p.Allow, "\n"), strings.Join(p.Deny, "\n"), st.Status, st.Reason, s.Now().Unix(), boolInt(!p.NoBox), p.DeleteScore, strings.Join(p.GreyOff, "\n"))
+	return st, err
 }
 
 // ---- track delivery --------------------------------------------------------------

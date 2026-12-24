@@ -3,7 +3,7 @@
 	import { Truck, CircleCheck, CircleX, Clock, LoaderCircle, Info, List } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
-	import { showErr } from '$lib/util.js';
+	import { showErr, qs } from '$lib/util.js';
 	import { TableState } from '$lib/table.svelte.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import SortTh from '$lib/components/SortTh.svelte';
@@ -12,7 +12,7 @@
 	const COLS = ['event', 'from', 'time', 'score', 'to', 'result'];
 	const typeOf = (d) => Object.keys(TYPES).find((k) => TYPES[k].includes(d.status)) ?? 'progress';
 	const icons = { success: CircleCheck, deferred: Clock, failure: CircleX, progress: LoaderCircle };
-	let res = $state(null), q = $state(''), busy = $state(false), one = $state(null), pick = $state(false);
+	let res = $state(null), q = $state(qs('recipient') ?? ''), busy = $state(false), one = $state(null), pick = $state(false);
 	let show = $state({ success: false, deferred: false, failure: true, progress: false });
 	let hidden = $state({}), max = $state(250);
 	async function load(e) {

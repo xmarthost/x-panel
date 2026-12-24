@@ -230,9 +230,9 @@ func TestV11MailQueueAndHostnameWithFakes(t *testing.T) {
 func TestV11MailRoutingAndDav(t *testing.T) {
 	e := newTestEnv(t)
 	ctx := context.Background()
-	oldT, oldDir, oldUsers, oldConf, oldHave := MlmmjTransport, DavDir, DavUsersFile, DavConfig, v11Have
+	oldT, oldDir, oldUsers, oldConf, oldHave, oldR, oldS := MlmmjTransport, DavDir, DavUsersFile, DavConfig, v11Have, DavRights, DavStorage
 	t.Cleanup(func() {
-		MlmmjTransport, DavDir, DavUsersFile, DavConfig, v11Have = oldT, oldDir, oldUsers, oldConf, oldHave
+		MlmmjTransport, DavDir, DavUsersFile, DavConfig, v11Have, DavRights, DavStorage = oldT, oldDir, oldUsers, oldConf, oldHave, oldR, oldS
 	})
 	MlmmjTransport = filepath.Join(e.base, "postfix", "xpanel", "transport")
 	if err := e.a.claim(kindMail, "mail.test", "tenant", ""); err != nil {
@@ -261,6 +261,7 @@ func TestV11MailRoutingAndDav(t *testing.T) {
 	}
 	// DAV: logins of the account's own mail domains only; rendered htpasswd
 	DavDir, DavUsersFile, DavConfig = filepath.Join(e.base, "dav"), filepath.Join(e.base, "radicale", "users"), filepath.Join(e.base, "radicale", "config")
+	DavRights, DavStorage = filepath.Join(e.base, "radicale", "rights"), filepath.Join(e.base, "davstore")
 	v11Have = func(b string) bool { return b == "radicale" }
 	hash := "$2y$10$" + strings.Repeat("a", 53)
 	if _, err := e.a.davSync(ctx, rpc.DavSyncParams{User: "tenant", Logins: []rpc.DavLogin{{Name: "x@theirs.test", Hash: hash}}}); code(err) != "owned_by_another_account" {
@@ -278,6 +279,30 @@ func TestV11MailRoutingAndDav(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(DavConfig); !strings.Contains(string(b), "htpasswd_encryption = bcrypt") || !strings.Contains(string(b), "127.0.0.1:5232") {
 		t.Fatalf("config %q", b)
+	}
+	// a share of an own calendar; a login that is gone loses its calendars
+	old := filepath.Join(DavStorage, "collection-root", "b@mail.test")
+	if err := os.MkdirAll(filepath.Join(old, "cal"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	two := []rpc.DavLogin{{Name: "a@mail.test", Hash: hash}, {Name: "tenant", Hash: hash}}
+	if _, err := e.a.davSync(ctx, rpc.DavSyncParams{User: "tenant", Logins: two, Drop: []string{"b@mail.test"},
+		Shares: []rpc.DavShare{{Owner: "tenant", Collection: "cal-1", With: "a@mail.test"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("calendars of a deleted mailbox are still there: %v", err)
+	}
+	if b, _ := os.ReadFile(DavRights); !strings.Contains(string(b), "user: a@mail\\.test\ncollection: tenant/cal-1\npermissions: r\n") {
+		t.Fatalf("rights %q", b)
+	}
+	for _, bad := range []rpc.DavSyncParams{{User: "tenant", Logins: []rpc.DavLogin{{Name: "other", Hash: hash}}},
+		{User: "tenant", Logins: two, Shares: []rpc.DavShare{{Owner: "other", Collection: "cal-1", With: "tenant"}}},
+		{User: "tenant", Logins: two, Shares: []rpc.DavShare{{Owner: "tenant", Collection: "../x", With: "a@mail.test"}}},
+		{User: "tenant", Logins: two, Drop: []string{"../other"}}} {
+		if _, err := e.a.davSync(ctx, bad); err == nil {
+			t.Errorf("accepted %+v", bad)
+		}
 	}
 	if st, err := e.a.davSync(ctx, rpc.DavSyncParams{User: "tenant"}); err != nil || st.Users != 0 {
 		t.Fatalf("%+v %v", st, err)

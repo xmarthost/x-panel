@@ -430,6 +430,7 @@ func (a *Agent) accountTerminate(ctx context.Context, p rpc.AccountRef) (rpc.Emp
 	a.releaseAll(p.User) // CODE-27
 	a.dropSpamRules(ctx, p.User)
 	a.dropSystemBox(p.User)
+	a.dropDav(ctx, p.User)
 	return rpc.Empty{}, nil
 }
 

@@ -65,6 +65,7 @@ func (s *Server) authRoutes(r chi.Router) {
 	s.op(r, "POST", "/auth/reset", "auth", "Send a link for a new password to the account's contact address (always the same answer)", ResetReq{}, s.h(s.requestReset))
 	s.op(r, "POST", "/auth/password-link", "auth", "Whose password a link sets", PasswordLinkReq{}, s.h(s.checkPasswordLink))
 	s.op(r, "POST", "/auth/password-link/set", "auth", "Set the password with a link (works once)", PasswordLinkSetReq{}, s.h(s.setByPasswordLink))
+	s.op(r, "POST", "/auth/confirm-sender", "auth", "Confirm a message that BoxTrapper holds", BoxConfirmReq{}, s.h(s.boxConfirm))
 	s.op(r, "POST", "/auth/logout", "auth", "End the current session", nil, s.h(s.logout))
 	s.op(r, "GET", "/auth/me", "auth", "Current user, session and CSRF token", nil, s.h(s.me))
 }

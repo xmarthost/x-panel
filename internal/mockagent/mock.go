@@ -388,6 +388,18 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return err
 		}
 		out = r
+	case rpc.MMailFolders:
+		conv(rpc.MailFolders{Folders: []rpc.MailFolder{{Name: "INBOX", Messages: 12, Bytes: 4 << 20}, {Name: "Junk", Messages: 3, Bytes: 90 << 10}, {Name: "Sent"}}}, result)
+		return nil
+	case rpc.MMailClean:
+		conv(rpc.MailCleanResult{Messages: 3, Bytes: 90 << 10}, result)
+		return nil
+	case rpc.MMailHeld:
+		conv(rpc.MailHeld{Total: 1, Messages: []rpc.HeldMail{{UID: 7, From: "new@example.org", Subject: "Hello", Date: "2026-01-05 10:00:00", Bytes: 2048}}}, result)
+		return nil
+	case rpc.MMailRelease:
+		conv(rpc.Empty{}, result)
+		return nil
 	case rpc.MMailSieveApply, rpc.MMailSieveTest, rpc.MMailSpamApply, rpc.MMailLogSearch, rpc.MWebmailLogin, rpc.MMailboxVerify: // v0.4 mailx.go
 		r, err := mockMailx(method, params)
 		if err != nil {

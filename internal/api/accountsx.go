@@ -657,6 +657,10 @@ func (s *Server) afterRename(ctx context.Context, u *store.User, oldName string)
 	if _, err := s.Store.DB.ExecContext(ctx, `DELETE FROM pma_users WHERE owner_id=?`, u.ID); err != nil {
 		s.Log.Warn("rename: phpMyAdmin rows", "err", err)
 	}
+	if err := s.davRenamed(ctx, u, oldName); err != nil {
+		s.Log.Warn("rename: calendars", "err", err)
+		warnings = append(warnings, "calendars")
+	}
 	s.resyncSpam(ctx, u)
 	s.resyncSieve(ctx, u)
 	if err := s.applyWeb(ctx, u); err != nil {

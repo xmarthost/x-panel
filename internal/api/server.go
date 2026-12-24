@@ -646,6 +646,10 @@ func (s *Server) Handler(realm string) http.Handler {
 				dav.ServeHTTP(w, req)
 				return
 			}
+			if req.URL.Path == "/.well-known/caldav" || req.URL.Path == "/.well-known/carddav" {
+				http.Redirect(w, req, "/dav/", http.StatusPermanentRedirect)
+				return
+			}
 			sessionPath{r}.ServeHTTP(w, req)
 		})
 	}
@@ -795,6 +799,7 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.msrvLoop(ctx) // v0.4 msrv.go: node health checks
 	go s.runUsageSampler(ctx)
 	go s.diskUsageLoop(ctx) // accountsx.go
+	go s.boxSweepLoop(ctx)  // boxtrapper.go
 	go s.probeAgent(ctx)
 	go s.runShieldPoller(ctx)
 	go s.netsecLoop(ctx) // v0.4 netsec.go: block expiry

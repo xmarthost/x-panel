@@ -151,9 +151,28 @@ type BoxTrapper struct {
 	Whitelist []string `json:"whitelist"` // addresses or "@domain"
 	Blacklist []string `json:"blacklist"`
 	Folder    string   `json:"folder"`
+	Ignore    []string `json:"ignorelist"` // dropped without a message
+	Forwards  []string `json:"forwards"`   // get a copy of accepted mail
+	KeepDays  int      `json:"keep_days"`  // held mail is deleted after this many days
+	// Confirm answers an unknown sender once with Subject and Body; %link% in
+	// the text is Link, where the sender asks to be let through.
+	Confirm   bool   `json:"confirm"`
+	Subject   string `json:"subject"`
+	Body      string `json:"body"`
+	BlackBody string `json:"black_body"` // answer to the blacklist, "" = none
+	Link      string `json:"link,omitempty"`
 }
 
-const MaxBoxTrapperEntries = 500
+const (
+	MaxBoxTrapperEntries  = 500
+	MaxBoxTrapperForwards = 20
+)
+
+// Texts used when the owner wrote none.
+const (
+	DefaultConfirmSubject = "Please confirm your message: %subject%"
+	DefaultConfirmBody    = "Hello,\n\nyour message to %mailbox% was received, but it is on hold: this mailbox\naccepts mail from unknown senders only after a short confirmation.\n\nOpen this page once to have it delivered:\n%link%\n\nYou do not need to do this again for later messages.\n"
+)
 
 // Normalize validates the lists (lower-case, de-duplicated, sorted).
 func (bt BoxTrapper) Normalize() (BoxTrapper, error) {
@@ -193,6 +212,49 @@ func (bt BoxTrapper) Normalize() (BoxTrapper, error) {
 	if bt.Blacklist, err = clean(bt.Blacklist, "blacklist"); err != nil {
 		return bt, err
 	}
+	if bt.Ignore, err = clean(bt.Ignore, "ignorelist"); err != nil {
+		return bt, err
+	}
+	if bt.Forwards, err = clean(bt.Forwards, "forwards"); err != nil {
+		return bt, err
+	}
+	if len(bt.Forwards) > MaxBoxTrapperForwards {
+		return bt, bad("too_many_entries", "forwards")
+	}
+	for _, x := range bt.Forwards {
+		if !IsEmail(x) {
+			return bt, bad("invalid_email", "forwards")
+		}
+	}
+	if bt.KeepDays == 0 {
+		bt.KeepDays = 15
+	}
+	if bt.KeepDays < 1 || bt.KeepDays > 365 {
+		return bt, bad("invalid_keep_days", "keep_days")
+	}
+	if bt.Subject = strings.TrimSpace(bt.Subject); bt.Subject == "" {
+		bt.Subject = DefaultConfirmSubject
+	}
+	if strings.TrimSpace(bt.Body) == "" {
+		bt.Body = DefaultConfirmBody
+	}
+	if strings.TrimSpace(bt.BlackBody) == "" {
+		bt.BlackBody = ""
+	}
+	v, err := Vacation{Subject: bt.Subject, Body: bt.Body}.Normalize()
+	if err != nil {
+		return bt, err
+	}
+	bt.Body = v.Body
+	if bt.BlackBody != "" {
+		if v, err = (Vacation{Subject: bt.Subject, Body: bt.BlackBody}).Normalize(); err != nil {
+			return bt, bad("invalid_autoresponder_body", "black_body")
+		}
+		bt.BlackBody = v.Body
+	}
+	if bt.Confirm && !strings.Contains(bt.Body, "%link%") {
+		return bt, bad("missing_confirm_link", "body")
+	}
 	return bt, nil
 }
 
@@ -205,6 +267,74 @@ func splitSenders(list []string) (addrs, domains []string) {
 		}
 	}
 	return
+}
+
+// senderTest is true for the listed senders.
+func senderTest(list []string, more ...string) string {
+	a, d := splitSenders(list)
+	d = append(d, more...)
+	var t []string
+	if len(a) > 0 {
+		t = append(t, "address :is :all \"from\" ["+strings.Join(a, ", ")+"]")
+	}
+	if len(d) > 0 {
+		t = append(t, "address :is :domain \"from\" ["+strings.Join(d, ", ")+"]")
+	}
+	return "anyof(" + strings.Join(t, ", ") + ")"
+}
+
+func (bt BoxTrapper) sieve(mailbox string, req map[string]bool) string {
+	own := mailbox[strings.LastIndex(mailbox, "@")+1:]
+	var b strings.Builder
+	b.WriteString("# BoxTrapper\n")
+	if bt.Confirm || bt.BlackBody != "" {
+		b.WriteString(senderTags(req))
+	}
+	if bt.Confirm {
+		req["enotify"] = true
+		b.WriteString("set :encodeurl \"maddr\" \"${mail}\";\n")
+	}
+	answer := func(kind, subject, body string) string {
+		req["vacation"], req["vacation-seconds"] = true, true
+		tags := strings.NewReplacer("%subject%", "${subj}", "%from%", "${name}", "%email%", "${mail}", "%mailbox%", mailbox, "%link%", bt.Link+"#${maddr}")
+		text := func(s string) string { return Quote(tags.Replace(strings.ReplaceAll(s, "${", "${dl}{"))) }
+		sum := sha256.Sum256([]byte(kind + "\x00" + subject + "\x00" + body))
+		return fmt.Sprintf("  if not header :contains [\"X-Spam\", \"X-Spam-Flag\"] [\"Yes\", \"YES\", \"yes\"] {\n    vacation :seconds 86400 :handle %s :addresses [%s] :subject %s\n      %s;\n  }\n",
+			Quote(hex.EncodeToString(sum[:8])), qv(mailbox), text(subject), text(body))
+	}
+	if len(bt.Ignore) > 0 {
+		b.WriteString("if " + senderTest(bt.Ignore) + " {\n  discard;\n  stop;\n}\n")
+	}
+	if len(bt.Blacklist) > 0 {
+		b.WriteString("if " + senderTest(bt.Blacklist) + " {\n")
+		if bt.BlackBody != "" {
+			b.WriteString(answer("black", "Re: %subject%", bt.BlackBody))
+		}
+		b.WriteString("  discard;\n  stop;\n}\n")
+	}
+	req["fileinto"], req["mailbox"] = true, true
+	b.WriteString("if not " + senderTest(bt.Whitelist, Quote(own)) + " {\n")
+	if bt.Confirm && bt.Link != "" {
+		b.WriteString(answer("confirm", bt.Subject, bt.Body))
+	}
+	b.WriteString("  fileinto :create " + qv(strings.ReplaceAll(bt.Folder, "/", ".")) + ";\n  stop;\n}\n")
+	for _, x := range bt.Forwards {
+		if x != mailbox {
+			req["copy"] = true
+			b.WriteString("redirect :copy " + qv(x) + ";\n")
+		}
+	}
+	return b.String()
+}
+
+// senderTags sets the variables the message texts use.
+func senderTags(req map[string]bool) string {
+	req["envelope"], req["regex"] = true, true
+	return "if header :matches \"subject\" \"*\" { set \"subj\" \"${1}\"; }\n" +
+		"if envelope :matches \"from\" \"*\" { set \"mail\" \"${1}\"; }\n" +
+		"if address :matches \"from\" \"*\" { set \"mail\" \"${1}\"; }\n" +
+		"set \"name\" \"${mail}\";\n" +
+		"if header :regex \"from\" \"^[ \\\"]*([^\\\"<@]*[^\\\"<@ ])[ \\\"]*<\" { set \"name\" \"${1}\"; }\n"
 }
 
 // Script is everything the managed Sieve script of one mailbox does.
@@ -258,26 +388,7 @@ func (sc Script) Generate() (string, error) {
 	req := map[string]bool{"variables": true}
 	var body strings.Builder
 	if nbt != nil {
-		own := mailbox[strings.LastIndex(mailbox, "@")+1:]
-		body.WriteString("# BoxTrapper\n")
-		if a, d := splitSenders(nbt.Blacklist); len(a)+len(d) > 0 {
-			var t []string
-			if len(a) > 0 {
-				t = append(t, "address :is :all \"from\" ["+strings.Join(a, ", ")+"]")
-			}
-			if len(d) > 0 {
-				t = append(t, "address :is :domain \"from\" ["+strings.Join(d, ", ")+"]")
-			}
-			fmt.Fprintf(&body, "if anyof(%s) {\n  discard;\n  stop;\n}\n", strings.Join(t, ", "))
-		}
-		a, d := splitSenders(nbt.Whitelist)
-		d = append(d, Quote(own))
-		t := []string{"address :is :domain \"from\" [" + strings.Join(d, ", ") + "]"}
-		if len(a) > 0 {
-			t = append(t, "address :is :all \"from\" ["+strings.Join(a, ", ")+"]")
-		}
-		req["fileinto"], req["mailbox"] = true, true
-		fmt.Fprintf(&body, "if not anyof(%s) {\n  fileinto :create %s;\n  stop;\n}\n", strings.Join(t, ", "), qv(strings.ReplaceAll(nbt.Folder, "/", ".")))
+		body.WriteString(nbt.sieve(mailbox, req))
 	}
 	for i, f := range nr {
 		body.WriteString(f.sieve(i+1, sc.User, req))
@@ -293,7 +404,7 @@ func (sc Script) Generate() (string, error) {
 	var b strings.Builder
 	b.WriteString("# Managed by xPanel (autoresponder + filters for " + comment(mailbox) + ").\n# Changes made here are overwritten.\n")
 	var names []string
-	for _, n := range []string{"body", "comparator-i;ascii-numeric", "date", "envelope", "fileinto", "mailbox", "regex", "reject", "relational", "subaddress", "vacation",
+	for _, n := range []string{"body", "comparator-i;ascii-numeric", "copy", "date", "enotify", "envelope", "fileinto", "mailbox", "regex", "reject", "relational", "subaddress", "vacation",
 		"vacation-seconds", "variables"} {
 		if req[n] {
 			names = append(names, Quote(n))
@@ -326,12 +437,7 @@ func (v Vacation) sieve(mailbox string, req map[string]bool) string {
 		return Quote(tags.Replace(strings.ReplaceAll(s, "${", "${dl}{")))
 	}
 	if all := v.Subject + v.Body; strings.Contains(all, "%") {
-		req["envelope"], req["regex"] = true, true
-		b.WriteString("if header :matches \"subject\" \"*\" { set \"subj\" \"${1}\"; }\n" +
-			"if envelope :matches \"from\" \"*\" { set \"mail\" \"${1}\"; }\n" +
-			"if address :matches \"from\" \"*\" { set \"mail\" \"${1}\"; }\n" +
-			"set \"name\" \"${mail}\";\n" +
-			"if header :regex \"from\" \"^[ \\\"]*([^\\\"<@]*[^\\\"<@ ])[ \\\"]*<\" { set \"name\" \"${1}\"; }\n")
+		b.WriteString(senderTags(req))
 	}
 	from := ""
 	if v.From != "" {

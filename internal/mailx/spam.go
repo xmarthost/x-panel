@@ -19,6 +19,7 @@ type Spam struct {
 	Deny          []string `json:"deny"`           // sender address or @domain: always rejected
 	NoBox         bool     `json:"no_box"`         // keep marked mail in the inbox instead of Junk
 	DeleteScore   int      `json:"delete_score"`   // delete from this score on, 0 = never
+	GreyOff       []string `json:"grey_off"`       // domains without greylisting
 }
 
 const MaxListEntries = 200
@@ -132,8 +133,30 @@ func RenderRspamd(account string, domains []string, p Spam) (string, error) {
 	} else {
 		sc := strconv.FormatFloat(p.RequiredScore, 'f', 1, 64)
 		rj := strconv.FormatFloat(max(p.RequiredScore+9, 15), 'f', 1, 64)
-		fmt.Fprintf(&b, "xpanel_%s {\n  priority = low;\n  rcpt = %s;\n  apply {\n    actions {\n      \"add header\" = %s;\n      \"rewrite subject\" = null;\n      greylist = null;\n      reject = %s;\n    }\n  }\n}\n",
-			id, uclList(rcpt), sc, rj)
+		off := map[string]bool{}
+		for _, d := range p.GreyOff {
+			off["@"+strings.ToLower(strings.TrimSpace(d))] = true
+		}
+		var with, without []string
+		for _, x := range rcpt {
+			if off[x] {
+				without = append(without, x)
+			} else {
+				with = append(with, x)
+			}
+		}
+		// greylisting delays only mail that already looks a little suspicious
+		grey := strconv.FormatFloat(min(4, p.RequiredScore-0.5), 'f', 1, 64)
+		for _, g := range []struct{ name, level string }{{"", grey}, {"_nogrey", "null"}} {
+			list := with
+			if g.name != "" {
+				list = without
+			}
+			if len(list) > 0 {
+				fmt.Fprintf(&b, "xpanel_%s%s {\n  priority = low;\n  rcpt = %s;\n  apply {\n    actions {\n      \"add header\" = %s;\n      \"rewrite subject\" = null;\n      greylist = %s;\n      reject = %s;\n    }\n  }\n}\n",
+					id, g.name, uclList(list), sc, g.level, rj)
+			}
+		}
 	}
 	return b.String(), nil
 }

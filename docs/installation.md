@@ -39,6 +39,7 @@ installer is staged and resumable: re-running it after an interruption continues
 
 | Flag | Effect |
 |---|---|
+| `--db ID` | database server: `mariadb-10.11` (default), `mariadb-11.4`, `mariadb-11.8`, `mysql-8.4` or `mysql-8.0` (Debian: `mariadb-11.8` or `mysql-8.4`). Without it the installer asks on the terminal; `--yes` takes the default. It cannot be changed by running the installer again |
 | `--with-postgresql` | also install PostgreSQL as a second database engine |
 | `--with-crowdsec` | CrowdSec engine + nftables bouncer (MIT; free community blocklists only). Ubuntu: `crowdsec`, `crowdsec-firewall-bouncer` from universe. AlmaLinux 9: not in base/EPEL – the installer warns and you add the free official CrowdSec repository yourself |
 | `--with-smart` | smartmontools (disk health in Monitoring) |

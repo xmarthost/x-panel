@@ -187,6 +187,16 @@ type DavLogin struct {
 type DavSyncParams struct {
 	User   string     `json:"user"`
 	Logins []DavLogin `json:"logins"`
+	Shares []DavShare `json:"shares,omitempty"`
+	Drop   []string   `json:"drop,omitempty"` // names whose calendars are deleted
+}
+
+// DavShare lets another login of the account use one collection.
+type DavShare struct {
+	Owner      string `json:"owner"`
+	Collection string `json:"collection"`
+	With       string `json:"with"`
+	Write      bool   `json:"write"`
 }
 
 type DavStatusResult struct {

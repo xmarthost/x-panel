@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/auth"
 	"github.com/xmarthost/x-panel/internal/rbac"
 )
 
@@ -57,7 +58,9 @@ func fakeV11(method string, b []byte) (any, bool) {
 		return rpc.LeechScanResult{Status: "ok", Hits: hits}, true
 	case rpc.MMailRoutingSet:
 		return rpc.MailRoutingResult{Status: "applied"}, true
-	case rpc.MDavSync, rpc.MDavStatus:
+	case rpc.MDavSync:
+		return rpc.DavStatusResult{Status: "active"}, true
+	case rpc.MDavStatus:
 		return rpc.DavStatusResult{Status: "ok"}, true
 	case rpc.MGPGList:
 		return rpc.GPGListResult{}, true
@@ -416,19 +419,27 @@ func TestV11WebExtrasAndMail(t *testing.T) {
 	if code, m := u.call("PUT", "/api/v1/user/email/boxtrapper/"+bid, map[string]any{"enabled": true, "whitelist": []string{"friend@x.test", "@trusted.test"}, "folder": "Quarantine"}); code != 200 || m["enabled"] != true {
 		t.Errorf("boxtrapper %d %v", code, m)
 	}
-	if code, m := u.call("PUT", "/api/v1/user/calendars/"+bid, map[string]any{"password": "short"}); code != 400 || m["error"] != "weak_password" {
-		t.Errorf("weak dav pw %d %v", code, m)
+	if code, m := u.call("GET", "/api/v1/user/email/boxtrapper", nil); code != 200 || !strings.Contains(mustJSONString(m), "friend@x.test") || !strings.Contains(mustJSONString(m), `"keep_days":15`) {
+		t.Errorf("boxtrapper saved %d %v", code, m)
 	}
-	if code, m := u.call("PUT", "/api/v1/user/calendars/"+bid, map[string]any{"password": "Calendar-Pass-2026"}); code != 200 {
-		t.Errorf("dav enable %d %v", code, m)
+	// a change of one field keeps the others
+	if code, m := u.call("PUT", "/api/v1/user/email/boxtrapper/"+bid, map[string]any{"ignorelist": []string{"noise@x.test"}}); code != 200 || m["enabled"] != true || !strings.Contains(mustJSONString(m), "friend@x.test") {
+		t.Errorf("boxtrapper partial %d %v", code, m)
 	}
-	var hash string
-	_ = e.srv.Store.DB.QueryRow(`SELECT hash FROM dav_logins`).Scan(&hash)
-	if !strings.HasPrefix(hash, "$2y$") {
-		t.Errorf("dav hash %q", hash)
+	if code, m := u.call("PUT", "/api/v1/user/email/boxtrapper/"+bid, map[string]any{"confirm": true, "body": "no link"}); code != 400 || m["error"] != "missing_confirm_link" {
+		t.Errorf("confirm without link %d %v", code, m)
 	}
-	if code, m := u.call("GET", "/api/v1/user/calendars", nil); code != 200 || !strings.Contains(mustJSONString(m), "/dav/box@wx.test/") {
-		t.Errorf("dav list %d %v", code, m)
+	if code, m := u.call("GET", "/api/v1/user/calendars", nil); code != 200 || !strings.Contains(mustJSONString(m), "box@wx.test") {
+		t.Errorf("dav info %d %v", code, m)
+	}
+	if code, _ := u.call("GET", "/api/v1/user/calendars/collections?account=other@x.test", nil); code != 404 {
+		t.Errorf("foreign calendars %d", code)
+	}
+	if code, m := u.call("PUT", "/api/v1/user/email/greylisting", map[string]any{"domains": []string{"wx.test"}, "enabled": false}); code != 200 || !strings.Contains(mustJSONString(m), `"enabled":false`) {
+		t.Errorf("greylisting %d %v", code, m)
+	}
+	if code, _ := u.call("PUT", "/api/v1/user/email/greylisting", map[string]any{"domains": []string{"other.test"}, "enabled": false}); code != 404 {
+		t.Errorf("foreign greylisting %d", code)
 	}
 	if code, _ := u.call("GET", "/api/v1/user/gpg", nil); code != 200 {
 		t.Errorf("gpg %d", code)
@@ -439,23 +450,52 @@ func TestV11WebExtrasAndMail(t *testing.T) {
 }
 
 func TestV11DavProxy(t *testing.T) {
-	var gotPath, gotAuth, gotCookie, gotScript string
+	var gotPath, gotUser, gotPw, gotCookie, gotScript string
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath, gotAuth, gotCookie, gotScript = r.URL.Path, r.Header.Get("Authorization"), r.Header.Get("Cookie"), r.Header.Get("X-Script-Name")
+		gotPath, gotCookie, gotScript = r.URL.Path, r.Header.Get("Cookie"), r.Header.Get("X-Script-Name")
+		gotUser, gotPw, _ = r.BasicAuth()
 		w.WriteHeader(207)
+		_, _ = w.Write([]byte(`<multistatus xmlns="DAV:"/>`))
 	}))
 	defer up.Close()
 	e := newEnv(t)
 	e.srv.Cfg.DavUpstream = up.URL
-	h := e.srv.Handler(RealmUser)
-	r := httptest.NewRequest("PROPFIND", "/dav/a@x.test/", nil)
-	r.SetBasicAuth("a@x.test", "pw")
-	r.Header.Set("Cookie", "xp_session=secret")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-	if w.Code != 207 || gotPath != "/a@x.test/" || gotAuth == "" || gotCookie != "" || gotScript != "/dav" {
-		t.Fatalf("proxy %d path=%q auth=%q cookie=%q script=%q", w.Code, gotPath, gotAuth, gotCookie, gotScript)
+	hash, err := auth.HashPassword("Right-Pass-2026")
+	if err != nil {
+		t.Fatal(err)
 	}
+	if _, err := e.srv.Store.DB.Exec(`INSERT INTO users(username,email,password_hash,role,status,created_at,system_user,home) VALUES('davu','d@x.test',?,'user','active',1,1,'/home/davu')`, hash); err != nil {
+		t.Fatal(err)
+	}
+	h := e.srv.Handler(RealmUser)
+	do := func(method, path, pw string) int {
+		r := httptest.NewRequest(method, path, nil)
+		r.SetBasicAuth("davu", pw)
+		r.Header.Set("Cookie", "xp_session=secret")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := do("PROPFIND", "/dav/davu/", "wrong"); c != 401 {
+		t.Fatalf("wrong password %d", c)
+	}
+	if c := do("PROPFIND", "/dav/davu/", "Right-Pass-2026"); c != 207 || gotPath != "/davu/" || gotUser != "davu" || gotPw == "" || gotPw == "Right-Pass-2026" || gotCookie != "" || gotScript != "/dav" {
+		t.Fatalf("proxy %d path=%q user=%q cookie=%q script=%q", c, gotPath, gotUser, gotCookie, gotScript)
+	}
+	// a shared calendar can be used but not removed
+	if c := do("DELETE", "/dav/other@x.test/cal-1/", "Right-Pass-2026"); c != 403 {
+		t.Errorf("delete of a shared calendar %d", c)
+	}
+	if c := do("DELETE", "/dav/other@x.test/cal-1/a.ics", "Right-Pass-2026"); c != 207 {
+		t.Errorf("entry of a shared calendar %d", c)
+	}
+	if _, err := e.srv.Store.DB.Exec(`UPDATE users SET status='suspended' WHERE username='davu'`); err != nil {
+		t.Fatal(err)
+	}
+	if c := do("PROPFIND", "/dav/davu/", "Right-Pass-2026"); c != 401 {
+		t.Errorf("suspended %d", c)
+	}
+	var w *httptest.ResponseRecorder
 	_ = e.srv.Store.Set("feature_calendars", "0")
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("PROPFIND", "/dav/", nil))

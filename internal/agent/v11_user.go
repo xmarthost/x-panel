@@ -43,11 +43,13 @@ var (
 	DavDir       = "/var/lib/xpanel/dav"
 	DavUsersFile = "/etc/radicale/xpanel-users"
 	DavConfig    = "/etc/radicale/config"
+	DavRights    = "/etc/radicale/xpanel-rights"
 	DavStorage   = "/var/lib/radicale/collections"
 	// gpgBin / v11Have are variables for tests.
 	gpgBin  = "gpg"
 	v11Have = have
 
+	reGPGExpire  = regexp.MustCompile(`^[1-9][0-9]{0,3}[dwmy]$`)
 	reBcryptHash = regexp.MustCompile(`^\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$`)
 	reFpr        = regexp.MustCompile(`^[A-F0-9]{40}$|^[A-F0-9]{64}$`)
 	reKeyName    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -235,27 +237,42 @@ func davMissing() string {
 	return ""
 }
 
-// renderDavUsers rebuilds the Radicale htpasswd file from every account's logins.
-func renderDavUsers() ([]byte, int, error) {
+// davFile is what the agent keeps of one account in DavDir.
+type davFile struct {
+	Logins []rpc.DavLogin `json:"logins"`
+	Shares []rpc.DavShare `json:"shares"`
+}
+
+func davFiles() (map[string]davFile, error) {
 	ents, err := os.ReadDir(DavDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, 0, err
+		return nil, err
 	}
-	var lines []string
+	out := map[string]davFile{}
 	for _, e := range ents {
-		if !strings.HasSuffix(e.Name(), ".json") {
+		user, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(DavDir, e.Name()))
-		if err != nil {
-			continue
+		var f davFile
+		if err == nil && json.Unmarshal(b, &f) == nil { // files of older versions held a plain list
+			out[user] = f
 		}
-		var ls []rpc.DavLogin
-		if json.Unmarshal(b, &ls) != nil {
-			continue
-		}
-		for _, l := range ls {
-			if davLoginOK(l) {
+	}
+	return out, nil
+}
+
+// renderDavUsers rebuilds the Radicale htpasswd file from every account's logins.
+func renderDavUsers() ([]byte, int, error) {
+	files, err := davFiles()
+	if err != nil {
+		return nil, 0, err
+	}
+	var lines []string
+	for user, f := range files {
+		for _, l := range f.Logins {
+			if davLoginOK(user, l) {
 				lines = append(lines, l.Name+":"+l.Hash)
 			}
 		}
@@ -268,9 +285,96 @@ func renderDavUsers() ([]byte, int, error) {
 	return []byte(out), len(lines), nil
 }
 
-func davLoginOK(l rpc.DavLogin) bool {
-	_, dom, err := splitEmail(l.Name)
-	return err == nil && strings.ToLower(l.Name) == l.Name && dom != "" && reBcryptHash.MatchString(l.Hash) && !strings.ContainsAny(l.Name, ":\n")
+// davNameOK: a mailbox address, or the account's own name.
+func davNameOK(user, name string) bool {
+	if !strings.Contains(name, "@") {
+		return name == user && name != ""
+	}
+	_, dom, err := splitEmail(name)
+	return err == nil && strings.ToLower(name) == name && dom != "" && !strings.ContainsAny(name, ":/\\\r\n")
+}
+
+func davLoginOK(user string, l rpc.DavLogin) bool {
+	return davNameOK(user, l.Name) && reBcryptHash.MatchString(l.Hash)
+}
+
+var reDavCollection = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$`)
+
+func davShareOK(user string, x rpc.DavShare) bool {
+	return davNameOK(user, x.Owner) && davNameOK(user, x.With) && x.Owner != x.With && reDavCollection.MatchString(x.Collection)
+}
+
+// renderDavRights: everybody has the own collections, and the shared ones.
+func renderDavRights(files map[string]davFile) string {
+	var b strings.Builder
+	b.WriteString("# Managed by xPanel: who may open which calendar. Changes are overwritten.\n" +
+		"[root]\nuser: .+\ncollection:\npermissions: R\n\n[principal]\nuser: .+\ncollection: {user}\npermissions: RW\n\n" +
+		"[own]\nuser: .+\ncollection: {user}/[^/]+\npermissions: rw\n")
+	users := make([]string, 0, len(files))
+	for u := range files {
+		users = append(users, u)
+	}
+	sort.Strings(users)
+	n := 0
+	for _, u := range users {
+		for _, x := range files[u].Shares {
+			if !davShareOK(u, x) {
+				continue
+			}
+			n++
+			perm := "r"
+			if x.Write {
+				perm = "rw"
+			}
+			fmt.Fprintf(&b, "\n[share-%d]\nuser: %s\ncollection: %s/%s\npermissions: %s\n", n, regexp.QuoteMeta(x.With), regexp.QuoteMeta(x.Owner), regexp.QuoteMeta(x.Collection), perm)
+		}
+	}
+	return b.String()
+}
+
+// davDrop deletes the calendars of names that no longer exist.
+func davDrop(user string, names []string) error {
+	root, err := os.OpenRoot(filepath.Join(DavStorage, "collection-root"))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	defer root.Close()
+	for _, n := range names {
+		if !davNameOK(user, n) {
+			continue
+		}
+		if err := root.RemoveAll(n); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// dropDav removes the logins and calendars of a deleted account.
+func (a *Agent) dropDav(ctx context.Context, user string) {
+	defer a.lock("dav")()
+	files, err := davFiles()
+	if err != nil {
+		return
+	}
+	f, ok := files[user]
+	if !ok {
+		return
+	}
+	names := []string{}
+	for _, l := range f.Logins {
+		names = append(names, l.Name)
+	}
+	if err := davDrop(user, names); err != nil {
+		a.Log.Warn("terminate: calendars", "err", err)
+	}
+	_ = os.Remove(filepath.Join(DavDir, user+".json"))
+	if _, err := a.davRender(ctx); err != nil {
+		a.Log.Warn("terminate: calendars", "err", err)
+	}
 }
 
 // DavConfigText is the Radicale configuration the panel installs.
@@ -285,7 +389,8 @@ htpasswd_encryption = bcrypt
 delay = 1
 
 [rights]
-type = owner_only
+type = from_file
+file = /etc/radicale/xpanel-rights
 
 [storage]
 filesystem_folder = /var/lib/radicale/collections
@@ -295,27 +400,58 @@ type = internal
 `
 
 func (a *Agent) davSync(ctx context.Context, p rpc.DavSyncParams) (rpc.DavStatusResult, error) {
-	if len(p.Logins) > 1000 {
-		return rpc.DavStatusResult{}, errf("bad_params", "too many logins")
+	var none rpc.DavStatusResult
+	if len(p.Logins) > 1000 || len(p.Shares) > 1000 || len(p.Drop) > 1000 {
+		return none, errf("bad_params", "too many logins")
+	}
+	if _, err := a.home(p.User); err != nil {
+		return none, err
+	}
+	owned := func(name string) error {
+		if !strings.Contains(name, "@") {
+			return nil // davNameOK: the account itself
+		}
+		_, dom, _ := splitEmail(name)
+		return a.mustOwn(kindMail, dom, p.User)
 	}
 	for _, l := range p.Logins {
-		if !davLoginOK(l) {
-			return rpc.DavStatusResult{}, errf("bad_params", "invalid login %q", l.Name)
+		if !davLoginOK(p.User, l) {
+			return none, errf("bad_params", "invalid login %q", l.Name)
 		}
-		_, dom, _ := splitEmail(l.Name)
-		if err := a.mustOwn(kindMail, dom, p.User); err != nil {
-			return rpc.DavStatusResult{}, err
+		if err := owned(l.Name); err != nil {
+			return none, err
+		}
+	}
+	for _, x := range p.Shares {
+		if !davShareOK(p.User, x) {
+			return none, errf("bad_params", "invalid share")
+		}
+		for _, n := range []string{x.Owner, x.With} {
+			if err := owned(n); err != nil {
+				return none, err
+			}
+		}
+	}
+	for _, n := range p.Drop {
+		if !davNameOK(p.User, n) {
+			return none, errf("bad_params", "invalid login %q", n)
+		}
+		if err := owned(n); err != nil {
+			return none, err
 		}
 	}
 	defer a.lock("dav")()
 	if err := os.MkdirAll(DavDir, 0o700); err != nil {
-		return rpc.DavStatusResult{}, errf("action_failed", "dav dir")
+		return none, errf("action_failed", "dav dir")
+	}
+	if err := davDrop(p.User, p.Drop); err != nil {
+		return none, errf("action_failed", "delete calendars")
 	}
 	own := filepath.Join(DavDir, p.User+".json")
 	if len(p.Logins) == 0 {
 		_ = os.Remove(own)
-	} else if err := writeAtomic(own, mustJSONBytes(p.Logins), 0o600, -1, -1); err != nil {
-		return rpc.DavStatusResult{}, errf("action_failed", "write dav logins")
+	} else if err := writeAtomic(own, mustJSONBytes(davFile{p.Logins, p.Shares}), 0o600, -1, -1); err != nil {
+		return none, errf("action_failed", "write dav logins")
 	}
 	return a.davRender(ctx)
 }
@@ -355,12 +491,28 @@ func (a *Agent) davRender(ctx context.Context) (rpc.DavStatusResult, error) {
 			}
 		}
 	}
-	if cur, err := os.ReadFile(DavConfig); err != nil || !bytes.Contains(cur, []byte("xPanel")) {
-		if err := writeAtomic(DavConfig, []byte(DavConfigText), 0o644, -1, -1); err != nil {
-			return rpc.DavStatusResult{}, errf("action_failed", "write %s", DavConfig)
+	files, err := davFiles()
+	if err != nil {
+		return rpc.DavStatusResult{}, errf("action_failed", "read dav logins")
+	}
+	restart := false // Radicale reads both files only when it starts
+	for _, f := range []struct {
+		path, text string
+		mode       os.FileMode
+	}{{DavRights, renderDavRights(files), 0o640}, {DavConfig, DavConfigText, 0o644}} {
+		if cur, err := os.ReadFile(f.path); err == nil && string(cur) == f.text {
+			_ = os.Chown(f.path, uid, gid)
+			continue
 		}
-		if !a.Cfg.NoSystemd {
+		if err := writeAtomic(f.path, []byte(f.text), f.mode, uid, gid); err != nil {
+			return rpc.DavStatusResult{}, errf("action_failed", "write %s", f.path)
+		}
+		restart = true
+	}
+	if !a.Cfg.NoSystemd {
+		if out, _ := run(ctx, nil, "systemctl", "is-active", "radicale"); restart || strings.TrimSpace(out) != "active" {
 			_ = a.systemctl(ctx, "enable", "radicale")
+			_ = a.systemctl(ctx, "reset-failed", "radicale") // it may have given up starting
 			_ = a.systemctl(ctx, "restart", "radicale")
 			waitTCP(ctx, "127.0.0.1:5232", 15*time.Second) // systemd reports it active before it listens
 		}
@@ -505,8 +657,11 @@ func (a *Agent) gpgGenerate(ctx context.Context, p rpc.GPGGenerateParams) (rpc.G
 	if _, _, err := splitEmail(p.Email); err != nil {
 		return rpc.GPGOutput{}, err
 	}
-	algo := map[string]string{"ed25519": "ed25519", "rsa3072": "rsa3072", "rsa4096": "rsa4096", "": "ed25519"}[p.Algo]
-	exp := map[string]string{"0": "never", "1y": "1y", "2y": "2y", "5y": "5y", "": "2y"}[p.Expire]
+	algo := map[string]string{"ed25519": "ed25519", "rsa2048": "rsa2048", "rsa3072": "rsa3072", "rsa4096": "rsa4096", "": "ed25519"}[p.Algo]
+	exp := map[string]string{"0": "never", "": "2y"}[p.Expire]
+	if reGPGExpire.MatchString(p.Expire) {
+		exp = p.Expire
+	}
 	if algo == "" || exp == "" {
 		return rpc.GPGOutput{}, errf("bad_params", "unsupported algorithm or expiry")
 	}

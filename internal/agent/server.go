@@ -167,6 +167,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.netsecRoutes())    // v0.4 netsec firewall
 	mergeRoutes(a.routes, a.msrvRoutes())      // v0.4 msrv (msrv_remote.go)
 	mergeRoutes(a.routes, a.shieldRoutes())    // v0.4 shield
+	mergeRoutes(a.routes, a.mailFolderRoutes())
 	mergeRoutes(a.routes, a.dbmRoutes())       // dbm.go
 	mergeRoutes(a.routes, a.ftpxRoutes())      // ftpx.go
 	mergeRoutes(a.routes, a.mailxRoutes())     // v0.4 mailx (mailx.go)

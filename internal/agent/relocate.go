@@ -825,6 +825,7 @@ func (a *Agent) renameRecords(ctx context.Context, r relocation) (warnings []str
 	mv(a.Cfg.ResticPassDir, ".pass")
 	mv(RspamdXpanelDir, ".conf")
 	mv(DavDir, ".json")
+	mv(filepath.Join(DavStorage, "collection-root"), "")
 	for _, f := range subIDFiles {
 		if b, err := os.ReadFile(f); err == nil {
 			nb := regexp.MustCompile(`(?m)^`+regexp.QuoteMeta(r.User)+`:`).ReplaceAll(b, []byte(r.NewUser+":"))

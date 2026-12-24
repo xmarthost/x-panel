@@ -1190,6 +1190,7 @@ func (s *Server) deleteMailbox(w http.ResponseWriter, r *http.Request) (any, err
 		}
 	}
 	s.endBoxSessions(m.Email, "")
+	s.davForget(r.Context(), userOf(r), m.Email)
 	s.audit(r, "email.delete", m.Email, "", true)
 	return nil, nil
 }
