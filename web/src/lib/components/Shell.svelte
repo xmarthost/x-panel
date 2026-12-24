@@ -325,8 +325,8 @@
 						{#if realm === 'user'}
 							<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><SlidersHorizontal size={18} /> {$t('shell.account_prefs')}</a>
 							<a href={u('/security')} role="menuitem" onclick={() => (userMenu = false)}><Lock size={18} /> {$t('nav.security')}</a>
-							<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><Languages size={18} /> {$t('tools.change_language')}</a>
-							<a href={u('/contact-email')} role="menuitem" onclick={() => (userMenu = false)}><Contact size={18} /> {$t('tools.contact_info')}</a>
+							<a href={u('/language')} role="menuitem" onclick={() => (userMenu = false)}><Languages size={18} /> {$t('tools.change_language')}</a>
+							<a href={u('/contact')} role="menuitem" onclick={() => (userMenu = false)}><Contact size={18} /> {$t('tools.contact_info')}</a>
 							<button role="menuitem" onclick={resetPages}><RefreshCw size={18} /> {$t('shell.reset_pages')}</button>
 							<button role="menuitem" class="out" onclick={doLogout}><LogOut size={18} /> {$t('shell.logout')}</button>
 						{:else}

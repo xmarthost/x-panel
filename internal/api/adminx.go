@@ -74,9 +74,10 @@ func (s *Server) mountAdminx(r chi.Router) {
 }
 
 func (s *Server) mountAdminxUser(r chi.Router) {
-	s.op(r, "GET", "/user/contact-email", "account", "Own contact email", nil, s.h(s.getContactEmail))
-	s.op(r, "PUT", "/user/contact-email", "account", "Change own contact email", ContactEmailReq{}, s.h(s.putContactEmail))
-	s.op(r, "GET", "/user/user-manager", "account", "User Manager: mailboxes and FTP accounts of this account", nil, s.h(s.userManager))
+	s.contactRoutes(r)
+	s.virusRoutes(r)
+	s.modRoutes(r)
+	s.subUserRoutes(r)
 }
 
 func (s *Server) accountDefaults(_ http.ResponseWriter, _ *http.Request) (any, error) {
@@ -484,32 +485,6 @@ type ContactEmailReq struct {
 	Email string `json:"email"`
 }
 
-func (s *Server) getContactEmail(w http.ResponseWriter, r *http.Request) (any, error) {
-	return map[string]any{"email": userOf(r).Email, "notify_old": false}, nil
-}
-
-func (s *Server) putContactEmail(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in ContactEmailReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	e := strings.TrimSpace(in.Email)
-	if e == "" {
-		return nil, badField("invalid_email", "email")
-	}
-	if err := validContactEmail(e); err != nil {
-		return nil, err
-	}
-	u := userOf(r)
-	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE users SET email=?, version=version+1 WHERE id=?`, e, u.ID); err != nil {
-		return nil, err
-	}
-	// no outbound mail path in the panel: the old address is not notified,
-	// the change is audited (old address masked).
-	s.audit(r, "account.contact_email", u.Username, "from "+maskEmail(u.Email), true)
-	return map[string]any{"ok": true, "email": e, "old_notified": false}, nil
-}
-
 func maskEmail(e string) string {
 	l, d, ok := strings.Cut(e, "@")
 	if !ok || l == "" {
@@ -842,40 +817,3 @@ func (s *Server) runUpdatesApply(ctx context.Context, j *jobs.Job) (any, error) 
 }
 
 // ---- User Manager (user realm) ------------------------------------------------------
-
-type subUser struct {
-	Kind      string   `json:"kind"` // email | ftp
-	ID        int64    `json:"id"`
-	Login     string   `json:"login"`
-	Services  []string `json:"services"`
-	QuotaMB   int64    `json:"quota_mb"`
-	Detail    string   `json:"detail,omitempty"`
-	CreatedAt int64    `json:"created_at"`
-	Manage    string   `json:"manage"` // UI path
-}
-
-func (s *Server) userManager(w http.ResponseWriter, r *http.Request) (any, error) {
-	u := userOf(r)
-	ctx := r.Context()
-	mb, err := store.Select[store.Mailbox](ctx, s.Store.R, `SELECT id,user_id,domain_id,email,quota_mb,created_at FROM mailboxes WHERE user_id=? ORDER BY email`, u.ID)
-	if err != nil {
-		return nil, err
-	}
-	ftp, err := store.Select[store.FTPAccount](ctx, s.Store.R, `SELECT id,user_id,login,dir,quota_mb,created_at FROM ftp_accounts WHERE user_id=? ORDER BY login`, u.ID)
-	if err != nil {
-		return nil, err
-	}
-	out := []subUser{}
-	for _, m := range mb {
-		out = append(out, subUser{Kind: "email", ID: m.ID, Login: m.Email, Services: []string{"email"}, QuotaMB: m.QuotaMB, CreatedAt: m.CreatedAt, Manage: "/email/accounts"})
-	}
-	for _, f := range ftp {
-		out = append(out, subUser{Kind: "ftp", ID: f.ID, Login: f.Login, Services: []string{"ftp"}, QuotaMB: f.QuotaMB, Detail: f.Dir, CreatedAt: f.CreatedAt, Manage: "/ftp"})
-	}
-	pkg := s.packageOf(ctx, u)
-	return map[string]any{"account": u.Username, "users": out,
-		"counts":  map[string]int{"email": len(mb), "ftp": len(ftp)},
-		"limits":  map[string]int64{"email": pkg.MaxEmail, "ftp": pkg.MaxFTP},
-		"create":  map[string]string{"email": "/email/accounts?new=1", "ftp": "/ftp?new=1"},
-		"webdisk": "not_installed"}, nil
-}

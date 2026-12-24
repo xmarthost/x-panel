@@ -189,6 +189,11 @@ func (s *Server) webDiskUpdate(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	s.audit(r, "webdisk.update", x.Login, x.Dir, true)
+	if in.Password != nil {
+		if err := s.subFollows(r, x.Login, *in.Password); err != nil {
+			return nil, err
+		}
+	}
 	return x, nil
 }
 

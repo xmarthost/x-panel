@@ -305,6 +305,10 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 		who = box
 	}
 	s.audit(r.WithContext(ctx), "auth.login", who, "", true)
+	if impersonator == 0 && box == "" && u.SystemUser {
+		c := *u
+		go s.noticeLogin(&c, s.clientIP(r))
+	}
 	return map[string]any{"ok": true, "csrf": csrf, "session_path": sessPrefix + urlTok}, nil
 }
 
@@ -373,6 +377,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 		// install profile features, so the UI hides what the server does not run (SYS-5 / H-2)
 		"features":         s.features(),
 		"web_mode_default": s.Store.Get("web_mode", "nginx-apache")}
+	out["toast"] = s.contactOf(r.Context(), u.ID).Toast
 	if u.Role != "admin" {
 		out["features"].(map[string]bool)["terminal"] = u.Shell != "none" // shown once the administrator allows a shell
 	}
@@ -440,6 +445,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 		s.Log.Warn("end other sessions", "err", err)
 	}
 	s.audit(r, "account.password", u.Username, "", true)
+	s.noticePassword(r, u)
 	return nil, nil
 }
 

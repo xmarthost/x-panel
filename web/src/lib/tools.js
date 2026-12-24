@@ -86,9 +86,11 @@ export const userGroups = [
 		{ id: 'hotlink', icon: Image, to: '/web/hotlink', kw: 'referer referrer bandwidth images' },
 		{ id: 'leech_protection', icon: ShieldAlert, to: '/web/leech', kw: 'password sharing leech sızma paylaşım', feature: 'leech_protection' },
 		{ id: 'modsecurity', icon: ShieldAlert, to: '/modsecurity', kw: 'waf crs owasp güvenlik duvarı' },
-		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp' }
+		{ id: 'two_factor', icon: Smartphone, to: '/two-factor', kw: '2fa totp' }
 	] },
 	{ id: 'software', icon: Boxes, tools: [
+		{ id: 'pear', icon: Puzzle, to: '/modules/pear', kw: 'php pear packages extension paket' },
+		{ id: 'perl_modules', icon: Puzzle, to: '/modules/perl', kw: 'cpan perl module modül' },
 		{ id: 'optimize', icon: Gauge, to: '/web/optimize', kw: 'compress gzip deflate speed sıkıştırma' },
 		{ id: 'multiphp', icon: Code2, to: '/php', kw: 'php version' },
 		{ id: 'php_ini', icon: Settings2, to: '/php-ini', kw: 'php.ini memory_limit upload timezone' },
@@ -103,14 +105,14 @@ export const userGroups = [
 		{ id: 'error_pages', icon: FileWarning, to: '/web/error-pages', kw: '404 500 errordocument hata sayfası' },
 		{ id: 'apache_handlers', icon: Cog, to: '/web/handlers', kw: 'handler addhandler ssi shtml işleyici' },
 		{ id: 'mime_types', icon: FileText, to: '/web/mime', kw: 'content-type addtype' },
-		{ id: 'malware_scans', icon: ShieldCheck, to: '/malware-scans', kw: 'malware virus shield antivirus quarantine zararlı tarama' }
+		{ id: 'malware_scans', icon: ShieldCheck, to: '/virus-scanner', kw: 'malware virus shield antivirus quarantine zararlı tarama' }
 	] },
 	{ id: 'preferences', icon: UserCog, tools: [
-		{ id: 'password_security', icon: KeyRound, to: '/security', kw: 'password' },
-		{ id: 'change_language', icon: Languages, to: '/preferences', kw: 'language dil' },
-		{ id: 'contact_info', icon: Contact, to: '/contact-email', kw: 'email' },
-		{ id: 'user_manager', icon: Users, to: '/user-manager', kw: 'sub-users subaccounts email ftp alt kullanıcı' },
-		{ id: 'theme', icon: Palette, to: '/preferences', kw: 'dark mode' }
+		{ id: 'account_prefs', icon: Settings2, to: '/preferences', kw: 'notifications push toast dark mode theme tema bildirim' },
+		{ id: 'password_security', icon: KeyRound, to: '/security', kw: 'password strength parola' },
+		{ id: 'change_language', icon: Languages, to: '/language', kw: 'language dil' },
+		{ id: 'contact_info', icon: Contact, to: '/contact', kw: 'email notify pushbullet bildirim' },
+		{ id: 'user_manager', icon: Users, to: '/user-manager', kw: 'sub-users subaccounts email ftp alt kullanıcı' }
 	] }
 ];
 

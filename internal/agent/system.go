@@ -7,7 +7,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,6 +32,10 @@ func (a *Agent) sysInfo(ctx context.Context, _ rpc.Empty) (rpc.SysInfo, error) {
 		return sysInfoVal, nil
 	}
 	sysInfoVal, sysInfoAt = sysinfo.Collect(), time.Now()
+	if time.Since(sysVersionsAt) > 10*time.Minute {
+		sysVersions, sysVersionsAt = softwareVersions(ctx), time.Now()
+	}
+	sysInfoVal.Versions = sysVersions
 	return sysInfoVal, nil
 }
 
@@ -37,7 +43,41 @@ var (
 	sysInfoMu  sync.Mutex
 	sysInfoAt  time.Time
 	sysInfoVal rpc.SysInfo
+
+	sysVersions   map[string]string
+	sysVersionsAt time.Time
 )
+
+// softwareVersions asks the programs themselves.
+func softwareVersions(ctx context.Context) map[string]string {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	m := map[string]string{}
+	for _, x := range []struct {
+		key  string
+		re   *regexp.Regexp
+		argv [][]string
+	}{
+		{"apache", regexp.MustCompile(`Apache/([0-9.]+)`), [][]string{{"/usr/sbin/httpd", "-v"}, {"/usr/sbin/apache2", "-v"}}},
+		{"database", regexp.MustCompile(`([0-9]+\.[0-9]+\.[0-9]+(-MariaDB)?)`), [][]string{{"/usr/sbin/mariadbd", "--version"}, {"/usr/libexec/mariadbd", "--version"}, {"/usr/sbin/mysqld", "--version"}, {"/usr/libexec/mysqld", "--version"}}},
+		{"perl", regexp.MustCompile(`v([0-9.]+)`), [][]string{{"/usr/bin/perl", "-e", "print $^V"}}},
+	} {
+		for _, argv := range x.argv {
+			if out, err := exec.CommandContext(ctx, argv[0], argv[1:]...).Output(); err == nil {
+				if r := x.re.FindSubmatch(out); r != nil {
+					m[x.key] = string(r[1])
+					break
+				}
+			}
+		}
+	}
+	for k, p := range map[string]string{"perl_path": "/usr/bin/perl", "sendmail": "/usr/sbin/sendmail"} {
+		if _, err := os.Stat(p); err == nil {
+			m[k] = p
+		}
+	}
+	return m
+}
 
 const defaultIndex = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

@@ -809,6 +809,8 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.usagexLoop(ctx) // v0.4 usagex.go: bandwidth collector
 	go s.statsLoop(ctx)  // metrics.go: AWStats, Webalizer, log archives
 	go s.leechLoop(ctx)  // v1.1 webx.go: leech protection sweep
+	s.virusRecover(ctx)  // virusscan.go
+	go s.noticeLoop(ctx) // contact.go: limits and certificates
 	go s.bfLoop(ctx)     // v1.1 usagex.go: re-push the fail2ban allowlist
 	select {
 	case <-ctx.Done():

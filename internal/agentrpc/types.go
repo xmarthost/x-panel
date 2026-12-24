@@ -126,6 +126,8 @@ type SysInfo struct {
 	IPv4       []string   `json:"ipv4"`
 	IPv6       []string   `json:"ipv6"`
 	Processes  int        `json:"processes"`
+	// apache, database, perl, perl_path, sendmail; missing when not installed
+	Versions map[string]string `json:"versions,omitempty"`
 }
 
 // AccountCreate makes the Linux user, home layout, quota and limits.

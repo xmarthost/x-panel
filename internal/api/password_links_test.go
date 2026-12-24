@@ -102,8 +102,8 @@ func TestResetPassword(t *testing.T) {
 	if _, code := e.login(e.user, "bob", "Brand-New-Pass-77", "", ""); code != 200 {
 		t.Errorf("login with the new password: %d", code)
 	}
-	time.Sleep(50 * time.Millisecond)
-	if len(mail.to) != 1 {
+	mail.wait(t, 2)
+	if len(mail.to) != 2 { // the link and the notice about the new password
 		t.Errorf("mail sent to %v", mail.to)
 	}
 	if code, _ := e.anon(e.admin, "/api/v1/auth/reset", map[string]any{"username": "root"}); code != 404 {

@@ -593,7 +593,7 @@ func (s *Server) sendBoxReset(name, ip string) {
 	if s.count(`SELECT COUNT(*) FROM password_links WHERE mailbox_id=? AND expires_at>?`, id, s.Now().Add(resetLinkTTL-5*time.Minute).Unix()) > 0 {
 		return
 	}
-	link, err := s.newPasswordLink(ctx, uid, id, resetLinkTTL)
+	link, err := s.newPasswordLink(ctx, uid, id, nil, resetLinkTTL)
 	if err == nil {
 		err = s.panelMail(to, "Reset the password of "+name, fmt.Sprintf(`Somebody asked for a new password for the mailbox %s on %s.
 

@@ -87,9 +87,9 @@ phpmyadmin table+wand|mysql_databases database+gear|db_wizard database+wand|remo
 wordpress layout+wand|site_publisher layout+pencil|domains globe|subdomains globe+plus|aliases link|redirects swap+globe|zone_editor globe+pencil|dynamic_dns cycle+globe|dns_tools globe+gear|cloudflare cloud+globe
 visitors people+eye|errors page+warn|bandwidth chart+pulse|raw_access page+down|awstats chart+eye|traffic_summary chart+globe|webalizer chart+gear|webalizer_ftp chart+ftp|metrics_editor chart+pencil|resource_usage gauge
 ssh_access screen+key|ssh_keys key|ip_blocker globe+stop|ssl_status shield+lock|api_tokens key+code|hotlink link+stop|leech_protection people+stop|modsecurity shield+gear|two_factor phone+lock
-multiphp php+gear|php_ini php+pencil|app_installer cube+down|nodejs stack+code
+pear php+plus|perl_modules cube+code|optimize gauge+up|multiphp php+gear|php_ini php+pencil|app_installer cube+down|nodejs stack+code
 terminal screen|cron_jobs watch+gear|track_dns lens+globe|directory_indexes tree|error_pages layout+warn|apache_handlers cog|mime_types page+gear|malware_scans bug+check
-password_security key+lock|change_language speech|contact_info card+letter|user_manager people+gear|theme palette
+account_prefs person+gear|password_security key+lock|change_language speech|contact_info card+letter|user_manager people+gear|theme palette
 basic_setup sliders+wand|change_root_password key+lock|servers server+plus|integrations plug+gear|server_time watch|root_terminal screen|tweak_settings sliders|update_prefs cycle+gear
 change_hostname server+pencil|resolver lens+globe
 smtp_restrictions letter+stop|compiler_access chip+lock|brute_force shield+stop|firewall shield+globe|root_ssh_keys key+person|wheel_users people+key|xpanel_shield shield+check|sec_events shield+pulse|audit_log page+eye|fork_bomb branch+stop|ssh_password_auth screen+lock|traceroute_tweak branch+globe

@@ -549,6 +549,14 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			out = r
 			break
 		}
+		if slicesContains(PrefMethods, method) { // preferences.go
+			r, err := m.mockPref(method, params)
+			if err != nil {
+				return err
+			}
+			out = r
+			break
+		}
 		if slicesContains(V11Methods, method) { // v1.1 parity (v11.go)
 			r, err := m.mockV11(method, params)
 			if err != nil {

@@ -33,11 +33,13 @@ func MethodTimeout(method string) time.Duration {
 	case MAccountMove, MAccountRename, // copies whole homes
 		MXferFetch, MXferExport, MXferRestoreHome, MXferRestoreDB, MBackupPart, MBackupDeliver, MDBLoadFile:
 		return 12 * time.Hour
+	case MModInstall, MModRemove:
+		return 30 * time.Minute
 	case MSSLIssue:
 		return 5 * time.Minute
 	case MAccountCreate, MAccountTerminate, MDiskUsage, MMailUsage, MFiles,
 		MDBCheck, MDBRename, MXferAnalyse, MBackupFind, MStatsRun,
-		MAppxInstall, MAppxAppDeps: // large downloads: Nextcloud, npm packages
+		MModList, MAppxInstall, MAppxAppDeps: // large downloads: Nextcloud, npm packages
 		return 10 * time.Minute
 	default:
 		return 2 * time.Minute

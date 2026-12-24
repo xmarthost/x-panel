@@ -46,7 +46,8 @@ type PasswordLinkSetReq struct {
 type passwordLink struct {
 	UserID    int64
 	MailboxID sql.NullInt64
-	Name      string // user name or mail address
+	SubID     sql.NullInt64 // a user of the User Manager
+	Name      string        // user name or mail address
 }
 
 // panelMail sends one plain-text message from the panel's own address.
@@ -71,14 +72,14 @@ func (s *Server) userPanelURL(path string) string {
 	return scheme + "://" + net.JoinHostPort(s.Cfg.Hostname, strconv.Itoa(s.Cfg.UserPort)) + path
 }
 
-func (s *Server) newPasswordLink(ctx context.Context, userID int64, mailbox any, ttl time.Duration) (string, error) {
+func (s *Server) newPasswordLink(ctx context.Context, userID int64, mailbox, sub any, ttl time.Duration) (string, error) {
 	tok := auth.RandomToken(24)
 	return s.userPanelURL("/login/set/" + tok), s.Store.Tx(ctx, func(tx *sql.Tx) error {
 		// a new link replaces the ones sent before
-		if _, err := tx.ExecContext(ctx, `DELETE FROM password_links WHERE user_id=? AND mailbox_id IS ?`, userID, mailbox); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM password_links WHERE user_id=? AND mailbox_id IS ? AND sub_id IS ?`, userID, mailbox, sub); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO password_links(hash,user_id,mailbox_id,expires_at) VALUES(?,?,?,?)`, auth.SHA256Hex(tok), userID, mailbox, s.Now().Add(ttl).Unix())
+		_, err := tx.ExecContext(ctx, `INSERT INTO password_links(hash,user_id,mailbox_id,sub_id,expires_at) VALUES(?,?,?,?,?)`, auth.SHA256Hex(tok), userID, mailbox, sub, s.Now().Add(ttl).Unix())
 		return err
 	})
 }
@@ -121,10 +122,10 @@ func (s *Server) sendReset(name, ip string) {
 		return
 	}
 	// one message in five minutes per account
-	if n := s.count(`SELECT COUNT(*) FROM password_links WHERE user_id=? AND mailbox_id IS NULL AND expires_at>?`, u.ID, s.Now().Add(resetLinkTTL-5*time.Minute).Unix()); n > 0 {
+	if n := s.count(`SELECT COUNT(*) FROM password_links WHERE user_id=? AND mailbox_id IS NULL AND sub_id IS NULL AND expires_at>?`, u.ID, s.Now().Add(resetLinkTTL-5*time.Minute).Unix()); n > 0 {
 		return
 	}
-	link, err := s.newPasswordLink(ctx, u.ID, nil, resetLinkTTL)
+	link, err := s.newPasswordLink(ctx, u.ID, nil, nil, resetLinkTTL)
 	if err == nil {
 		err = s.panelMail(u.Email, "Reset the password of "+u.Username, fmt.Sprintf(`Somebody asked for a new password for the hosting account "%s" on %s.
 
@@ -142,9 +143,9 @@ The request came from the address %s. If it was not you, ignore this message: th
 
 func (s *Server) findPasswordLink(ctx context.Context, token string) (passwordLink, error) {
 	var l passwordLink
-	err := s.Store.DB.QueryRowContext(ctx, `SELECT l.user_id, l.mailbox_id, COALESCE(m.email, u.username) FROM password_links l
-		JOIN users u ON u.id=l.user_id LEFT JOIN mailboxes m ON m.id=l.mailbox_id
-		WHERE l.hash=? AND l.expires_at>? AND u.status='active'`, auth.SHA256Hex(token), s.Now().Unix()).Scan(&l.UserID, &l.MailboxID, &l.Name)
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT l.user_id, l.mailbox_id, l.sub_id, COALESCE(m.email, su.login, u.username) FROM password_links l
+		JOIN users u ON u.id=l.user_id LEFT JOIN mailboxes m ON m.id=l.mailbox_id LEFT JOIN sub_users su ON su.id=l.sub_id
+		WHERE l.hash=? AND l.expires_at>? AND u.status='active'`, auth.SHA256Hex(token), s.Now().Unix()).Scan(&l.UserID, &l.MailboxID, &l.SubID, &l.Name)
 	if err == sql.ErrNoRows {
 		return l, &apiError{Status: 400, Code: "password_link_invalid"}
 	}
@@ -163,7 +164,7 @@ func (s *Server) checkPasswordLink(w http.ResponseWriter, r *http.Request) (any,
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"name": l.Name, "mailbox": l.MailboxID.Valid}, nil
+	return map[string]any{"name": l.Name, "mailbox": l.MailboxID.Valid || l.SubID.Valid}, nil
 }
 
 func (s *Server) setByPasswordLink(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -187,7 +188,7 @@ func (s *Server) setByPasswordLink(w http.ResponseWriter, r *http.Request) (any,
 		return nil, err
 	}
 	var hash string
-	if !l.MailboxID.Valid {
+	if !l.MailboxID.Valid && !l.SubID.Valid {
 		if hash, err = s.hashPassword(ctx, in.Password); err != nil {
 			return nil, err
 		}
@@ -199,6 +200,13 @@ func (s *Server) setByPasswordLink(w http.ResponseWriter, r *http.Request) (any,
 	}
 	if n, err := res.RowsAffected(); err != nil || n != 1 {
 		return nil, &apiError{Status: 400, Code: "password_link_invalid"}
+	}
+	if l.SubID.Valid {
+		if err := s.subPassword(ctx, &u, l.Name, in.Password); err != nil {
+			return nil, err
+		}
+		s.audit(r, "sub_user.password", l.Name, "by link", true)
+		return map[string]any{"name": l.Name, "mailbox": true}, nil
 	}
 	if l.MailboxID.Valid {
 		if err := s.Agent.Call(ctx, rpc.MMailboxPassword, rpc.Mailbox{User: u.Username, Email: l.Name, Password: in.Password}, nil); err != nil {
@@ -223,6 +231,7 @@ func (s *Server) setByPasswordLink(w http.ResponseWriter, r *http.Request) (any,
 		return nil, err
 	}
 	s.audit(r, "account.password", u.Username, "by link", true)
+	s.noticePassword(r, &u)
 	return map[string]any{"name": u.Username, "mailbox": false}, nil
 }
 
@@ -282,6 +291,9 @@ func (s *Server) mailboxSettings(w http.ResponseWriter, r *http.Request) (any, e
 			return nil, err
 		}
 		s.audit(r, "email.password", m.Email, "", true)
+		if err := s.subFollows(r, m.Email, in.Password); err != nil {
+			return nil, err
+		}
 	}
 	if quota != m.QuotaMB {
 		if err := s.agentCall(r, rpc.MMailboxQuota, rpc.Mailbox{User: u.Username, Email: m.Email, QuotaMB: agentLimit(quota)}, nil); err != nil {
@@ -339,7 +351,7 @@ func (s *Server) welcomeMailbox(email string) error {
 }
 
 func (s *Server) inviteMailbox(ctx context.Context, userID, id int64, email, to string) error {
-	link, err := s.newPasswordLink(ctx, userID, id, inviteLinkTTL)
+	link, err := s.newPasswordLink(ctx, userID, id, nil, inviteLinkTTL)
 	if err != nil {
 		return err
 	}

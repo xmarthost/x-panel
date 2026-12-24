@@ -5,7 +5,7 @@
 	import { passwordProblem } from '$lib/validate.js';
 	import { customValidity } from '$lib/a11y.js';
 	import PasswordGen from './PasswordGen.svelte';
-	let { value = $bindable(''), id = 'pp', optional = false } = $props();
+	let { value = $bindable(''), id = 'pp', optional = false, label = '', again_label = '' } = $props();
 	let again = $state('');
 	let gen = $state(false);
 	let why = $state(false);
@@ -23,9 +23,9 @@
 </script>
 
 <div class="pp">
-	<label for={id}><b>{$t(optional ? 'common.password_opt' : 'common.password')}</b></label>
+	<label for={id}><b>{label || $t(optional ? 'common.password_opt' : 'common.password')}</b></label>
 	<div class="ln"><input {id} class="w" type="password" bind:value required={!optional} minlength="10" maxlength="256" autocomplete="new-password" use:customValidity={problem} />{#if problem}<small class="field-err">{$t(problem)}</small>{/if}</div>
-	<label for="{id}-2"><b>{$t('common.password_again')}</b></label>
+	<label for="{id}-2"><b>{again_label || $t('common.password_again')}</b></label>
 	<div class="ln"><input id="{id}-2" class="w" type="password" bind:value={again} required={!optional || !!value} maxlength="256" autocomplete="new-password" use:customValidity={differs ? 'errors.passwords_differ' : null} />{#if differs}<small class="field-err">{$t('errors.passwords_differ')}</small>{/if}</div>
 	<div><b>{$t('common.strength')}</b> <button type="button" class="i" aria-label={$t('common.strength')} aria-expanded={why} onclick={() => (why = !why)}><Info size={14} fill="#333" color="#fff" /></button></div>
 	{#if why}<p class="hint">{$t('newacc.why_text')}</p>{/if}

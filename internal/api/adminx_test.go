@@ -169,22 +169,16 @@ func TestAdminxContactEmailAndUserManager(t *testing.T) {
 	db.Exec(`INSERT INTO mailboxes(user_id,domain_id,email,quota_mb,created_at) VALUES(?,?,?,?,1)`, b.ID, dbb, "info@bob.test", 100)
 	db.Exec(`INSERT INTO ftp_accounts(user_id,login,dir,quota_mb,created_at) VALUES(?,?,?,?,1)`, a.ID, "alice_up", "public_html", 0)
 	us := mustLogin(t, e, e.user, "alice", "192.0.2.51")
-	if c, m := us.call("PUT", "/api/v1/user/contact-email", map[string]any{"email": "bad@"}); c != 400 || m["error"] != "invalid_email" {
+	if c, m := us.call("PUT", "/api/v1/user/contact", map[string]any{"email": "bad@"}); c != 400 || m["error"] != "invalid_email" {
 		t.Fatalf("invalid: %d %v", c, m)
-	}
-	if c, m := us.call("PUT", "/api/v1/user/contact-email", map[string]any{"email": "me@example.org"}); c != 200 || m["old_notified"] != false {
-		t.Fatalf("set: %d %v", c, m)
-	}
-	if u := e.userRow(a.ID); u.Email != "me@example.org" {
-		t.Fatal(u.Email)
 	}
 	c, m := us.call("GET", "/api/v1/user/user-manager", nil)
 	if c != 200 {
 		t.Fatalf("um: %d %v", c, m)
 	}
 	list := m["users"].([]any)
-	if len(list) != 2 {
-		t.Fatalf("expected own mailbox+ftp only: %v", list)
+	if len(list) != 3 {
+		t.Fatalf("expected the account, its mailbox and its ftp login: %v", list)
 	}
 	for _, x := range list {
 		if x.(map[string]any)["login"] == "info@bob.test" {

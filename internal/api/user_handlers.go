@@ -325,7 +325,7 @@ func (s *Server) userServerInfo(w http.ResponseWriter, r *http.Request) (any, er
 	}
 	return map[string]any{
 		"package": s.packageOf(r.Context(), u).Name, "hostname": s.Cfg.Hostname, "panel_version": s.Version,
-		"php_version": s.phpFor(u, store.Domain{}), "os": si.OS, "kernel": si.Kernel, "arch": si.Arch,
+		"php_version": s.phpFor(u, store.Domain{}), "os": si.OS, "kernel": si.Kernel, "arch": si.Arch, "versions": si.Versions,
 		"shared_ip": s.serverIP(), "home": u.Home, "services": svcs,
 	}, nil
 }
@@ -1149,7 +1149,7 @@ func (s *Server) mailboxPassword(w http.ResponseWriter, r *http.Request) (any, e
 	}
 	s.endBoxSessions(m.Email, "")
 	s.audit(r, "email.password", m.Email, "", true)
-	return nil, nil
+	return nil, s.subFollows(r, m.Email, in.Password)
 }
 
 func (s *Server) mailboxQuota(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -1992,7 +1992,10 @@ func (s *Server) ftpPassword(w http.ResponseWriter, r *http.Request) (any, error
 	if err := passwordErr(in.Password, "password"); err != nil {
 		return nil, err
 	}
-	return nil, s.agentCall(r, rpc.MFTPPassword, rpc.FTPAccount{User: userOf(r).Username, Login: f.Login, Password: in.Password}, nil)
+	if err := s.agentCall(r, rpc.MFTPPassword, rpc.FTPAccount{User: userOf(r).Username, Login: f.Login, Password: in.Password}, nil); err != nil {
+		return nil, err
+	}
+	return nil, s.subFollows(r, f.Login, in.Password)
 }
 
 func (s *Server) deleteFTP(w http.ResponseWriter, r *http.Request) (any, error) {
