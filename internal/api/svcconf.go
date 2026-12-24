@@ -22,6 +22,7 @@ import (
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/certs"
 	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/internal/svcconf"
 )
 
@@ -90,8 +91,8 @@ var svcCatalogue = func() []tweak {
 
 		enum("ftp", "ftp", "ft_tls", "control", "off", "optional", "control", "full"),
 		ciphers("ftp", "ftp", "ft_ciphers", "ciphers"),
-		b("ftp", "ftp", "ft_anonymous", "0"),
-		b("ftp", "ftp", "ft_uploads", "0"),
+		b("ftp", "ftp", "ft_anonymous", "1"),
+		b("ftp", "ftp", "ft_uploads", "1"),
 		num("ftp", "ftp", "ft_max_load", "4", "", "", 1, 1000),
 		num("ftp", "ftp", "ft_idle", "15", "minutes", "", 1, 1440),
 		num("ftp", "ftp", "ft_clients", "50", "", "", 1, 100000),
@@ -239,7 +240,19 @@ func (s *Server) applySvc(ctx context.Context, page string, always bool) error {
 		if s.Store.Get("feature_ftp", "1") == "0" {
 			return conflict("not_installed")
 		}
-		method, conf = rpc.MSvcFTP, s.buildFTP()
+		f := s.buildFTP()
+		own, err := store.Select[struct {
+			IP   string `db:"ip"`
+			Name string `db:"username"`
+		}](ctx, s.Store.R, `SELECT a.ip, u.username FROM account_ips a JOIN users u ON u.id=a.user_id WHERE a.shared=0`)
+		if err != nil {
+			return err
+		}
+		f.IPs = map[string]string{}
+		for _, x := range own {
+			f.IPs[x.IP] = x.Name
+		}
+		method, conf = rpc.MSvcFTP, f
 	case "mailbox":
 		if !s.featureOn("mail") {
 			return conflict("not_installed")

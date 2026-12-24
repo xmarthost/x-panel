@@ -321,7 +321,13 @@ type FTP struct {
 	Clients   int    `json:"clients"`
 	PerIP     int    `json:"per_ip"`
 	Broken    bool   `json:"broken"`
+	// IPs: address -> the account that has it for itself. Visitors who log in
+	// as "anonymous" there get its public folder.
+	IPs map[string]string `json:"ips,omitempty"`
 }
+
+// FTPAuthSocket is where the agent answers for anonymous visitors.
+const FTPAuthSocket = "/run/xpanel/ftp-auth.sock"
 
 func (f *FTP) Check() error {
 	if !reCipher.MatchString(f.Ciphers) {
@@ -338,7 +344,8 @@ func (f *FTP) Check() error {
 func (f *FTP) Options() map[string]string {
 	yes := map[bool]string{true: "yes", false: "no"}
 	return map[string]string{"TLS": map[string]string{"off": "0", "optional": "1", "control": "2", "full": "3"}[f.TLS], "TLSCipherSuite": f.Ciphers,
-		"NoAnonymous": yes[!f.Anonymous], "AnonymousCantUpload": yes[!f.Uploads], "MaxLoad": strconv.Itoa(f.MaxLoad), "MaxIdleTime": strconv.Itoa(f.Idle),
+		// the built-in anonymous login knows one folder for the whole server only
+		"NoAnonymous": "yes", "AnonymousCantUpload": "yes", "ExtAuth": map[bool]string{true: FTPAuthSocket}[f.Anonymous], "MaxLoad": strconv.Itoa(f.MaxLoad), "MaxIdleTime": strconv.Itoa(f.Idle),
 		"MaxClientsNumber": strconv.Itoa(f.Clients), "MaxClientsPerIP": strconv.Itoa(f.PerIP), "BrokenClientsCompatibility": yes[f.Broken]}
 }
 

@@ -59,6 +59,9 @@ func (a *Agent) syncSystemBox(e passwdEntry) error {
 			return err
 		}
 	}
+	if err := addMailFolders(root, "mail", e); err != nil {
+		return err
+	}
 	hash := strings.TrimLeft(shadowHash(e.name), "!")
 	if hash == "" || hash == "*" || strings.ContainsAny(hash, ": ") {
 		hash = "*" // never matches

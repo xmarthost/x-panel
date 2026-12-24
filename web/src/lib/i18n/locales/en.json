@@ -461,7 +461,8 @@
 		"reseller_usage": "View Reseller Usage and Manage Account Status",
 		"admin_tokens": "Manage API Tokens",
 		"contact_manager": "Contact Manager",
-		"system_mail": "Edit System Mail Preferences"
+		"system_mail": "Edit System Mail Preferences",
+		"anonymous_ftp": "Anonymous FTP"
 	},
 	"tooldesc": {
 		"create_account": "Create a hosting account with its site, database access and mail.",
@@ -1012,7 +1013,19 @@
 		"st_idle": "idle",
 		"st_down": "downloading",
 		"st_up": "uploading",
-		"st_busy": "busy"
+		"st_busy": "busy",
+		"an_lead": "Let visitors connect to your public FTP folder (public_ftp) without a password. Use it to offer files for download to everybody.",
+		"an_access": "Allow anonymous access to “{url}”.",
+		"an_uploads": "Allow anonymous uploads to “{url}”.",
+		"an_no_uploads": "The administrator of this server does not allow anonymous uploads.",
+		"an_how": "How visitors connect",
+		"an_login": "Username:",
+		"an_pw": "Any password is accepted.",
+		"an_tls": "This server accepts FTP only with encryption (explicit TLS), for visitors as well.",
+		"an_open": "Open the public folder in the File Manager",
+		"an_msg": "Anonymous FTP Welcome Message",
+		"an_msg_text": "Visitors see this message when they connect to your public FTP folder.",
+		"an_saved": "Your changes were saved."
 	},
 	"cron": {
 		"title": "Cron Jobs",
@@ -2073,7 +2086,8 @@
 		"server_contacts": "Contact Manager changed",
 		"server_contact_test": "Test notice sent",
 		"server_system_mail": "System mail forwarding changed",
-		"dns_host_address": "Address records of a nameserver set"
+		"dns_host_address": "Address records of a nameserver set",
+		"ftp_anonymous": "Anonymous FTP changed"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -2785,7 +2799,6 @@
 		"mail_value": "This value does not fit the parameter.",
 		"invalid_url": "Enter a complete address that begins with https:// or http://.",
 		"ftp_config_invalid": "The FTP server refused these settings; the old ones are still in use.",
-		"ftp_no_user": "The system user for anonymous FTP is missing on this server.",
 		"dovecot_config_invalid": "The mailbox server refused these settings; the old ones are still in use.",
 		"root_password_needed": "Enter the password of root to open the terminal.",
 		"svc_max_workers": "At most 25 times the server limit.",
@@ -2805,7 +2818,9 @@
 		"invalid_notice_target": "This token or address is not valid.",
 		"no_notice_target": "No destination is set for this way of contact.",
 		"notice_failed": "The notice could not be sent. Check the destination.",
-		"mail_rule": "This rule is not allowed here."
+		"mail_rule": "This rule is not allowed here.",
+		"ftp_anonymous_off": "The administrator of this server does not allow anonymous FTP.",
+		"acl_unsupported": "The file system of this server has no access control lists, so anonymous FTP cannot be turned on."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -6904,9 +6919,9 @@
 		"n_ft_ciphers": "TLS Cipher Suite",
 		"h_ft_ciphers": "An OpenSSL list. Empty is the right choice for almost everybody.",
 		"n_ft_anonymous": "Allow Anonymous Logins",
-		"h_ft_anonymous": "Anybody can read the public FTP folder of this server without a password.",
+		"h_ft_anonymous": "Accounts may open their public_ftp folder to visitors without a password. Every account decides for itself.",
 		"n_ft_uploads": "Allow Anonymous Uploads",
-		"h_ft_uploads": "Strangers can fill your disk. Leave it off unless you need it.",
+		"h_ft_uploads": "Accounts may let visitors upload to public_ftp/incoming. Uploaded files count in the disk space of the account.",
 		"n_ft_max_load": "Maximum Load for Anonymous Downloads",
 		"h_ft_max_load": "With a higher load average anonymous visitors can not download.",
 		"n_ft_idle": "Maximum Idle Time",

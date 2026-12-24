@@ -20,6 +20,7 @@ import (
 const (
 	webLabel  = "system_u:object_r:httpd_user_rw_content_t:s0"
 	mailLabel = "system_u:object_r:mail_home_rw_t:s0"
+	sshLabel  = "system_u:object_r:ssh_home_t:s0" // sshd reads authorized_keys only with it
 	seXattr   = "security.selinux"
 )
 

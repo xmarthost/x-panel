@@ -84,6 +84,8 @@ const (
 	MFTPQuota          = "ftp.quota"
 	MFTPUsage          = "ftp.usage"
 	MFTPSessions       = "ftp.sessions"
+	MFTPAnonGet        = "ftp.anon_get"
+	MFTPAnonSet        = "ftp.anon_set"
 	MFTPKill           = "ftp.kill"
 	MCronSet           = "cron.set"
 	MSSLIssue          = "ssl.issue"
@@ -674,4 +676,18 @@ type AccountRelocateResult struct {
 	Bytes    int64    `json:"bytes"`
 	Quota    bool     `json:"quota"`
 	Warnings []string `json:"warnings"`
+}
+
+// FTPAnon is the anonymous FTP of an account.
+type FTPAnon struct {
+	On      bool   `json:"on"`
+	Uploads bool   `json:"uploads"`
+	Message string `json:"message"`
+}
+
+type FTPAnonSet struct {
+	User    string `json:"user"`
+	On      bool   `json:"on"`
+	Uploads bool   `json:"uploads"`
+	Message string `json:"message"`
 }

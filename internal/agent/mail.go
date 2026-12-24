@@ -453,6 +453,9 @@ func (a *Agent) mailboxCreate(ctx context.Context, p rpc.Mailbox) (rpc.Empty, er
 			return rpc.Empty{}, err
 		}
 	}
+	if err := addMailFolders(root, "mail/"+domain+"/"+local, e); err != nil {
+		return rpc.Empty{}, err
+	}
 	addr := local + "@" + domain
 	hash := HashMailPassword(p.Password)
 	if a.mailLocked(e.uid) { // account is suspended

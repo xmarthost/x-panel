@@ -157,6 +157,12 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			c.Content = base64.StdEncoding.EncodeToString(b[p.Offset:])
 		}
 		out = c
+	case rpc.MFTPAnonGet:
+		out = ftpAnon
+	case rpc.MFTPAnonSet:
+		var p rpc.FTPAnonSet
+		conv(params, &p)
+		ftpAnon = rpc.FTPAnon{On: p.On, Uploads: p.Uploads, Message: p.Message}
 	case rpc.MFTPUsage:
 		var p rpc.FTPUsageReq
 		conv(params, &p)

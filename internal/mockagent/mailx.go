@@ -71,3 +71,5 @@ func mockMailx(method string, params any) (any, error) {
 	}
 	return nil, &rpc.Error{Code: "unknown_method", Message: method}
 }
+
+var ftpAnon rpc.FTPAnon

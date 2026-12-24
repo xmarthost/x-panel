@@ -369,10 +369,16 @@ func (a *Agent) Serve(ctx context.Context) error {
 	}
 	go func() { <-ctx.Done(); _ = ln.Close() }()
 	a.RecoverRelocations(ctx) // before any request: an interrupted move is finished or undone
-	go a.MigrateHomes()       // R2-E2E-10
-	go a.UnlockRepos(ctx)     // R2-PERF-14
-	go a.serveSRS(ctx)        // srs.go
-	go a.StartShield(ctx)     // v0.4 shield real-time watcher (shield.go)
+	go func() {
+		a.MigrateHomes()      // R2-E2E-10
+		if !a.Cfg.NoSystemd { // a test server goes away while this still writes
+			a.upgradeHomes()
+		}
+	}()
+	go a.UnlockRepos(ctx)  // R2-PERF-14
+	go a.serveSRS(ctx)     // srs.go
+	go a.serveFTPAnon(ctx) // ftpanon.go
+	go a.StartShield(ctx)  // v0.4 shield real-time watcher (shield.go)
 	a.Log.Info("agent listening", "socket", sock, "distro", a.L.Pretty)
 	backoff := 5 * time.Millisecond
 	for {

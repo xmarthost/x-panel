@@ -22,7 +22,49 @@ type FTPQuotaReq struct {
 func (s *Server) ftpxRoutes(r chi.Router) {
 	s.op(r, "PUT", "/user/ftp/{id}/quota", "ftp", "Change the quota of an FTP account", FTPQuotaReq{}, s.h(s.ftpQuota))
 	s.op(r, "GET", "/user/ftp/sessions", "ftp", "FTP connections of the account that are open now", nil, s.h(s.ftpSessions))
+	s.op(r, "GET", "/user/ftp/anonymous", "ftp", "Anonymous FTP of the account: visitors get ~/public_ftp without a password", nil, s.h(s.ftpAnonGet))
+	s.op(r, "PUT", "/user/ftp/anonymous", "ftp", "Turn anonymous FTP, uploads and the welcome message on or off", rpc.FTPAnon{}, s.h(s.ftpAnonPut))
 	s.op(r, "DELETE", "/user/ftp/sessions/{pid}", "ftp", "End an FTP connection", nil, s.h(s.ftpKill))
+}
+
+func (s *Server) ftpAnonGet(_ http.ResponseWriter, r *http.Request) (any, error) {
+	u := userOf(r)
+	var st rpc.FTPAnon
+	if err := s.agentCall(r, rpc.MFTPAnonGet, rpc.AccountRef{User: u.Username}, &st); err != nil {
+		return nil, err
+	}
+	var domain string
+	if err := s.Store.R.QueryRowContext(r.Context(), `SELECT name FROM domains WHERE user_id=? AND kind='main'`, u.ID).Scan(&domain); err != nil {
+		return nil, err
+	}
+	// on an address of its own the account needs no domain in the login
+	own := s.count(`SELECT COUNT(*) FROM account_ips WHERE user_id=? AND shared=0`, u.ID) > 0
+	login := "anonymous@" + domain
+	if own {
+		login = "anonymous"
+	}
+	return map[string]any{"on": st.On, "uploads": st.Uploads, "message": st.Message, "domain": domain, "own_ip": own, "login": login,
+		"allowed": s.tweakOn("ft_anonymous"), "uploads_allowed": s.tweakOn("ft_uploads"), "tls": s.tweakStr("ft_tls")}, nil
+}
+
+func (s *Server) ftpAnonPut(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in rpc.FTPAnon
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if len(in.Message) > 4000 {
+		return nil, tooLong("message", 4000)
+	}
+	if in.On && !s.tweakOn("ft_anonymous") {
+		return nil, conflict("ftp_anonymous_off")
+	}
+	in.Uploads = in.Uploads && in.On
+	err := s.agentCall(r, rpc.MFTPAnonSet, rpc.FTPAnonSet{User: userOf(r).Username, On: in.On, Uploads: in.Uploads, Message: in.Message}, nil)
+	s.audit(r, "ftp.anonymous", userOf(r).Username, map[bool]string{true: "on", false: "off"}[in.On]+map[bool]string{true: ", uploads"}[in.Uploads], err == nil)
+	if err != nil {
+		return nil, err
+	}
+	return s.ftpAnonGet(w, r)
 }
 
 // ftpBytes measures the directories of the FTP accounts; best effort.

@@ -213,7 +213,7 @@ func agentStatus(code string) int {
 		"php_not_installed", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch",
 		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed", "db_setting_refused", "db_setting_memory", "db_root_socket_only",
 		"clamd_missing", "mail_config_invalid", "rspamd_config_invalid", "mail_value",
-		"nginx_config_invalid", "apache_config_invalid", "ftp_config_invalid", "dovecot_config_invalid", "ftp_no_user", "svc_ciphers", "root_password_needed", "ssl_key_mismatch":
+		"nginx_config_invalid", "apache_config_invalid", "ftp_config_invalid", "dovecot_config_invalid", "acl_unsupported", "svc_ciphers", "root_password_needed", "ssl_key_mismatch":
 		return http.StatusUnprocessableEntity
 	case "private_dir", "bad_request", "too_long":
 		return http.StatusBadRequest

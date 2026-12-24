@@ -265,6 +265,9 @@ func (a *Agent) layoutHome(e passwdEntry) error {
 			return err
 		}
 	}
+	if err := addHomeFolders(root, e); err != nil {
+		return err
+	}
 	// ~/www is the usual second name of the document root (cPanel layout)
 	if _, err := root.Lstat("www"); errors.Is(err, os.ErrNotExist) {
 		if err := root.Symlink("public_html", "www"); err != nil {
@@ -477,6 +480,7 @@ func (a *Agent) accountTerminate(ctx context.Context, p rpc.AccountRef) (rpc.Emp
 	}
 	a.releaseAll(p.User) // CODE-27
 	a.dropSpamRules(ctx, p.User)
+	_ = os.Remove(a.anonFile(e.uid)) // the uid may be given again
 	a.dropSystemBox(p.User)
 	a.dropDav(ctx, p.User)
 	return rpc.Empty{}, nil

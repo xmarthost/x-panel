@@ -762,7 +762,10 @@ func (a *Agent) sshHome(user string) (passwdEntry, *os.Root, error) {
 	if err != nil {
 		return e, nil, err
 	}
-	if err := mkdirOwned(root, ".ssh", 0o700, e.uid, e.gid, false); err != nil {
+	if err = mkdirOwned(root, ".ssh", 0o700, e.uid, e.gid, false); err == nil {
+		err = labelTree(root, ".ssh", sshLabel, e.uid)
+	}
+	if err != nil {
 		root.Close()
 		return e, nil, err
 	}

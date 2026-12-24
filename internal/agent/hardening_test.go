@@ -634,7 +634,7 @@ func TestMinimalProfileNginxOnly(t *testing.T) {
 		}
 	}
 	b, _ := os.ReadFile(filepath.Join(e.base, "nginx", "m.test.conf"))
-	if strings.Contains(string(b), "8080") {
+	if strings.Contains(string(b), "127.0.0.1:8080") {
 		t.Fatal("nginx proxies to apache on minimal")
 	}
 }

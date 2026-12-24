@@ -44,6 +44,7 @@ export const userGroups = [
 		{ id: 'disk_usage', icon: PieChart, to: '/disk', kw: 'space quota' },
 		{ id: 'web_disk', icon: HardDrive, to: '/webdisk', kw: 'webdav network drive map mount ağ sürücüsü' },
 		{ id: 'ftp_accounts', icon: Server, to: '/ftp', kw: 'sftp', feature: 'ftp' },
+		{ id: 'anonymous_ftp', icon: Server, to: '/ftp/anonymous', kw: 'public_ftp visitors incoming upload genel ziyaretçi', feature: 'ftp' },
 		{ id: 'ftp_connections', icon: Server, to: '/ftp/sessions', kw: 'ftp session connected disconnect', feature: 'ftp' },
 		{ id: 'backups', icon: Archive, to: '/backups', kw: 'restic snapshot' },
 		{ id: 'backup_wizard', icon: Archive, to: '/backups/wizard', kw: 'backup restore download yedek sihirbaz' },

@@ -461,7 +461,8 @@
 		"reseller_usage": "Bayi Kullanımı ve Hesap Durumu",
 		"admin_tokens": "API Anahtarlarını Yönet",
 		"contact_manager": "İletişim Yöneticisi",
-		"system_mail": "Sistem Postası Tercihleri"
+		"system_mail": "Sistem Postası Tercihleri",
+		"anonymous_ftp": "Anonim FTP"
 	},
 	"tooldesc": {
 		"create_account": "Sitesi, veritabanı erişimi ve e-postasıyla bir barındırma hesabı oluşturun.",
@@ -1012,7 +1013,19 @@
 		"st_idle": "boşta",
 		"st_down": "indiriyor",
 		"st_up": "yüklüyor",
-		"st_busy": "meşgul"
+		"st_busy": "meşgul",
+		"an_lead": "Ziyaretçilerin genel FTP klasörünüze (public_ftp) parolasız bağlanmasına izin verin. Herkese dosya sunmak için kullanın.",
+		"an_access": "“{url}” adresine anonim erişime izin ver.",
+		"an_uploads": "“{url}” adresine anonim yüklemeye izin ver.",
+		"an_no_uploads": "Bu sunucunun yöneticisi anonim yüklemeye izin vermiyor.",
+		"an_how": "Ziyaretçiler nasıl bağlanır",
+		"an_login": "Kullanıcı adı:",
+		"an_pw": "Her parola kabul edilir.",
+		"an_tls": "Bu sunucu FTP'yi ziyaretçiler için de yalnızca şifreli (açık TLS) kabul eder.",
+		"an_open": "Genel klasörü Dosya Yöneticisi'nde aç",
+		"an_msg": "Anonim FTP karşılama iletisi",
+		"an_msg_text": "Ziyaretçiler genel FTP klasörünüze bağlandığında bu iletiyi görür.",
+		"an_saved": "Değişiklikleriniz kaydedildi."
 	},
 	"cron": {
 		"title": "Cron Görevleri",
@@ -2073,7 +2086,8 @@
 		"server_contacts": "İletişim Yöneticisi değişti",
 		"server_contact_test": "Deneme bildirimi gönderildi",
 		"server_system_mail": "Sistem postası yönlendirmesi değişti",
-		"dns_host_address": "Ad sunucusunun adres kayıtları ayarlandı"
+		"dns_host_address": "Ad sunucusunun adres kayıtları ayarlandı",
+		"ftp_anonymous": "Anonim FTP değiştirildi"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -2785,7 +2799,6 @@
 		"mail_value": "Bu değer parametreye uygun değil.",
 		"invalid_url": "https:// veya http:// ile başlayan tam bir adres girin.",
 		"ftp_config_invalid": "FTP sunucusu bu ayarları reddetti; eskileri kullanılmaya devam ediyor.",
-		"ftp_no_user": "Bu sunucuda anonim FTP için sistem kullanıcısı yok.",
 		"dovecot_config_invalid": "Posta kutusu sunucusu bu ayarları reddetti; eskileri kullanılmaya devam ediyor.",
 		"root_password_needed": "Terminali açmak için root parolasını girin.",
 		"svc_max_workers": "En çok sunucu sınırının 25 katı.",
@@ -2805,7 +2818,9 @@
 		"invalid_notice_target": "Bu anahtar ya da adres geçerli değil.",
 		"no_notice_target": "Bu iletişim yolu için hedef ayarlanmamış.",
 		"notice_failed": "Bildirim gönderilemedi. Hedefi kontrol edin.",
-		"mail_rule": "Bu kurala burada izin verilmiyor."
+		"mail_rule": "Bu kurala burada izin verilmiyor.",
+		"ftp_anonymous_off": "Bu sunucunun yöneticisi anonim FTP'ye izin vermiyor.",
+		"acl_unsupported": "Bu sunucunun dosya sisteminde erişim denetim listeleri yok, bu yüzden anonim FTP açılamaz."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -6904,9 +6919,9 @@
 		"n_ft_ciphers": "TLS şifre takımı",
 		"h_ft_ciphers": "OpenSSL listesi. Boş bırakmak neredeyse herkes için doğrudur.",
 		"n_ft_anonymous": "Anonim girişlere izin ver",
-		"h_ft_anonymous": "Herkes bu sunucunun genel FTP klasörünü parolasız okuyabilir.",
+		"h_ft_anonymous": "Hesaplar public_ftp klasörlerini parolasız ziyaretçilere açabilir. Her hesap kendisi karar verir.",
 		"n_ft_uploads": "Anonim yüklemeye izin ver",
-		"h_ft_uploads": "Yabancılar diskinizi doldurabilir. Gerekmedikçe kapalı bırakın.",
+		"h_ft_uploads": "Hesaplar ziyaretçilerin public_ftp/incoming klasörüne yüklemesine izin verebilir. Yüklenen dosyalar hesabın disk alanına sayılır.",
 		"n_ft_max_load": "Anonim indirme için en yüksek yük",
 		"h_ft_max_load": "Daha yüksek yükte anonim ziyaretçiler indiremez.",
 		"n_ft_idle": "En uzun boşta kalma süresi",

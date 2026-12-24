@@ -20,7 +20,7 @@ import (
 // goes with a suspended account.
 
 func init() {
-	for _, m := range []string{rpc.MFTPQuota, rpc.MFTPUsage, rpc.MFTPSessions, rpc.MFTPKill} {
+	for _, m := range []string{rpc.MFTPQuota, rpc.MFTPUsage, rpc.MFTPSessions, rpc.MFTPKill, rpc.MFTPAnonGet, rpc.MFTPAnonSet} {
 		accountField[m] = struct {
 			key      string
 			optional bool
@@ -34,6 +34,8 @@ func (a *Agent) ftpxRoutes() map[string]handler {
 		rpc.MFTPUsage:    bind(a.ftpUsage),
 		rpc.MFTPSessions: bind(a.ftpSessions),
 		rpc.MFTPKill:     bind(a.ftpKill),
+		rpc.MFTPAnonGet:  bind(a.ftpAnonGet),
+		rpc.MFTPAnonSet:  bind(a.ftpAnonSet),
 	}
 }
 

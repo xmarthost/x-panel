@@ -406,8 +406,12 @@ func (a *Agent) svcFTP(ctx context.Context, f svcconf.FTP) (rpc.Empty, error) {
 		}
 		return old.put(p, []byte(svcconf.SetOptions(string(b), set)), 0o644)
 	}()
-	if err == nil && f.Anonymous {
-		err = a.anonFTP(f.Uploads)
+	if err == nil {
+		err = a.extAuthLink()
+	}
+	if err == nil {
+		b, _ := json.Marshal(ftpServerState{Anonymous: f.Anonymous, Uploads: f.Uploads, IPs: f.IPs})
+		err = writeAtomic(a.ftpServerFile(), b, 0o600, -1, -1)
 	}
 	if err != nil {
 		old.back()
@@ -423,38 +427,29 @@ func (a *Agent) svcFTP(ctx context.Context, f svcconf.FTP) (rpc.Empty, error) {
 	}
 	if err != nil {
 		old.back()
+		_ = a.extAuthLink()
 		_ = a.systemctl(ctx, "restart", a.L.FTPUnit)
 		return rpc.Empty{}, errf("ftp_config_invalid", "%s", lastLines(err.Error(), 3))
 	}
 	return rpc.Empty{}, nil
 }
 
-// anonFTP makes the public folder of the system user "ftp"; Pure-FTPd locks
-// anonymous visitors into it.
-func (a *Agent) anonFTP(uploads bool) error {
-	l, err := readPasswd()
-	if err != nil {
-		return err
-	}
-	i := slices.IndexFunc(l, func(e passwdEntry) bool { return e.name == "ftp" })
-	if i < 0 {
-		return errf("ftp_no_user", "the system user ftp is missing")
-	}
-	u := l[i]
-	if !filepath.IsAbs(u.home) || strings.HasPrefix(u.home, "/home/") || u.home == "/" {
-		return errf("ftp_no_user", "unusual home of the user ftp")
-	}
-	if err := os.MkdirAll(filepath.Join(u.home, "pub"), 0o755); err != nil {
-		return err
-	}
-	if !uploads {
+// extAuthLink makes Debian's start script use the external login, last.
+func (a *Agent) extAuthLink() error {
+	const link = "/etc/pure-ftpd/auth/80xpanel"
+	if a.L.Family != distro.Debian {
 		return nil
 	}
-	in := filepath.Join(u.home, "incoming")
-	if err := os.MkdirAll(in, 0o755); err != nil {
+	if fileExists("/etc/pure-ftpd/conf/ExtAuth") {
+		if _, err := os.Lstat(link); err == nil {
+			return nil
+		}
+		return os.Symlink("../conf/ExtAuth", link)
+	}
+	if err := os.Remove(link); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	return os.Lchown(in, u.uid, u.gid)
+	return nil
 }
 
 func (a *Agent) unitEnabled(ctx context.Context, unit string) bool {
