@@ -54,7 +54,7 @@ func Kind(n string) (kind, php string) {
 
 func php(v string, more ...string) (out []string) {
 	out = append(out, "ea-php"+v)
-	l := []string{"php-cli", "php-fpm", "php-bcmath", "php-curl", "php-ftp", "php-gd", "php-iconv", "php-intl", "php-mbstring", "php-mysqlnd", "php-pdo", "php-posix", "php-soap", "php-sockets", "php-xml", "php-zip"}
+	l := []string{"php-cli", "php-fpm", "php-bcmath", "php-calendar", "php-curl", "php-exif", "php-fileinfo", "php-ftp", "php-gd", "php-gettext", "php-gmp", "php-iconv", "php-intl", "php-mbstring", "php-mysqlnd", "php-pdo", "php-posix", "php-soap", "php-sockets", "php-sodium", "php-xml", "php-zip"}
 	if v < "85" {
 		l = append(l, "php-opcache")
 	}
@@ -64,8 +64,8 @@ func php(v string, more ...string) (out []string) {
 	return out
 }
 
-var allExt = []string{"php-bz2", "php-calendar", "php-dba", "php-enchant", "php-exif", "php-fileinfo", "php-gettext", "php-gmp", "php-imap", "php-ldap",
-	"php-memcached", "php-odbc", "php-pgsql", "php-process", "php-pspell", "php-snmp", "php-sodium", "php-tidy"}
+var allExt = []string{"php-bz2", "php-dba", "php-enchant", "php-imap", "php-ldap",
+	"php-memcached", "php-odbc", "php-pgsql", "php-process", "php-pspell", "php-snmp", "php-tidy"}
 
 func apache(mpm string, more ...string) []string {
 	out := []string{}

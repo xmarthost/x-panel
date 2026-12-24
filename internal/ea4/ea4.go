@@ -229,7 +229,7 @@ func ModSecBase() error {
 
 // Packages are installed on a new server.
 func Packages() []string {
-	return []string{"ea-apache24", "ea-apache24-mod_mpm_event", "ea-apache24-mod_auth_digest", "ea-apache24-mod_deflate", "ea-apache24-mod_expires",
+	return []string{"ea-apache24", "ea-apache24-mod_mpm_event", "ea-apache24-mod_auth_digest", "ea-apache24-mod_deflate", "ea-apache24-mod_env", "ea-apache24-mod_expires",
 		"ea-apache24-mod_headers", "ea-apache24-mod_proxy", "ea-apache24-mod_proxy_fcgi", "ea-apache24-mod_proxy_http", "ea-apache24-mod_proxy_wstunnel",
 		"ea-apache24-mod_remoteip", "ea-apache24-mod_ssl", "ea-apache24-mod_suexec", "ea-apache24-mod_unique_id", "ea-apache24-mod_version", "ea-documentroot"}
 }

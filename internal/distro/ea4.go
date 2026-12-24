@@ -64,7 +64,7 @@ func eaPackage(v, ext string) string {
 
 func eaPHPPackages(v string) []string {
 	out := []string{EAName(v)}
-	for _, e := range []string{"cli", "fpm", "bcmath", "curl", "ftp", "gd", "iconv", "intl", "mbstring", "mysqlnd", "opcache", "pdo", "posix", "soap", "sockets", "xml", "zip"} {
+	for _, e := range []string{"cli", "fpm", "bcmath", "calendar", "curl", "exif", "fileinfo", "ftp", "gd", "gettext", "gmp", "iconv", "intl", "mbstring", "mysqlnd", "opcache", "pdo", "posix", "soap", "sockets", "sodium", "xml", "zip"} {
 		if e == "opcache" && phpAtLeast(v, 8, 5) {
 			continue
 		}
