@@ -17,7 +17,7 @@ and an XFS root.
 | End-to-end: `v10.sh`, `v11.sh`, `extra.sh` | PASS | After the scripts were brought up to date; PostgreSQL section NOT RUN (not installed) |
 | phpMyAdmin and webmail with one click | PASS | Failed before: PHP of EasyApache does not open addresses |
 | Softaculous: install, WordPress, backup, update, remove | PASS | With the compatibility layer |
-| VM, SELinux enforcing: installation, self-test, restart | PASS | No denials in the audit log |
+| VM, SELinux enforcing: installation, self-test, restart | PASS | Corrected on 2026-12-25: the audit log did have denials (PHP `execmem`; the message bus and the pipes of the agent, which kept plugin pages from opening). Fixed in 1.3.1 |
 | VM: `core.sh` | PASS | 127 checks; the 3 certificate checks need Pebble and were not run there. The relay check failed in the script and was repeated by hand: refused |
 | VM: `accounts.sh` (disk quotas on XFS, move to `/home2` and back, rename) | FAIL | 99 passed, 4 failed: mail of accounts on `/home2` after its disk was replaced. Fixed; see the next row |
 | VM: upgrade, then `accounts.sh` after the fix | PASS | 103 checks |

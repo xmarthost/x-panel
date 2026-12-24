@@ -113,7 +113,7 @@ func (a *Agent) supportReport(ctx context.Context, _ rpc.Empty) (rpc.SupportRepo
 		{"Up since", []string{"uptime"}}, {"Memory", []string{"free", "-m"}}, {"Disks", []string{"df", "-hT", "-x", "tmpfs", "-x", "devtmpfs", "-x", "overlay"}}, {"Inodes", []string{"df", "-i", "/", "/home"}},
 		{"Virtualisation", []string{"systemd-detect-virt"}}, {"Failed units", []string{"systemctl", "--failed", "--no-legend", "--plain"}},
 		{"Listening ports", []string{"ss", "-Hltn"}},
-		{"Panel, last messages", []string{"journalctl", "-u", "xpanel-api", "-u", "xpanel-agent", "-p", "warning", "-n", "60", "--no-pager", "-o", "short-iso"}},
+		{"Panel, last messages", []string{"journalctl", "-u", "xpanel-api", "-u", "xpanel-agent", "-g", "level=(WARN|ERROR)|panic", "-n", "60", "--no-pager", "-o", "short-iso"}},
 		{"System, last errors", []string{"journalctl", "-p", "err", "-n", "40", "--no-pager", "-o", "short-iso", "--since", "-2d"}},
 	} {
 		cctx, cancel := context.WithTimeout(ctx, 15*time.Second)

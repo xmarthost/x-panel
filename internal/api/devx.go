@@ -401,7 +401,7 @@ var devxCAA = func(ctx context.Context, host string) ([]string, error) {
 	return out, nil
 }
 
-var devxNetResolver = &net.Resolver{PreferGo: true}
+var devxNetResolver = absResolver{&net.Resolver{PreferGo: true}}
 
 func (s *Server) dnsLookup(w http.ResponseWriter, r *http.Request) (any, error) {
 	q := r.URL.Query()

@@ -7,6 +7,7 @@ package api
 // authentication and the audit record.
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -135,6 +136,9 @@ func sessionHash(r *http.Request) string {
 	return ""
 }
 
+// rootTermWait is how long an opened root shell waits for its browser.
+var rootTermWait = 30 * time.Second
+
 // rootTerms binds an opened root shell to the panel session that opened it,
 // until the browser attaches (30 seconds).
 var rootTerms = struct {
@@ -144,7 +148,6 @@ var rootTerms = struct {
 
 type rootTerm struct {
 	session string
-	expires time.Time
 }
 
 func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -201,13 +204,16 @@ func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, 
 func (s *Server) keepRootTerm(out rpc.TermOpenResult, session string) rpc.TermOpenResult {
 	rootTerms.Lock()
 	defer rootTerms.Unlock()
-	now := time.Now()
-	for id, t := range rootTerms.m {
-		if now.After(t.expires) {
-			delete(rootTerms.m, id)
+	rootTerms.m[out.ID] = rootTerm{session: session}
+	time.AfterFunc(rootTermWait, func() { // no browser came: end the shell, or it counts as an open one
+		rootTerms.Lock()
+		_, waiting := rootTerms.m[out.ID]
+		delete(rootTerms.m, out.ID)
+		rootTerms.Unlock()
+		if waiting {
+			_ = s.Agent.Call(context.Background(), rpc.MTermClose, rpc.TermIO{User: rootUser, ID: out.ID}, nil)
 		}
-	}
-	rootTerms.m[out.ID] = rootTerm{session: session, expires: now.Add(30 * time.Second)}
+	})
 	return out
 }
 
@@ -215,10 +221,13 @@ func (s *Server) rootTerminalWS(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	rootTerms.Lock()
 	t, ok := rootTerms.m[id]
-	delete(rootTerms.m, id)
+	ok = ok && t.session != "" && t.session == sessionHash(r) && strings.EqualFold(r.Header.Get("Upgrade"), "websocket") && sameOrigin(r)
+	if ok {
+		delete(rootTerms.m, id) // one browser; a refused request leaves it to the timer
+	}
 	rootTerms.Unlock()
 	switch {
-	case !ok || t.session != sessionHash(r) || t.session == "" || time.Now().After(t.expires):
+	case t.session == "" || t.session != sessionHash(r):
 		writeJSON(w, 404, apiError{Code: "terminal_not_found"})
 	case !strings.EqualFold(r.Header.Get("Upgrade"), "websocket"):
 		writeJSON(w, 400, apiError{Code: "websocket_required"})

@@ -233,7 +233,11 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 		if code == 0 {
 			code = 502
 		}
-		http.Error(w, "The plugin did not answer. The panel's log says why.", code)
+		msg := "The plugin did not answer. The panel's log says why."
+		if in.User == "" && u.Role == "admin" { // root may know at once
+			msg += "\n\n" + err.Error()
+		}
+		http.Error(w, msg, code)
 		return
 	}
 	for _, h := range page.Header {

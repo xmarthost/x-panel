@@ -863,7 +863,7 @@ func (s *Server) dropServerZone(ctx context.Context, name string) error {
 func registrarNS(ctx context.Context, domain string) []string {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	found, err := net.DefaultResolver.LookupNS(ctx, domain)
+	found, err := devxNetResolver.LookupNS(ctx, domain)
 	if err != nil {
 		return nil
 	}

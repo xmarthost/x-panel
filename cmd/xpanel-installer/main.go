@@ -41,7 +41,8 @@ func main() {
 	fs.StringVar(&php, "php", "", "extra PHP versions, e.g. 8.2,8.4 (ondrej/php on Ubuntu, EasyApache 4 packages on AlmaLinux)")
 	fs.StringVar(&o.BinDir, "bin-dir", "", "directory holding xpanel-api, xpanel-agent and xpanel (default: next to the installer)")
 	fs.StringVar(&o.Stages, "stages", "", "run only these stages (comma separated; for development)")
-	fs.BoolVar(&o.Yes, "yes", false, "do not ask for confirmation")
+	fs.BoolVar(&o.Yes, "yes", false, "do not ask anything")
+	fs.BoolVar(&o.Quiet, "quiet", false, "show only the stages, not every command and its output (the log always has them)")
 	fs.BoolVar(&o.Force, "force", false, "install: continue even if the server is not fresh; upgrade: re-apply every upgrade step")
 	fs.BoolVar(&o.AllowUnsupported, "allow-unsupported", false, "try on an unsupported distribution")
 	fs.BoolVar(&o.NoSystemd, "no-systemd", false, "test mode: never start or enable services")
@@ -99,14 +100,6 @@ func main() {
 			if tty, err := os.OpenFile("/dev/tty", os.O_RDWR, 0); err == nil {
 				in.AskDB(tty)
 				_ = tty.Close()
-			}
-		}
-		if !o.Yes && isTTY() {
-			fmt.Printf("Install xPanel on %s (profile %s)? This changes system configuration. [y/N] ", o.Hostname, o.Profile)
-			var a string
-			_, _ = fmt.Scanln(&a)
-			if a != "y" && a != "Y" && a != "e" && a != "E" {
-				os.Exit(1)
 			}
 		}
 		if err := in.Run(ctx); err != nil {
@@ -186,9 +179,4 @@ func render(o installer.Options, id, out string) error {
 		fmt.Println(dst)
 	}
 	return nil
-}
-
-func isTTY() bool {
-	st, err := os.Stdin.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
 }

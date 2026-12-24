@@ -19,7 +19,7 @@
 
 <PageHead title={$t('tools.root_terminal')} icon={Terminal} />
 {#if id}
-	<TermView url={sessionBase() + '/api/v1/admin/terminal/ws?id=' + id} onclose={() => { id = ''; closed = true; }} />
+	<TermView url={sessionBase() + '/api/v1/admin/terminal/ws?id=' + id} onclose={(opened) => { id = ''; closed = opened; fail = opened ? '' : $t('sys.term_noconn'); }} />
 {:else if need}
 	<form class="cl" onsubmit={(e) => { e.preventDefault(); open(pw); }}><div style="max-width:420px">
 		<p>{$t('sys.term_again')}</p>

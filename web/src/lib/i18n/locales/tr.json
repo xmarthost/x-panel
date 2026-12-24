@@ -4804,7 +4804,8 @@
 		"sshroot_sure": "root'un SSH girişi kapatılsın mı? wheel grubunun bir üyesinin giriş yapabildiğinden emin olun.",
 		"file": "Dosya",
 		"cwd": "Geçerli Dizin",
-		"cmdline": "Komut Satırı"
+		"cmdline": "Komut Satırı",
+		"term_noconn": "Tarayıcı terminale bağlanamadı. Sizinle sunucu arasındaki bir vekil sunucu veya güvenlik duvarı WebSocket bağlantılarını engelliyor olabilir."
 	},
 	"pick": {
 		"one": "Bir hesap seçin",
@@ -9112,7 +9113,7 @@
 	"ea": {
 		"outdated": "Eski",
 		"not_used": "Bu sunucu dağıtımın Apache ve PHP paketlerini kullanıyor. EasyApache 4, xPanel yeni bir AlmaLinux sunucusuna kurulduğunda hazırlanır.",
-		"updates": "{n} paketi güncelle",
+		"updates": "EasyApache 4'ü güncelle",
 		"uptodate": "EasyApache 4 güncel",
 		"help": "Yardım",
 		"h_basics": "Paketler",
@@ -9123,9 +9124,9 @@
 		"h_break_t": "Yeni yapılandırma yüklenmeden önce test edilir. Test başarısız olursa paketler geri alınır ve eski yapılandırma çalışmaya devam eder.",
 		"save_as": "Profil olarak kaydet",
 		"current": "Kurulu Paketler",
-		"recommend": "Öneriler: {n}",
+		"recommend": "{n} öneri",
 		"tip_old": "PHP {v} artık geliştiricilerinden güvenlik güncellemesi almıyor. Onu kullanan alan adlarını MultiPHP Yöneticisi'nde yeni bir sürüme taşıyın, sonra buradan kaldırın.",
-		"contains": "İçerik:",
+		"contains": "İçerik",
 		"view_all": "Tüm paketleri göster",
 		"hide_all": "Paketleri gizle",
 		"customize": "Özelleştir",
@@ -9133,7 +9134,7 @@
 		"convert": "Dönüştür",
 		"last_log": "Son değişikliğin günlüğü",
 		"profiles": "Kullanılabilir Profiller",
-		"profiles_t": "Bir profili olduğu gibi kurun veya önce özelleştirin.",
+		"profiles_t": "Uygula, profilin paketlerini olduğu gibi kurar. Özelleştir, profili başlangıç olarak kullanır: kurulumdan önce paket ekleyin veya çıkarın.",
 		"upload": "Profil yükle",
 		"do_upload": "Yükle",
 		"from_file": "Bu bilgisayardan",
@@ -9189,7 +9190,16 @@
 		"res_ok": "Tamamlandı. Yeni yapılandırma test edildi ve yüklendi.",
 		"res_failed": "Değişiklik tamamlanmadı. Nedeni aşağıdaki günlükte.",
 		"res_rolled_back": "Yeni paketler mevcut yapılandırmayla çalışmadı ve geri alındı. Web siteleri önceki gibi çalışıyor.",
-		"done": "Tamam"
+		"done": "Tamam",
+		"hide_tips": "Önerileri gizle",
+		"view_profile": "Profili görüntüle",
+		"cur_name": "Geçerli profil",
+		"cur_desc": "Bu sunucuda şu anda kurulu olan paketler.",
+		"ask": "Bu PHP sürümünün gerektirdiklerinin yanında {n} eklenti de kurulabilir: diğer sürümlerinizin ortak eklentileri ve çoğu sitenin kullandıkları.",
+		"common": "Ortak eklentiler",
+		"common_t": "İstemediğiniz eklentilerin işaretini kaldırın.",
+		"with_ext": "PHP {v} ve eklentiler",
+		"only_php": "Yalnızca PHP {v}"
 	},
 	"support": {
 		"center_desc": "Sunucudaki sorunu bulun veya başka birinin bakmasını sağlayın.",

@@ -4,7 +4,7 @@
 	import '@xterm/xterm/css/xterm.css';
 	let { url, onclose = () => {} } = $props();
 	let el;
-	let ws, term, ro;
+	let ws, term, ro, opened = false;
 	onMount(async () => {
 		const [{ Terminal }, { FitAddon }] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')]);
 		term = new Terminal({ cursorBlink: true, fontSize: 14, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', scrollback: 5000, theme: { background: '#0b0f14', foreground: '#d7e0ea' } });
@@ -17,9 +17,9 @@
 		ws.binaryType = 'arraybuffer';
 		const send = (m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
 		const size = () => { fit.fit(); send({ t: 'r', c: term.cols, r: term.rows }); };
-		ws.onopen = () => { size(); term.focus(); };
+		ws.onopen = () => { opened = true; size(); term.focus(); };
 		ws.onmessage = (m) => term.write(typeof m.data === 'string' ? m.data : new Uint8Array(m.data));
-		ws.onclose = () => onclose();
+		ws.onclose = () => onclose(opened);
 		term.onData((d) => { for (let i = 0; i < d.length; i += 2000) send({ t: 'i', d: d.slice(i, i + 2000) }); });
 		ro = new ResizeObserver(size);
 		ro.observe(el);

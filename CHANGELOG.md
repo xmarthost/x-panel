@@ -2,6 +2,26 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.3.1 — 2026-12-25 (unsigned test release)
+
+### Added
+- The installer shows every command and what it prints, with the time, and says when a silent step is still running.
+  `--quiet` shows only the stages. One command installs a server: `install.sh` is part of the release and downloads the rest.
+- EasyApache 4: a new version of PHP asks whether to install its extensions too, with a list to choose from. The page has
+  a new layout, and the packages of a profile open in a window.
+
+### Changed
+- The installer no longer asks "Install xPanel on this server?"; `--yes` also skips the question about the database.
+
+### Fixed
+- Terminal of the server administration: browsers could not connect to it, and each try left a shell open until
+  "too many terminals" appeared. A shell that no browser picks up now ends after 30 seconds.
+- With SELinux on, pages and hooks of plugins (Softaculous), the installation of gems and the quota setup did not start.
+- With SELinux on, PHP could not compile regular expressions.
+- Email Deliverability and other DNS checks said "lookup failed" and took long on servers whose own domain has slow name
+  servers.
+- The server report of the support page had no messages of the panel.
+
 ## 1.3.0 — 2026-12-24 (first xPanel release, unsigned test release)
 
 ### Added

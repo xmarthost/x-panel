@@ -36,10 +36,10 @@
 #   XPANEL_BASE_URL     where release archives live; <base>/<version>/<file>
 #                       (default: GitHub Releases, https://github.com/xmarthost/x-panel/releases/download/v<version>)
 #   XPANEL_PUBKEY       a different minisign public key (own builds/mirrors)
-#   XPANEL_ALLOW_UNSIGNED=1  run an UNSIGNED local build (development only)
+#   XPANEL_ALLOW_UNSIGNED=1  install an unsigned test release (only its checksum is compared) or a local build
 set -euo pipefail
 
-XPANEL_DEFAULT_VERSION="1.3.0"
+XPANEL_DEFAULT_VERSION="1.3.1"
 # Release signing public key (minisign). Set by `make release-keygen`; the
 # private key never enters the repository. "UNSET" makes this script refuse
 # to install anything (fail closed).
@@ -179,7 +179,9 @@ main() {
     exec /usr/local/lib/xpanel/xpanel-installer "$SUB" --bin-dir /usr/local/lib/xpanel "$@"
   fi
 
-  KEY="$(pubkey)" || die "this install.sh carries no release public key (XPANEL_RELEASE_PUBKEY is UNSET); download the official script from https://github.com/xmarthost/x-panel/releases/latest/download/install.sh"
+  local SIGNED=1
+  if ! KEY="$(pubkey)" && [ "${XPANEL_ALLOW_UNSIGNED:-}" = 1 ]; then SIGNED=0; fi
+  [ -n "${KEY:-}" ] || [ "$SIGNED" = 0 ] || die "this install.sh carries no release public key (XPANEL_RELEASE_PUBKEY is UNSET); download the official script from https://github.com/xmarthost/x-panel/releases/latest/download/install.sh"
 
   # --- prerequisites --------------------------------------------------------
   if ! command -v curl >/dev/null 2>&1 || ! command -v sha256sum >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1 \
@@ -199,11 +201,18 @@ main() {
   # shellcheck disable=SC2064
   trap "rm -rf '$WORK'" EXIT
   say "downloading xPanel ${XPANEL_VERSION} (linux-${ARCH})"
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz"         "$XPANEL_BASE_URL/$NAME.tar.gz"
-  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz.minisig" "$XPANEL_BASE_URL/$NAME.tar.gz.minisig"
-  say "verifying the release signature"
-  minisign_verify "$WORK/$NAME.tar.gz" "$WORK/$NAME.tar.gz.minisig" "$KEY" "file:$NAME.tar.gz" "version:$XPANEL_VERSION" >/dev/null \
-    || die "signature check failed for $NAME.tar.gz; refusing to continue"
+  curl -fL --progress-bar --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz" "$XPANEL_BASE_URL/$NAME.tar.gz"
+  if [ "$SIGNED" = 1 ]; then
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz.minisig" "$XPANEL_BASE_URL/$NAME.tar.gz.minisig"
+    say "verifying the release signature"
+    minisign_verify "$WORK/$NAME.tar.gz" "$WORK/$NAME.tar.gz.minisig" "$KEY" "file:$NAME.tar.gz" "version:$XPANEL_VERSION" >/dev/null \
+      || die "signature check failed for $NAME.tar.gz; refusing to continue"
+  else
+    # guards against a broken download, not against a changed release
+    warn "this test release is not signed; only its checksum is compared (XPANEL_ALLOW_UNSIGNED=1)"
+    curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$WORK/$NAME.tar.gz.sha256" "$XPANEL_BASE_URL/$NAME.tar.gz.sha256"
+    ( cd "$WORK" && sha256sum -c --status "$NAME.tar.gz.sha256" ) || die "checksum mismatch for $NAME.tar.gz; refusing to continue"
+  fi
   tar -xzf "$WORK/$NAME.tar.gz" -C "$WORK" --no-same-owner
   ( cd "$WORK/$NAME" && sha256sum -c --status SHA256SUMS ) || die "binary checksum mismatch; refusing to continue"
 

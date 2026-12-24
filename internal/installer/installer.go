@@ -31,6 +31,7 @@ type Options struct {
 	Profile          string // minimal | web | full
 	Lang             string // en | tr (installer output + panel default)
 	Yes              bool
+	Quiet            bool // only the stages on the screen
 	Force            bool
 	AllowUnsupported bool
 	NoSystemd        bool   // test mode: do not start/enable services
@@ -206,7 +207,11 @@ func (in *Installer) logf(format string, a ...any) {
 // say prints a translated progress line.
 func (in *Installer) say(key string, a ...any) {
 	msg := fmt.Sprintf(T(in.O.Lang, key), a...)
-	fmt.Fprintln(in.out, msg)
+	if in.O.Quiet {
+		fmt.Fprintln(in.out, msg)
+	} else {
+		fmt.Fprintf(in.out, "[%s] %s\n", time.Now().Format(liveTime), strings.TrimLeft(msg, " "))
+	}
 	in.logf("%s", msg)
 }
 
@@ -241,13 +246,19 @@ func (in *Installer) shRun(ctx context.Context, stdin []byte, argv ...string) (s
 	cctx, cancel := context.WithTimeout(ctx, 45*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, argv[0], argv[1:]...)
-	cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive", "LC_ALL=C.UTF-8")
+	cmd.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive", "LC_ALL=C.UTF-8", "PYTHONUNBUFFERED=1") // dnf writes each line at once
 	if stdin != nil {
 		cmd.Stdin = strings.NewReader(string(stdin))
 	}
 	var buf strings.Builder
-	cmd.Stdout = io.MultiWriter(in.log, &buf)
-	cmd.Stderr = io.MultiWriter(in.log, &buf)
+	w := io.MultiWriter(in.log, &buf)
+	if !in.O.Quiet {
+		l := &live{out: in.out}
+		l.line("$ " + strings.Join(argv, " "))
+		w = io.MultiWriter(in.log, &buf, l)
+		defer l.follow(filepath.Base(argv[0]))()
+	}
+	cmd.Stdout, cmd.Stderr = w, w // one writer: the lines keep their order
 	err := cmd.Run()
 	if err != nil {
 		tail := buf.String()

@@ -26,4 +26,4 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --title "xPanel $v (unsigned test release)" \
-            --notes-file "docs/release-notes/$GITHUB_REF_NAME.md" dist/xpanel-"$v"-linux-*.tar.gz dist/xpanel-"$v"-linux-*.tar.gz.sha256
+            --notes-file "docs/release-notes/$GITHUB_REF_NAME.md" dist/xpanel-"$v"-linux-*.tar.gz dist/xpanel-"$v"-linux-*.tar.gz.sha256 installer/install.sh

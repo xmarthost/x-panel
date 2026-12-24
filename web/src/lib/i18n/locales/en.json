@@ -4804,7 +4804,8 @@
 		"sshroot_sure": "Stop root from logging in over SSH? Make sure that a member of the wheel group can log in.",
 		"file": "File",
 		"cwd": "Current Directory",
-		"cmdline": "Command Line"
+		"cmdline": "Command Line",
+		"term_noconn": "The browser could not connect to the terminal. A proxy or firewall between you and the server may block WebSocket connections."
 	},
 	"pick": {
 		"one": "Choose an account",
@@ -9112,7 +9113,7 @@
 	"ea": {
 		"outdated": "Outdated",
 		"not_used": "This server uses the Apache and PHP packages of its distribution. EasyApache 4 is set up when xPanel is installed on a new AlmaLinux server.",
-		"updates": "Update {n} packages",
+		"updates": "Update EasyApache 4",
 		"uptodate": "EasyApache 4 is up to date",
 		"help": "Help",
 		"h_basics": "Packages",
@@ -9123,9 +9124,9 @@
 		"h_break_t": "The new configuration is tested before it is loaded. If the test fails, the packages are taken back and the old configuration keeps running.",
 		"save_as": "Save as profile",
 		"current": "Currently Installed Packages",
-		"recommend": "Recommendations: {n}",
+		"recommend": "{n} Recommendation(s)",
 		"tip_old": "PHP {v} no longer gets security updates from its developers. Move the domains that use it to a newer version in MultiPHP Manager, then remove it here.",
-		"contains": "Contains:",
+		"contains": "Contains",
 		"view_all": "View all packages",
 		"hide_all": "Hide the packages",
 		"customize": "Customize",
@@ -9133,7 +9134,7 @@
 		"convert": "Convert",
 		"last_log": "Log of the last change",
 		"profiles": "Available Profiles",
-		"profiles_t": "Choose a profile to install its packages as they are, or customize it first.",
+		"profiles_t": "Provision installs the packages of a profile as they are. Customize uses the profile as a start: add or remove packages before anything is installed.",
 		"upload": "Upload a profile",
 		"do_upload": "Upload",
 		"from_file": "From this computer",
@@ -9189,7 +9190,16 @@
 		"res_ok": "Finished. The new configuration was tested and loaded.",
 		"res_failed": "The change did not finish. The log below says why.",
 		"res_rolled_back": "The new packages did not work with the current configuration and were taken back. The websites run as before.",
-		"done": "Done"
+		"done": "Done",
+		"hide_tips": "Hide the recommendations",
+		"view_profile": "View Profile",
+		"cur_name": "Current profile",
+		"cur_desc": "The packages that are installed on this server now.",
+		"ask": "Besides what this version of PHP needs, {n} extensions can be installed with it: those your other versions have in common and those most websites use.",
+		"common": "Common Extensions",
+		"common_t": "Clear the extensions you do not want.",
+		"with_ext": "PHP {v} and Extensions",
+		"only_php": "PHP {v} Only"
 	},
 	"support": {
 		"center_desc": "Find out what is wrong with the server, or let somebody else look at it.",

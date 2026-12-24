@@ -295,7 +295,7 @@ func (s *Server) compress(next http.Handler) http.Handler {
 		p := r.URL.Path
 		if r.Method == http.MethodHead || r.Header.Get("Range") != "" || !acceptsEncoding(r, "gzip") ||
 			p == "/api/v1/user/files/download" || p == "/api/v1/user/files/upload" || strings.HasPrefix(p, "/3rdparty/") ||
-			p == "/api/v1/user/terminal/ws" { // v0.4 devx: WebSocket upgrade needs the raw (hijackable) writer
+			r.Header.Get("Upgrade") != "" { // a WebSocket needs the raw (hijackable) writer
 			next.ServeHTTP(w, r)
 			return
 		}

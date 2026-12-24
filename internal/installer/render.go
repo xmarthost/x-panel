@@ -386,6 +386,15 @@ type SELinuxPlan struct {
 	Relabel   []string // restorecon -R targets
 }
 
+// SELinuxModule lets systemd and the message bus take the pipes of the root
+// agent. Without it systemd-run cannot start pages and hooks of plugins, gems
+// and the quota setup, and the refusal does not show up in the audit log.
+const SELinuxModule = `(allow system_dbusd_t unconfined_service_t (fifo_file (getattr read write append)))
+(allow system_dbusd_t unconfined_service_t (fd (use)))
+(allow init_t unconfined_service_t (fifo_file (getattr ioctl lock read write append)))
+(allow init_t unconfined_service_t (fd (use)))
+`
+
 // SELinux returns the policy changes for a profile.
 func SELinux(full, web bool) SELinuxPlan {
 	p := SELinuxPlan{
@@ -395,6 +404,7 @@ func SELinux(full, web bool) SELinuxPlan {
 			"httpd_enable_homedirs",        // docroots live in /home/<user>
 			"httpd_read_user_content",
 			"httpd_setrlimit",
+			"httpd_execmem", // PHP: compiled regular expressions and OPcache JIT
 		},
 		FContexts: []FContext{
 			{"httpd_sys_content_t", "/var/lib/xpanel/acme(/.*)?"},

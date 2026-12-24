@@ -157,7 +157,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		}
 		out = r
 	case rpc.MPanelUpState:
-		out = rpc.PanelUpState{Installer: true, Key: true, Version: "1.3.0"}
+		out = rpc.PanelUpState{Installer: true, Key: true, Version: "1.3.1"}
 	case rpc.MPanelUpStart:
 	case rpc.MStatsHave:
 		out = rpc.StatsHave{Programs: []string{"awstats", "webalizer"}}

@@ -467,7 +467,7 @@ func (s *Server) postDNSCleanup(w http.ResponseWriter, r *http.Request) (any, er
 func lookupAddrs(ctx context.Context, name string) []string {
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	a, err := net.DefaultResolver.LookupHost(ctx, name)
+	a, err := devxNetResolver.LookupHost(ctx, name)
 	if err != nil || a == nil {
 		return []string{}
 	}

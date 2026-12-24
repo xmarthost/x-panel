@@ -209,6 +209,9 @@ func (in *Installer) setupSELinux(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := in.selinuxModule(ctx); err != nil {
+		in.warn("SELinux module: " + err.Error())
+	}
 	for _, fc := range plan.FContexts {
 		if err := in.sh(ctx, "semanage", "fcontext", "-a", "-t", fc.Type, fc.Spec); err != nil {
 			if err := in.sh(ctx, "semanage", "fcontext", "-m", "-t", fc.Type, fc.Spec); err != nil {
@@ -232,6 +235,20 @@ func (in *Installer) setupSELinux(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// selinuxModule loads the panel's own policy rules when they are new.
+func (in *Installer) selinuxModule(ctx context.Context) error {
+	const file = "/etc/xpanel/selinux/xpanel.cil"
+	if b, err := os.ReadFile(file); err == nil && string(b) == SELinuxModule {
+		if out, err := in.shOut(ctx, nil, "semodule", "-l"); err == nil && strings.Contains("\n"+out, "\nxpanel\n") {
+			return nil
+		}
+	}
+	if err := in.writeFile(file, SELinuxModule, 0o644); err != nil {
+		return err
+	}
+	return in.sh(ctx, "semodule", "-i", file)
 }
 
 // relabel applies the SELinux file contexts to folders created after
