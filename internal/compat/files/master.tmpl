@@ -1,0 +1,23 @@
+[%# Installed by "xpanel compat on": the frame around pages of plugins. -%]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[% header || breadcrumbdata.name | html %]</title>
+[% USE xf = Whostmgr -%]
+[% FOREACH s IN stylesheets; NEXT IF !s; IF s.match('^/') && !xf.find_file_url(s); NEXT; END %]<link rel="stylesheet" href="[% s | html %]">
+[% END -%]
+<style>
+body { font: 13px/1.5 "Open Sans", "Helvetica Neue", Arial, sans-serif; color: #333; margin: 0; padding: 15px; }
+a { color: #2f74b0; }
+[% extrastyle %]
+</style>
+[% FOREACH s IN scripts; NEXT IF !s; IF s.match('^/') && !xf.find_file_url(s); NEXT; END %]<script src="[% s | html %]"></script>
+[% END -%]
+</head>
+<body>
+[% UNLESS skipheader %]<h1>[% header | html %]</h1>[% END %]
+[% content %]
+</body>
+</html>

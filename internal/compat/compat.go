@@ -26,14 +26,15 @@ import (
 const Version = "11.136.0.1"
 
 const (
-	Socket = "/run/xpanel-compat/api.sock" // served by xpanel-api
-	Base   = "/usr/local/cpanel"
-	Marker = Base + "/.xpanel" // the list of our files, one path per line
-	Var    = "/var/cpanel"
-	Apps   = Var + "/apps"
-	CGI    = Base + "/whostmgr/docroot/cgi"
-	Theme  = Base + "/base/frontend/jupiter"
-	Items  = Theme + "/dynamicui"
+	Socket    = "/run/xpanel-compat/api.sock" // served by xpanel-api
+	Base      = "/usr/local/cpanel"
+	Marker    = Base + "/.xpanel" // the list of our files, one path per line
+	Var       = "/var/cpanel"
+	Apps      = Var + "/apps"
+	CGI       = Base + "/whostmgr/docroot/cgi"
+	Templates = Base + "/whostmgr/docroot/templates"
+	Theme     = Base + "/base/frontend/jupiter"
+	Items     = Theme + "/dynamicui"
 )
 
 // Root is put before every path; tests change it.
@@ -62,7 +63,7 @@ var tools = map[string][]string{
 	"restartsrv_apache_php_fpm": {Base + "/scripts/restartsrv_apache_php_fpm"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
 }
 
-var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Base + "/whostmgr/docroot/addon_plugins", Theme, Items, Theme + "/branding",
+var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/Whostmgr", Templates, Templates + "/master_templates", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Icons, Theme, Items, Theme + "/branding",
 	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata"}
 
 func Active() bool { _, err := os.Stat(p(Marker)); return err == nil }
@@ -100,7 +101,8 @@ func content() map[string][]byte {
 			m[f] = fmt.Appendf(nil, tool, name)
 		}
 	}
-	for src, dst := range map[string]string{"cpanel.php": Base + "/php/cpanel.php", "WHM.php": Base + "/php/WHM.php", "php.sh": Base + "/3rdparty/bin/php", "php-cgi.sh": Base + "/3rdparty/bin/php-cgi", "perl.sh": Base + "/3rdparty/bin/perl", "Httpd.pm": Base + "/Cpanel/Config/Httpd.pm"} {
+	for src, dst := range map[string]string{"cpanel.php": Base + "/php/cpanel.php", "WHM.php": Base + "/php/WHM.php", "php.sh": Base + "/3rdparty/bin/php", "php-cgi.sh": Base + "/3rdparty/bin/php-cgi", "perl.sh": Base + "/3rdparty/bin/perl", "Httpd.pm": Base + "/Cpanel/Config/Httpd.pm",
+		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "master.tmpl": Templates + "/master_templates/master.tmpl"} {
 		b, err := files.ReadFile("files/" + src)
 		if err != nil {
 			panic(err)
@@ -108,6 +110,18 @@ func content() map[string][]byte {
 		m[dst] = b
 	}
 	return m
+}
+
+// TemplateInstall is the command that installs what Template.pm needs, nil when
+// it is there.
+func TemplateInstall() []string {
+	if exec.Command("/usr/bin/perl", "-MTemplate", "-MJSON::PP", "-e", "1").Run() == nil {
+		return nil
+	}
+	if _, err := exec.LookPath("dnf"); err == nil {
+		return []string{"dnf", "-y", "-q", "install", "perl-Template-Toolkit", "perl-JSON-PP"}
+	}
+	return []string{"apt-get", "-y", "-q", "install", "libtemplate-perl"}
 }
 
 // On writes the files. Files of others with the same name are not replaced.
@@ -132,7 +146,7 @@ func On() error {
 			}
 		}
 		mode := os.FileMode(0o755)
-		if name == Var+"/envtype" || name == Base+"/version" || strings.HasSuffix(name, ".php") || strings.HasSuffix(name, ".pm") {
+		if name == Var+"/envtype" || name == Base+"/version" || strings.HasSuffix(name, ".php") || strings.HasSuffix(name, ".pm") || strings.HasSuffix(name, ".tmpl") {
 			mode = 0o644
 		}
 		if err := write(name, b, mode); err != nil {
@@ -341,6 +355,25 @@ func AppFor(service, path string) (App, bool) {
 
 // CGIPath is the address of the administration plugins.
 const CGIPath = "/cgi"
+
+// IconPath is the address of the pictures for the menu, Icons their folder.
+const (
+	IconPath = "/addon_plugins"
+	Icons    = Base + "/whostmgr/docroot/addon_plugins"
+)
+
+// Static are the files of a plugin that are sent as they are. Everything else
+// in the folder of a plugin (settings, shell scripts) is not for browsers.
+func Static(name string) bool {
+	if strings.HasPrefix(filepath.Base(name), ".") {
+		return false
+	}
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".css", ".js", ".map", ".png", ".gif", ".jpg", ".jpeg", ".svg", ".ico", ".webp", ".woff", ".woff2", ".ttf", ".eot", ".otf", ".html", ".htm":
+		return true
+	}
+	return false
+}
 
 // ThemePath is the address of the plugins of accounts.
 const ThemePath = "/frontend/jupiter"

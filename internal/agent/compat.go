@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/textproto"
 	"os"
 	"os/exec"
@@ -130,6 +131,21 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	file, info, err := compatScript(in.Path, prefix, dir)
 	if err != nil {
 		return nil, err
+	}
+	if in.User == "" && info == "" && in.Method != "POST" && compat.Static(file) { // some plugins make all their files readable for root only
+		fi, err := os.Stat(file)
+		if err != nil || fi.Size() > compatMaxPage {
+			return nil, errf("not_found", "plugin")
+		}
+		b, err := os.ReadFile(file)
+		if err != nil {
+			return nil, errf("not_found", "plugin")
+		}
+		t := mime.TypeByExtension(strings.ToLower(filepath.Ext(file)))
+		if t == "" {
+			t = "application/octet-stream"
+		}
+		return rpc.CompatPage{Status: 200, Header: [][2]string{{"Content-Type", t}, {"Cache-Control", "private, max-age=3600"}}, Body: b}, nil
 	}
 	argv := []string{compat.Base + "/3rdparty/bin/php-cgi"}
 	switch filepath.Ext(file) {

@@ -115,6 +115,11 @@ func (in *Installer) panel(ctx context.Context) error {
 		return err
 	}
 	if compat.Active() { // newer files of the compatibility layer
+		if argv := compat.TemplateInstall(); argv != nil {
+			if err := in.sh(ctx, argv...); err != nil {
+				in.warn("plugin templates: " + err.Error())
+			}
+		}
 		if err := compat.On(); err != nil {
 			in.warn("compatibility files: " + err.Error())
 		}

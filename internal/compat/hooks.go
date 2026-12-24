@@ -60,6 +60,9 @@ func manageHooks(args []string, out io.Writer) error {
 			i++
 			v = args[i]
 		}
+		if k == "manual" && !has && i+1 < len(args) && (args[i+1] == "0" || args[i+1] == "1") {
+			i++ // "--manual 1" is written too
+		}
 		opt[k] = v
 	}
 	if len(words) == 1 && words[0] == "list" {
@@ -73,6 +76,14 @@ func manageHooks(args []string, out io.Writer) error {
 	}
 	if words[1] != "script" {
 		return errors.New("only commands (script) can be registered here, no Perl modules")
+	}
+	if v, ok := opt["action"]; ok { // it is given to the command
+		if strings.IndexFunc(v, func(r rune) bool {
+			return !(r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+		}) >= 0 {
+			return usage
+		}
+		words[2] += " --action=" + v
 	}
 	h := Hook{Command: words[2], Category: opt["category"], Event: opt["event"], Stage: orS(opt["stage"], "post")}
 	if strings.ContainsAny(h.Command, "\x00\n\r") {

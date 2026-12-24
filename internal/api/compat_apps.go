@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -117,7 +119,10 @@ func (s *Server) compatAppList(r *http.Request) []compat.App {
 	for _, a := range compat.Registered("whostmgr") {
 		if s.compatAllowed(r, a) {
 			a.User, a.URLs = "", nil
-			if strings.HasPrefix(a.Icon, "/") && !strings.HasPrefix(a.Icon, compat.CGIPath+"/") {
+			if a.Icon != "" && !strings.HasPrefix(a.Icon, "/") {
+				a.Icon = compat.IconPath + "/" + filepath.Base(a.Icon)
+			}
+			if !strings.HasPrefix(a.Icon, compat.CGIPath+"/") && !strings.HasPrefix(a.Icon, compat.IconPath+"/") {
 				a.Icon = ""
 			}
 			out = append(out, a)
@@ -133,13 +138,25 @@ func (s *Server) compatAllowed(r *http.Request, a compat.App) bool {
 }
 
 func pluginPath(p string) bool {
-	return strings.HasPrefix(p, compat.CGIPath+"/") || strings.HasPrefix(p, compat.ThemePath+"/")
+	return strings.HasPrefix(p, compat.CGIPath+"/") || strings.HasPrefix(p, compat.ThemePath+"/") || strings.HasPrefix(p, compat.IconPath+"/")
 }
 
 // mountPlugins serves the pages of plugins at the addresses they expect.
 func (s *Server) mountPlugins(r chi.Router, realm string) {
 	h := func(w http.ResponseWriter, r *http.Request) { s.compatPage(w, r, realm) }
 	at := map[string]string{RealmAdmin: compat.CGIPath, RealmUser: compat.ThemePath}[realm]
+	if realm == RealmAdmin {
+		r.Get(compat.IconPath+"/{name}", func(w http.ResponseWriter, r *http.Request) {
+			n := chi.URLParam(r, "name")
+			f := compat.Root + compat.Icons + "/" + n
+			if fi, err := os.Stat(f); userOf(r) == nil || n != filepath.Base(n) || !compat.Static(n) || err != nil || !fi.Mode().IsRegular() {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+			http.ServeFile(w, r, f)
+		})
+	}
 	for _, m := range []string{"GET", "HEAD", "POST"} {
 		r.MethodFunc(m, at+"/*", h)
 	}
@@ -190,6 +207,11 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 		}
 	}
 	if !script {
+		if _, err := os.Stat(file); errors.Is(err, fs.ErrPermission) && realm == RealmAdmin && u.Role == "admin" && r.Method != "POST" && compat.Static(file) {
+			in.Method, in.Host, in.Token = r.Method, r.Host, compatTokenPath(ss)
+			s.compatRun(w, r, in, u.Username) // only root can read it
+			return
+		}
 		if fi, err := os.Stat(file); err != nil || !fi.Mode().IsRegular() || strings.HasPrefix(filepath.Base(file), ".") || strings.HasSuffix(file, ".conf") {
 			http.NotFound(w, r)
 			return
@@ -226,15 +248,19 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 	if len(cookies) > 0 {
 		in.Header["Cookie"] = strings.Join(cookies, "; ")
 	}
+	s.compatRun(w, r, in, u.Username)
+}
+
+func (s *Server) compatRun(w http.ResponseWriter, r *http.Request, in rpc.CompatRun, user string) {
 	var page rpc.CompatPage
 	if err := s.Agent.Call(r.Context(), rpc.MCompatRun, in, &page); err != nil {
-		s.Log.Warn("plugin", "path", in.Path, "user", u.Username, "err", err)
+		s.Log.Warn("plugin", "path", in.Path, "user", user, "err", err)
 		code := map[string]int{"not_found": 404, "forbidden": 403}[agentCode(err)]
 		if code == 0 {
 			code = 502
 		}
 		msg := "The plugin did not answer. The panel's log says why."
-		if in.User == "" && u.Role == "admin" { // root may know at once
+		if in.User == "" && userOf(r).Role == "admin" { // root may know at once
 			msg += "\n\n" + err.Error()
 		}
 		http.Error(w, msg, code)

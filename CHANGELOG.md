@@ -2,6 +2,18 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.3.2 — 2026-12-25 (unsigned test release)
+
+### Added
+- Plugins of the server administration that are written in Perl with the Template Toolkit open (LiteSpeed). The package
+  `perl-Template-Toolkit` is installed with `xpanel compat on` and with an upgrade.
+- `manage_hooks` accepts `--manual 1` and `--action`; the action is given to the command.
+
+### Fixed
+- Pictures, styles and scripts of plugins whose files only root can read were "not found".
+- Pictures of plugins in the menu (`addon_plugins`) were missing.
+- Messages of PHP were shown inside the pages of plugins; they go to the log now.
+
 ## 1.3.1 — 2026-12-25 (unsigned test release)
 
 ### Added

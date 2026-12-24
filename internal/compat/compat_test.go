@@ -169,6 +169,12 @@ func TestHooks(t *testing.T) {
 	if l := HooksFor("System", "upcp", "post"); len(l) != 1 || l[0] != "/bin/true --x" {
 		t.Error(l)
 	}
+	run(0, "add", "script", "/bin/z.sh", "--category", "Whostmgr", "--event", "Accounts::Modify", "--manual", "1", "--stage", "post", "--action=modify")
+	if l := HooksFor("Whostmgr", "Accounts::Modify", "post"); len(l) != 1 || l[0] != "/bin/z.sh --action=modify" {
+		t.Error(l)
+	}
+	run(0, "delete", "script", "/bin/z.sh", "--category", "Whostmgr", "--event", "Accounts::Modify", "--manual", "1", "--stage", "post", "--action=modify")
+	run(1, "add", "script", "/bin/z.sh", "--category", "Whostmgr", "--event", "Accounts::Modify", "--stage", "post", "--action=a;b")
 	run(1, "add", "module", "X::Y")
 	run(1, "add", "script", "/bin/true")
 	run(0, "delete", "script", "/bin/true --x")

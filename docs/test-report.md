@@ -2,6 +2,15 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.3.2
+
+| Check | Result | Notes |
+|---|---|---|
+| Fresh installation of 1.3.1 from the release with one command | PASS | AlmaLinux 9 container, EasyApache 4 profile, exit code 0, every self-test |
+| LiteSpeed plugin 5.3.6 for the server administration | PASS | Virtual machine with SELinux: its own installer, menu picture, page, styles, scripts, installation form |
+| Installation of the LiteSpeed web server, trial licence, switching from Apache | NOT RUN | The licence agreement has to be accepted by the owner first |
+| CloudLinux | NOT RUN | Needs the key of the owner |
+
 ## 1.3.1
 
 Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation.
@@ -13,7 +22,7 @@ Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, softwa
 | Softaculous page opens | PASS | It was refused before by SELinux |
 | Softaculous licence | NOT RUN | No licence for the address of this machine |
 | New EasyApache 4 page and the box for PHP extensions | PASS | Development mode; the installation of a chosen set on a server: NOT RUN |
-| One-command installation from the release | NOT RUN | Checked after the release |
+| One-command installation from the release | PASS | See 1.3.2 |
 | LiteSpeed, CloudLinux | NOT RUN | |
 
 ## 1.3.0

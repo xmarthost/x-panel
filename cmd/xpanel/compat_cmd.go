@@ -57,6 +57,11 @@ func compatCmd(args []string) int {
 				}
 			}
 		}
+		if argv := compat.TemplateInstall(); argv != nil {
+			if out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput(); err != nil {
+				fmt.Fprintf(os.Stderr, "warning: pages written for the Perl Template Toolkit will not open: %v %s\n", err, out)
+			}
+		}
 		if err := compat.On(); err != nil {
 			return fail(err)
 		}
