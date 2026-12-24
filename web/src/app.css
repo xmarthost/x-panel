@@ -305,7 +305,7 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 .btn.line:disabled { border-color: var(--border); color: var(--muted); }
 .tagb { display: inline-block; padding: 3px 7px; border-radius: 3px; background: #1b8bc0; color: #fff; font-size: 10.5px; line-height: 1; font-weight: 600; letter-spacing: .4px; vertical-align: 1px; }
 .pnl { background: var(--card); border: 1px solid #ddd; border-radius: 4px; margin-bottom: 20px; }
-.pnl > h2 { margin: 0; padding: 10px 15px; border-bottom: 1px solid #ddd; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.pnl > h2, .cl .pnl > h2 { margin: 0; padding: 10px 15px; border-bottom: 1px solid #ddd; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
 .pnl > div { padding: 15px; }
 .pnl h3 { display: flex; justify-content: space-between; gap: 10px; margin: 34px 0 20px; padding-bottom: 7px; border-bottom: 2px solid #ddd; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
 .callout { border-left: 4px solid #f0c040; background: #fcf8e1; padding: 15px; margin: 12px 0 18px; font-size: 14px; line-height: 18px; }
@@ -313,7 +313,7 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 .callout.good { border-color: #4a9b4f; background: #e9f5ea; }
 .two { display: grid; grid-template-columns: minmax(0, 553px) minmax(0, 262px); gap: 30px; align-items: start; }
 .aside > section { border-top: 2px solid #333; padding: 18px 10px 40px; }
-.aside h2 { margin: 0 0 18px; font-size: 14px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.aside h2, .cl .aside h2 { margin: 0 0 18px; line-height: 18px; font-size: 14px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
 .aside ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; font-size: 13.5px; }
 .aside li > a, .aside summary { display: inline-flex; gap: 5px; align-items: center; color: var(--link); cursor: pointer; }
 .aside details p { margin: 6px 0 0; font-size: 13px; color: var(--text-2); }

@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/xmarthost/x-panel/internal/validate"
 	"net"
 	"net/http"
 	"net/netip"
@@ -20,6 +21,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -64,12 +66,14 @@ func (s *Server) mountDevx(r chi.Router) {
 	s.op(r, "POST", "/user/git/{id}/deploy", tg, "git pull --ff-only and/or export HEAD into the deploy path", GitDeployReq{}, s.h(s.gitDeployH))
 	s.op(r, "DELETE", "/user/git/{id}", tg, "Remove a repository (?files=1 also deletes the directory)", nil, s.h(s.gitDelete))
 	s.op(r, "GET", "/user/dns-lookup", tg, "Track DNS: resolver lookup (?host=&type=A|AAAA|MX|TXT|NS|CNAME|CAA)", nil, s.h(s.dnsLookup))
-	s.op(r, "POST", "/user/traceroute", tg, "Track DNS: traceroute to a public host", TraceReq{}, s.h(s.traceRouteH))
+	s.op(r, "POST", "/user/traceroute", tg, "Track DNS: traceroute to a public host; without host, to the address of the caller", TraceReq{}, s.h(s.traceRouteH))
 	s.op(r, "GET", "/user/terminal", tg, "Terminal availability (shell access, re-authentication, idle timeout)", nil, s.h(s.terminalStatus))
 	s.op(r, "GET", "/user/terminal/ws", tg, "Terminal WebSocket (recent re-authentication and shell access required)", nil, s.terminalWS)
-	s.op(r, "GET", "/user/ddns", tg, "Dynamic DNS hosts (subdomains) and their state", nil, s.h(s.ddnsList))
-	s.op(r, "POST", "/user/ddns", tg, "Enable DDNS on a subdomain or rotate its token (token shown once)", DDNSReq{}, s.h(s.ddnsCreate))
-	s.op(r, "DELETE", "/user/ddns/{id}", tg, "Disable DDNS for a subdomain (token revoked)", nil, s.h(s.ddnsDelete))
+	s.op(r, "GET", "/user/ddns", tg, "Dynamic DNS names and their state", nil, s.h(s.ddnsList))
+	s.op(r, "POST", "/user/ddns", tg, "Create a dynamic DNS name (its address for updates is shown once)", DDNSReq{}, s.h(s.ddnsCreate))
+	s.op(r, "DELETE", "/user/ddns/{id}", tg, "Delete a dynamic DNS name and its records", nil, s.h(s.ddnsDelete))
+	s.op(r, "PUT", "/user/ddns/{id}", tg, "Change the description of a dynamic DNS name", DDNSNoteReq{}, s.h(s.ddnsNote))
+	s.op(r, "POST", "/user/ddns/{id}/token", tg, "Make a new update address (shown once)", nil, s.h(s.ddnsToken))
 }
 
 // mountDevxPublic: the token-authenticated DDNS update endpoint (no session).
@@ -409,7 +413,7 @@ func (s *Server) dnsLookup(w http.ResponseWriter, r *http.Request) (any, error) 
 	if !devx.ValidHost(host) {
 		return nil, badField("invalid_host", "host")
 	}
-	if !lookupTypes[typ] {
+	if typ != "ALL" && !lookupTypes[typ] {
 		return nil, badField("invalid_record_type", "type")
 	}
 	if err := s.devxAllow(devxLim.lookup, userOf(r).Username); err != nil {
@@ -417,6 +421,28 @@ func (s *Server) dnsLookup(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
+	if typ == "ALL" {
+		types := []string{"A", "AAAA", "CNAME", "MX", "NS", "TXT", "CAA"}
+		out := make([]DNSAnswer, len(types))
+		var wg sync.WaitGroup
+		for i, t := range types {
+			wg.Go(func() { out[i] = lookupOne(ctx, host, t) })
+		}
+		wg.Wait()
+		return map[string]any{"host": host, "answers": out}, nil
+	}
+	return lookupOne(ctx, host, typ), nil
+}
+
+// DNSAnswer is the answer for one record type.
+type DNSAnswer struct {
+	Host    string   `json:"host"`
+	Type    string   `json:"type"`
+	Status  string   `json:"status"` // ok | nxdomain | timeout | error
+	Records []string `json:"records"`
+}
+
+func lookupOne(ctx context.Context, host, typ string) DNSAnswer {
 	res := devxNetResolver
 	var recs []string
 	var err error
@@ -469,7 +495,7 @@ func (s *Server) dnsLookup(w http.ResponseWriter, r *http.Request) (any, error) 
 		recs = []string{}
 	}
 	sort.Strings(recs)
-	return map[string]any{"host": host, "type": typ, "status": status, "records": recs}, nil
+	return DNSAnswer{Host: host, Type: typ, Status: status, Records: recs}
 }
 
 type TraceReq struct {
@@ -482,6 +508,9 @@ func (s *Server) traceRouteH(w http.ResponseWriter, r *http.Request) (any, error
 		return nil, err
 	}
 	host := strings.TrimSuffix(strings.TrimSpace(in.Host), ".")
+	if host == "" { // to the visitor's own computer
+		host = s.clientIP(r)
+	}
 	if !devx.ValidHost(host) {
 		return nil, badField("invalid_host", "host")
 	}
@@ -627,36 +656,54 @@ func (s *Server) bridgeTerminal(w http.ResponseWriter, r *http.Request, user, id
 // ---- Dynamic DNS ---------------------------------------------------------------------
 
 type DDNSReq struct {
-	DomainID int64 `json:"domain_id"`
+	Name        string `json:"name"`    // the part before the domain
+	ZoneID      int64  `json:"zone_id"` // the domain
+	Description string `json:"description"`
+	IP          string `json:"ip"` // optional first address
+}
+
+type DDNSNoteReq struct {
+	Description string `json:"description"`
 }
 
 type DDNSHost struct {
-	DomainID   int64  `json:"domain_id"`
-	Domain     string `json:"domain"`
-	Enabled    bool   `json:"enabled"`
-	ID         int64  `json:"id,omitempty"`
-	LastIPv4   string `json:"last_ipv4"`
-	LastIPv6   string `json:"last_ipv6"`
-	LastUpdate int64  `json:"last_update"`
+	ID          int64  `db:"id" json:"id"`
+	Domain      string `db:"name" json:"domain"`
+	Description string `db:"description" json:"description"`
+	LastIPv4    string `db:"last_ipv4" json:"last_ipv4"`
+	LastIPv6    string `db:"last_ipv6" json:"last_ipv6"`
+	LastUpdate  int64  `db:"last_update" json:"last_update"`
+	SSL         string `db:"ssl" json:"ssl"` // state of the certificate when the name is also a site
 }
 
 func (s *Server) ddnsList(w http.ResponseWriter, r *http.Request) (any, error) {
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT d.id, d.name, IFNULL(h.id,0), IFNULL(h.last_ipv4,''), IFNULL(h.last_ipv6,''), IFNULL(h.last_update,0)
-		FROM domains d LEFT JOIN ddns_hosts h ON h.domain_id=d.id WHERE d.user_id=? AND d.kind='sub' ORDER BY d.name`, userOf(r).ID)
+	uid := userOf(r).ID
+	hosts, err := store.Select[DDNSHost](r.Context(), s.Store.DB, `SELECT h.id, h.name, h.description, h.last_ipv4, h.last_ipv6, h.last_update, IFNULL(d.ssl_status,'') AS ssl
+		FROM ddns_names h LEFT JOIN domains d ON d.name=h.name AND d.user_id=h.user_id WHERE h.user_id=? ORDER BY h.name`, uid)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []DDNSHost{}
-	for rows.Next() {
-		var h DDNSHost
-		if err := rows.Scan(&h.DomainID, &h.Domain, &h.ID, &h.LastIPv4, &h.LastIPv6, &h.LastUpdate); err != nil {
-			return nil, err
-		}
-		h.Enabled = h.ID > 0
-		out = append(out, h)
+	type zone struct {
+		ID   int64  `db:"id" json:"id"`
+		Name string `db:"name" json:"name"`
 	}
-	return map[string]any{"hosts": out, "update_path": "/ddns/update"}, rows.Err()
+	zones, err := store.Select[zone](r.Context(), s.Store.DB, `SELECT id, name FROM domains WHERE user_id=? AND kind<>'sub' ORDER BY kind<>'main', name`, uid)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"hosts": append([]DDNSHost{}, hosts...), "zones": append([]zone{}, zones...), "update_path": "/ddns/update"}, nil
+}
+
+// ddnsAddr accepts an address other computers can reach.
+func ddnsAddr(v string) (netip.Addr, string, bool) {
+	a, err := netip.ParseAddr(strings.TrimSpace(v))
+	if err != nil || a.IsLoopback() || a.IsUnspecified() || a.IsMulticast() || a.IsLinkLocalUnicast() || a.Zone() != "" {
+		return a, "", false
+	}
+	if a = a.Unmap(); a.Is6() {
+		return a, "AAAA", true
+	}
+	return a, "A", true
 }
 
 func (s *Server) ddnsCreate(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -665,40 +712,131 @@ func (s *Server) ddnsCreate(w http.ResponseWriter, r *http.Request) (any, error)
 		return nil, err
 	}
 	u := userOf(r)
-	var name, kind string
-	err := s.Store.DB.QueryRowContext(r.Context(), `SELECT name, kind FROM domains WHERE id=? AND user_id=?`, in.DomainID, u.ID).Scan(&name, &kind)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, notFound()
-	} else if err != nil {
+	ctx := r.Context()
+	z, err := s.ownDomain(r, in.ZoneID)
+	if err != nil {
 		return nil, err
 	}
-	if kind != "sub" {
-		return nil, unprocessable("ddns_not_subdomain")
+	if z.Kind == "sub" {
+		return nil, notFound()
+	}
+	name := strings.ToLower(strings.Trim(strings.TrimSpace(in.Name), ".")) + "." + z.Name
+	if in.Name == "" || validate.Domain(name) != nil {
+		return nil, badField("invalid_domain", "name")
+	}
+	note, err := cleanNote(in.Description)
+	if err != nil {
+		return nil, err
+	}
+	var n int
+	if err := s.Store.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM ddns_names WHERE name=?) + (SELECT COUNT(*) FROM domains WHERE name=? AND user_id<>?)`, name, name, u.ID).Scan(&n); err != nil {
+		return nil, err
+	}
+	if n > 0 {
+		return nil, conflict("domain_taken")
+	}
+	var typ, ip4, ip6 string
+	if in.IP != "" {
+		a, t, ok := ddnsAddr(in.IP)
+		if !ok {
+			return nil, badField("invalid_ip", "ip")
+		}
+		if typ = t; t == "A" {
+			ip4 = a.String()
+		} else {
+			ip6 = a.String()
+		}
 	}
 	tok, hash, err := devx.NewToken()
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now().Unix()
-	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO ddns_hosts(user_id,domain_id,token_hash,created_at) VALUES(?,?,?,?)
-		ON CONFLICT(domain_id) DO UPDATE SET token_hash=excluded.token_hash`, u.ID, in.DomainID, hash, now); err != nil {
-		return nil, err
-	}
-	s.audit(r, "ddns.token", name, "", true)
-	return map[string]any{"domain": name, "token": tok, "update_path": "/ddns/update?token=" + tok}, nil
-}
-
-func (s *Server) ddnsDelete(w http.ResponseWriter, r *http.Request) (any, error) {
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
-	res, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM ddns_hosts WHERE id=? AND user_id=?`, id, userOf(r).ID)
+	res, err := s.Store.DB.ExecContext(ctx, `INSERT INTO ddns_names(user_id,zone_id,name,description,token_hash,last_ipv4,last_ipv6,created_at) VALUES(?,?,?,?,?,?,?,?)`,
+		u.ID, z.ID, name, note, hash, ip4, ip6, s.Now().Unix())
 	if err != nil {
 		return nil, err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, notFound()
+	id, _ := res.LastInsertId()
+	if typ != "" {
+		if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: z.Name, Name: name, Type: typ, TTL: 300, Records: []string{ip4 + ip6}}, nil); err != nil {
+			s.deleteRow(ctx, "ddns_names", id)
+			return nil, err
+		}
 	}
-	s.audit(r, "ddns.delete", strconv.FormatInt(id, 10), "", true)
-	return nil, nil
+	s.audit(r, "ddns.create", name, "", true)
+	return map[string]any{"id": id, "domain": name, "token": tok, "update_path": "/ddns/update?token=" + tok}, nil
+}
+
+type ddnsRow struct {
+	ID   int64  `db:"id"`
+	Name string `db:"name"`
+	Zone string `db:"zone"`
+	Site int    `db:"site"`
+}
+
+func (s *Server) ddnsOwn(r *http.Request) (ddnsRow, error) {
+	h, err := store.One[ddnsRow](r.Context(), s.Store.DB, `SELECT h.id, h.name, z.name AS zone, (SELECT COUNT(*) FROM domains d WHERE d.name=h.name) AS site
+		FROM ddns_names h JOIN domains z ON z.id=h.zone_id WHERE h.id=? AND h.user_id=?`, idParam(r, "id"), userOf(r).ID)
+	if err != nil {
+		return h, notFound()
+	}
+	return h, nil
+}
+
+func (s *Server) ddnsNote(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in DDNSNoteReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	h, err := s.ddnsOwn(r)
+	if err != nil {
+		return nil, err
+	}
+	note, err := cleanNote(in.Description)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE ddns_names SET description=? WHERE id=?`, note, h.ID); err != nil {
+		return nil, err
+	}
+	s.audit(r, "ddns.describe", h.Name, note, true)
+	return map[string]any{"ok": true}, nil
+}
+
+// ddnsToken makes a new address; the old one stops working.
+func (s *Server) ddnsToken(w http.ResponseWriter, r *http.Request) (any, error) {
+	h, err := s.ddnsOwn(r)
+	if err != nil {
+		return nil, err
+	}
+	tok, hash, err := devx.NewToken()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE ddns_names SET token_hash=? WHERE id=?`, hash, h.ID); err != nil {
+		return nil, err
+	}
+	s.audit(r, "ddns.token", h.Name, "", true)
+	return map[string]any{"id": h.ID, "domain": h.Name, "token": tok, "update_path": "/ddns/update?token=" + tok}, nil
+}
+
+func (s *Server) ddnsDelete(w http.ResponseWriter, r *http.Request) (any, error) {
+	h, err := s.ddnsOwn(r)
+	if err != nil {
+		return nil, err
+	}
+	if h.Site == 0 { // the records of a website stay
+		for _, t := range []string{"A", "AAAA"} {
+			if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: userOf(r).Username, Zone: h.Zone, Name: h.Name, Type: t}, nil); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if _, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM ddns_names WHERE id=?`, h.ID); err != nil {
+		return nil, err
+	}
+	s.audit(r, "ddns.delete", h.Name, "", true)
+	return map[string]any{"ok": true}, nil
 }
 
 func ddnsText(w http.ResponseWriter, status int, body string) {
@@ -735,12 +873,11 @@ func (s *Server) ddnsUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	var hid, uid int64
-	var name, owner, status, last4, last6 string
-	var parentID sql.NullInt64
-	err := s.Store.DB.QueryRowContext(ctx, `SELECT h.id, h.user_id, d.name, d.parent_id, u.username, u.status, h.last_ipv4, h.last_ipv6
-		FROM ddns_hosts h JOIN domains d ON d.id=h.domain_id JOIN users u ON u.id=h.user_id WHERE h.token_hash=? AND d.user_id=h.user_id AND d.kind='sub'`, hash).
-		Scan(&hid, &uid, &name, &parentID, &owner, &status, &last4, &last6)
+	var hid int64
+	var name, zone, owner, status, last4, last6 string
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT h.id, h.name, z.name, u.username, u.status, h.last_ipv4, h.last_ipv6
+		FROM ddns_names h JOIN domains z ON z.id=h.zone_id JOIN users u ON u.id=h.user_id WHERE h.token_hash=? AND z.user_id=h.user_id`, hash).
+		Scan(&hid, &name, &zone, &owner, &status, &last4, &last6)
 	if err != nil {
 		ddnsText(w, 401, "badauth")
 		return
@@ -756,23 +893,17 @@ func (s *Server) ddnsUpdate(w http.ResponseWriter, r *http.Request) {
 	if want == "" {
 		want = ip
 	}
-	a, perr := netip.ParseAddr(want)
-	if perr != nil || a.IsLoopback() || a.IsUnspecified() || a.IsMulticast() || a.IsLinkLocalUnicast() || a.Zone() != "" {
+	a, typ, ok := ddnsAddr(want)
+	if !ok {
 		ddnsText(w, 400, "badip")
 		return
 	}
-	a = a.Unmap()
-	typ, cur := "A", last4
-	if a.Is6() {
-		typ, cur = "AAAA", last6
+	cur := last4
+	if typ == "AAAA" {
+		cur = last6
 	}
 	if cur == a.String() {
 		ddnsText(w, 200, "nochg "+a.String())
-		return
-	}
-	var zone string
-	if !parentID.Valid || s.Store.DB.QueryRowContext(ctx, `SELECT name FROM domains WHERE id=? AND user_id=?`, parentID.Int64, uid).Scan(&zone) != nil {
-		ddnsText(w, 500, "911")
 		return
 	}
 	if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: owner, Zone: zone, Name: name, Type: typ, TTL: 300, Records: []string{a.String()}}, nil); err != nil {
@@ -784,7 +915,7 @@ func (s *Server) ddnsUpdate(w http.ResponseWriter, r *http.Request) {
 	if typ == "AAAA" {
 		col = "last_ipv6"
 	}
-	_, _ = s.Store.DB.ExecContext(ctx, `UPDATE ddns_hosts SET `+col+`=?, last_update=? WHERE id=?`, a.String(), time.Now().Unix(), hid)
+	_, _ = s.Store.DB.ExecContext(ctx, `UPDATE ddns_names SET `+col+`=?, last_update=? WHERE id=?`, a.String(), time.Now().Unix(), hid)
 	s.auditSystem("ddns.update", name, typ+" "+a.String(), true)
 	ddnsText(w, 200, "good "+a.String())
 }

@@ -49,10 +49,6 @@ type WebxMIMEReq struct {
 	Types []webx.MIMEType `json:"types"`
 }
 
-type WebxDenyReq struct {
-	Deny []string `json:"deny"`
-}
-
 type WebxIndexesReq struct {
 	Indexes []webx.IndexDir `json:"indexes"`
 }
@@ -64,6 +60,9 @@ type WebxHandlersReq struct {
 type WebxLeechReq struct {
 	Path     string `json:"path"`
 	LeechMax int    `json:"leech_max"`
+	URL      string `json:"url"`     // where a caught login is sent
+	Email    string `json:"email"`   // who is told
+	Disable  *bool  `json:"disable"` // also disable the login
 }
 
 type WebxLeechUserReq struct {
@@ -72,16 +71,13 @@ type WebxLeechUserReq struct {
 }
 
 func (s *Server) mountWebx(r chi.Router) {
+	s.mountWebxShared(r)
 	s.op(r, "GET", "/user/web/extras", "web", "Web extras (privacy, hotlink, error pages, MIME, IP blocker) of every own domain", nil, s.h(s.webxList))
 	s.op(r, "GET", "/user/web/{id}/extras", "web", "Web extras of one own domain (password hashes are never returned)", nil, s.h(s.webxGet))
 	s.op(r, "PUT", "/user/web/{id}/privacy", "web", "Replace the password-protected directories (empty password keeps the current one)", WebxPrivacyReq{}, s.h(s.webxPutPrivacy))
-	s.op(r, "PUT", "/user/web/{id}/hotlink", "web", "Set hotlink protection", webx.Hotlink{}, s.h(s.webxPutHotlink))
 	s.op(r, "PUT", "/user/web/{id}/error-pages", "web", "Replace the custom error pages (400 401 403 404 500 502 503)", WebxErrorPagesReq{}, s.h(s.webxPutErrorPages))
-	s.op(r, "PUT", "/user/web/{id}/mime", "web", "Replace the extra MIME types", WebxMIMEReq{}, s.h(s.webxPutMIME))
-	s.op(r, "PUT", "/user/web/{id}/ip-blocker", "web", "Replace the blocked IPs / CIDR ranges", WebxDenyReq{}, s.h(s.webxPutDeny))
 	// v1.1 parity: Directory Indexes, Apache Handlers, Leech Protection
 	s.op(r, "PUT", "/user/web/{id}/indexes", "web", "Replace the directory listing settings (Options Indexes / autoindex) per directory", WebxIndexesReq{}, s.h(s.webxPutIndexes))
-	s.op(r, "PUT", "/user/web/{id}/handlers", "web", "Replace the Apache handlers (default-handler, text-plain, server-parsed) per extension", WebxHandlersReq{}, s.h(s.webxPutHandlers))
 	s.op(r, "PUT", "/user/web/{id}/leech", "web", "Set the Leech Protection limit of one protected directory (max distinct IPs per login in 2 hours; 0 = off)", WebxLeechReq{}, s.h(s.webxPutLeech))
 	s.op(r, "POST", "/user/web/{id}/leech/enable", "web", "Re-enable a login that Leech Protection disabled", WebxLeechUserReq{}, s.h(s.webxLeechEnable))
 	s.op(r, "POST", "/user/web/{id}/leech/scan", "web", "Run the Leech Protection scan of this domain now", nil, s.h(s.webxLeechScanNow))
@@ -114,6 +110,7 @@ func (s *Server) webxStored(ctx context.Context, d store.Domain) (webx.Config, i
 	if err := s.Store.DB.QueryRowContext(ctx, `SELECT config, version FROM webx_domains WHERE domain_id=?`, d.ID).Scan(&raw, &ver); err == nil {
 		_ = json.Unmarshal([]byte(raw), &c)
 	}
+	s.webxAccount(ctx, d.UserID).into(&c)
 	c.Domain = d.Name
 	if c.ErrorPages == nil {
 		c.ErrorPages = map[string]string{}
@@ -128,15 +125,22 @@ func webxPublic(d store.Domain, c webx.Config, ver int64, status string) map[str
 		Realm    string   `json:"realm"`
 		Users    []string `json:"users"`
 		Disabled []string `json:"disabled"`
+		Leeched  []string `json:"leeched"`
 		LeechMax int      `json:"leech_max"`
+		URL      string   `json:"leech_url"`
+		Email    string   `json:"leech_email"`
+		Disable  bool     `json:"leech_disable"`
 	}
 	priv := []pu{}
 	for _, p := range c.Privacy {
-		x := pu{Path: p.Path, Realm: p.Realm, Users: []string{}, Disabled: []string{}, LeechMax: p.LeechMax}
+		x := pu{Path: p.Path, Realm: p.Realm, Users: []string{}, Disabled: []string{}, Leeched: []string{}, LeechMax: p.LeechMax, URL: p.LeechURL, Email: p.LeechEmail, Disable: !p.LeechKeep}
 		for _, u := range p.Users {
 			x.Users = append(x.Users, u.Name)
 			if u.Disabled {
 				x.Disabled = append(x.Disabled, u.Name)
+			}
+			if u.Leeched {
+				x.Leeched = append(x.Leeched, u.Name)
 			}
 		}
 		priv = append(priv, x)
@@ -241,13 +245,13 @@ func (s *Server) webxPutPrivacy(w http.ResponseWriter, r *http.Request) (any, er
 		return nil, badMsg("webx_invalid", "too many protected directories")
 	}
 	old := map[string]string{} // path|user -> hash
-	oldDis := map[string]bool{}
-	oldLeech := map[string]int{}
+	before := map[string]webx.PrivacyDir{}
+	was := map[string]webx.PrivacyUser{}
 	for _, p := range c.Privacy {
-		oldLeech[p.Path] = p.LeechMax
+		before[p.Path] = p
 		for _, u := range p.Users {
 			old[p.Path+"|"+u.Name] = u.Hash
-			oldDis[p.Path+"|"+u.Name] = u.Disabled
+			was[p.Path+"|"+u.Name] = u
 		}
 	}
 	dirs := []webx.PrivacyDir{}
@@ -259,7 +263,8 @@ func (s *Server) webxPutPrivacy(w http.ResponseWriter, r *http.Request) (any, er
 		if len(dr.Users) > webx.MaxPrivacyUsers {
 			return nil, badMsg("webx_invalid", "too many users")
 		}
-		pd := webx.PrivacyDir{Path: path, Realm: strings.TrimSpace(dr.Realm), LeechMax: oldLeech[path]}
+		pd := webx.PrivacyDir{Path: path, Realm: strings.TrimSpace(dr.Realm), LeechMax: before[path].LeechMax,
+			LeechURL: before[path].LeechURL, LeechEmail: before[path].LeechEmail, LeechKeep: before[path].LeechKeep}
 		for _, u := range dr.Users {
 			name := strings.TrimSpace(u.Name)
 			var hash string
@@ -280,7 +285,12 @@ func (s *Server) webxPutPrivacy(w http.ResponseWriter, r *http.Request) (any, er
 				return nil, badMsg("webx_password_required", "a new user needs a password")
 			}
 			// a new password re-enables a login Leech Protection disabled
-			pd.Users = append(pd.Users, webx.PrivacyUser{Name: name, Hash: hash, Disabled: u.Password == "" && oldDis[path+"|"+name]})
+			nu := was[path+"|"+name]
+			if u.Password != "" {
+				nu = webx.PrivacyUser{Cleared: s.Now().Unix()}
+			}
+			nu.Name, nu.Hash = name, hash
+			pd.Users = append(pd.Users, nu)
 		}
 		if len(pd.Users) == 0 {
 			return nil, badMsg("webx_password_required", "a protected directory needs at least one user")
@@ -289,19 +299,6 @@ func (s *Server) webxPutPrivacy(w http.ResponseWriter, r *http.Request) (any, er
 	}
 	c.Privacy = dirs
 	return s.webxSave(r, d, c, ver, "privacy")
-}
-
-func (s *Server) webxPutHotlink(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in webx.Hotlink
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	d, c, ver, err := s.webxLoad(r)
-	if err != nil {
-		return nil, err
-	}
-	c.Hotlink = in
-	return s.webxSave(r, d, c, ver, "hotlink")
 }
 
 func (s *Server) webxPutErrorPages(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -320,32 +317,6 @@ func (s *Server) webxPutErrorPages(w http.ResponseWriter, r *http.Request) (any,
 	return s.webxSave(r, d, c, ver, "error_pages")
 }
 
-func (s *Server) webxPutMIME(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in WebxMIMEReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	d, c, ver, err := s.webxLoad(r)
-	if err != nil {
-		return nil, err
-	}
-	c.MIME = in.Types
-	return s.webxSave(r, d, c, ver, "mime")
-}
-
-func (s *Server) webxPutDeny(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in WebxDenyReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	d, c, ver, err := s.webxLoad(r)
-	if err != nil {
-		return nil, err
-	}
-	c.Deny = in.Deny
-	return s.webxSave(r, d, c, ver, "ip_blocker")
-}
-
 // ---- v1.1: Directory Indexes, Apache Handlers, Leech Protection -------------------
 
 func (s *Server) webxPutIndexes(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -359,19 +330,6 @@ func (s *Server) webxPutIndexes(w http.ResponseWriter, r *http.Request) (any, er
 	}
 	c.Indexes = in.Indexes
 	return s.webxSave(r, d, c, ver, "indexes")
-}
-
-func (s *Server) webxPutHandlers(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in WebxHandlersReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	d, c, ver, err := s.webxLoad(r)
-	if err != nil {
-		return nil, err
-	}
-	c.Handlers = in.Handlers
-	return s.webxSave(r, d, c, ver, "handlers")
 }
 
 func (s *Server) webxPutLeech(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -389,7 +347,14 @@ func (s *Server) webxPutLeech(w http.ResponseWriter, r *http.Request) (any, erro
 	}
 	for i := range c.Privacy {
 		if c.Privacy[i].Path == p {
-			c.Privacy[i].LeechMax = in.LeechMax
+			p := &c.Privacy[i]
+			p.LeechMax, p.LeechURL, p.LeechEmail, p.LeechKeep = in.LeechMax, in.URL, in.Email, in.Disable != nil && !*in.Disable
+			if in.LeechMax == 0 {
+				p.LeechURL, p.LeechEmail, p.LeechKeep = "", "", false
+				for j := range p.Users {
+					p.Users[j].Leeched = false
+				}
+			}
 			return s.webxSave(r, d, c, ver, "leech")
 		}
 	}
@@ -415,7 +380,8 @@ func (s *Server) webxLeechEnable(w http.ResponseWriter, r *http.Request) (any, e
 		}
 		for j := range c.Privacy[i].Users {
 			if c.Privacy[i].Users[j].Name == in.User {
-				c.Privacy[i].Users[j].Disabled = false
+				c.Privacy[i].Users[j].Disabled, c.Privacy[i].Users[j].Leeched = false, false
+				c.Privacy[i].Users[j].Cleared = s.Now().Unix()
 				return s.webxSave(r, d, c, ver, "leech_enable")
 			}
 		}
@@ -439,16 +405,21 @@ func (s *Server) webxLeechScanNow(w http.ResponseWriter, r *http.Request) (any, 
 	return out, nil
 }
 
-// leechCheck scans the domain log once and disables every login used from
-// more distinct IPs than its directory allows within LeechWindow. It
-// returns how many logins it disabled.
+// leechCheck scans the domain log once and catches every login used from
+// more distinct IPs than its directory allows within LeechWindow: it is sent
+// to the address of the directory, the owner is told, and it is disabled when
+// the directory says so. It returns how many logins it caught.
 func (s *Server) leechCheck(ctx context.Context, d store.Domain, c webx.Config, ver int64) (int, error) {
 	var paths []string
-	limit := map[string]int{}
+	since := map[string]int64{}
 	for _, p := range c.Privacy {
 		if p.LeechMax > 0 {
 			paths = append(paths, p.Path)
-			limit[p.Path] = p.LeechMax
+			for _, u := range p.Users {
+				if u.Cleared > 0 {
+					since[p.Path+"|"+u.Name] = u.Cleared
+				}
+			}
 		}
 	}
 	if len(paths) == 0 {
@@ -459,33 +430,50 @@ func (s *Server) leechCheck(ctx context.Context, d store.Domain, c webx.Config, 
 		return 0, nil
 	}
 	var res rpc.LeechScanResult
-	if err := s.Agent.Call(ctx, rpc.MWebxLeechScan, rpc.LeechScanParams{User: vh.User, Domain: d.Name, Paths: paths, Window: webx.LeechWindow}, &res); err != nil {
+	if err := s.Agent.Call(ctx, rpc.MWebxLeechScan, rpc.LeechScanParams{User: vh.User, Domain: d.Name, Paths: paths, Window: webx.LeechWindow, Since: since}, &res); err != nil {
 		return 0, err
 	}
-	n := 0
+	ips := map[string]int{}
 	for _, h := range res.Hits {
-		if h.IPs <= limit[h.Path] {
+		ips[h.Path+"|"+h.Login] = h.IPs
+	}
+	type mail struct{ to, login, path string }
+	var mails []mail
+	n, changed := 0, false
+	for i := range c.Privacy {
+		p := &c.Privacy[i]
+		if p.LeechMax == 0 {
 			continue
 		}
-		for i := range c.Privacy {
-			if c.Privacy[i].Path != h.Path {
-				continue
-			}
-			for j := range c.Privacy[i].Users {
-				u := &c.Privacy[i].Users[j]
-				if u.Name == h.Login && !u.Disabled {
-					u.Disabled = true
-					n++
-					s.auditSystem("webx.leech_disable", d.Name+h.Path+" "+h.Login, strconv.Itoa(h.IPs)+" IPs", true)
+		for j := range p.Users {
+			u := &p.Users[j]
+			seen := ips[p.Path+"|"+u.Name]
+			switch {
+			case seen > p.LeechMax && !u.Leeched && !u.Disabled:
+				u.Leeched, u.Disabled = true, !p.LeechKeep
+				n++
+				changed = true
+				if p.LeechEmail != "" {
+					mails = append(mails, mail{p.LeechEmail, u.Name, p.Path})
 				}
+				s.auditSystem("webx.leech_disable", d.Name+p.Path+" "+u.Name, strconv.Itoa(seen)+" IPs", true)
+			case seen <= p.LeechMax && u.Leeched && !u.Disabled:
+				u.Leeched, changed = false, true // the visits are more than two hours old
 			}
 		}
 	}
-	if n == 0 {
+	if !changed {
 		return 0, nil
 	}
 	if _, _, _, err := s.webxApply(ctx, d, c, ver); err != nil {
 		return 0, err
+	}
+	for _, m := range mails {
+		body := "The login \"" + m.login + "\" of https://" + d.Name + m.path + " was used from more addresses than you allow within two hours.\r\n\r\n" +
+			"Leech Protection stopped it. If the password was shared, set a new one in Directory Privacy.\r\n"
+		if err := s.panelMail(m.to, "Leech Protection: "+d.Name, body); err != nil {
+			s.Log.Warn("leech protection mail", "domain", d.Name, "err", err)
+		}
 	}
 	return n, nil
 }

@@ -63,11 +63,11 @@ func TestStats(t *testing.T) {
 
 func TestLeech(t *testing.T) {
 	since := time.Date(2026, 10, 10, 9, 0, 0, 0, time.UTC)
-	got := Leech(strings.NewReader(sample), []string{"/members/"}, since)
+	got := Leech(strings.NewReader(sample), []string{"/members/"}, since, nil)
 	if len(got) != 1 || got[0].Login != "alice" || got[0].IPs != 3 {
 		t.Fatalf("%+v", got) // bob's 401 is not counted
 	}
-	if got := Leech(strings.NewReader(sample), []string{"/members/"}, since.Add(48*time.Hour)); len(got) != 0 {
+	if got := Leech(strings.NewReader(sample), []string{"/members/"}, since.Add(48*time.Hour), nil); len(got) != 0 {
 		t.Fatalf("window: %+v", got)
 	}
 }

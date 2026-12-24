@@ -141,25 +141,20 @@ func TestDevxDDNS(t *testing.T) {
 	b := mustLogin(t, e, e.user, "bob", "")
 	var main int64
 	_ = e.srv.Store.DB.QueryRow(`SELECT id FROM domains WHERE name='alice.test'`).Scan(&main)
-	if code, m := a.call("POST", "/api/v1/user/domains", map[string]any{"name": "home", "kind": "sub", "parent_id": main}); code != 200 {
-		t.Fatalf("sub: %d %v", code, m)
+	if code, _ := b.call("POST", "/api/v1/user/ddns", map[string]any{"name": "home", "zone_id": main}); code != 404 {
+		t.Errorf("bob on alice's domain: %d", code)
 	}
-	var sub int64
-	_ = e.srv.Store.DB.QueryRow(`SELECT id FROM domains WHERE name='home.alice.test'`).Scan(&sub)
-	if code, m := a.call("POST", "/api/v1/user/ddns", map[string]any{"domain_id": main}); code != 422 || m["error"] != "ddns_not_subdomain" {
-		t.Errorf("main domain: %d %v", code, m)
+	if code, m := a.call("POST", "/api/v1/user/ddns", map[string]any{"name": "a b", "zone_id": main}); code != 400 {
+		t.Errorf("bad name: %d %v", code, m)
 	}
-	if code, _ := b.call("POST", "/api/v1/user/ddns", map[string]any{"domain_id": sub}); code != 404 {
-		t.Errorf("bob on alice's subdomain: %d", code)
-	}
-	code, m := a.call("POST", "/api/v1/user/ddns", map[string]any{"domain_id": sub})
+	code, m := a.call("POST", "/api/v1/user/ddns", map[string]any{"name": "nas", "zone_id": main, "description": "At home", "ip": "203.0.113.8"})
 	if code != 200 {
 		t.Fatalf("ddns: %d %v", code, m)
 	}
 	tok := m["token"].(string)
 	var stored string
 	var hid int64
-	_ = e.srv.Store.DB.QueryRow(`SELECT id, token_hash FROM ddns_hosts WHERE domain_id=?`, sub).Scan(&hid, &stored)
+	_ = e.srv.Store.DB.QueryRow(`SELECT id, token_hash FROM ddns_names WHERE name='nas.alice.test'`).Scan(&hid, &stored)
 	sum := sha256.Sum256([]byte(tok))
 	if stored != hex.EncodeToString(sum[:]) || strings.Contains(stored, tok) {
 		t.Fatalf("token not stored hashed: %q", stored)
@@ -177,7 +172,7 @@ func TestDevxDDNS(t *testing.T) {
 	}
 	var rr rpc.RRSet
 	if rc := e.ag.find(rpc.MDNSRRSetReplace); len(rc) != 1 || json.Unmarshal(rc[0].Params, &rr) != nil ||
-		rr.Owner != "alice" || rr.Zone != "alice.test" || rr.Name != "home.alice.test" || rr.Type != "A" || rr.Records[0] != "203.0.113.9" {
+		rr.Owner != "alice" || rr.Zone != "alice.test" || rr.Name != "nas.alice.test" || rr.Type != "A" || rr.Records[0] != "203.0.113.9" {
 		t.Fatalf("rrset %+v", rr)
 	}
 	if c, body := upd("token=" + tok + "&ip=203.0.113.9"); c != 200 || body != "nochg 203.0.113.9" {
@@ -196,7 +191,7 @@ func TestDevxDDNS(t *testing.T) {
 		t.Errorf("garbage token: %d", c)
 	}
 	// rotate: the old token stops working
-	_, m2 := a.call("POST", "/api/v1/user/ddns", map[string]any{"domain_id": sub})
+	_, m2 := a.call("POST", fmt.Sprintf("/api/v1/user/ddns/%d/token", hid), nil)
 	if m2["token"] == tok {
 		t.Fatal("token not rotated")
 	}

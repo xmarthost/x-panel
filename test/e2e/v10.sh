@@ -68,17 +68,17 @@ s_track() {
 
 s_webx() {
   mkdir -p $WP/img; python3 -c "open('$WP/img/p.png','wb').write(b'\x89PNG\r\n\x1a\n'+b'0'*64)"; chown -R $W:$W $WP/img
-  api user2 PUT '/api/v1/user/web/{id}/hotlink' "/api/v1/user/web/$WDID/hotlink" "{\"enabled\":true,\"allowed\":[\"$WDOM\"],\"exts\":[\"png\"],\"allow_empty\":true}"; check webx "hotlink protection on" code_2xx; sleep 2
+  api user2 PUT /api/v1/user/web/account/hotlink /api/v1/user/web/account/hotlink "{\"enabled\":true,\"allowed\":[\"$WDOM\"],\"exts\":[\"png\"],\"allow_empty\":true}"; check webx "hotlink protection on" code_2xx; sleep 2
   c() { curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H "Host: $WDOM" "$@"; }
   check webx "foreign referer blocked (403)" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' -e http://evil.example/ http://127.0.0.1/img/p.png) = 403 ]"
   check webx "own referer allowed (200)" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' -e http://$WDOM/ http://127.0.0.1/img/p.png) = 200 ]"
-  api user2 PUT '/api/v1/user/web/{id}/ip-blocker' "/api/v1/user/web/$WDID/ip-blocker" '{"deny":["127.0.0.7"]}'; check webx "IP blocker deny 127.0.0.7" code_2xx; sleep 2
+  api user2 POST /api/v1/user/web/account/ip-blocker /api/v1/user/web/account/ip-blocker '{"address":"127.0.0.7"}'; check webx "IP blocker deny 127.0.0.7" code_2xx; sleep 2
   check webx "blocked IP gets 403, others 200" bash -c "[ \$(curl -s --noproxy '*' --interface 127.0.0.7 -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' http://127.0.0.7/) = 403 ] && [ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' http://127.0.0.1/) = 200 ]"
-  api user2 PUT '/api/v1/user/web/{id}/ip-blocker' "/api/v1/user/web/$WDID/ip-blocker" '{"deny":["not-an-ip"]}'; check webx "invalid CIDR refused" code_4xx
+  api user2 POST /api/v1/user/web/account/ip-blocker /api/v1/user/web/account/ip-blocker '{"address":"not an ip"}'; check webx "invalid CIDR refused" code_4xx
   api user2 PUT '/api/v1/user/web/{id}/error-pages' "/api/v1/user/web/$WDID/error-pages" '{"pages":{"404":"<h1>E2E custom 404</h1>"}}'; check webx "custom 404 page" code_2xx; sleep 2
   check webx "custom 404 served" bash -c "curl -s --noproxy '*' -H 'Host: $WDOM' http://127.0.0.1/nope-e2e | grep -q 'E2E custom 404'"
   echo data > $WP/x.xpe2e; chown $W:$W $WP/x.xpe2e
-  api user2 PUT '/api/v1/user/web/{id}/mime' "/api/v1/user/web/$WDID/mime" '{"types":[{"ext":"xpe2e","type":"application/x-xpanel-e2e"}]}'; check webx "MIME type .xpe2e" code_2xx; sleep 2
+  api user2 PUT /api/v1/user/web/account/mime /api/v1/user/web/account/mime '{"types":[{"ext":"xpe2e","type":"application/x-xpanel-e2e"}]}'; check webx "MIME type .xpe2e" code_2xx; sleep 2
   check webx "served with the custom MIME type" bash -c "curl -sI --noproxy '*' -H 'Host: $WDOM' http://127.0.0.1/x.xpe2e | grep -qi 'content-type: application/x-xpanel-e2e'"
   api user2 PUT '/api/v1/user/web/{id}/privacy' "/api/v1/user/web/$WDID/privacy" '{"dirs":[{"path":"img","realm":"Private","users":[{"name":"bob","password":"BobPass1234x"}]}]}'; check webx "directory privacy /img" code_2xx; sleep 2
   check webx "privacy: 401 without, 200 with credentials" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $WDOM' -e http://$WDOM/ http://127.0.0.1/img/p.png) = 401 ] && [ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -u bob:BobPass1234x -H 'Host: $WDOM' -e http://$WDOM/ http://127.0.0.1/img/p.png) = 200 ]"

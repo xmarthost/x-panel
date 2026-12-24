@@ -24,6 +24,7 @@ const (
 	MSSHKeyImport    = "ssh.keys.import"    // user: store a public (and optional private) key
 	MSSHKeyGenerate  = "ssh.keys.generate"  // user: new ed25519 / RSA key pair
 	MSSHKeyAuthorize = "ssh.keys.authorize" // user: add / remove a key from authorized_keys
+	MSSHKeyShow      = "ssh.keys.show"      // user: read a public or private key, also as .ppk
 	MSSHKeyDelete    = "ssh.keys.delete"    // user: delete key files (and authorization)
 	MSysHostname     = "system.hostname"    // server: change the server hostname
 	MNetIPs          = "net.ips"            // server: interfaces and addresses
@@ -86,6 +87,8 @@ type LeechScanParams struct {
 	Domain string   `json:"domain"`
 	Paths  []string `json:"paths"`  // protected URL paths ("/dir/")
 	Window int64    `json:"window"` // seconds to look back
+	// Since ("path|login" -> unix) leaves out older visits of a login
+	Since map[string]int64 `json:"since,omitempty"`
 }
 
 type LeechHit struct {
@@ -301,6 +304,21 @@ type SSHKeyRef struct {
 	User      string `json:"user"`
 	Name      string `json:"name"`
 	Authorize bool   `json:"authorize,omitempty"`
+}
+
+// SSHKeyShowParams asks for a key file. PPK converts a private key for PuTTY;
+// a key with a passphrase needs it for that and stays encrypted with it.
+type SSHKeyShowParams struct {
+	User       string `json:"user"`
+	Name       string `json:"name"`
+	Private    bool   `json:"private,omitempty"`
+	PPK        bool   `json:"ppk,omitempty"`
+	Passphrase string `json:"passphrase,omitempty"`
+}
+
+type SSHKeyShowResult struct {
+	Text      string `json:"text"`
+	Encrypted bool   `json:"encrypted"`
 }
 
 // ---- server: hostname, IPs, PHP extensions ------------------------------------

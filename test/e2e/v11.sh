@@ -198,9 +198,9 @@ s_webx() {
   api user PUT '/api/v1/user/web/{id}/indexes' "/api/v1/user/web/$DID/indexes" '{"indexes":[{"path":"pub","mode":"off"}]}'; sleep 2
   check webx "indexes off -> 403" bash -c "[ \$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' -H 'Host: $DOM' http://127.0.0.1/pub/) = 403 ]"
   hcurl -sI http://127.0.0.1/pub/x.foo | grep -i content-type | sed 's/^/before handler: /' >> "$XP_OUT/ev/webx.txt"
-  api user PUT '/api/v1/user/web/{id}/handlers' "/api/v1/user/web/$DID/handlers" '{"handlers":[{"ext":"foo","handler":"text-plain"}]}'; check webx "handler .foo -> text-plain" code_2xx; sleep 2
+  api user PUT /api/v1/user/web/account/handlers /api/v1/user/web/account/handlers '{"handlers":[{"ext":"foo","handler":"text-plain"}]}'; check webx "handler .foo -> text-plain" code_2xx; sleep 2
   check webx ".foo served as text/plain" bash -c "curl -sI --noproxy '*' -H 'Host: $DOM' http://127.0.0.1/pub/x.foo | tee -a $XP_OUT/ev/webx.txt | grep -i '^content-type: text/plain'"
-  api user PUT '/api/v1/user/web/{id}/handlers' "/api/v1/user/web/$DID/handlers" '{"handlers":[{"ext":"php","handler":"cgi-script"}]}'; check webx "non-allowlisted handler refused" code_4xx
+  api user PUT /api/v1/user/web/account/handlers /api/v1/user/web/account/handlers '{"handlers":[{"ext":"php","handler":"cgi-script"}]}'; check webx "non-allowlisted handler refused" code_4xx
   api user PUT '/api/v1/user/web/{id}/privacy' "/api/v1/user/web/$DID/privacy" '{"dirs":[{"path":"members","realm":"Members","users":[{"name":"alice","password":"AlicePass123x"}]}]}'; check webx "protect /members (alice)" code_2xx
   api user PUT '/api/v1/user/web/{id}/leech' "/api/v1/user/web/$DID/leech" '{"path":"members","leech_max":2}'; check webx "leech limit 2 IPs" code_2xx; sleep 2
   for ip in 127.0.0.2 127.0.0.3 127.0.0.4 127.0.0.5; do curl -s --noproxy '*' --interface "$ip" -o /dev/null -u alice:AlicePass123x -H "Host: $DOM" "http://$ip/members/s.txt"; done

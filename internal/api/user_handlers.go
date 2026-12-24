@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -125,7 +126,8 @@ type CronEmailReq struct {
 }
 
 type SSLReq struct {
-	DomainID int64 `json:"domain_id"`
+	DomainID int64    `json:"domain_id"`
+	Names    []string `json:"names"` // names of the site to secure; empty = all
 }
 
 type RestoreReq struct {
@@ -2177,7 +2179,8 @@ func (s *Server) sslStatus(w http.ResponseWriter, r *http.Request) (any, error) 
 		if err := s.agentCall(r, rpc.MSSLInfo, rpc.DomainRef{Owner: userOf(r).Username, Domain: d.Name}, &info); err != nil {
 			s.Log.Info("ssl info", "domain", d.Name, "err", err)
 		}
-		out = append(out, map[string]any{"id": d.ID, "domain": d.Name, "kind": d.Kind, "status": d.SSLStatus, "cert": info})
+		out = append(out, map[string]any{"id": d.ID, "domain": d.Name, "kind": d.Kind, "status": d.SSLStatus, "cert": info,
+			"own": d.SSLOwn, "error": d.SSLError, "names": siteNames(d, doms), "docroot": d.DocRoot})
 	}
 	return out, nil
 }
@@ -2192,6 +2195,25 @@ func (s *Server) runAutoSSL(w http.ResponseWriter, r *http.Request) (any, error)
 		return nil, notFound()
 	}
 	u := userOf(r)
+	if len(in.Names) > 0 {
+		doms, err := s.domainsOf(r.Context(), u.ID)
+		if err != nil {
+			return nil, err
+		}
+		all := siteNames(d, doms)
+		for _, n := range in.Names {
+			if !slices.Contains(all, n) {
+				return nil, badField("invalid_domain", "names")
+			}
+		}
+		if !slices.Contains(in.Names, d.Name) {
+			return nil, badField("ssl_main_name", "names")
+		}
+	}
+	d.SSLNames = strings.Join(in.Names, ",")
+	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE domains SET ssl_names=? WHERE id=?`, d.SSLNames, d.ID); err != nil {
+		return nil, err
+	}
 	info, err := s.issueSSL(r.Context(), u, d)
 	if err != nil {
 		s.audit(r, "ssl.autossl", d.Name, agentCode(err), false)

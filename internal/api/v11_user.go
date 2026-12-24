@@ -49,6 +49,7 @@ type SSHAuthorizeReq struct {
 func (s *Server) mountV11User(r chi.Router) {
 	s.op(r, "GET", "/user/stats/visitors", "stats", "Visitor statistics (Awstats/Visitors style) of one own domain (?domain=); without it, the list of domains", nil, s.h(s.visitorStats))
 	s.mountMetrics(r)
+	s.mountSSL(r)
 	s.op(r, "GET", "/user/email/routing", "email", "Email routing (local / remote / backup MX / automatic) of the own mail domains", nil, s.h(s.emailRoutingList))
 	s.op(r, "PUT", "/user/email/routing/{domain}", "email", "Set the email routing of one own mail domain", EmailRoutingReq{}, s.h(s.emailRoutingSet))
 	s.mountBoxTrapper(r)
@@ -62,6 +63,7 @@ func (s *Server) mountV11User(r chi.Router) {
 	s.op(r, "POST", "/user/ssh-keys/import", "ssh", "Import a public (and optional private) SSH key", rpc.SSHKeyImportParams{}, s.h(s.sshKeyImport))
 	s.op(r, "POST", "/user/ssh-keys/generate", "ssh", "Generate an ed25519 or RSA key pair (the private key is returned once)", rpc.SSHKeyGenerateParams{}, s.h(s.sshKeyGenerate))
 	s.op(r, "POST", "/user/ssh-keys/{name}/authorize", "ssh", "Authorize or deauthorize a key for SSH/SFTP logins", SSHAuthorizeReq{}, s.h(s.sshKeyAuthorize))
+	s.op(r, "POST", "/user/ssh-keys/{name}/show", "ssh", "Read a public or private key; ppk = the private key for PuTTY", rpc.SSHKeyShowParams{}, s.h(s.sshKeyShow))
 	s.op(r, "DELETE", "/user/ssh-keys/{name}", "ssh", "Delete a key (files and authorization)", nil, s.h(s.sshKeyDelete))
 }
 
@@ -287,6 +289,24 @@ func (s *Server) sshKeyGenerate(w http.ResponseWriter, r *http.Request) (any, er
 		return nil, err
 	}
 	s.audit(r, "ssh_key.generate", in.Name, res.Key.Fingerprint, true)
+	w.Header().Set("Cache-Control", "no-store")
+	return res, nil
+}
+
+func (s *Server) sshKeyShow(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in rpc.SSHKeyShowParams
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	in.User, in.Name = userOf(r).Username, chi.URLParam(r, "name")
+	var res rpc.SSHKeyShowResult
+	err := s.agentCall(r, rpc.MSSHKeyShow, in, &res)
+	if err != nil {
+		return nil, err
+	}
+	if in.Private {
+		s.audit(r, "ssh_key.view", in.Name, "", true)
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	return res, nil
 }

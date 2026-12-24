@@ -79,8 +79,7 @@ export const userGroups = [
 		{ id: 'resource_usage', icon: Gauge, to: '/usage', kw: 'cpu memory io kaynak kullanımı' }
 	] },
 	{ id: 'security', icon: Shield, tools: [
-		{ id: 'ssh_access', icon: KeyRound, to: '/ftp', kw: 'sftp ssh' },
-		{ id: 'ssh_keys', icon: KeyRound, to: '/ssh-keys', kw: 'ssh key authorized_keys ed25519 rsa anahtar', feature: 'ssh_keys' },
+		{ id: 'ssh_access', icon: KeyRound, to: '/ssh', kw: 'sftp ssh key authorized_keys ed25519 rsa putty ppk anahtar', feature: 'ssh_keys' },
 		{ id: 'ip_blocker', icon: Ban, to: '/web/ip-blocker', kw: 'deny block ip cidr engelle' },
 		{ id: 'ssl_status', icon: ShieldCheck, to: '/ssl', kw: 'autossl lets encrypt https certificate' },
 		{ id: 'api_tokens', icon: Webhook, to: '/api-tokens', kw: 'api token bearer anahtar' },
@@ -90,6 +89,7 @@ export const userGroups = [
 		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp' }
 	] },
 	{ id: 'software', icon: Boxes, tools: [
+		{ id: 'optimize', icon: Gauge, to: '/web/optimize', kw: 'compress gzip deflate speed sıkıştırma' },
 		{ id: 'multiphp', icon: Code2, to: '/php', kw: 'php version' },
 		{ id: 'php_ini', icon: Settings2, to: '/php-ini', kw: 'php.ini memory_limit upload timezone' },
 		{ id: 'app_installer', icon: Puzzle, to: '/installer', kw: 'softaculous joomla drupal nextcloud install kurulum uygulama' },

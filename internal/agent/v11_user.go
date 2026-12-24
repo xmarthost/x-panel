@@ -34,6 +34,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/logstat"
+	"github.com/xmarthost/x-panel/internal/ppk"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
 
@@ -58,7 +59,7 @@ var (
 
 func init() {
 	for _, m := range []string{rpc.MLogStats, rpc.MWebxLeechScan, rpc.MMailRoutingSet, rpc.MDavSync, rpc.MGPGList, rpc.MGPGGenerate,
-		rpc.MGPGImport, rpc.MGPGDelete, rpc.MGPGExport, rpc.MSSHKeyList, rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MSSHKeyAuthorize,
+		rpc.MGPGImport, rpc.MGPGDelete, rpc.MGPGExport, rpc.MSSHKeyList, rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MSSHKeyAuthorize, rpc.MSSHKeyShow,
 		rpc.MSSHKeyDelete} {
 		accountField[m] = struct {
 			key      string
@@ -73,7 +74,7 @@ func (a *Agent) v11UserRoutes() map[string]handler {
 		rpc.MDavSync: bind(a.davSync), rpc.MGPGList: bind(a.gpgList), rpc.MGPGGenerate: bind(a.gpgGenerate),
 		rpc.MGPGImport: bind(a.gpgImport), rpc.MGPGDelete: bind(a.gpgDelete), rpc.MGPGExport: bind(a.gpgExport),
 		rpc.MSSHKeyList: bind(a.sshKeyList), rpc.MSSHKeyImport: bind(a.sshKeyImport), rpc.MSSHKeyGenerate: bind(a.sshKeyGenerate),
-		rpc.MSSHKeyAuthorize: bind(a.sshKeyAuthorize), rpc.MSSHKeyDelete: bind(a.sshKeyDelete),
+		rpc.MSSHKeyShow: bind(a.sshKeyShow), rpc.MSSHKeyAuthorize: bind(a.sshKeyAuthorize), rpc.MSSHKeyDelete: bind(a.sshKeyDelete),
 	}
 }
 
@@ -169,7 +170,7 @@ func (a *Agent) leechScan(ctx context.Context, p rpc.LeechScanParams) (rpc.Leech
 		return rpc.LeechScanResult{Status: "no_log", Hits: []rpc.LeechHit{}}, nil
 	}
 	defer f.Close()
-	return rpc.LeechScanResult{Status: "ok", Hits: logstat.Leech(f, p.Paths, time.Now().Add(-time.Duration(p.Window)*time.Second))}, nil
+	return rpc.LeechScanResult{Status: "ok", Hits: logstat.Leech(f, p.Paths, time.Now().Add(-time.Duration(p.Window)*time.Second), p.Since)}, nil
 }
 
 // ---- email routing ------------------------------------------------------------
@@ -894,9 +895,78 @@ func cleanComment(c string) string {
 	return strings.TrimSpace(c)
 }
 
+// publicOf derives the public key; "" when the file does not tell it (an old
+// format with a passphrase).
+func publicOf(private string) string {
+	raw := []byte(private)
+	if s, err := ssh.ParsePrivateKey(raw); err == nil {
+		return string(ssh.MarshalAuthorizedKey(s.PublicKey()))
+	} else if m := (*ssh.PassphraseMissingError)(nil); errors.As(err, &m) && m.PublicKey != nil {
+		return string(ssh.MarshalAuthorizedKey(m.PublicKey))
+	}
+	return ""
+}
+
+func (a *Agent) sshKeyShow(ctx context.Context, p rpc.SSHKeyShowParams) (rpc.SSHKeyShowResult, error) {
+	var out rpc.SSHKeyShowResult
+	_, root, err := a.sshHome(p.User)
+	if err != nil {
+		return out, err
+	}
+	defer root.Close()
+	k, comment, line, err := sshNamed(root, p.Name)
+	if err != nil {
+		return out, err
+	}
+	if !p.Private {
+		out.Text = strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k)))
+		if comment = cleanComment(comment); comment != "" {
+			out.Text += " " + comment
+		}
+		return out, nil
+	}
+	if line {
+		return out, errf("not_found", "%s", p.Name)
+	}
+	b, err := readSmall(root, ".ssh/"+p.Name)
+	if err != nil {
+		return out, errf("not_found", "%s", p.Name)
+	}
+	_, perr := ssh.ParseRawPrivateKey(b)
+	var missing *ssh.PassphraseMissingError
+	out.Encrypted = errors.As(perr, &missing)
+	if !p.PPK {
+		out.Text = string(b)
+		return out, nil
+	}
+	var raw any
+	if out.Encrypted {
+		if p.Passphrase == "" {
+			return out, errf("ssh_need_passphrase", "the key has a passphrase")
+		}
+		if raw, err = ssh.ParseRawPrivateKeyWithPassphrase(b, []byte(p.Passphrase)); err != nil {
+			return out, errf("ssh_bad_passphrase", "wrong passphrase")
+		}
+	} else {
+		p.Passphrase = ""
+		if raw, err = ssh.ParseRawPrivateKey(b); err != nil {
+			return out, errf("ssh_invalid_key", "unreadable private key")
+		}
+	}
+	f, err := ppk.Encode(raw, cleanComment(comment), p.Passphrase)
+	if err != nil {
+		return out, errf("ssh_ppk_type", "this kind of key has no .ppk form")
+	}
+	out.Text = string(f)
+	return out, nil
+}
+
 func (a *Agent) sshKeyImport(ctx context.Context, p rpc.SSHKeyImportParams) (rpc.SSHKey, error) {
 	if !reKeyName.MatchString(p.Name) || p.Name == "authorized_keys" || p.Name == "known_hosts" || p.Name == "config" {
 		return rpc.SSHKey{}, errf("ssh_invalid_name", "invalid key name")
+	}
+	if strings.TrimSpace(p.PublicKey) == "" && p.PrivateKey != "" {
+		p.PublicKey = publicOf(p.PrivateKey)
 	}
 	k, comment, err := sshParse(p.PublicKey)
 	if err != nil {

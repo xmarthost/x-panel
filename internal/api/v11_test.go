@@ -374,10 +374,10 @@ func TestV11WebExtrasAndMail(t *testing.T) {
 	if code, m := u.call("PUT", base+"/indexes", map[string]any{"indexes": []any{map[string]string{"path": "/files/", "mode": "on"}}}); code != 200 {
 		t.Fatalf("indexes %d %v", code, m)
 	}
-	if code, m := u.call("PUT", base+"/handlers", map[string]any{"handlers": []any{map[string]string{"ext": "php", "handler": "text-plain"}}}); code != 400 || m["error"] != "webx_invalid_handler" {
+	if code, m := u.call("PUT", "/api/v1/user/web/account/handlers", map[string]any{"handlers": []any{map[string]string{"ext": "php", "handler": "text-plain"}}}); code != 400 || m["error"] != "webx_invalid_handler" {
 		t.Errorf("php handler %d %v", code, m)
 	}
-	if code, m := u.call("PUT", base+"/handlers", map[string]any{"handlers": []any{map[string]string{"ext": "shtml", "handler": "server-parsed"}}}); code != 200 {
+	if code, m := u.call("PUT", "/api/v1/user/web/account/handlers", map[string]any{"handlers": []any{map[string]string{"ext": "shtml", "handler": "server-parsed"}}}); code != 200 {
 		t.Errorf("ssi handler %d %v", code, m)
 	}
 	if code, m := u.call("PUT", base+"/leech", map[string]any{"path": "/admin/", "leech_max": 3}); code == 200 {

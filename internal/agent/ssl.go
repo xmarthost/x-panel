@@ -154,7 +154,7 @@ func (a *Agent) sslIssue(ctx context.Context, p rpc.SSLIssue) (rpc.SSLInfo, erro
 	if err := client.Challenge.SetHTTP01Provider(prov); err != nil {
 		return info, err
 	}
-	res, err := client.Certificate.Obtain(ctx, certificate.ObtainRequest{Domains: domains, Bundle: true, KeyType: certcrypto.RSA2048})
+	res, err := client.Certificate.Obtain(ctx, certificate.ObtainRequest{Domains: domains, Bundle: true, KeyType: acmeKeyType(p.KeyType)})
 	if err != nil {
 		return info, errf("acme_failed", "%v", err)
 	}
@@ -165,6 +165,18 @@ func (a *Agent) sslIssue(ctx context.Context, p rpc.SSLIssue) (rpc.SSLInfo, erro
 		return info, err
 	}
 	return a.sslInfo(ctx, rpc.DomainRef{Domain: p.Domain})
+}
+
+func acmeKeyType(k string) certcrypto.KeyType {
+	switch k {
+	case "rsa-4096":
+		return certcrypto.RSA4096
+	case "ecdsa-p256":
+		return certcrypto.EC256
+	case "ecdsa-p384":
+		return certcrypto.EC384
+	}
+	return certcrypto.RSA2048
 }
 
 // hostnameOrFree is the owner-less (server) certificate rule: the panel

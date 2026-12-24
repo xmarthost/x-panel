@@ -1,25 +1,19 @@
 <script>
 	// Directory Privacy: walk to a folder, ask for a password there, and manage who may enter.
-	import { Lock, Pencil, CircleArrowLeft, Settings, Trash2 } from '@lucide/svelte';
+	import { Lock, Pencil, CircleArrowLeft, Trash2 } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import FolderTable from '$lib/components/FolderTable.svelte';
+	import FolderMenu from '$lib/components/FolderMenu.svelte';
+	import { loadSites, showing, ruleOf, replaced } from '$lib/websites.js';
 	import PasswordPair from '$lib/components/PasswordPair.svelte';
-	let sites = $state(null), path = $state(''), cur = $state(null), hidden = $state(false), set = $state(false), busy = $state(false);
+	let sites = $state(null), path = $state(''), cur = $state(null), hidden = $state(false), busy = $state(false);
 	let on = $state(false), realm = $state(''), user = $state(''), pw = $state('');
-	async function load() {
-		try {
-			const [x, d] = await Promise.all([api.get('/user/web/extras'), api.get('/user/domains')]);
-			const root = Object.fromEntries(d.map((v) => [v.name, (v.docroot ?? '').replace(/^\/+|\/+$/g, '')]));
-			sites = (x.domains ?? []).filter((v) => root[v.domain] !== undefined).map((v) => ({ ...v, root: root[v.domain] }));
-		} catch (e) { sites = []; showErr(e); }
-	}
+	const load = () => loadSites().then((r) => (sites = r)).catch((e) => { sites = []; showErr(e); });
 	load();
-	// every site that shows this folder, with the folder's address there
-	const where = (p) => (sites ?? []).filter((s) => p === s.root || p.startsWith(s.root + '/')).map((s) => ({ s, url: '/' + (p === s.root ? '' : p.slice(s.root.length + 1) + '/') }));
-	const rule = (p) => { for (const { s, url } of where(p)) { const r = s.privacy.find((x) => x.path === url); if (r) return r; } return null; };
+	const where = (p) => showing(sites, p), rule = (p) => ruleOf(sites, p, 'privacy');
 	const now = $derived(cur ? rule(cur.path) : null);
 	function edit(e) { cur = e; const r = rule(e.path); on = !!r; realm = r?.realm ?? ''; user = ''; pw = ''; }
 	// users: null = no protection
@@ -30,7 +24,7 @@
 				const dirs = s.privacy.filter((x) => x.path !== url).map((x) => ({ path: x.path, realm: x.realm, users: x.users.map((n) => ({ name: n })) }));
 				if (users) dirs.push({ path: url, realm: name, users });
 				const r = await api.put(`/user/web/${s.id}/privacy`, { dirs });
-				sites = sites.map((x) => (x.id === r.id ? { ...r, root: s.root } : x));
+				sites = replaced(sites, r);
 			}
 			ok(msg); edit(cur); return true;
 		} catch (e) { showErr(e); load(); return false; } finally { busy = false; }
@@ -55,7 +49,7 @@
 {#if !cur}
 	<p>{$t('prv.lead')}</p><p>{$t('prv.walk')}</p>
 	<FolderTable bind:path self {hidden}>
-		{#snippet bar()}<div class="st"><button class="btn sh" aria-expanded={set} onclick={() => (set = !set)}><Settings size={13} /> {$t('prv.settings')}</button>{#if set}<div class="pop"><label><input type="checkbox" bind:checked={hidden} /> {$t('prv.hidden')}</label></div>{/if}</div>{/snippet}
+		{#snippet bar()}<FolderMenu bind:hidden />{/snippet}
 		{#snippet head()}<th style="width:25%">{$t('prv.private')}</th><th style="width:19%">{$t('common.actions')}</th>{/snippet}
 		{#snippet row(e)}{@const w = where(e.path).length}<td>{#if rule(e.path)}<Lock size={13} /> {$t('common.yes')}{:else}{$t('common.no')}{/if}</td><td><button class="ob" disabled={!w} title={w ? undefined : $t('prv.no_site')} onclick={() => edit(e)}><Pencil size={13} /> {$t('common.edit')}</button></td>{/snippet}
 	</FolderTable>
@@ -88,6 +82,5 @@
 
 <style>
 	.ob { display: inline-flex; gap: 5px; align-items: center; text-transform: uppercase; font: inherit; font-size: 12px; padding: 4px 9px; border: 1px solid var(--primary); border-radius: 3px; background: var(--card); color: var(--link); cursor: pointer; } .ob:disabled { opacity: .45; cursor: default; }
-	.st { position: relative; } .pop { position: absolute; right: 0; top: 40px; z-index: 5; background: var(--card); border: 1px solid var(--border-strong); padding: 12px; white-space: nowrap; box-shadow: var(--shadow-lg); }
 	.ck { margin: 24px 0 16px !important; } .pw { margin-top: 18px; } .sv { display: block; margin-top: 14px; } .us { max-width: 760px; }
 </style>

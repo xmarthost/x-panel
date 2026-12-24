@@ -161,3 +161,49 @@ func TestValidators(t *testing.T) {
 		t.Error("oversized error page accepted")
 	}
 }
+
+func TestRenderNew(t *testing.T) {
+	hash := "$2y$10$" + strings.Repeat("a", 53)
+	c := &Config{Domain: "a.e2e.test", Compress: Compress{Mode: "types", Types: []string{"text/html", "TEXT/css"}},
+		Hotlink: Hotlink{Enabled: true, Exts: []string{"jpg"}, Redirect: "https://a.e2e.test/no%20entry.html"},
+		Indexes: []IndexDir{{Path: "/f/", Mode: "names"}},
+		Privacy: []PrivacyDir{{Path: "/m/", LeechMax: 4, LeechURL: "https://a.e2e.test/stop.html", Users: []PrivacyUser{{Name: "joe", Hash: hash, Leeched: true}, {Name: "ann", Hash: hash}}}}}
+	if err := c.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	r := RenderCtx{Mode: "nginx-apache", DocRoot: "/home/a/public_html", HtpasswdPaths: []string{"/x/0"}, ErrorsDir: "/x/errors"}
+	ng, err := RenderNginx(c, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"gzip_types text/css;", `return 302 "https://a.e2e.test/no%20entry.html";`, `if ($remote_user = "joe") { return 302 "https://a.e2e.test/stop.html"; }`, "autoindex on;"} {
+		if !strings.Contains(string(ng), w) {
+			t.Errorf("nginx: %s missing in\n%s", w, ng)
+		}
+	}
+	if strings.Contains(string(ng), `"ann"`) {
+		t.Error("ann is caught too")
+	}
+	ap, err := RenderApache(c, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{"IndexOptions -FancyIndexing", `no\%20entry.html [R=302`} {
+		if !strings.Contains(string(ap), w) {
+			t.Errorf("apache: %s missing in\n%s", w, ap)
+		}
+	}
+	for _, bad := range []Config{
+		{Domain: "a.e2e.test", Privacy: []PrivacyDir{{Path: "/m/", LeechURL: "https://www.a.e2e.test/m/x"}}},
+		{Domain: "a.e2e.test", Privacy: []PrivacyDir{{Path: "/m/", LeechURL: "javascript:alert(1)"}}},
+		{Domain: "a.e2e.test", Hotlink: Hotlink{Exts: []string{"jpg"}, Redirect: "https://b.e2e.test/x.JPG"}},
+		{Domain: "a.e2e.test", Compress: Compress{Mode: "types"}},
+	} {
+		if bad.Normalize() == nil {
+			t.Errorf("accepted: %+v", bad)
+		}
+	}
+	if got := string(ErrorPage("404", `<!--#echo var="REDIRECT_STATUS" --> <!--#echo var="REMOTE_ADDR" -->`)); got != `404 <!--#echo var="REMOTE_ADDR" -->` {
+		t.Error(got)
+	}
+}

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -66,21 +67,19 @@ const sslRetryFailed = 24 * time.Hour
 // issueSSL obtains a certificate for one site (domain + www + aliases),
 // records the outcome and re-applies the account's vhosts so nginx serves it.
 func (s *Server) issueSSL(ctx context.Context, u *store.User, d store.Domain) (rpc.SSLInfo, error) {
-	var sans []string
-	if d.Kind != "sub" {
-		sans = append(sans, "www."+d.Name)
-	}
 	aliases, err := store.Select[store.Domain](ctx, s.Store.DB, `SELECT *, '' AS parent_name FROM domains WHERE parent_id=? AND kind='alias'`, d.ID)
 	if err != nil {
 		return rpc.SSLInfo{}, err
 	}
-	for _, a := range aliases {
-		sans = append(sans, a.Name, "www."+a.Name)
+	sans := siteNames(d, aliases)[1:]
+	if d.SSLNames != "" { // names chosen in the wizard; one that left the site is dropped
+		want := strings.Split(d.SSLNames, ",")
+		sans = slices.DeleteFunc(sans, func(n string) bool { return !slices.Contains(want, n) })
 	}
 	email := s.Store.Get("acme_email", u.Email)
 	now := s.Now().Unix()
 	var info rpc.SSLInfo
-	if err := s.Agent.Call(ctx, rpc.MSSLIssue, rpc.SSLIssue{User: u.Username, Domain: d.Name, SANs: sans, Email: email}, &info); err != nil {
+	if err := s.Agent.Call(ctx, rpc.MSSLIssue, rpc.SSLIssue{User: u.Username, Domain: d.Name, SANs: sans, Email: email, KeyType: s.sslKeyTypeOf(ctx, u.ID)}, &info); err != nil {
 		status := "failed"
 		if d.SSLStatus == "active" {
 			status = "active" // keep serving the old certificate until it expires
@@ -94,7 +93,7 @@ func (s *Server) issueSSL(ctx context.Context, u *store.User, d store.Domain) (r
 		}
 		return info, err
 	}
-	if _, err := s.Store.DB.ExecContext(ctx, `UPDATE domains SET ssl_status='active', ssl_expires=?, ssl_attempt_at=?, ssl_error='' WHERE id=?`, info.NotAfter, now, d.ID); err != nil {
+	if _, err := s.Store.DB.ExecContext(ctx, `UPDATE domains SET ssl_status='active', ssl_expires=?, ssl_attempt_at=?, ssl_error='', ssl_own=0 WHERE id=?`, info.NotAfter, now, d.ID); err != nil {
 		return info, err
 	}
 	return info, s.applyWeb(ctx, u)
@@ -165,6 +164,9 @@ func (s *Server) autoSSLRun(ctx context.Context) {
 		case "active":
 			exp, err := time.Parse(time.RFC3339, d.SSLExpires)
 			due = err != nil || exp.Sub(now) < sslRenewBefore
+			if d.SSLOwn && err == nil && exp.After(now) {
+				due = false // the account's own certificate stays until it ends
+			}
 		case "failed":
 			due = now.Sub(time.Unix(d.SSLAttemptAt, 0)) >= sslRetryFailed
 		}

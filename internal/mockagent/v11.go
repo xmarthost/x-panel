@@ -33,12 +33,12 @@ var v11 = struct {
 // V11Methods are the v1.1 methods handled by MockV11.
 var V11Methods = []string{rpc.MLogStats, rpc.MWebxLeechScan, rpc.MMailRoutingSet, rpc.MMailQueueList, rpc.MMailQueueAction,
 	rpc.MMailQueueShow, rpc.MMailTrace, rpc.MDavSync, rpc.MDavStatus, rpc.MGPGList, rpc.MGPGGenerate, rpc.MGPGImport, rpc.MGPGDelete,
-	rpc.MGPGExport, rpc.MSSHKeyList, rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MSSHKeyAuthorize, rpc.MSSHKeyDelete, rpc.MSysHostname,
+	rpc.MGPGExport, rpc.MSSHKeyList, rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MSSHKeyAuthorize, rpc.MSSHKeyShow, rpc.MSSHKeyDelete, rpc.MSysHostname,
 	rpc.MNetIPs, rpc.MNetIPAdd, rpc.MNetIPRemove, rpc.MPHPExtList, rpc.MPHPExtSet}
 
 func fakeFpr(s string) string {
 	h := sha256.Sum256([]byte(s))
-	return strings.ToUpper(hex.EncodeToString(h[:20]))
+	return strings.ToUpper(hex.EncodeToString(h[:]))
 }
 
 func (m *Mock) mockV11(method string, params any) (any, error) {
@@ -190,6 +190,17 @@ func (m *Mock) mockV11(method string, params any) (any, error) {
 			return rpc.SSHKeyGenerateResult{Key: k, PrivateKey: "-----BEGIN OPENSSH PRIVATE KEY-----\nmock\n-----END OPENSSH PRIVATE KEY-----\n"}, nil
 		}
 		return k, nil
+	case rpc.MSSHKeyShow:
+		var p rpc.SSHKeyShowParams
+		conv(params, &p)
+		for _, k := range v11.ssh[p.User] {
+			if k.Name == p.Name && !p.Private {
+				return rpc.SSHKeyShowResult{Text: k.PublicKey}, nil
+			} else if k.Name == p.Name && k.HasPrivate {
+				return rpc.SSHKeyShowResult{Text: "-----BEGIN OPENSSH PRIVATE KEY-----\nmock\n-----END OPENSSH PRIVATE KEY-----\n"}, nil
+			}
+		}
+		return nil, &rpc.Error{Code: "not_found", Message: p.Name}
 	case rpc.MSSHKeyAuthorize, rpc.MSSHKeyDelete:
 		var p rpc.SSHKeyRef
 		conv(params, &p)

@@ -16,7 +16,9 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,7 +43,8 @@ const (
 )
 
 // ErrorCodes are the HTTP statuses a custom page can be set for.
-var ErrorCodes = []int{400, 401, 403, 404, 500, 502, 503}
+var ErrorCodes = []int{400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 421, 422, 423, 424, 426, 428, 429, 431, 451,
+	500, 501, 502, 503, 504, 505, 506, 507, 508, 510, 511}
 
 // PrivacyUser is one basic-auth login; Hash is a bcrypt hash ($2y$/$2b$/$2a$).
 type PrivacyUser struct {
@@ -50,6 +53,10 @@ type PrivacyUser struct {
 	// Disabled is set by Leech Protection (or the owner); a disabled login
 	// is left out of the password file until it is re-enabled.
 	Disabled bool `json:"disabled,omitempty"`
+	// Leeched: Leech Protection caught the login; it is sent to LeechURL.
+	Leeched bool `json:"leeched,omitempty"`
+	// Cleared is when the login was enabled again (unix); older visits no longer count.
+	Cleared int64 `json:"cleared,omitempty"`
 }
 
 // PrivacyDir protects Path (URL path below the docroot, "/dir/") with basic auth.
@@ -60,10 +67,16 @@ type PrivacyDir struct {
 	// LeechMax (Leech Protection): a login used from more than LeechMax
 	// distinct client IPs within LeechWindow is disabled. 0 = off.
 	LeechMax int `json:"leech_max,omitempty"`
+	// LeechURL is where a caught login is sent, LeechEmail who is told, and
+	// LeechKeep leaves the login enabled.
+	LeechURL   string `json:"leech_url,omitempty"`
+	LeechEmail string `json:"leech_email,omitempty"`
+	LeechKeep  bool   `json:"leech_keep,omitempty"`
 }
 
 // IndexDir sets directory listing (Options Indexes / autoindex) for Path
-// ("/" = the whole site). Mode "on" lists files, "off" forbids listings.
+// ("/" = the whole site). Mode "on" lists files with size and date, "names"
+// lists only their names, "off" forbids listings.
 type IndexDir struct {
 	Path string `json:"path"`
 	Mode string `json:"mode"`
@@ -87,6 +100,14 @@ type Hotlink struct {
 	Allowed    []string `json:"allowed"`
 	Exts       []string `json:"exts"`
 	AllowEmpty bool     `json:"allow_empty"`
+	Redirect   string   `json:"redirect,omitempty"` // where a refused request goes; "" = 403
+}
+
+// Compress says what is sent compressed: Mode "" = the server's default,
+// "off", "all" or "types" (only Types).
+type Compress struct {
+	Mode  string   `json:"mode"`
+	Types []string `json:"types,omitempty"`
 }
 
 // MIMEType maps one file extension to a media type.
@@ -105,6 +126,7 @@ type Config struct {
 	Deny       []string          `json:"deny"`
 	Indexes    []IndexDir        `json:"indexes,omitempty"`
 	Handlers   []Handler         `json:"handlers,omitempty"`
+	Compress   Compress          `json:"compress,omitzero"`
 }
 
 // Error is a validation failure; Code is an API error code.
@@ -182,6 +204,15 @@ func ValidHandler(h *Handler) error {
 		return bad("webx_invalid_handler", "unsupported handler")
 	}
 	return nil
+}
+
+// cleanURL accepts a plain http(s) address.
+func cleanURL(s string) (*url.URL, bool) {
+	u, err := url.Parse(s)
+	if err != nil || len(s) > 1000 || !validate.ConfigSafe(s) || (u.Scheme != "http" && u.Scheme != "https") || validate.Domain(strings.ToLower(u.Hostname())) != nil || u.User != nil {
+		return nil, false
+	}
+	return u, true
 }
 
 // ParseDeny validates one IP or CIDR and returns its canonical form.
@@ -279,6 +310,18 @@ func (c *Config) Normalize() error {
 		if d.LeechMax < 0 || d.LeechMax > MaxLeech {
 			return bad("webx_invalid_leech", "leech limit must be 0 to %d", MaxLeech)
 		}
+		if d.LeechURL = strings.TrimSpace(d.LeechURL); d.LeechURL != "" {
+			u, ok := cleanURL(d.LeechURL)
+			if !ok {
+				return bad("webx_invalid_leech", "invalid address")
+			}
+			if h := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."); h == strings.TrimPrefix(c.Domain, "www.") && strings.HasPrefix(u.Path+"/", p) {
+				return bad("webx_leech_loop", "the address is inside the protected directory")
+			}
+		}
+		if d.LeechEmail = strings.TrimSpace(d.LeechEmail); d.LeechEmail != "" && validate.Email(d.LeechEmail) != nil {
+			return bad("webx_invalid_leech", "invalid e-mail address")
+		}
 		seenU := map[string]bool{}
 		for _, u := range d.Users {
 			if err := ValidUser(u); err != nil {
@@ -324,6 +367,41 @@ func (c *Config) Normalize() error {
 	h.Exts = ex
 	if h.Enabled && len(h.Exts) == 0 {
 		return bad("webx_invalid_hotlink", "list at least one extension")
+	}
+	if h.Redirect = strings.TrimSpace(h.Redirect); h.Redirect != "" {
+		u, ok := cleanURL(h.Redirect)
+		if !ok {
+			return bad("webx_invalid_hotlink", "invalid address")
+		}
+		// a protected file as the target would send visitors round in circles
+		if e := strings.ToLower(u.Path[strings.LastIndex(u.Path, ".")+1:]); seen[e] {
+			return bad("webx_hotlink_loop", "the address leads to a protected file type")
+		}
+	}
+	switch c.Compress.Mode {
+	case "", "off", "all":
+		c.Compress.Types = nil
+	case "types":
+		types := []string{}
+		for _, x := range c.Compress.Types {
+			x = strings.ToLower(strings.TrimSpace(x))
+			top, sub, ok := strings.Cut(x, "/")
+			if !ok || !mimeTops[top] || !reMIMESub.MatchString(sub) {
+				return bad("webx_invalid_mime", "invalid media type")
+			}
+			if !slices.Contains(types, x) {
+				types = append(types, x)
+			}
+		}
+		if len(types) == 0 || len(types) > MaxMIME {
+			return bad("webx_invalid_mime", "1 to %d types", MaxMIME)
+		}
+		if !slices.Contains(types, "text/html") { // nginx compresses it whenever it compresses at all
+			types = append([]string{"text/html"}, types...)
+		}
+		c.Compress.Types = types
+	default:
+		return bad("webx_invalid", "invalid compression mode")
 	}
 	for k, v := range c.ErrorPages {
 		if !ValidErrorCode(k) {
@@ -376,8 +454,8 @@ func (c *Config) Normalize() error {
 		if err != nil {
 			return err
 		}
-		if x.Mode != "on" && x.Mode != "off" {
-			return bad("webx_invalid", "index mode must be on or off")
+		if !IndexMode(x.Mode) {
+			return bad("webx_invalid", "index mode must be on, names or off")
 		}
 		if seen[p] {
 			return bad("webx_invalid_path", "directory listed twice")
@@ -410,8 +488,11 @@ func (c *Config) Normalize() error {
 // Empty reports whether nothing would be rendered.
 func (c *Config) Empty() bool {
 	return len(c.Privacy) == 0 && !c.Hotlink.Enabled && len(c.ErrorPages) == 0 && len(c.MIME) == 0 && len(c.Deny) == 0 &&
-		len(c.Indexes) == 0 && len(c.Handlers) == 0
+		len(c.Indexes) == 0 && len(c.Handlers) == 0 && c.Compress.Mode == ""
 }
+
+// IndexMode reports whether m is a mode of IndexDir.
+func IndexMode(m string) bool { return m == "on" || m == "names" || m == "off" }
 
 // SortedErrorCodes returns the codes that have a page, ascending.
 func (c *Config) SortedErrorCodes() []string {

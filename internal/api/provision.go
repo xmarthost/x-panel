@@ -159,6 +159,9 @@ func (s *Server) applyWebRec(ctx context.Context, u *store.User, rec stepFunc) e
 		if err := rec("vhost", d.Name, func() error { return s.Agent.Call(ctx, rpc.MVhostApply, v, nil) }); err != nil {
 			return err
 		}
+		if err := s.webxFollow(ctx, d); err != nil {
+			s.Log.Warn("web settings of a new site", "domain", d.Name, "err", err)
+		}
 	}
 	// Drop pools for versions no longer used, so php-fpm never keeps a pool
 	// for a version the account left (SYS-9).

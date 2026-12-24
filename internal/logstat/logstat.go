@@ -318,8 +318,10 @@ func (s *Stats) Result() rpc.LogStatsResult {
 }
 
 // Leech counts distinct client IPs per (protected path, login) for hits not
-// older than since. paths are "/dir/" prefixes; the longest match wins.
-func Leech(r io.Reader, paths []string, since time.Time) []rpc.LeechHit {
+// older than since and than the login's entry in cleared ("path|login"). A 302
+// does not count: a caught login is answered with it before the password is
+// checked. paths are "/dir/" prefixes; the longest match wins.
+func Leech(r io.Reader, paths []string, since time.Time, cleared map[string]int64) []rpc.LeechHit {
 	ps := append([]string{}, paths...)
 	sort.Slice(ps, func(i, j int) bool { return len(ps[i]) > len(ps[j]) })
 	seen := map[[2]string]map[string]bool{}
@@ -332,9 +334,12 @@ func Leech(r io.Reader, paths []string, since time.Time) []rpc.LeechHit {
 			}
 			continue
 		}
-		if h, ok := ParseLine(line); ok && h.User != "" && !h.Time.Before(since) && h.Status < 400 {
+		if h, ok := ParseLine(line); ok && h.User != "" && !h.Time.Before(since) && h.Status < 400 && h.Status != 302 {
 			for _, p := range ps {
 				if strings.HasPrefix(h.Path, p) || h.Path+"/" == p {
+					if h.Time.Unix() <= cleared[p+"|"+h.User] {
+						break
+					}
 					k := [2]string{p, h.User}
 					if seen[k] == nil {
 						if len(seen) > maxKeys {

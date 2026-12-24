@@ -17,7 +17,8 @@ import (
 //
 // Version 3: mail programs find their settings through the website.
 // Version 4: rules of the Redirects page, https optional.
-const Version = 4
+// Versions 5 and 6: a missing PHP file gets the site's own 404 page.
+const Version = 6
 
 //go:embed nginx apache php-fpm suspended
 var FS embed.FS

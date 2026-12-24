@@ -76,6 +76,26 @@ func TestV11SSHKeys(t *testing.T) {
 	if fi, err := os.Stat(filepath.Join(e.home, ".ssh", "id_ed25519")); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("private key mode: %v %v", fi, err)
 	}
+	if v, err := e.a.sshKeyShow(ctx, rpc.SSHKeyShowParams{User: "tenant", Name: "id_ed25519", Private: true, PPK: true}); err != nil || !strings.HasPrefix(v.Text, "PuTTY-User-Key-File-2: ssh-ed25519") {
+		t.Errorf("ppk: %+v %v", v, err)
+	}
+	if _, err := e.a.sshKeyGenerate(ctx, rpc.SSHKeyGenerateParams{User: "tenant", Name: "locked", Passphrase: "words here"}); err != nil {
+		t.Fatal(err)
+	}
+	for pass, want := range map[string]string{"": "ssh_need_passphrase", "no": "ssh_bad_passphrase", "words here": ""} {
+		if v, err := e.a.sshKeyShow(ctx, rpc.SSHKeyShowParams{User: "tenant", Name: "locked", Private: true, PPK: true, Passphrase: pass}); (want == "") != (err == nil) || want != "" && code(err) != want || want == "" && !strings.Contains(v.Text, "aes256-cbc") {
+			t.Errorf("ppk with %q: %v", pass, err)
+		}
+	}
+	locked, _ := e.a.sshKeyShow(ctx, rpc.SSHKeyShowParams{User: "tenant", Name: "locked", Private: true})
+	if k, err := e.a.sshKeyImport(ctx, rpc.SSHKeyImportParams{User: "tenant", Name: "again", PrivateKey: locked.Text}); err != nil || !locked.Encrypted || k.Type != "ssh-ed25519" {
+		t.Errorf("import without public part: %+v %v", k, err)
+	}
+	for _, n := range []string{"locked", "again"} {
+		if _, err := e.a.sshKeyDelete(ctx, rpc.SSHKeyRef{User: "tenant", Name: n}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := e.a.sshKeyGenerate(ctx, rpc.SSHKeyGenerateParams{User: "tenant", Name: "id_ed25519"}); code(err) != "ssh_key_exists" {
 		t.Errorf("duplicate: %v", err)
 	}

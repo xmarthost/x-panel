@@ -4,10 +4,27 @@ package webx
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/xmarthost/x-panel/internal/validate"
 )
+
+func onOff(mode string) string {
+	if mode == "off" {
+		return "off"
+	}
+	return "on"
+}
+
+var reStatusTag = regexp.MustCompile(`(?i)<!--#\s*echo\s+var="REDIRECT_STATUS"\s*-->`)
+
+// ErrorPage is the file for one status: the tag for the status becomes the
+// number, the other tags are filled in by the web server.
+func ErrorPage(code, html string) []byte {
+	return []byte(reStatusTag.ReplaceAllString(html, code))
+}
 
 // ErrorsURL is the internal URL prefix the custom error pages are served
 // from (files live outside the docroot, see RenderCtx.ErrorsDir).
@@ -89,8 +106,21 @@ func (r RenderCtx) check(c *Config) error {
 			return fmt.Errorf("webx: unsafe address refused")
 		}
 	}
+	if err := tok(append([]string{c.Hotlink.Redirect}, c.Compress.Types...)...); err != nil {
+		return err
+	}
+	for _, d := range c.Privacy {
+		if err := tok(d.LeechURL); err != nil {
+			return err
+		}
+		for _, u := range d.Users {
+			if !reUser.MatchString(u.Name) {
+				return fmt.Errorf("webx: unsafe login refused")
+			}
+		}
+	}
 	for _, x := range c.Indexes {
-		if p, err := CleanIndexPath(x.Path); err != nil || p != x.Path || (x.Mode != "on" && x.Mode != "off") {
+		if p, err := CleanIndexPath(x.Path); err != nil || p != x.Path || !IndexMode(x.Mode) {
 			return fmt.Errorf("webx: unsafe index directory refused")
 		}
 	}
@@ -113,6 +143,13 @@ func (r RenderCtx) staticTail() string {
 		return "try_files $uri =404;"
 	}
 	return "try_files $uri @apache;"
+}
+
+func (c *Config) refused() string {
+	if c.Hotlink.Redirect != "" {
+		return `302 "` + c.Hotlink.Redirect + `"`
+	}
+	return "403"
 }
 
 func (r RenderCtx) referers(c *Config) string {
@@ -158,12 +195,26 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 			w("deny %s;", ip)
 		}
 	}
+	switch c.Compress.Mode {
+	case "off":
+		w("gzip off;")
+	case "all", "types":
+		types := []string{"*"}
+		if c.Compress.Mode == "types" { // text/html is always compressed and may not be named
+			types = slices.DeleteFunc(slices.Clone(c.Compress.Types), func(t string) bool { return t == "text/html" })
+		}
+		w("gzip on;")
+		w("gzip_vary on;")
+		if len(types) > 0 {
+			w("gzip_types %s;", strings.Join(types, " "))
+		}
+	}
 	if codes := c.SortedErrorCodes(); len(codes) > 0 {
 		w("# custom error pages (served from outside the docroot)")
 		for _, k := range codes {
 			w("error_page %s %s%s.html;", k, ErrorsURL, k)
 		}
-		w(`location ^~ %s { internal; alias "%s/"; }`, ErrorsURL, r.ErrorsDir)
+		w(`location ^~ %s { internal; ssi on; ssi_silent_errors on; alias "%s/"; }`, ErrorsURL, r.ErrorsDir)
 	}
 	hot := map[string]bool{}
 	if c.Hotlink.Enabled {
@@ -179,7 +230,7 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 			w(`    default_type "%s";`, m.Type)
 			if hot[m.Ext] {
 				w("    %s", r.referers(c))
-				w("    if ($invalid_referer) { return 403; }")
+				w("    if ($invalid_referer) { return %s; }", c.refused())
 			}
 			w("    %s", r.staticTail())
 			w("}")
@@ -189,7 +240,7 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 		w("# hotlink protection")
 		w(`location ~* \.(?:%s)$ {`, strings.Join(c.Hotlink.Exts, "|"))
 		w("    %s", r.referers(c))
-		w("    if ($invalid_referer) { return 403; }")
+		w("    if ($invalid_referer) { return %s; }", c.refused())
 		w("    expires 7d;")
 		w("    %s", r.staticTail())
 		w("}")
@@ -200,12 +251,17 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 	}
 	if m, ok := idx["/"]; ok {
 		w("# directory indexes (site root)")
-		w("autoindex %s;", m)
+		w("autoindex %s;", onOff(m))
 	}
 	if len(c.Handlers) > 0 {
 		w("# Apache handlers (nginx equivalents)")
 		for _, h := range c.Handlers {
 			w(`location ~* \.%s$ {`, h.Ext)
+			if r.Mode != "nginx" { // Apache does it
+				w("    try_files /.xpanel-to-apache @apache;")
+				w("}")
+				continue
+			}
 			switch h.Handler {
 			case "server-parsed":
 				w("    ssi on;")
@@ -231,7 +287,7 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 		}
 		w("# directory indexes")
 		w(`location ^~ "%s" {`, x.Path)
-		w("    autoindex %s;", x.Mode)
+		w("    autoindex %s;", onOff(x.Mode))
 		w(`    location ~ /\.(ht|git|svn|env|user\.ini) { deny all; }`)
 		if r.Mode == "nginx" {
 			w("    try_files $uri $uri/ =404;")
@@ -244,10 +300,20 @@ func RenderNginx(c *Config, r RenderCtx) ([]byte, error) {
 	for i, d := range c.Privacy {
 		w("# directory privacy")
 		w(`location ^~ "%s" {`, d.Path)
+		for _, u := range d.Users {
+			if !u.Leeched {
+				continue
+			}
+			if d.LeechURL != "" {
+				w(`    if ($remote_user = "%s") { return 302 "%s"; }`, u.Name, d.LeechURL)
+			} else {
+				w(`    if ($remote_user = "%s") { return 403; }`, u.Name)
+			}
+		}
 		w(`    auth_basic "%s";`, d.Realm)
 		w(`    auth_basic_user_file "%s";`, r.HtpasswdPaths[i])
 		if m, ok := idx[d.Path]; ok {
-			w("    autoindex %s;", m)
+			w("    autoindex %s;", onOff(m))
 		}
 		w(`    location ~ /\.(ht|git|svn|env|user\.ini) { deny all; }`)
 		if r.Mode == "nginx" {
@@ -300,7 +366,10 @@ func RenderApache(c *Config, r RenderCtx) ([]byte, error) {
 	if codes := c.SortedErrorCodes(); len(codes) > 0 {
 		w(`Alias %s "%s/"`, ErrorsURL, r.ErrorsDir)
 		w(`<Directory "%s">`, r.ErrorsDir)
-		w("    Options None")
+		w("    Options IncludesNOEXEC")
+		w("    <IfModule mod_include.c>")
+		w("        SetOutputFilter INCLUDES")
+		w("    </IfModule>")
 		w("    AllowOverride None")
 		w("    Require all granted")
 		w("</Directory>")
@@ -310,6 +379,9 @@ func RenderApache(c *Config, r RenderCtx) ([]byte, error) {
 	}
 	for _, m := range c.MIME {
 		w("AddType %s .%s", m.Type, m.Ext)
+	}
+	if c.Compress.Mode == "off" {
+		w("SetEnv no-gzip 1")
 	}
 	ssi := false
 	for _, h := range c.Handlers {
@@ -336,11 +408,17 @@ func RenderApache(c *Config, r RenderCtx) ([]byte, error) {
 	}
 	for _, x := range c.Indexes {
 		sign := "-"
-		if x.Mode == "on" {
+		if x.Mode != "off" {
 			sign = "+"
 		}
 		w(`<Directory "%s%s">`, r.DocRoot, strings.TrimSuffix(x.Path, "/"))
 		w("    Options %sIndexes", sign)
+		switch x.Mode {
+		case "names":
+			w("    IndexOptions -FancyIndexing -HTMLTable")
+		case "on":
+			w("    IndexOptions +FancyIndexing")
+		}
 		w("</Directory>")
 	}
 	if len(c.Deny) > 0 {
@@ -369,7 +447,11 @@ func RenderApache(c *Config, r RenderCtx) ([]byte, error) {
 			seen[d] = true
 			w(`    RewriteCond %%{HTTP_REFERER} !^https?://([^/]+\.)?%s(:[0-9]+)?(/|$) [NC]`, reDomain(d))
 		}
-		w(`    RewriteRule \.(%s)$ - [F,NC]`, strings.Join(c.Hotlink.Exts, "|"))
+		if u := c.Hotlink.Redirect; u != "" {
+			w(`    RewriteRule \.(%s)$ %s [R=302,NC,NE,L]`, strings.Join(c.Hotlink.Exts, "|"), strings.ReplaceAll(u, "%", `\%`))
+		} else {
+			w(`    RewriteRule \.(%s)$ - [F,NC]`, strings.Join(c.Hotlink.Exts, "|"))
+		}
 		w("</IfModule>")
 	}
 	for i, d := range c.Privacy {

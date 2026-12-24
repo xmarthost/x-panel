@@ -86,6 +86,8 @@ type Domain struct {
 	SSLExpires   string `db:"ssl_expires" json:"ssl_expires"`
 	SSLAttemptAt int64  `db:"ssl_attempt_at" json:"ssl_attempt_at"`
 	SSLError     string `db:"ssl_error" json:"ssl_error"`
+	SSLOwn       bool   `db:"ssl_own" json:"ssl_own"`
+	SSLNames     string `db:"ssl_names" json:"ssl_names"`
 	CreatedAt    int64  `db:"created_at" json:"created_at"`
 	ParentName   string `db:"parent_name" json:"parent_name"`
 }

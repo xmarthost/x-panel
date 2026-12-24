@@ -21,6 +21,7 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/certs"
 	"github.com/xmarthost/x-panel/internal/fileops"
 	"github.com/xmarthost/x-panel/internal/sysinfo"
 	"github.com/xmarthost/x-panel/internal/validate"
@@ -275,6 +276,27 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		conv(params, &p)
 		out = rpc.SSLInfo{Domain: p.Domain, Present: true, Issuer: "(mock) Let's Encrypt R11",
 			NotAfter: time.Now().AddDate(0, 0, 89).UTC().Format(time.RFC3339), SANs: append([]string{p.Domain}, p.SANs...)}
+	case rpc.MSSLInstall:
+		var p rpc.SSLInstall
+		conv(params, &p)
+		c, err := certs.ParseCerts([]byte(p.Cert))
+		if err != nil {
+			return &rpc.Error{Code: err.Error()}
+		}
+		out = rpc.SSLInstalled{Info: rpc.SSLInfo{Domain: p.Domain, Present: true, Issuer: c[0].Issuer.CommonName, NotAfter: c[0].NotAfter.UTC().Format(time.RFC3339), SANs: c[0].DNSNames, SelfSigned: certs.SelfSigned(c[0])}}
+	case rpc.MSSLUninstall:
+	case rpc.MSSLShow:
+		var p rpc.SSLRef
+		conv(params, &p)
+		k, err := certs.NewKey("ecdsa-p256")
+		if err != nil {
+			return err
+		}
+		b, err := certs.NewSelfSigned(k, []string{p.Domain}, certs.Subject{}, time.Now())
+		if err != nil {
+			return err
+		}
+		out = rpc.SSLChain{Chain: string(b)}
 	case rpc.MServiceStatus:
 		var r rpc.ServiceStatus
 		for _, s := range m.services {

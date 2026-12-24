@@ -189,7 +189,7 @@ func (a *Agent) webxApply(ctx context.Context, p rpc.WebxApplyParams) (rpc.WebxA
 			}
 		}
 		for _, k := range c.SortedErrorCodes() {
-			if err := webxPut(filepath.Join(dir, "errors", k+".html"), []byte(c.ErrorPages[k]), 0o644, -1); err != nil {
+			if err := webxPut(filepath.Join(dir, "errors", k+".html"), webx.ErrorPage(k, c.ErrorPages[k]), 0o644, -1); err != nil {
 				return err
 			}
 		}

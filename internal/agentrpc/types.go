@@ -499,6 +499,7 @@ type SSLIssue struct {
 	SANs    []string `json:"sans"`
 	Email   string   `json:"email"`
 	Staging bool     `json:"staging"`
+	KeyType string   `json:"key_type,omitempty"` // one of certs.KeyTypes, "" = the default
 }
 
 type SSLInfo struct {
