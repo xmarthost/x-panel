@@ -38,4 +38,5 @@ type NetsecWafStatusResult struct {
 	Module  string          `json:"module,omitempty"`
 	Paths   netsec.WAFPaths `json:"paths"`
 	Missing []string        `json:"missing,omitempty"`
+	Engine  string          `json:"engine,omitempty"` // On | DetectionOnly | Off for sites without an own choice
 }

@@ -2,7 +2,10 @@
 
 package agentrpc
 
-import "github.com/xmarthost/x-panel/internal/netsec"
+import (
+	"github.com/xmarthost/x-panel/internal/modsec"
+	"github.com/xmarthost/x-panel/internal/netsec"
+)
 
 // v1.2: the administrator signs in as root with the server's root password,
 // and the server functions an administrator expects in the panel.
@@ -23,6 +26,11 @@ const (
 	MHostTweaksSet = "system.tweaks.set"    // server: change one of them
 	MRootKeysGet   = "system.rootkeys.get"  // server: keys that may log in as root
 	MRootKeysSet   = "system.rootkeys.set"  // server: add or remove one
+	MModSecGet     = "modsec.get"           // server: ModSecurity settings, own rules and vendors
+	MModSecSet     = "modsec.set"           // server: replace the settings (tested, taken back on failure)
+	MModSecVendor  = "modsec.vendor"        // server: install, replace or remove the files of a vendor
+	MModSecRules   = "modsec.rules"         // server: rules of all vendors
+	MModSecHits    = "modsec.hits"          // server: newest entries of the audit log
 	MHostAccessGet = "system.access.get"    // server: Host Access Control rules
 	MHostAccessSet = "system.access.set"    // server: replace them
 	MWheelGet      = "system.wheel.get"     // server: users that may become root
@@ -192,6 +200,35 @@ type RootKeysResult struct {
 type RootKeysSetParams struct {
 	Add    string `json:"add"`
 	Remove string `json:"remove"`
+}
+
+// ModSec is the server-wide part of the web application firewall.
+type ModSec struct {
+	Available bool                `json:"available"`
+	Reason    string              `json:"reason,omitempty"`
+	Version   string              `json:"version,omitempty"`     // of ModSecurity
+	CRS       string              `json:"crs_version,omitempty"` // of the built-in rules
+	State     modsec.State        `json:"state"`
+	Files     map[string][]string `json:"files"` // rule files per vendor
+}
+
+// ModSecVendorParams: without Files the vendor is removed.
+type ModSecVendorParams struct {
+	Vendor modsec.Vendor     `json:"vendor"`
+	Files  map[string]string `json:"files,omitempty"`
+}
+
+type ModSecRulesResult struct {
+	Rules []modsec.Listed `json:"rules"`
+}
+
+type ModSecHitsParams struct {
+	Limit int `json:"limit"`
+}
+
+type ModSecHitsResult struct {
+	Hits []modsec.Hit `json:"hits"`
+	Size int64        `json:"size"` // bytes of the log
 }
 
 // HostAccess is the ordered list of Host Access Control.

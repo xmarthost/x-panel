@@ -70,6 +70,7 @@ func (s *Server) mountNetsec(r chi.Router) {
 	s.opPerm(r, rbac.FirewallRead, "GET", "/admin/firewall/blocks", tg, "Temporary IP blocks", nil, s.h(s.fwListBlocks))
 	s.opPerm(r, rbac.FirewallWrite, "POST", "/admin/firewall/blocks", tg, "Block an IP temporarily", FwBlockReq{}, s.h(s.fwAddBlock))
 	s.opPerm(r, rbac.FirewallWrite, "DELETE", "/admin/firewall/blocks/{id}", tg, "Remove a temporary block", nil, s.h(s.fwDelBlock))
+	s.mountModSec(r)
 	s.opPerm(r, rbac.WAFRead, "GET", "/admin/waf", tg, "WAF provider status and per-domain modes", nil, s.h(s.wafList))
 	s.opPerm(r, rbac.WAFWrite, "PUT", "/admin/waf/{domain}", tg, "Set a domain's WAF mode/exclusions and apply", WAFReq{}, s.h(s.wafPut))
 }
@@ -561,8 +562,8 @@ func (s *Server) wafList(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := s.Agent.Call(r.Context(), rpc.MNetsecWafStatus, rpc.NetsecWafStatusParams{}, &st); err != nil {
 		st = rpc.NetsecWafStatusResult{Status: "unsupported", Reason: nsAgentCode(err)}
 	}
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT d.name, COALESCE(w.mode,'audit'), COALESCE(w.exclusions,'[]'), COALESCE(w.version,0), COALESCE(w.status,''), COALESCE(w.reason,'')
-		FROM domains d LEFT JOIN waf_domains w ON w.domain=d.name WHERE d.docroot<>'' ORDER BY d.name`) // without zones of the server itself
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT d.name, COALESCE(w.mode,?), COALESCE(w.exclusions,'[]'), COALESCE(w.version,0), COALESCE(w.status,''), COALESCE(w.reason,'')
+		FROM domains d LEFT JOIN waf_domains w ON w.domain=d.name WHERE d.docroot<>'' ORDER BY d.name`, wafDefault(st)) // without zones of the server itself
 	if err != nil {
 		return nil, err
 	}

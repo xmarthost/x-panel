@@ -591,9 +591,9 @@ func (s *Server) userWAFList(w http.ResponseWriter, r *http.Request) (any, error
 	if err := s.Agent.Call(r.Context(), rpc.MNetsecWafStatus, rpc.NetsecWafStatusParams{}, &st); err != nil {
 		st = rpc.NetsecWafStatusResult{Status: "unsupported", Reason: nsAgentCode(err)}
 	}
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT d.name, COALESCE(w.mode,'audit'), COALESCE(w.status,''), COALESCE(w.reason,''), COALESCE(l.locked,0)
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT d.name, COALESCE(w.mode,?), COALESCE(w.status,''), COALESCE(w.reason,''), COALESCE(l.locked,0)
 		FROM domains d LEFT JOIN waf_domains w ON w.domain=d.name LEFT JOIN waf_locks l ON l.domain=d.name
-		WHERE d.user_id=? AND d.kind<>'alias' ORDER BY d.name`, userOf(r).ID)
+		WHERE d.user_id=? AND d.kind<>'alias' ORDER BY d.name`, wafDefault(st), userOf(r).ID)
 	if err != nil {
 		return nil, err
 	}

@@ -109,7 +109,7 @@ func (a *Agent) wafProbe() rpc.NetsecWafStatusResult {
 			r.Missing = append(r.Missing, "modsecurity.conf")
 		}
 	case firstExec(wafApacheBins) != "" && firstFile(wafApacheModules) != "":
-		r.Server, r.Module = "apache", firstFile(wafApacheModules)
+		r.Server, r.Module, r.Engine = "apache", firstFile(wafApacheModules), modsecState().Engine
 		// mod_security2 loads its base config and (on Alma) the CRS globally;
 		// per-vhost includes only set the engine mode and exclusions.
 		r.Paths.ModSecConf = ""
@@ -224,7 +224,7 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 			b.restore()
 		}
 	}
-	if pr.Server == "apache" && c.Mode != netsec.WAFOff {
+	if pr.Server == "apache" {
 		bk = append(bk, backupFile(wp(wafApacheBaseConf)))
 		if b := backupFile(wp(wafApacheBaseRHEL)); b.had {
 			bk = append(bk, b)
@@ -234,8 +234,9 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 			return res, errf("waf_write_failed", "cannot write the ModSecurity base config")
 		}
 	}
-	if c.Mode == netsec.WAFOff {
-		// off: no snippet at all, so the re-rendered vhost carries no directive
+	if c.Mode == netsec.WAFOff && pr.Server == "nginx" {
+		// off: no snippet at all, so the re-rendered vhost carries no directive.
+		// Apache keeps one with the engine Off: the server default may be On.
 		_ = os.Remove(wp(rulesFile))
 		_ = os.Remove(wp(snipPath))
 	} else {
@@ -271,7 +272,8 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 	}
 	vb, verr := os.ReadFile(wp(vhost))
 	has := verr == nil && strings.Contains(string(vb), snipPath)
-	if (c.Mode != netsec.WAFOff && has) || (c.Mode == netsec.WAFOff && verr == nil && !has) {
+	off := c.Mode == netsec.WAFOff && pr.Server == "nginx"
+	if (!off && has) || (off && verr == nil && !has) {
 		res.Wired = true
 		if err := wafReload(a, ctx, unit); err != nil {
 			a.Log.Warn("waf reload", "err", err)
@@ -294,12 +296,19 @@ var (
 	wafRHELActiveCRS  = "/etc/httpd/modsecurity.d/activated_rules/REQUEST-901-INITIALIZATION.conf"
 	wafRHELMarker     = "# xPanel: engine Off here, switched on per domain by /etc/xpanel/waf/<domain>.conf\n"
 
+	// Debian: the module's own config loads the CRS
+	wafDebianModule = "/etc/apache2/mods-available/security2.conf"
+	wafDebianCRS    = "/usr/share/modsecurity-crs/"
+
 	wafApacheBaseConf        = "/etc/modsecurity/modsecurity.conf"
 	wafApacheBaseRecommended = "/etc/modsecurity/modsecurity.conf-recommended"
 )
 
 // crsLoadedGlobally reports whether the distribution's own config loads the CRS.
 func crsLoadedGlobally() bool {
+	if b, err := os.ReadFile(wp(wafDebianModule)); err == nil && strings.Contains(string(b), wafDebianCRS) && regularFile(wp("/usr/share/modsecurity-crs/owasp-crs.load")) {
+		return true
+	}
 	return firstFile([]string{wafApacheBaseRHEL}) != "" && firstFile([]string{wafRHELActiveCRS}) != ""
 }
 

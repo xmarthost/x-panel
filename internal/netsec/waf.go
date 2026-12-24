@@ -130,7 +130,9 @@ func RenderModSec(c WAFConfig, p WAFPaths, version int64) (string, error) {
 	}
 	fmt.Fprintf(&b, "SecRuleEngine %s\n", engine(c.Mode))
 	if c.Mode != WAFOff {
-		b.WriteString("SecAuditEngine RelevantOnly\n")
+		if p.ModSecConf != "" { // Apache: the server-wide setting counts
+			b.WriteString("SecAuditEngine RelevantOnly\n")
+		}
 		if p.CRSSetup != "" {
 			fmt.Fprintf(&b, "Include %s\n", p.CRSSetup)
 		}

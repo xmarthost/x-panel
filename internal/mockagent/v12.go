@@ -9,13 +9,14 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/modsec"
 	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
 // V12Methods are the v1.2 server functions handled by mockV12.
 var V12Methods = []string{rpc.MRootVerify, rpc.MRootPassword, rpc.MTermRootOpen, rpc.MTimeGet, rpc.MTimeSet, rpc.MResolverGet, rpc.MResolverSet,
 	rpc.MReboot, rpc.MProcList, rpc.MProcKill, rpc.MProcTrace, rpc.MDiskInfo, rpc.MHostTweaksGet, rpc.MHostTweaksSet, rpc.MRootKeysGet, rpc.MRootKeysSet,
-	rpc.MHostAccessGet, rpc.MHostAccessSet, rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
+	rpc.MModSecGet, rpc.MModSecSet, rpc.MModSecVendor, rpc.MModSecRules, rpc.MModSecHits, rpc.MHostAccessGet, rpc.MHostAccessSet, rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
 
 var v12 = struct {
 	zone     string
@@ -25,7 +26,9 @@ var v12 = struct {
 	wheel    []string
 	compile  []string
 	access   []netsec.HostRule
-}{zone: "UTC", resolver: rpc.ResolverConf{Servers: []string{"192.0.2.53", "192.0.2.54"}, Search: []string{}, Manager: "file"},
+	modsec   modsec.State
+	msFiles  map[string][]string
+}{zone: "UTC", modsec: modsec.Default(), msFiles: map[string][]string{modsec.CRS: {"REQUEST-901-INITIALIZATION.conf", "REQUEST-920-PROTOCOL-ENFORCEMENT.conf", "REQUEST-941-APPLICATION-ATTACK-XSS.conf", "REQUEST-942-APPLICATION-ATTACK-SQLI.conf"}}, resolver: rpc.ResolverConf{Servers: []string{"192.0.2.53", "192.0.2.54"}, Search: []string{}, Manager: "file"},
 	tweaks: map[string]bool{rpc.TweakTraceroute: true, rpc.TweakSSHPassword: true, rpc.TweakSSHRootPass: true}, wheel: []string{}}
 
 func (m *Mock) mockV12(method string, params any) (any, error) {
@@ -112,6 +115,38 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 			v12.keys = slices.DeleteFunc(v12.keys, func(k rpc.RootKey) bool { return k.Fingerprint == p.Remove })
 		}
 		return rpc.RootKeysResult{Keys: append([]rpc.RootKey{}, v12.keys...)}, nil
+	case rpc.MModSecGet, rpc.MModSecSet, rpc.MModSecVendor:
+		switch method {
+		case rpc.MModSecSet:
+			var p modsec.State
+			conv(params, &p)
+			_ = p.Clean()
+			v12.modsec = p
+		case rpc.MModSecVendor:
+			var p rpc.ModSecVendorParams
+			conv(params, &p)
+			v12.modsec.Vendors = slices.DeleteFunc(v12.modsec.Vendors, func(v modsec.Vendor) bool { return v.ID == p.Vendor.ID })
+			delete(v12.msFiles, p.Vendor.ID)
+			if len(p.Files) > 0 {
+				v12.modsec.Vendors = append(v12.modsec.Vendors, p.Vendor)
+				names := []string{}
+				for f := range p.Files {
+					names = append(names, f)
+				}
+				v12.msFiles[p.Vendor.ID] = modsec.Files(names)
+			}
+		}
+		return rpc.ModSec{Available: true, Version: "2.9.6", CRS: "3.3.5", State: v12.modsec, Files: v12.msFiles}, nil
+	case rpc.MModSecRules:
+		return rpc.ModSecRulesResult{Rules: []modsec.Listed{
+			{ID: 920350, Msg: "Host header is a numeric IP address", Vendor: modsec.CRS, File: "REQUEST-920-PROTOCOL-ENFORCEMENT.conf"},
+			{ID: 941100, Msg: "XSS Attack Detected via libinjection", Vendor: modsec.CRS, File: "REQUEST-941-APPLICATION-ATTACK-XSS.conf"},
+			{ID: 942100, Msg: "SQL Injection Attack Detected via libinjection", Vendor: modsec.CRS, File: "REQUEST-942-APPLICATION-ATTACK-SQLI.conf"}}}, nil
+	case rpc.MModSecHits:
+		now := time.Now().Unix()
+		return rpc.ModSecHitsResult{Size: 48211, Hits: []modsec.Hit{
+			{Time: now - 90, Host: "example.test", IP: "192.0.2.44", Request: "GET /?id=1'+OR+1=1 HTTP/1.1", Status: 403, Rule: 942100, Msg: "SQL Injection Attack Detected via libinjection", Severity: "CRITICAL", Data: "Matched Data: s&1", Blocked: true},
+			{Time: now - 4000, Host: "shop.example.test", IP: "198.51.100.8", Request: "GET / HTTP/1.1", Status: 200, Rule: 920350, Msg: "Host header is a numeric IP address", Severity: "WARNING"}}}, nil
 	case rpc.MHostAccessGet, rpc.MHostAccessSet:
 		if method == rpc.MHostAccessSet {
 			var p rpc.HostAccessSetParams
