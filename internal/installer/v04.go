@@ -61,6 +61,11 @@ func V04OptionalPackages(l *distro.Layout, o Options) []OptionalPackage {
 	if o.Profile == "full" {
 		// mlmmj: Ubuntu universe; AlmaLinux 9 via EPEL when available.
 		p = append(p, OptionalPackage{"mlmmj", "mailing lists (dnsx)"})
+		ssh := "openssh-client"
+		if l.Family != distro.Debian {
+			ssh = "openssh-clients"
+		}
+		p = append(p, OptionalPackage{ssh, "account transfers from other servers"}, OptionalPackage{"sshpass", "account transfers with a password"})
 		// v1.1 parity tools (all free): GnuPG keyrings, CalDAV/CardDAV
 		// (Radicale + bcrypt for its htpasswd), Ruby apps, the PostgreSQL
 		// web UI client. A missing one only makes that tool report

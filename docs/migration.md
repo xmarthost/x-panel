@@ -1,30 +1,39 @@
-# Account transfer & migration (v0.4, spec §10) — Transfer Tool
+# Account transfer and migration
 
-Admin page: **Transfer Tool** (`/transfer`, perms `xfer.read` / `xfer.write`, ServerAdmin role by default).
-Steps: source → analyse/preview → conflicts → import job → report. Everything is free/open-source (stdlib Go,
-OpenSSH `scp`, optional `sshpass` [GPL, external process only], MariaDB client tools).
+Admin group **Transfers** (perms `xfer.read` / `xfer.write`, ServerAdmin role by default). Everything is free/open-source
+(stdlib Go, OpenSSH, optional `sshpass` [GPL, external process only], MariaDB client tools).
+
+| Page | What it does |
+|---|---|
+| Transfer Tool (`/transfer`) | Lists the accounts of a cPanel server over SSH (root), packs the chosen ones there with that server's own `pkgacct`, fetches and imports them. One job per account; the temporary directory there is removed. |
+| Transfer or Restore an Account (`/transfer-restore`) | Imports one archive: on this server, uploaded in parts of 8 MiB, or fetched over SFTP. Can replace an existing account. Exports accounts. |
+| Review Transfers and Restores (`/transfer-review`) | Every run with the result of each part. |
+| Convert Addon Domain to Account (`/convert-addon`) | An addon domain with its files, mailboxes, forwarders, FTP accounts, zone, certificate and chosen databases becomes an account. |
 
 ## Sources
 - **Archive on this server**: any `*.tar.gz|*.tgz|*.tar` in the agent's transfer directory `/var/lib/xpanel/xfer`
   (root, 0700). Names are basenames only (`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`); symlinked archives are refused.
+  Archives named `cpmove-*`, `backup-*`, `xpanel-*` or `account-*` that belong to root are also found in `/home` and `/root`.
 - **Remote pull** (`POST /admin/xfer/fetch`, job `xfer.fetch`): host/port/user/remote path + private key or password.
   The credential is written to the SecretStore (`xfer.fetch.<random>`) and deleted when the job ends (success or failure).
   The agent re-validates, resolves the host and refuses loopback, link-local (incl. 169.254.169.254), unspecified, multicast,
   0/8 and — unless "allow private" is ticked — RFC1918/ULA/CGNAT; it pins the checked IP and runs
   `scp -s -P <port> -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/var/lib/xpanel/xfer/.known_hosts -o ConnectTimeout=20 -o HostKeyAlias=<host> [-o BatchMode=yes -i <0600 keyfile>] -- user@IP:/path dest`
   (argv, SFTP mode so the remote side never shell-expands the path; password via `sshpass -e`, env only). Max 100 GiB, 2 h timeout.
-- Browser upload: **not implemented** (large archives; use remote pull or place the file in the directory).
+- **Upload**: `POST /admin/xfer/archives?name=&offset=&done=1`, parts of at most 8 MiB, never over an existing archive.
 
 ## Formats
 - **XPanel archive** (export): tar.gz with `homedir/…`, `mysql/<db>.sql` (mariadb-dump without `--databases`, so no
-  `CREATE DATABASE`/`USE`), `dnszones/<domain>.zone` (dnsx BIND export), `mail/mailboxes.json` (addresses/quotas; no hashes),
+  `CREATE DATABASE`/`USE`), `dnszones/<domain>.zone` (dnsx BIND export), `mail/mailboxes.json` (addresses/quotas),
+  `secrets/secrets.json` (password hashes and certificates with their keys: keep archives as safe as a backup),
   and `manifest.json` last: `{format:"xpanel-xfer", version:1, account, domains, databases, zones, forwarders, certs, files:[{path,size,sha256}]}`.
   On analyse every member must be listed with matching size + SHA-256; missing or extra members → `xfer_checksum_mismatch`.
   Export skips `.ssh/`, symlinks that leave the home, special files, and (as root) files not owned by the account (hard-link guard).
 - **cPanel** `cpmove-USER.tar.gz` / `backup-DATE_USER.tar.gz` (public layout): `cp/USER`, `userdata/main` + `userdata/<domain>`,
   `homedir/`, `mysql/*.sql`, `dnszones/*.db`, `va/<domain>` forwarders (pipes, files and `:fail:` targets dropped),
-  `etc/<domain>/passwd|shadow|quota`. Listed as *not imported* with a reason: `mysql.sql` grants, SSL certs/keys (re-issue
-  with Let's Encrypt), cron (never auto-imported), `vf/` filters, FTP, PostgreSQL, Mailman, DKIM keys, nested `homedir.tar`, team users, other cPanel internals.
+  `etc/<domain>/passwd|shadow|quota`. Also `userdata` document roots and PHP versions,
+  package limits, `shadow`, `quota`, `mysql.sql` users with grants and hashes, `proftpdpasswd`, `cron/USER`, `apache_tls/`.
+  Listed as *not imported* with a reason: `vf/` filters, PostgreSQL, Mailman, DKIM keys (new ones are made), nested `homedir.tar`, team users, other internals.
 - **HestiaCP**: recognised (`hestia/`, `pam/passwd`) → `xfer_format_unsupported`. Import is a follow-up (nested tar.zst payloads).
 
 ## Safety of archive handling (internal/xfer)
@@ -35,21 +44,24 @@ never writes through an existing symlink, refuses symlinked parent dirs, strips 
 
 ## Import job (`POST /admin/xfer/import`, job `xfer.import`)
 1. Agent `xfer.analyse` again; conflicts (username exists/reserved, domain exists, target DB exists) → `xfer_conflict`, nothing created.
-2. `CreateAccount` (package: chosen, or same name as source plan, else `default`; random password → *action required*).
-3. Domains via the account's own `createDomain` (addon, sub → sub of main, parked → alias), DNS via dnsx zone import (merge),
-   home via agent `xfer.restore_home` (`.ssh/` never imported), databases via `newDatabase` + agent `xfer.restore_db`
-   (mysql client runs **as the account's Unix user** with a temporary MariaDB login granted only on that database, `--local-infile=0`,
-   `--binary-mode`, `--force`; login dropped afterwards), mailboxes via `createMailbox` (random password — hash import is a follow-up),
-   forwarders via `createForwarder`. Every step goes into the report (`ok | failed | skipped | action_required`) stored in `xfer_runs.report`.
+   With `overwrite` the account of the same name is terminated first, unless a domain belongs to somebody else.
+2. Package: chosen, or the name of the source plan (created with its limits when `make_package` is set), else `default`.
+3. `CreateAccount`; the account keeps its password when the archive has a SHA-crypt or panel hash (`xfer.password`).
+4. Domains with document root and PHP version (missing versions → *action required*).
+5. DNS: records of the archive are merged; the old address becomes the one of the account here, in A records and SPF
+   (`a_records`: `all`, or `basic` = only names the new zone has). Nameservers and the DKIM key of this server stay.
+   An old CNAME replaces other records of its name and the other way round.
+6. Home (`.ssh/` never imported), databases (mysql client runs **as the account's Unix user** with a temporary login granted only
+   on that database), database users with grants and hashes, FTP accounts, mailboxes with hashes, forwarders, certificates, cron jobs.
+
+Every part goes into the report (`ok | failed | skipped | action_required`), stored in `xfer_runs.report`.
 
 ## Export (`POST /admin/accounts/{id}/export`, job `xfer.export`) → archive in the transfer directory.
 
-## Verified / not verified
-Verified by tests (synthetic fixtures built in-test, no customer data): cPanel parse, traversal/absolute/symlink/hardlink/device
-rejection, oversize/entry-count limits, manifest checksum mismatch + extra member, Hestia recognition, SSRF guard + argv,
-agent export→analyse→restore_home round trip (temp passwd/home), API analyse/conflicts/import job/export round trip with the fake agent, perms.
-Not verified on a real host: scp/sshpass pull, mariadb-dump/mysql restore (no MariaDB in sandbox), chown as root.
+## Tested
+On an AlmaLinux 9 container with self-made archives (`*.e2e.test`), 2026-12-24: import, copy from a second host, conversion of an
+addon domain, export, replacement of an account; afterwards panel login, website, database login, FTP, IMAP password, mail and cron
+were checked with the old passwords. NOT RUN: an archive written by a real cPanel server.
 
 ## Follow-ups
-HestiaCP import; mailbox password-hash import (agent action to set a crypt hash); DB users/grants from `mysql.sql`;
-browser upload; installer: create `/var/lib/xpanel/xfer` 0700 root; cPanel SSL import; per-step resume of a failed import.
+HestiaCP import; mail filters, autoresponders and mailing lists; per-step resume of a failed import.

@@ -106,3 +106,39 @@ func TestBoundedWorkers(t *testing.T) {
 		t.Fatalf("concurrency %d > 2", max.Load())
 	}
 }
+
+// Long jobs get more time and leave a worker to the short ones.
+func TestLongJobs(t *testing.T) {
+	r, _ := newRunner(t, 2)
+	r.Long("copy")
+	var limit time.Duration
+	first := true
+	r.Register("copy", func(ctx context.Context, _ *Job) (any, error) {
+		if !first {
+			return nil, nil
+		}
+		first = false
+		d, _ := ctx.Deadline()
+		limit = time.Until(d)
+		short := false
+		r.Register("short", func(context.Context, *Job) (any, error) { short = true; return nil, nil })
+		if !r.RunOnce(ctx) || !short {
+			t.Error("the short job waits")
+		}
+		if r.RunOnce(ctx) {
+			t.Error("a second long job started")
+		}
+		return nil, nil
+	})
+	for _, k := range []string{"copy", "copy", "short"} {
+		if _, err := r.Enqueue(context.Background(), Spec{Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !r.RunOnce(context.Background()) || limit < 11*time.Hour {
+		t.Fatalf("limit %v", limit)
+	}
+	if !r.RunOnce(context.Background()) {
+		t.Fatal("the second long job never runs")
+	}
+}

@@ -17,6 +17,9 @@ const (
 	MXferDelete      = "xfer.delete"       // remove an archive
 	MXferRestoreHome = "xfer.restore_home" // extract the archive's home directory into the account's home
 	MXferRestoreDB   = "xfer.restore_db"   // load one SQL dump into an existing <owner>_ database
+	MXferPassword    = "xfer.password"     // set the imported password hash of an account, database user or FTP login
+	MXferUpload      = "xfer.upload"       // add a part to an archive that is being uploaded
+	MXferRemote      = "xfer.remote"       // list the accounts of another server over SSH
 	MXferExport      = "xfer.export"       // write an xPanel account archive
 )
 
@@ -28,6 +31,7 @@ type XferArchive struct {
 	Name    string `json:"name"`
 	Bytes   int64  `json:"bytes"`
 	ModTime int64  `json:"mtime"`
+	Dir     string `json:"dir"`
 }
 
 type XferArchiveList struct {
@@ -43,6 +47,7 @@ type XferAnalyseResult struct {
 	// ZoneTexts carries the zone files (by domain) to the API, which imports
 	// them; xfer.Zone.Text is not serialised.
 	ZoneTexts map[string]string `json:"zone_texts,omitempty"`
+	Secrets   xfer.Secrets      `json:"secrets"`
 }
 
 type XferFetch struct {
@@ -51,6 +56,32 @@ type XferFetch struct {
 	Archive      string      `json:"archive"`
 	AllowPrivate bool        `json:"allow_private"`
 	MaxBytes     int64       `json:"max_bytes"`
+	Pack         string      `json:"pack,omitempty"` // let the other server pack this account first; remote_path is not used
+}
+
+// XferRemote names a server; the credential is used for this call only.
+type XferRemote struct {
+	Remote       xfer.Remote `json:"remote"`
+	Secret       string      `json:"secret"`
+	AllowPrivate bool        `json:"allow_private"`
+}
+
+type XferRemoteAccounts struct {
+	Accounts []xfer.RemoteAccount `json:"accounts"`
+}
+
+type XferPassword struct {
+	User string `json:"user"`
+	Kind string `json:"kind"`           // account | db | ftp
+	Name string `json:"name,omitempty"` // database user or FTP login
+	Hash string `json:"hash"`
+}
+
+type XferUpload struct {
+	Archive string `json:"archive"`
+	Offset  int64  `json:"offset"`
+	Data    []byte `json:"data"`
+	Done    bool   `json:"done"` // the archive is complete
 }
 
 type XferFetchResult struct {
@@ -87,6 +118,16 @@ type XferExport struct {
 	Databases []string        `json:"databases"`
 	Blobs     []XferBlob      `json:"blobs"`
 	Manifest  json.RawMessage `json:"manifest"` // xfer.Manifest without Files (filled in by the agent)
+	PanelHash string          `json:"panel_hash,omitempty"`
+	// Paths limits the archive to parts of the home directory (one site that
+	// becomes an account); PanelHash is then the crypt hash of the new account.
+	Paths []XferPath `json:"paths,omitempty"`
+}
+
+// XferPath is a directory in the home and its place in the archive.
+type XferPath struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 type XferExportResult struct {

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -54,6 +55,15 @@ func writeTGZ(t *testing.T, ms []member) string {
 	return p
 }
 
+var grantsFixture = "-- dump\n" +
+	"GRANT USAGE ON *.* TO 'alice'@'localhost' IDENTIFIED BY PASSWORD '*" + strings.Repeat("A", 40) + "';\n" +
+	"GRANT ALL PRIVILEGES ON `alice\\_wp`.* TO 'alice'@'localhost';\n" +
+	"GRANT USAGE ON *.* TO 'alice_u'@'localhost' IDENTIFIED BY PASSWORD '*" + strings.Repeat("B", 40) + "';\n" +
+	"GRANT ALL PRIVILEGES ON `alice\\_wp`.* TO 'alice_u'@'localhost';\n" +
+	"GRANT USAGE ON *.* TO 'alice_ro'@'localhost';\n" +
+	"GRANT SELECT, LOCK TABLES ON `alice\\_wp`.* TO 'alice_ro'@'localhost';\n" +
+	"GRANT SELECT ON `other`.* TO 'alice_ro'@'localhost';\n"
+
 // synthetic cPanel account (no real customer data)
 func cpmoveFixture() []member {
 	r := "cpmove-alice/"
@@ -62,17 +72,23 @@ func cpmoveFixture() []member {
 		{name: r + "version", body: "pkgacct version: 10\n"},
 		{name: r + "cp/alice", body: "USER=alice\nDNS=alice.test\nDNS1=addon.test\nPLAN=basic\nCONTACTEMAIL=owner@example.org\n"},
 		{name: r + "userdata/main", body: "---\naddon_domains:\n  addon.test: addon.alice.test\nmain_domain: alice.test\nparked_domains:\n  - parked.test\nsub_domains:\n  - addon.alice.test\n  - blog.alice.test\n"},
-		{name: r + "userdata/alice.test", body: "---\ndocumentroot: /home/alice/public_html\n"},
+		{name: r + "userdata/alice.test", body: "---\ndocumentroot: /home/alice/public_html\nphpversion: ea-php83\n"},
+		{name: r + "userdata/addon.alice.test", body: "---\ndocumentroot: /home2/alice/public_html/shop\nphpversion: inherit\n"},
+		{name: r + "shadow", body: "$6$abc$" + strings.Repeat("a", 86)},
+		{name: r + "quota", body: "2048\n"},
+		{name: r + "proftpdpasswd", body: "alice:$6$x$y:1001:1001:alice:/home/alice:/bin/ftpsh\nalice_logs:$6$x$y:1001:1001:alice:/etc/apache2/logs/domlogs/alice:/bin/ftpsh\ndev@addon.test:$6$abc$def:1001:1001:alice:/home/alice/public_html/shop:/bin/ftpsh\n"},
+		{name: r + "apache_tls/alice.test", body: "-----BEGIN RSA PRIVATE KEY-----\nx\n-----END RSA PRIVATE KEY-----\n-----BEGIN CERTIFICATE-----\n"},
+		{name: r + "apache_tls/addon.alice.test", body: "-----BEGIN CERTIFICATE-----\n"},
 		{name: r + "homedir/public_html/index.html", body: "<h1>hi</h1>"},
 		{name: r + "homedir/public_html/link", typ: tar.TypeSymlink, link: "index.html"},
 		{name: r + "mysql/alice_wp.sql", body: "CREATE TABLE t (id int);\n"},
-		{name: r + "mysql.sql", body: "GRANT USAGE ON *.* TO 'alice'@'localhost';\n"},
+		{name: r + "mysql.sql", body: grantsFixture},
 		{name: r + "dnszones/alice.test.db", body: "$TTL 300\nalice.test. IN SOA ns1.x. h.x. 1 2 3 4 5\nwww IN A 192.0.2.10\n"},
 		{name: r + "va/alice.test", body: "info@alice.test: someone@example.org\nevil@alice.test: \"|/usr/bin/evil\"\n*: alice\n"},
 		{name: r + "etc/alice.test/passwd", body: "info:x:1000:1000::/home/alice/mail/alice.test/info:/home/alice\n"},
 		{name: r + "etc/alice.test/shadow", body: "info:$6$salt$hash:19000::::::\n"},
 		{name: r + "etc/alice.test/quota", body: "info:1048576000\n"},
-		{name: r + "cron/alice", body: "* * * * * rm -rf /\n"},
+		{name: r + "cron/alice", body: "MAILTO=\"owner@example.org\"\nSHELL=/bin/bash\n# note\n*/5 *\t* * * /usr/bin/php -q  /home/alice/cron.php\n@daily echo hi\nbroken\n"},
 		{name: r + "sslcerts/alice_test.crt", body: "-----BEGIN CERTIFICATE-----\n"},
 	}
 }
@@ -112,8 +128,34 @@ func TestCPanelAnalyse(t *testing.T) {
 	for _, u := range m.Unsupported {
 		un[u.Part] = true
 	}
-	if !un["cron"] || !un["mysql.sql"] || !un["ssl"] {
+	if un["cron"] || un["mysql.sql"] || un["ssl"] {
 		t.Fatalf("unsupported: %+v", m.Unsupported)
+	}
+	roots := map[string]string{}
+	for _, d := range m.Domains {
+		roots[d.Name] = d.DocRoot + " " + d.PHP
+	}
+	if roots["alice.test"] != "public_html 8.3" || roots["addon.test"] != "public_html/shop " {
+		t.Fatalf("folders and PHP: %v", roots)
+	}
+	if !m.HasPassword || m.Limits["disk_mb"] != 2048 || m.Limits["bandwidth_mb"] != -1 {
+		t.Fatalf("%v %v", m.HasPassword, m.Limits)
+	}
+	if len(m.Cron) != 2 || m.Cron[0].Command != "/usr/bin/php -q  /home/alice/cron.php" || m.Cron[1].Schedule != [5]string{"0", "0", "*", "*", "*"} || m.CronEmail != "owner@example.org" {
+		t.Fatalf("cron: %+v %s", m.Cron, m.CronEmail)
+	}
+	if len(m.FTP) != 1 || m.FTP[0].Login != "dev@addon.test" || m.FTP[0].Dir != "public_html/shop" || m.Secrets.FTP["dev@addon.test"] != "$6$abc$def" {
+		t.Fatalf("ftp: %+v", m.FTP)
+	}
+	if len(m.DBUsers) != 2 || m.DBUsers[1].Name != "alice_u" || !m.DBUsers[1].HasHash || m.DBUsers[1].Grants[0].Privileges[0] != "ALL" ||
+		m.DBUsers[0].HasHash || len(m.DBUsers[0].Grants) != 1 || len(m.DBUsers[0].Grants[0].Privileges) != 2 {
+		t.Fatalf("db users: %+v", m.DBUsers)
+	}
+	if len(m.Certs) != 2 || m.Secrets.Certs["addon.test"] == "" || m.Secrets.Certs["alice.test"] == "" {
+		t.Fatalf("certs: %+v", m.Certs)
+	}
+	if b, _ := json.Marshal(m); strings.Contains(string(b), "$6$") || strings.Contains(string(b), "BBBBB") || strings.Contains(string(b), "PRIVATE") {
+		t.Fatal("the model shows secrets")
 	}
 	// extraction of homedir stays inside dest
 	dest := t.TempDir()

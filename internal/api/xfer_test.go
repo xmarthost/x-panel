@@ -15,11 +15,15 @@ import (
 	"testing"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/dnsx"
 	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // xferFakeDir is the fake agent's xfer directory ("" = xfer methods unhandled).
 var xferFakeDir string
+
+// xferPackSource gives the archive another server packs.
+var xferPackSource func(user string) []byte
 
 // fakeXfer answers xfer.* like the agent, using the real parser.
 func fakeXfer(method string, b []byte) (any, bool, error) {
@@ -42,7 +46,7 @@ func fakeXfer(method string, b []byte) (any, bool, error) {
 			}
 			return nil, true, &rpc.Error{Code: code, Message: "analyse"}
 		}
-		return rpc.XferAnalyseResult{Model: *m}, true, nil
+		return rpc.XferAnalyseResult{Model: *m, Secrets: m.Secrets}, true, nil
 	case rpc.MXferRestoreHome:
 		return rpc.XferRestoreResult{Files: 1, Bytes: 10}, true, nil
 	case rpc.MXferRestoreDB:
@@ -74,17 +78,27 @@ func fakeXfer(method string, b []byte) (any, bool, error) {
 			return nil, true, err
 		}
 		return rpc.XferExportResult{Archive: p.Archive, Files: 1 + len(p.Databases) + len(p.Blobs)}, true, nil
+	case rpc.MXferPassword:
+		return rpc.Empty{}, true, nil
+	case rpc.MXferFetch: // the other server packs an account
+		var p rpc.XferFetch
+		_ = json.Unmarshal(b, &p)
+		src := xferPackSource(p.Pack)
+		return rpc.XferFetchResult{Bytes: int64(len(src))}, true, os.WriteFile(filepath.Join(xferFakeDir, p.Archive), src, 0o600)
 	case rpc.MXferDelete:
 		return rpc.Empty{}, true, nil
 	}
 	return nil, false, nil
 }
 
+// "Old-Pass-2026!" as the operating system stores it
+const testCrypt = "$6$e2etest$jFlm4EC8QfYETa3BiFESPqzrrrrFNi7zh0VD7HlzZdXqShluXIVoYxpqWzCrbU5so1nWzzLyLXCvlczjkD8nE1"
+
 func writeCpmove(t *testing.T, dir, user, domain string) string {
 	t.Helper()
 	r := "cpmove-" + user + "/"
 	files := []struct{ n, b string }{
-		{r + "cp/" + user, "USER=" + user + "\nDNS=" + domain + "\nCONTACTEMAIL=owner@example.org\n"},
+		{r + "cp/" + user, "USER=" + user + "\nDNS=" + domain + "\nPLAN=gold\nMAXADDON=3\nMAXSUB=unlimited\nMAXPARK=5\nCONTACTEMAIL=owner@example.org\n"},
 		{r + "userdata/main", "---\naddon_domains: {}\nmain_domain: " + domain + "\nparked_domains:\n  - parked-" + domain + "\nsub_domains:\n  - blog." + domain + "\n"},
 		{r + "homedir/public_html/index.html", "<h1>synthetic</h1>"},
 		{r + "mysql/" + user + "_wp.sql", "CREATE TABLE t (id int);\n"},
@@ -92,6 +106,10 @@ func writeCpmove(t *testing.T, dir, user, domain string) string {
 		{r + "va/" + domain, "info@" + domain + ": someone@example.org\n"},
 		{r + "etc/" + domain + "/passwd", "info:x:1000:1000::/home/" + user + "/mail/" + domain + "/info:/home/" + user + "\n"},
 		{r + "cron/" + user, "* * * * * true\n"},
+		{r + "quota", "500\n"},
+		{r + "shadow", testCrypt},
+		{r + "proftpdpasswd", "dev@" + domain + ":" + testCrypt + ":1:1:" + user + ":/home/" + user + "/public_html/dev:/bin/ftpsh\n"},
+		{r + "mysql.sql", "GRANT USAGE ON *.* TO '" + user + "_u'@'localhost' IDENTIFIED BY PASSWORD '*" + strings.Repeat("C", 40) + "';\nGRANT ALL PRIVILEGES ON `" + user + "\\_wp`.* TO '" + user + "_u'@'localhost';\n"},
 	}
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
@@ -121,7 +139,7 @@ func TestXferAnalyseImportExport(t *testing.T) {
 		t.Fatalf("analyse %d %v", code, m)
 	}
 	model := m["model"].(map[string]any)
-	if model["format"] != "cpanel" || len(m["conflicts"].([]any)) != 0 || len(model["unsupported"].([]any)) != 1 {
+	if model["format"] != "cpanel" || len(m["conflicts"].([]any)) != 0 || len(model["unsupported"].([]any)) != 0 {
 		t.Fatalf("analyse: %v", m)
 	}
 	if code, m := as.call("POST", "/api/v1/admin/xfer/analyse", map[string]any{"archive": "../etc/passwd.tar.gz"}); code != 400 || m["error"] != "xfer_invalid_archive" {
@@ -136,7 +154,7 @@ func TestXferAnalyseImportExport(t *testing.T) {
 		t.Fatalf("conflicts: %v", m["conflicts"])
 	}
 
-	code, m = as.call("POST", "/api/v1/admin/xfer/import", map[string]any{"archive": archive})
+	code, m = as.call("POST", "/api/v1/admin/xfer/import", map[string]any{"archive": archive, "make_package": true})
 	if code != 200 {
 		t.Fatalf("import %d %v", code, m)
 	}
@@ -155,8 +173,8 @@ func TestXferAnalyseImportExport(t *testing.T) {
 	for _, s := range rep.Steps {
 		got[s.Part+":"+s.Item] = s.Status
 	}
-	for k, want := range map[string]string{"account:carol": "action_required", "domain:parked-carol.test": "ok", "domain:blog.carol.test": "ok",
-		"dns:carol.test": "ok", "home:": "ok", "database:carol_wp": "action_required", "mailbox:info@carol.test": "action_required",
+	for k, want := range map[string]string{"account:carol": "ok", "package:gold": "ok", "ftp:dev@carol.test": "ok", "database_user:carol_u": "ok", "cron:true": "ok", "domain:parked-carol.test": "ok", "domain:blog.carol.test": "ok",
+		"dns:carol.test": "ok", "home:": "ok", "database:carol_wp": "ok", "mailbox:info@carol.test": "action_required",
 		"forwarder:info@carol.test → someone@example.org": "ok"} {
 		if got[k] != want {
 			t.Errorf("%s = %q, want %q (report %s)", k, got[k], want, report)
@@ -166,6 +184,16 @@ func TestXferAnalyseImportExport(t *testing.T) {
 	e.srv.Store.DB.QueryRow(`SELECT COUNT(*) FROM domains d JOIN users u ON u.id=d.user_id WHERE u.username='carol'`).Scan(&n)
 	if n != 3 {
 		t.Fatalf("domains created: %d", n)
+	}
+	if c, code := e.login(e.user, "carol", "Old-Pass-2026!", "", "198.51.100.71"); c == nil { // the old password still works
+		t.Fatalf("login with the old password: %d", code)
+	}
+	var addons, disk int64
+	if err := e.srv.Store.DB.QueryRow(`SELECT p.max_domains, p.disk_mb FROM packages p JOIN users u ON u.package_id=p.id WHERE u.username='carol'`).Scan(&addons, &disk); err != nil || addons != 3 || disk != 500 {
+		t.Fatalf("package %v %d %d", err, addons, disk)
+	}
+	if n := len(e.ag.find(rpc.MXferPassword)); n != 3 {
+		t.Fatalf("%d hashes reached the agent", n)
 	}
 	// importing the conflicting archive fails without creating anything
 	_, m = as.call("POST", "/api/v1/admin/xfer/import", map[string]any{"archive": dup})
@@ -190,7 +218,8 @@ func TestXferAnalyseImportExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	if mod.Format != "xpanel" || mod.Account.Username != "carol" || mod.Account.MainDomain != "carol.test" || len(mod.Domains) != 3 ||
-		len(mod.Databases) != 1 || len(mod.Mailboxes) != 1 || len(mod.Forwarders) != 1 {
+		len(mod.Databases) != 1 || len(mod.Mailboxes) != 1 || len(mod.Forwarders) != 1 ||
+		len(mod.DBUsers) != 1 || mod.DBUsers[0].Grants[0].DB != "carol_wp" || len(mod.FTP) != 1 || len(mod.Cron) != 1 || mod.Domains[0].DocRoot != "public_html" {
 		t.Fatalf("round trip model: %+v", mod)
 	}
 	code, m = as.call("GET", "/api/v1/admin/xfer/imports", nil)
@@ -221,5 +250,137 @@ func TestXferFetchGuardAndPerms(t *testing.T) {
 	us := mustLogin(t, e, e.user, "erin", "")
 	if code, _ := us.call("GET", "/api/v1/admin/xfer/archives", nil); code == 200 {
 		t.Fatal("tenant reached the Transfer Tool")
+	}
+}
+
+func TestXferCopy(t *testing.T) {
+	xferFakeDir = t.TempDir()
+	t.Cleanup(func() { xferFakeDir = "" })
+	xferPackSource = func(user string) []byte {
+		dir := t.TempDir()
+		b, _ := os.ReadFile(filepath.Join(dir, writeCpmove(t, dir, user, user+".test")))
+		return b
+	}
+	e := newEnv(t)
+	withSecrets(t, e)
+	as := mustLoginAdmin(t, e)
+	srv := XferRemoteReq{Host: "192.0.2.80", Port: 22, User: "root", Auth: "password", Secret: "pw"}
+	if c, b := as.call("POST", "/api/v1/admin/xfer/remote/copy", XferCopyReq{Server: srv, Accounts: []string{"a;b"}}); c != 400 {
+		t.Fatalf("bad name: %d %v", c, b)
+	}
+	c, b := as.call("POST", "/api/v1/admin/xfer/remote/copy", XferCopyReq{Server: srv, Accounts: []string{"carol"}})
+	if c != 200 {
+		t.Fatalf("%d %v", c, b)
+	}
+	e.runJobs()
+	var status, report string
+	if err := e.srv.Store.DB.QueryRow(`SELECT status, report FROM xfer_runs WHERE kind='copy'`).Scan(&status, &report); err != nil || status != "done" {
+		t.Fatalf("%v %s %s", err, status, report)
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM users WHERE username='carol'`); n != 1 {
+		t.Fatal("no account")
+	}
+	var p rpc.XferFetch
+	if calls := e.ag.find(rpc.MXferFetch); len(calls) != 1 || json.Unmarshal(calls[0].Params, &p) != nil || p.Pack != "carol" || p.Secret != "pw" {
+		t.Fatalf("fetch: %+v", p)
+	}
+}
+
+func TestXferZone(t *testing.T) {
+	const z = "a.test"
+	cur := []dnsx.RRSet{{Name: z, Type: "NS", Records: []string{"ns1.new.test."}}, {Name: z, Type: "A", Records: []string{"192.0.2.2"}},
+		{Name: "www." + z, Type: "CNAME", Records: []string{"a.test."}}, {Name: z, Type: "TXT", Records: []string{`"v=spf1 ip4:192.0.2.2 -all"`}}}
+	old := []dnsx.RRSet{{Name: z, Type: "NS", Records: []string{"ns1.old.test."}}, {Name: z, Type: "A", Records: []string{"192.0.2.1"}},
+		{Name: "shop." + z, Type: "A", Records: []string{"192.0.2.1"}}, {Name: "ext." + z, Type: "A", Records: []string{"192.0.2.10"}},
+		{Name: "default._domainkey." + z, Type: "TXT", Records: []string{`"v=DKIM1"`}},
+		{Name: z, Type: "TXT", Records: []string{`"v=spf1 ip4:192.0.2.1 ip4:192.0.2.10 -all"`, `"token"`}}}
+	got := xferZone(z, cur, old, "192.0.2.1", "192.0.2.2", false)
+	val := func(n, typ string) string {
+		if s := dnsx.Find(got, n, typ); s != nil {
+			return strings.Join(s.Records, "|")
+		}
+		return ""
+	}
+	if val(z, "NS") != "" || val(z, "A") != "192.0.2.2" || val("shop."+z, "A") != "192.0.2.2" || val("ext."+z, "A") != "192.0.2.10" ||
+		val("default._domainkey."+z, "TXT") != "" || val(z, "TXT") != `"token"|"v=spf1 ip4:192.0.2.2 ip4:192.0.2.10 -all"` {
+		t.Fatalf("%+v", got)
+	}
+	got = xferZone(z, cur, old, "192.0.2.1", "192.0.2.2", true)
+	if val(z, "A") != "192.0.2.2" || val("shop."+z, "A") != "192.0.2.1" {
+		t.Fatalf("basic: %+v", got)
+	}
+}
+
+func TestXferConvertAddon(t *testing.T) {
+	xferFakeDir = t.TempDir()
+	t.Cleanup(func() { xferFakeDir = "" })
+	e := newEnv(t)
+	as := mustLoginAdmin(t, e)
+	e.tenant("dora", "dora.test")
+	u := mustLogin(t, e, e.user, "dora", "198.51.100.72")
+	if c, b := u.call("POST", "/api/v1/user/domains", map[string]any{"name": "dorashop.test", "kind": "addon", "docroot": "shop"}); c != 200 {
+		t.Fatalf("addon: %d %v", c, b)
+	}
+	if c, b := u.call("POST", "/api/v1/user/email/accounts", map[string]any{"local": "info", "domain": "dorashop.test", "password": tPW}); c != 200 {
+		t.Fatalf("mailbox: %d %v", c, b)
+	}
+	c, b := as.call("GET", "/api/v1/admin/xfer/addons", nil)
+	l := b["domains"].([]any)
+	if c != 200 || len(l) != 1 {
+		t.Fatalf("%d %v", c, b)
+	}
+	req := map[string]any{"domain_id": l[0].(map[string]any)["id"], "username": "dora", "password": tPW}
+	if c, b := as.call("POST", "/api/v1/admin/xfer/convert", req); c != 409 {
+		t.Fatalf("taken name: %d %v", c, b)
+	}
+	req["username"] = "dorashop"
+	if c, b := as.call("POST", "/api/v1/admin/xfer/convert", req); c != 200 {
+		t.Fatalf("%d %v", c, b)
+	}
+	e.runJobs()
+	var status, report string
+	if err := e.srv.Store.DB.QueryRow(`SELECT status, report FROM xfer_runs WHERE kind='convert'`).Scan(&status, &report); err != nil || status != "done" {
+		t.Fatalf("%v %s %s", err, status, report)
+	}
+	var p rpc.XferExport
+	if x := e.ag.find(rpc.MXferExport); len(x) != 1 || json.Unmarshal(x[0].Params, &p) != nil || p.User != "dora" || len(p.Paths) != 2 || p.Paths[0] != (rpc.XferPath{From: "shop", To: "public_html"}) || !strings.HasPrefix(p.PanelHash, "$6$") {
+		t.Fatalf("export: %+v", p)
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM domains d JOIN users u ON u.id=d.user_id WHERE d.name='dorashop.test' AND d.kind='main' AND u.username='dorashop'`); n != 1 {
+		t.Fatalf("domain not moved: %s", report)
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM mailboxes m JOIN users u ON u.id=m.user_id WHERE m.email='info@dorashop.test' AND u.username='dorashop'`); n != 1 {
+		t.Fatalf("mailbox not moved: %s", report)
+	}
+	if s := e.srv; strings.Contains(string(mustJSON(p)), tPW) || s.count(`SELECT COUNT(*) FROM jobs WHERE payload LIKE ?`, "%"+tPW+"%") > 0 {
+		t.Fatal("the password is stored")
+	}
+}
+
+func TestXferOverwrite(t *testing.T) {
+	xferFakeDir = t.TempDir()
+	t.Cleanup(func() { xferFakeDir = "" })
+	e := newEnv(t)
+	as := mustLoginAdmin(t, e)
+	e.tenant("carol", "carol.test")
+	e.tenant("dave", "blog.dave.test")
+	var before int64
+	_ = e.srv.Store.DB.QueryRow(`SELECT id FROM users WHERE username='carol'`).Scan(&before)
+	run := func(user, dom string) string {
+		if c, b := as.call("POST", "/api/v1/admin/xfer/import", map[string]any{"archive": writeCpmove(t, xferFakeDir, user, dom), "overwrite": true}); c != 200 {
+			t.Fatalf("%d %v", c, b)
+		}
+		e.runJobs()
+		var st string
+		var report string
+		_ = e.srv.Store.DB.QueryRow(`SELECT status, report FROM xfer_runs ORDER BY id DESC LIMIT 1`).Scan(&st, &report)
+		return st
+	}
+	if st := run("carol", "carol.test"); st != "done" || e.srv.count(`SELECT COUNT(*) FROM users WHERE id=?`, before) != 0 {
+		t.Fatalf("not replaced: %s", st)
+	}
+	// a domain of someone else keeps both accounts as they are
+	if st := run("carol", "dave.test"); st != "failed" || e.srv.count(`SELECT COUNT(*) FROM users WHERE username='carol'`) != 1 {
+		t.Fatalf("conflict ignored: %s", st)
 	}
 }

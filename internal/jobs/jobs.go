@@ -58,6 +58,9 @@ type Runner struct {
 	workers  int
 	mu       sync.RWMutex
 	handlers map[string]Handler
+	long     map[string]bool // kinds that may take hours
+	claimMu  sync.Mutex
+	longNow  int // of these, running now
 	wake     chan struct{}
 	poll     time.Duration
 	timeout  time.Duration
@@ -76,7 +79,7 @@ func New(db *sql.DB, log *slog.Logger, workers int) *Runner {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Runner{db: db, log: log, workers: workers, handlers: map[string]Handler{}, wake: make(chan struct{}, 1),
+	return &Runner{db: db, log: log, workers: workers, handlers: map[string]Handler{}, long: map[string]bool{}, wake: make(chan struct{}, 1),
 		poll: 2 * time.Second, timeout: 30 * time.Minute, now: time.Now}
 }
 
@@ -85,6 +88,25 @@ func (r *Runner) Register(kind string, h Handler) {
 	r.mu.Lock()
 	r.handlers[kind] = h
 	r.mu.Unlock()
+}
+
+// longTimeout is the limit of the kinds named with Long.
+const longTimeout = 12 * time.Hour
+
+// Long gives kinds a limit of hours (copies of whole accounts). They never
+// take every worker, so that short jobs do not wait for them.
+func (r *Runner) Long(kinds ...string) {
+	r.mu.Lock()
+	for _, k := range kinds {
+		r.long[k] = true
+	}
+	r.mu.Unlock()
+}
+
+func (r *Runner) isLong(kind string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.long[kind]
 }
 
 func newID() string {
@@ -187,9 +209,23 @@ func (r *Runner) worker(ctx context.Context) {
 
 // claim atomically moves the oldest queued job to running.
 func (r *Runner) claim(ctx context.Context) (*Job, error) {
+	r.claimMu.Lock()
+	defer r.claimMu.Unlock()
+	skip, args := "", []any{Queued}
+	if r.longNow >= max(r.workers-1, 1) {
+		r.mu.RLock()
+		for k := range r.long {
+			skip += ",?"
+			args = append(args, k)
+		}
+		r.mu.RUnlock()
+		if skip != "" {
+			skip = " AND kind NOT IN (" + skip[1:] + ")"
+		}
+	}
 	for i := 0; i < 5; i++ {
 		var id string
-		err := r.db.QueryRowContext(ctx, `SELECT id FROM jobs WHERE status=? ORDER BY created_at LIMIT 1`, Queued).Scan(&id)
+		err := r.db.QueryRowContext(ctx, `SELECT id FROM jobs WHERE status=?`+skip+` ORDER BY created_at LIMIT 1`, args...).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
@@ -201,7 +237,11 @@ func (r *Runner) claim(ctx context.Context) (*Job, error) {
 			return nil, err
 		}
 		if n, _ := res.RowsAffected(); n == 1 {
-			return r.Get(ctx, id)
+			j, err := r.Get(ctx, id)
+			if err == nil && r.isLong(j.Kind) {
+				r.longNow++
+			}
+			return j, err
 		}
 	}
 	return nil, nil
@@ -218,6 +258,13 @@ func (r *Runner) RunOnce(ctx context.Context) bool {
 	}
 	if j == nil {
 		return false
+	}
+	if r.isLong(j.Kind) {
+		defer func() {
+			r.claimMu.Lock()
+			r.longNow--
+			r.claimMu.Unlock()
+		}()
 	}
 	r.mu.RLock()
 	h := r.handlers[j.Kind]
@@ -253,7 +300,11 @@ func (r *Runner) safeRun(ctx context.Context, h Handler, j *Job) (out any, err e
 			r.log.Error("jobs: handler panic", "id", j.ID, "kind", j.Kind, "panic", fmt.Sprint(v))
 		}
 	}()
-	c, cancel := context.WithTimeout(ctx, r.timeout)
+	limit := r.timeout
+	if r.isLong(j.Kind) {
+		limit = longTimeout
+	}
+	c, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	return h(c, j)
 }

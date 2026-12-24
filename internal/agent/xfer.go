@@ -38,14 +38,34 @@ var xferDir = "/var/lib/xpanel/xfer"
 
 var xferNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`)
 
+// Archives that an administrator put into these directories are found too, as
+// long as they belong to root and have the usual name.
+var (
+	xferMore  = []string{"/home", "/root"}
+	xferFound = regexp.MustCompile(`^(?:cpmove-|backup-|xpanel-|account-)`)
+	rootOwned = func(fi fs.FileInfo) bool {
+		st, ok := fi.Sys().(*syscall.Stat_t)
+		return ok && st.Uid == 0
+	}
+)
+
 func xferPath(name string) (string, error) {
 	if !xferNameRe.MatchString(name) || strings.Contains(name, "..") {
 		return "", errf("xfer_invalid_archive", "invalid archive name")
 	}
 	p := filepath.Join(xferDir, name)
 	fi, err := os.Lstat(p)
+	for _, d := range xferMore {
+		if err == nil || !xferFound.MatchString(name) {
+			break
+		}
+		p = filepath.Join(d, name)
+		if fi, err = os.Lstat(p); err == nil && !rootOwned(fi) {
+			err = os.ErrNotExist
+		}
+	}
 	if err != nil {
-		return p, errf("xfer_archive_not_found", "archive not found")
+		return filepath.Join(xferDir, name), errf("xfer_archive_not_found", "archive not found")
 	}
 	if !fi.Mode().IsRegular() {
 		return p, errf("xfer_invalid_archive", "archive is not a regular file")
@@ -70,19 +90,23 @@ func xferErr(err error) error {
 
 func (a *Agent) xferList(ctx context.Context, _ rpc.Empty) (rpc.XferArchiveList, error) {
 	out := rpc.XferArchiveList{Archives: []rpc.XferArchive{}, Dir: xferDir}
-	ents, err := os.ReadDir(xferDir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return out, nil
-		}
-		return out, xferErr(err)
-	}
-	for _, e := range ents {
-		if !e.Type().IsRegular() || !xferNameRe.MatchString(e.Name()) {
+	seen := map[string]bool{}
+	for _, d := range append([]string{xferDir}, xferMore...) {
+		ents, err := os.ReadDir(d)
+		if err != nil {
+			if d == xferDir && !os.IsNotExist(err) {
+				return out, xferErr(err)
+			}
 			continue
 		}
-		if fi, err := e.Info(); err == nil {
-			out.Archives = append(out.Archives, rpc.XferArchive{Name: e.Name(), Bytes: fi.Size(), ModTime: fi.ModTime().Unix()})
+		for _, e := range ents {
+			if !e.Type().IsRegular() || !xferNameRe.MatchString(e.Name()) || seen[e.Name()] || d != xferDir && !xferFound.MatchString(e.Name()) {
+				continue
+			}
+			if fi, err := e.Info(); err == nil && (d == xferDir || rootOwned(fi)) {
+				seen[e.Name()] = true
+				out.Archives = append(out.Archives, rpc.XferArchive{Name: e.Name(), Bytes: fi.Size(), ModTime: fi.ModTime().Unix(), Dir: d})
+			}
 		}
 	}
 	sort.Slice(out.Archives, func(i, j int) bool { return out.Archives[i].ModTime > out.Archives[j].ModTime })
@@ -98,7 +122,7 @@ func (a *Agent) xferAnalyse(ctx context.Context, p rpc.XferArchiveRef) (rpc.Xfer
 	if err != nil {
 		return rpc.XferAnalyseResult{}, xferErr(err)
 	}
-	res := rpc.XferAnalyseResult{Model: *m, MailHashes: map[string]string{}, ZoneTexts: map[string]string{}}
+	res := rpc.XferAnalyseResult{Model: *m, MailHashes: map[string]string{}, ZoneTexts: map[string]string{}, Secrets: m.Secrets}
 	for _, z := range m.Zones {
 		if z.Text != "" {
 			res.ZoneTexts[z.Domain] = z.Text
@@ -126,68 +150,147 @@ func xferRandHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// xferFetch pulls an archive with scp -s (SFTP) argv; the key/password only
-// ever lives in a 0600 file / the child's environment and is removed after.
-func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchResult, error) {
-	r := p.Remote
+// sshSession is a checked connection to another server. The credential only
+// lives in a 0600 file or in the environment of the child process.
+type sshSession struct {
+	r      xfer.Remote
+	ip     string
+	tmp    string
+	secret string
+	runner []string
+}
+
+func openSSH(ctx context.Context, r xfer.Remote, secret string, allowPrivate bool) (*sshSession, error) {
 	if err := r.Validate(); err != nil {
-		return rpc.XferFetchResult{}, xferErr(err)
+		return nil, xferErr(err)
 	}
-	if !xferNameRe.MatchString(p.Archive) || p.Secret == "" {
-		return rpc.XferFetchResult{}, errf("xfer_remote_invalid", "archive name or credential missing")
+	if secret == "" {
+		return nil, errf("xfer_remote_invalid", "credential missing")
 	}
-	if _, err := exec.LookPath("scp"); err != nil {
-		return rpc.XferFetchResult{}, errf("not_installed", "scp (openssh-client) is not installed")
+	for _, p := range []string{"scp", "ssh"} {
+		if _, err := exec.LookPath(p); err != nil {
+			return nil, errf("not_installed", "%s (openssh-client) is not installed", p)
+		}
 	}
-	runner := []string{}
+	s := &sshSession{r: r, secret: secret}
 	if r.Auth == "password" {
 		if _, err := exec.LookPath("sshpass"); err != nil {
-			return rpc.XferFetchResult{}, errf("not_installed", "sshpass is not installed; use key authentication")
+			return nil, errf("not_installed", "sshpass is not installed; use key authentication")
 		}
-		runner = []string{"sshpass", "-e"}
+		s.runner = []string{"sshpass", "-e"}
 	}
 	rctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	ip, err := xfer.ResolveSafe(rctx, net.DefaultResolver, r.Host, p.AllowPrivate)
+	ip, err := xfer.ResolveSafe(rctx, net.DefaultResolver, r.Host, allowPrivate)
 	cancel()
 	if err != nil {
-		return rpc.XferFetchResult{}, xferErr(err)
+		return nil, xferErr(err)
 	}
+	s.ip = ip
 	if err := os.MkdirAll(xferDir, 0o700); err != nil {
-		return rpc.XferFetchResult{}, xferErr(err)
+		return nil, xferErr(err)
+	}
+	if s.tmp, err = os.MkdirTemp(xferDir, ".fetch-"); err != nil {
+		return nil, xferErr(err)
+	}
+	if r.Auth == "key" {
+		if err := os.WriteFile(s.key(), []byte(strings.TrimRight(secret, "\n")+"\n"), 0o600); err != nil {
+			s.close()
+			return nil, xferErr(err)
+		}
+	}
+	return s, nil
+}
+
+func (s *sshSession) key() string   { return filepath.Join(s.tmp, "id") }
+func (s *sshSession) hosts() string { return filepath.Join(xferDir, ".known_hosts") }
+func (s *sshSession) close()        { _ = os.RemoveAll(s.tmp) }
+
+func (s *sshSession) exec(ctx context.Context, argv []string) (string, error) {
+	argv = append(append([]string{}, s.runner...), argv...)
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root"}
+	if s.r.Auth == "password" {
+		cmd.Env = append(cmd.Env, "SSHPASS="+s.secret)
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		msg := strings.ReplaceAll(strings.TrimSpace(lastLines(string(out), 3)), s.secret, "***")
+		return string(out), errf("xfer_remote_failed", "%s: %v: %s", argv[len(s.runner)], err, msg)
+	}
+	return string(out), nil
+}
+
+func (s *sshSession) run(ctx context.Context, command string) (string, error) {
+	return s.exec(ctx, xfer.SSHArgv(s.r, s.ip, s.key(), s.hosts(), command, 20))
+}
+
+// anyArchive satisfies Remote.Validate when no path is given.
+const anyArchive = "/none.tar.gz"
+
+func (a *Agent) xferRemote(ctx context.Context, p rpc.XferRemote) (rpc.XferRemoteAccounts, error) {
+	p.Remote.RemotePath = anyArchive
+	s, err := openSSH(ctx, p.Remote, p.Secret, p.AllowPrivate)
+	if err != nil {
+		return rpc.XferRemoteAccounts{}, err
+	}
+	defer s.close()
+	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	out, err := s.run(cctx, xfer.ListCommand)
+	list := xfer.ParseAccounts(out)
+	if err != nil && len(list) == 0 {
+		return rpc.XferRemoteAccounts{}, err
+	}
+	return rpc.XferRemoteAccounts{Accounts: list}, nil
+}
+
+// xferFetch pulls an archive over SFTP. With Pack the other server writes it
+// first; its copy there is removed again.
+func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchResult, error) {
+	if !xferNameRe.MatchString(p.Archive) {
+		return rpc.XferFetchResult{}, errf("xfer_remote_invalid", "archive name")
+	}
+	pack := ""
+	if p.Pack != "" {
+		var err error
+		if pack, err = xfer.PackCommand(p.Pack); err != nil {
+			return rpc.XferFetchResult{}, xferErr(err)
+		}
+		p.Remote.RemotePath = anyArchive
 	}
 	dest := filepath.Join(xferDir, p.Archive)
 	if _, err := os.Lstat(dest); err == nil {
 		return rpc.XferFetchResult{}, errf("already_exists", "archive exists")
 	}
-	tmp, err := os.MkdirTemp(xferDir, ".fetch-")
+	s, err := openSSH(ctx, p.Remote, p.Secret, p.AllowPrivate)
 	if err != nil {
-		return rpc.XferFetchResult{}, xferErr(err)
+		return rpc.XferFetchResult{}, err
 	}
-	defer os.RemoveAll(tmp)
-	key := filepath.Join(tmp, "id")
-	if r.Auth == "key" {
-		sec := p.Secret
-		if !strings.HasSuffix(sec, "\n") {
-			sec += "\n"
+	defer s.close()
+	if pack != "" {
+		pctx, cancel := context.WithTimeout(ctx, 5*time.Hour)
+		out, err := s.run(pctx, pack)
+		cancel()
+		dir := xfer.PackDir(out)
+		if dir != "" {
+			defer func() {
+				cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+				defer cancel()
+				if _, err := s.run(cctx, xfer.CleanCommand(dir)); err != nil {
+					a.Log.Warn("transfer: the archive stays on the other server", "host", s.r.Host, "dir", dir, "err", err)
+				}
+			}()
 		}
-		if err := os.WriteFile(key, []byte(sec), 0o600); err != nil {
-			return rpc.XferFetchResult{}, xferErr(err)
+		if err != nil || dir == "" {
+			return rpc.XferFetchResult{}, errf("xfer_pack_failed", "%s: %v", p.Pack, err)
 		}
+		s.r.RemotePath = dir + "/cpmove-" + p.Pack + ".tar.gz"
 	}
-	part := filepath.Join(tmp, "archive.part")
-	argv := append(runner, xfer.ScpArgv(r, ip, key, filepath.Join(xferDir, ".known_hosts"), part, 20)...)
-	cctx, ccancel := context.WithTimeout(ctx, 2*time.Hour)
-	defer ccancel()
-	cmd := exec.CommandContext(cctx, argv[0], argv[1:]...)
-	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root"}
-	if r.Auth == "password" {
-		cmd.Env = append(cmd.Env, "SSHPASS="+p.Secret)
-	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := strings.TrimSpace(lastLines(string(out), 2))
-		msg = strings.ReplaceAll(msg, p.Secret, "***")
-		return rpc.XferFetchResult{}, errf("xfer_remote_failed", "scp: %v: %s", err, msg)
+	part := filepath.Join(s.tmp, "archive.part")
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Hour)
+	defer cancel()
+	if _, err := s.exec(cctx, xfer.ScpArgv(s.r, s.ip, s.key(), s.hosts(), part, 20)); err != nil {
+		return rpc.XferFetchResult{}, err
 	}
 	fi, err := os.Lstat(part)
 	if err != nil || !fi.Mode().IsRegular() {
@@ -200,6 +303,183 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 		return rpc.XferFetchResult{}, xferErr(err)
 	}
 	return rpc.XferFetchResult{Bytes: fi.Size()}, nil
+}
+
+// xferUpload adds one part to an archive the administrator uploads.
+func (a *Agent) xferUpload(_ context.Context, p rpc.XferUpload) (rpc.Empty, error) {
+	if !xferNameRe.MatchString(p.Archive) || strings.Contains(p.Archive, "..") {
+		return rpc.Empty{}, errf("xfer_invalid_archive", "invalid archive name")
+	}
+	defer a.lock("xfer-upload")()
+	dest := filepath.Join(xferDir, p.Archive)
+	if _, err := os.Lstat(dest); err == nil {
+		return rpc.Empty{}, errf("already_exists", "archive exists")
+	}
+	if err := os.MkdirAll(xferDir, 0o700); err != nil {
+		return rpc.Empty{}, xferErr(err)
+	}
+	part := filepath.Join(xferDir, ".upload-"+p.Archive)
+	flags := os.O_WRONLY | os.O_CREATE | syscall.O_NOFOLLOW
+	if p.Offset == 0 {
+		flags |= os.O_TRUNC
+	}
+	f, err := os.OpenFile(part, flags, 0o600)
+	if err != nil {
+		return rpc.Empty{}, xferErr(err)
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return rpc.Empty{}, xferErr(err)
+	}
+	if fi.Size() != p.Offset {
+		return rpc.Empty{}, errf("bad_params", "offset")
+	}
+	if _, err := f.WriteAt(p.Data, p.Offset); err != nil {
+		return rpc.Empty{}, xferErr(err)
+	}
+	if !p.Done {
+		return rpc.Empty{}, nil
+	}
+	return rpc.Empty{}, xferErr(os.Rename(part, dest))
+}
+
+var systemHash = regexp.MustCompile(`^\$(?:6|5|y|2[aby])\$[A-Za-z0-9./$=,]{20,200}$`)
+
+// xferPassword sets a password by its hash, so that an account that moves
+// here keeps its passwords.
+func (a *Agent) xferPassword(ctx context.Context, p rpc.XferPassword) (rpc.Empty, error) {
+	switch p.Kind {
+	case "account":
+		if _, err := a.managedHome(p.User); err != nil {
+			return rpc.Empty{}, err
+		}
+		if !systemHash.MatchString(p.Hash) {
+			return rpc.Empty{}, errf("invalid_password_hash", "account")
+		}
+		if _, err := run(ctx, []byte(p.User+":"+p.Hash+"\n"), "chpasswd", "-e"); err != nil {
+			return rpc.Empty{}, err
+		}
+		a.trySystemBox(p.User)
+		return rpc.Empty{}, nil
+	case "db":
+		if err := checkOwned(p.User, p.Name, "invalid_db_user"); err != nil {
+			return rpc.Empty{}, err
+		}
+		if len(p.Name) > 32 || !nativeHash.MatchString(p.Hash) {
+			return rpc.Empty{}, errf("invalid_password_hash", "database user")
+		}
+		hosts, err := dbHosts("")
+		if err != nil {
+			return rpc.Empty{}, err
+		}
+		db, err := a.mysql(ctx)
+		if err != nil {
+			return rpc.Empty{}, err
+		}
+		defer db.Close()
+		for _, h := range hosts {
+			if _, err := db.ExecContext(ctx, "ALTER USER ?@? "+a.byHash("mysql_native_password"), p.Name, h, p.Hash); err != nil {
+				return rpc.Empty{}, err
+			}
+		}
+		return rpc.Empty{}, nil
+	case "ftp":
+		if !reFTPLogin.MatchString(p.Name) {
+			return rpc.Empty{}, errf("invalid_ftp_login", "%s", p.Name)
+		}
+		if err := a.ownsAny(ftpDomain(p.Name), p.User, kindWeb); err != nil {
+			return rpc.Empty{}, err
+		}
+		if !systemHash.MatchString(p.Hash) {
+			return rpc.Empty{}, errf("invalid_password_hash", "ftp")
+		}
+		defer a.lock("ftp")()
+		b, err := os.ReadFile(a.L.FTPPasswd)
+		if err != nil {
+			return rpc.Empty{}, xferErr(err)
+		}
+		lines, found := strings.Split(string(b), "\n"), false
+		for i, l := range lines {
+			if f := strings.SplitN(l, ":", 3); len(f) == 3 && f[0] == p.Name {
+				lines[i], found = f[0]+":"+p.Hash+":"+f[2], true
+			}
+		}
+		if !found {
+			return rpc.Empty{}, errf("not_found", "%s", p.Name)
+		}
+		if err := writeAtomic(a.L.FTPPasswd, []byte(strings.Join(lines, "\n")), 0o600, -1, -1); err != nil {
+			return rpc.Empty{}, err
+		}
+		_, err = run(ctx, nil, "pure-pw", "mkdb", a.L.FTPPDB, "-f", a.L.FTPPasswd)
+		return rpc.Empty{}, err
+	}
+	return rpc.Empty{}, errf("bad_params", "kind")
+}
+
+var nativeHash = regexp.MustCompile(`^\*[0-9A-F]{40}$`)
+
+// xferSecrets collects what an account needs to keep its passwords and
+// certificates on another xPanel.
+func (a *Agent) xferSecrets(ctx context.Context, user string, man *xfer.Manifest) xfer.Secrets {
+	s := xfer.Secrets{Mail: map[string]string{}, DB: map[string]string{}, FTP: map[string]string{}, Certs: map[string]string{}}
+	for _, l := range fileLines(shadowFile) {
+		if f := strings.SplitN(l, ":", 3); len(f) == 3 && f[0] == user && systemHash.MatchString(f[1]) {
+			s.Account = f[1]
+		}
+	}
+	names := map[string]bool{}
+	for _, d := range man.Domains {
+		names[d.Name] = true
+	}
+	if m, err := readMap(a.dovecotPasswd(), ":"); err == nil {
+		for _, kv := range m {
+			_, d, _ := strings.Cut(kv[0], "@")
+			if !names[d] || a.mustOwn(kindMail, d, user) != nil {
+				continue
+			}
+			f, _, _ := strings.Cut(kv[1], ":")
+			_, _, h := passwordLocks(f)
+			if i := strings.IndexByte(h, '}'); i > 0 && reImportedHash.MatchString(h[i+1:]) {
+				s.Mail[kv[0]] = h[i+1:]
+			}
+		}
+	}
+	for _, x := range man.FTP {
+		for _, l := range fileLines(a.L.FTPPasswd) {
+			if f := strings.SplitN(l, ":", 3); len(f) == 3 && f[0] == x.Login && systemHash.MatchString(f[1]) {
+				s.FTP[x.Login] = f[1]
+			}
+		}
+	}
+	if len(man.DBUsers) > 0 {
+		if db, err := a.mysql(ctx); err == nil {
+			for _, u := range man.DBUsers {
+				var plugin, h string
+				if checkOwned(user, u.Name, "invalid_db_user") == nil &&
+					db.QueryRowContext(ctx, "SELECT plugin, authentication_string FROM mysql.user WHERE User=? AND Host='localhost'", u.Name).Scan(&plugin, &h) == nil && nativeHash.MatchString(h) {
+					s.DB[u.Name] = h
+				}
+			}
+			db.Close()
+		}
+	}
+	for _, d := range man.Domains {
+		if n, err := a.sslOwn(user, d.Name); err == nil {
+			c, k := a.certPaths(n)
+			chain, e1 := os.ReadFile(c)
+			key, e2 := os.ReadFile(k)
+			if e1 == nil && e2 == nil {
+				s.Certs[n] = strings.TrimSpace(string(key)) + "\n" + string(chain)
+			}
+		}
+	}
+	return s
+}
+
+func fileLines(p string) []string {
+	b, _ := os.ReadFile(p)
+	return strings.Split(string(b), "\n")
 }
 
 func (a *Agent) xferRestoreHome(ctx context.Context, p rpc.XferRestoreHome) (rpc.XferRestoreResult, error) {
@@ -312,7 +592,7 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 		return rpc.XferExportResult{}, errf("xfer_invalid_archive", "invalid archive name")
 	}
 	var man xfer.Manifest
-	if err := json.Unmarshal(p.Manifest, &man); err != nil || man.Account.Username != p.User {
+	if err := json.Unmarshal(p.Manifest, &man); err != nil || len(p.Paths) == 0 && man.Account.Username != p.User {
 		return rpc.XferExportResult{}, errf("bad_params", "manifest")
 	}
 	e, err := lookupUser(p.User)
@@ -350,7 +630,16 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 	gz := gzip.NewWriter(f)
 	w := xfer.NewWriter(gz)
 	files := 0
-	if err := xferAddHome(ctx, w, e, &files); err != nil {
+	paths := []rpc.XferPath{{From: ".", To: "."}}
+	if len(p.Paths) > 0 {
+		paths = p.Paths
+	}
+	for _, x := range paths {
+		if !fs.ValidPath(x.From) || !fs.ValidPath(x.To) || len(p.Paths) > 0 && (x.From == "." || x.To == ".") {
+			return rpc.XferExportResult{}, errf("bad_params", "path")
+		}
+	}
+	if err := xferAddHome(ctx, w, e, paths, &files); err != nil {
 		return rpc.XferExportResult{}, xferErr(err)
 	}
 	if len(p.Databases) > 0 {
@@ -370,6 +659,19 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 			return rpc.XferExportResult{}, xferErr(err)
 		}
 		files++
+	}
+	sec := a.xferSecrets(ctx, p.User, &man)
+	sec.Panel = p.PanelHash
+	if len(p.Paths) > 0 {
+		sec.Panel, sec.Account = "", p.PanelHash
+	}
+	if b, err := json.Marshal(sec); err != nil {
+		return rpc.XferExportResult{}, xferErr(err)
+	} else if err := w.AddBytes("secrets/secrets.json", b); err != nil {
+		return rpc.XferExportResult{}, xferErr(err)
+	}
+	for d := range sec.Certs {
+		man.Certs = append(man.Certs, xfer.Cert{Domain: d, HasKey: true})
 	}
 	man.CreatedAt = time.Now().Unix()
 	man.SourceHost = a.Cfg.Hostname
@@ -396,7 +698,7 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 // xferAddHome adds the home below homedir/. Only files owned by the account
 // are read (a hard link to a foreign file is skipped); symlinks are stored as
 // links (never followed) and only when they stay inside the home.
-func xferAddHome(ctx context.Context, w *xfer.Writer, e passwdEntry, files *int) error {
+func xferAddHome(ctx context.Context, w *xfer.Writer, e passwdEntry, paths []rpc.XferPath, files *int) error {
 	root, err := os.OpenRoot(e.home)
 	if err != nil {
 		return err
@@ -405,7 +707,32 @@ func xferAddHome(ctx context.Context, w *xfer.Writer, e passwdEntry, files *int)
 	if err := w.AddDir("homedir", 0o750); err != nil {
 		return err
 	}
-	return fs.WalkDir(root.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+	made := map[string]bool{".": true}
+	var parents func(d string) error
+	parents = func(d string) error {
+		if made[d] {
+			return nil
+		}
+		if err := parents(path.Dir(d)); err != nil {
+			return err
+		}
+		made[d] = true
+		return w.AddDir("homedir/"+d, 0o750)
+	}
+	for _, p := range paths {
+		if err := parents(path.Dir(p.To)); err != nil {
+			return err
+		}
+		made[p.To] = true
+		if err := xferWalk(ctx, w, root, e, p, files); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func xferWalk(ctx context.Context, w *xfer.Writer, root *os.Root, e passwdEntry, p rpc.XferPath, files *int) error {
+	return fs.WalkDir(root.FS(), p.From, func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // unreadable subtree: skipped
 		}
@@ -422,6 +749,9 @@ func xferAddHome(ctx context.Context, w *xfer.Writer, e passwdEntry, files *int)
 			return nil
 		}
 		name := "homedir/" + rel
+		if p.From != "." {
+			name = "homedir/" + p.To + strings.TrimPrefix(rel, p.From)
+		}
 		switch {
 		case d.Type()&fs.ModeSymlink != 0:
 			t, err := root.Readlink(rel)

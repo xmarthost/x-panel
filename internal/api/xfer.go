@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,6 +53,17 @@ type XferImportReq struct {
 	SkipHome  bool   `json:"skip_home"`
 	SkipDBs   bool   `json:"skip_databases"`
 	SkipMail  bool   `json:"skip_mail"`
+	SkipCron  bool   `json:"skip_cron"`
+	SkipFTP   bool   `json:"skip_ftp"`
+	SkipSSL   bool   `json:"skip_ssl"`
+	// MakePackage creates the package of the source with its limits when no package has its name.
+	MakePackage bool `json:"make_package"`
+	// ARecords says which address records of the old server get the address of this one:
+	// all (default) or basic (only the names every new zone has).
+	ARecords    string `json:"a_records"`
+	Overwrite   bool   `json:"overwrite"`    // terminate the account of the same name first
+	DedicatedIP *bool  `json:"dedicated_ip"` // absent: what the package says
+	KeepArchive bool   `json:"keep_archive"` // remote transfers delete the archive after a complete import
 }
 
 type XferFetchReq struct {
@@ -75,6 +87,8 @@ func (s *Server) mountXfer(r chi.Router) {
 	s.Jobs().Register(jobXferImport, s.runXferImport)
 	s.Jobs().Register(jobXferExport, s.runXferExport)
 	s.Jobs().Register(jobXferFetch, s.runXferFetch)
+	s.mountXferMore(r)
+	s.Jobs().Long(jobXferImport, jobXferExport, jobXferFetch, jobXferCopy, jobXferConvert, jobFullBackup, jobAccountMove, jobAccountRename)
 }
 
 var xferArchiveRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`)
@@ -133,7 +147,7 @@ func (s *Server) xferConflicts(ctx context.Context, m *xfer.Model) []XferConflic
 	}
 	for _, db := range m.Databases {
 		n = 0
-		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM databases WHERE name=?`, xferDBName(m.Account.Username, db.Name)).Scan(&n)
+		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM databases WHERE name=?`, m.Account.Username+"_"+xferShort(m, db.Name)).Scan(&n)
 		if n > 0 {
 			out = append(out, XferConflict{Kind: "database", Value: db.Name})
 		}
@@ -141,10 +155,12 @@ func (s *Server) xferConflicts(ctx context.Context, m *xfer.Model) []XferConflic
 	return out
 }
 
-// xferDBName is the xPanel database a dump lands in (<user>_<short>).
-func xferDBName(user, src string) string {
-	short := strings.TrimPrefix(src, user+"_")
-	return user + "_" + short
+// xferShort is the name of a database or its user without the account's prefix.
+func xferShort(m *xfer.Model, n string) string {
+	if m.Account.Was != "" {
+		n = strings.TrimPrefix(n, m.Account.Was+"_")
+	}
+	return strings.TrimPrefix(n, m.Account.Username+"_")
 }
 
 func (s *Server) xferAnalyse(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -324,11 +340,8 @@ func (s *Server) xferImport(w http.ResponseWriter, r *http.Request) (any, error)
 	if err := xferArchiveName(in.Archive); err != nil {
 		return nil, err
 	}
-	if in.PackageID != 0 {
-		var n int
-		if _ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM packages WHERE id=?`, in.PackageID).Scan(&n); n == 0 {
-			return nil, badField("not_found", "package_id")
-		}
+	if err := s.xferOptions(r.Context(), &in); err != nil {
+		return nil, err
 	}
 	id, err := s.Jobs().Enqueue(r.Context(), jobs.Spec{Kind: jobXferImport, ActorID: userOf(r).ID, Payload: xferImportPayload{in}})
 	if err != nil {
@@ -368,6 +381,21 @@ func asUser(ctx context.Context, u *store.User, body any) *http.Request {
 	r, _ := http.NewRequestWithContext(context.WithValue(ctx, kUser, u), "POST", "/internal/xfer", bytes.NewReader(b))
 	r.Header.Set("Content-Type", "application/json")
 	return r
+}
+
+// xferQuota is the quota a mailbox had, within the limits of the package here.
+// 0 in an archive means unlimited.
+func xferQuota(pkg store.Package, q int64) int64 {
+	if q <= 0 {
+		q = Unlimited
+	}
+	if limited(pkg.MailQuotaMB) && pkg.MailQuotaMB > 0 && (q == Unlimited || q > pkg.MailQuotaMB) {
+		q = pkg.MailQuotaMB
+	}
+	if limited(pkg.DiskMB) && q > pkg.DiskMB {
+		q = pkg.DiskMB
+	}
+	return q
 }
 
 func xferPassword() string { return "Xf-" + xferToken(15) + "-9aZ" }
@@ -415,11 +443,19 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	}
 	rep := &XferReport{Format: m.Format, Username: m.Account.Username, Steps: []XferStep{}, Unsupported: m.Unsupported, Warnings: m.Warnings}
 	_, _ = s.Store.DB.ExecContext(ctx, `UPDATE xfer_runs SET format=?, username=?, status='running' WHERE archive=? AND status='queued' AND kind='import'`, m.Format, m.Account.Username, in.Archive)
+	if in.Overwrite {
+		if err := s.xferOverwrite(ctx, &actor, m, rep); err != nil {
+			return rep, err
+		}
+	}
 	if c := s.xferConflicts(ctx, m); len(c) > 0 {
 		rep.Conflicts = c
 		return rep, conflict("xfer_conflict")
 	}
 	pkgID := in.PackageID
+	if pkgID == 0 && in.MakePackage {
+		s.xferPackage(ctx, &actor, m, rep)
+	}
 	if pkgID == 0 {
 		_ = s.Store.DB.QueryRowContext(ctx, `SELECT id FROM packages WHERE name=?`, m.Account.Plan).Scan(&pkgID)
 		if pkgID == 0 {
@@ -431,28 +467,37 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 		email = ""
 	}
 	u, warns, err := s.CreateAccount(ctx, &actor, CreateAccountReq{Username: m.Account.Username, Domain: m.Account.MainDomain,
-		Password: xferPassword(), Email: email, PackageID: pkgID})
+		Password: xferPassword(), Email: email, PackageID: pkgID, DedicatedIP: in.DedicatedIP})
 	if err != nil {
 		rep.add("account", m.Account.Username, "failed", errCode(err))
 		return rep, err
 	}
 	rep.AccountID = u.ID
-	rep.add("account", u.Username, "action_required", "created with a random password; set a new password for the account")
+	s.xferAccountPassword(ctx, u, an.Secrets, rep)
 	for _, w := range warns {
 		rep.Warnings = append(rep.Warnings, fmt.Sprint(w))
 	}
+	have := s.xferPHP(ctx)
 	mainID := int64(0)
 	_ = s.Store.DB.QueryRowContext(ctx, `SELECT id FROM domains WHERE name=? AND user_id=?`, m.Account.MainDomain, u.ID).Scan(&mainID)
 
 	// domains
 	for _, d := range m.Domains {
+		php := d.PHP
+		if php != "" && !have[php] {
+			rep.add("php", d.Name, "action_required", "PHP "+php+" is not installed; the site uses the default version")
+			php = ""
+		}
 		if d.Kind == "main" {
+			if d.DocRoot != "" && d.DocRoot != "public_html" || php != "" {
+				s.xferStep(rep, "domain", d.Name, s.xferMainDomain(ctx, u, mainID, d.DocRoot, php))
+			}
 			continue
 		}
-		req := DomainReq{Name: d.Name, Kind: d.Kind}
+		req := DomainReq{Name: d.Name, Kind: d.Kind, DocRoot: d.DocRoot, PHPVersion: php}
 		switch d.Kind {
 		case "parked":
-			req.Kind, req.ParentID = "alias", mainID
+			req.Kind, req.ParentID, req.DocRoot, req.PHPVersion = "alias", mainID, "", ""
 		case "sub":
 			if !strings.HasSuffix(d.Name, "."+m.Account.MainDomain) {
 				req.Kind = "addon" // subdomain of an addon: kept as its own site
@@ -461,10 +506,16 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 			}
 		}
 		_, err := s.createDomain(nil, asUser(ctx, u, req))
+		if c := errCode(err); req.DocRoot != "" && (c == "invalid_docroot" || c == "docroot_not_public" || c == "private_dir") {
+			rep.add("domain", d.Name, "action_required", "folder "+d.DocRoot+" is not allowed here; the standard folder is used")
+			req.DocRoot = ""
+			_, err = s.createDomain(nil, asUser(ctx, u, req))
+		}
 		s.xferStep(rep, "domain", d.Name, err)
 	}
 	// DNS zones (merged into the zones provisioning created)
 	if !in.SkipDNS {
+		oldIP := xferOldIP(m)
 		for _, z := range m.Zones {
 			var did int64
 			_ = s.Store.DB.QueryRowContext(ctx, `SELECT id FROM domains WHERE name=? AND user_id=?`, z.Domain, u.ID).Scan(&did)
@@ -472,7 +523,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 				rep.add("dns", z.Domain, "skipped", "zone of a domain that was not created")
 				continue
 			}
-			s.xferStep(rep, "dns", z.Domain, s.xferZoneImport(ctx, u, z))
+			s.xferStep(rep, "dns", z.Domain, s.xferZoneImport(ctx, u, z, oldIP, in.ARecords == "basic"))
 		}
 	}
 	// home directory
@@ -488,10 +539,11 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 		}
 	}
 	// databases
+	dbs := map[string]xferDB{}
 	if !in.SkipDBs {
 		for _, d := range m.Databases {
-			short := strings.TrimPrefix(d.Name, u.Username+"_")
-			_, name, err := s.newDatabase(asUser(ctx, u, nil), short)
+			short := xferShort(m, d.Name)
+			dbID, name, err := s.newDatabase(asUser(ctx, u, nil), short)
 			if err != nil {
 				rep.add("database", d.Name, "failed", errCode(err))
 				continue
@@ -503,19 +555,27 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 			if err != nil {
 				rep.add("database", name, "failed", errCode(err))
 			} else {
-				rep.add("database", name, "action_required", "data imported; create a database user and update the site's configuration")
+				dbs[d.Name] = xferDB{dbID, name}
+				if name != d.Name {
+					rep.add("database", name, "action_required", "was "+d.Name+"; change it in the configuration of the site")
+				} else {
+					rep.add("database", name, "ok", fmt.Sprintf("%d bytes", dr.Bytes))
+				}
 			}
 		}
+	}
+	if !in.SkipDBs {
+		s.xferDBUsers(ctx, u, m, an.Secrets, dbs, rep)
+	}
+	if !in.SkipFTP {
+		s.xferFTP(ctx, u, m, an.Secrets, rep)
 	}
 	// mail
 	if !in.SkipMail {
 		for _, mb := range m.Mailboxes {
 			local, dom, _ := strings.Cut(mb.Address, "@")
 			req := MailboxReq{Local: local, Domain: dom, Password: xferPassword()}
-			req.QuotaMB = LimitOf(1024) // xPanel's default mailbox quota
-			if mb.QuotaMB > 0 {
-				req.QuotaMB = LimitOf(mb.QuotaMB)
-			}
+			req.QuotaMB = LimitOf(xferQuota(s.packageOf(ctx, u), mb.QuotaMB))
 			_, err := s.createMailbox(nil, asUser(ctx, u, req))
 			switch {
 			case err != nil:
@@ -540,8 +600,11 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 			}
 		}
 	}
-	for _, c := range m.Certs {
-		rep.add("ssl", c.Domain, "skipped", "issue a free Let's Encrypt certificate after DNS points to this server")
+	if !in.SkipSSL {
+		s.xferCerts(ctx, u, m, an.Secrets, rep)
+	}
+	if !in.SkipCron {
+		s.xferCron(ctx, u, m, rep)
 	}
 	s.Log.Info("xfer import finished", "user", u.Username, "format", m.Format, "steps", len(rep.Steps))
 	return rep, nil
@@ -553,15 +616,6 @@ func (s *Server) xferStep(rep *XferReport, part, item string, err error) {
 		return
 	}
 	rep.add(part, item, "ok", "")
-}
-
-func (s *Server) xferZoneImport(ctx context.Context, u *store.User, z xfer.Zone) error {
-	r := asUser(ctx, u, ZoneImportReq{Text: z.Text, Mode: "merge"})
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("domain", z.Domain)
-	r = r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rctx))
-	_, err := s.applyImport(nil, r)
-	return err
 }
 
 // ---- export -------------------------------------------------------------------------
@@ -600,12 +654,33 @@ func (s *Server) runXferExport(ctx context.Context, j *jobs.Job) (any, error) {
 	return res, nil
 }
 
+// xferParts is everything an archive of an account contains besides its files.
+type xferParts struct {
+	man   xfer.Manifest
+	dbs   []string
+	blobs []rpc.XferBlob
+	boxes []xferBox
+}
+
+type xferBox struct {
+	Address string `json:"address"`
+	QuotaMB int64  `json:"quota_mb"`
+}
+
 func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.XferExportResult, error) {
 	u, err := s.userByID(ctx, pl.UserID)
 	if err != nil {
 		return nil, err
 	}
-	man := xfer.Manifest{XPanelVersion: s.Version, Account: xfer.Account{Username: u.Username, Email: u.Email}}
+	p, err := s.xferCollect(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	return s.xferPack(ctx, &u, p, rpc.XferExport{Archive: pl.Archive, PanelHash: u.PasswordHash})
+}
+
+func (s *Server) xferCollect(ctx context.Context, u store.User) (*xferParts, error) {
+	man := xfer.Manifest{CronEmail: s.Store.Get(fmt.Sprintf("cron_email:%d", u.ID), ""), XPanelVersion: s.Version, Account: xfer.Account{Username: u.Username, Email: u.Email, IP: s.accountIP(ctx, u.ID)}}
 	var dbs []string
 	var blobs []rpc.XferBlob
 	ds, err := s.domainsOf(ctx, u.ID)
@@ -621,7 +696,7 @@ func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.X
 		case d.Kind == "alias":
 			kind = "parked"
 		}
-		man.Domains = append(man.Domains, xfer.Domain{Name: d.Name, Kind: kind})
+		man.Domains = append(man.Domains, xfer.Domain{Name: d.Name, Kind: kind, DocRoot: d.DocRoot, PHP: d.PHPVersion})
 	}
 	if man.Account.MainDomain == "" && len(man.Domains) > 0 {
 		man.Account.MainDomain, man.Domains[0].Kind = man.Domains[0].Name, "main"
@@ -662,15 +737,11 @@ func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.X
 		blobs = append(blobs, rpc.XferBlob{Name: member, Content: txt})
 		man.Zones = append(man.Zones, xfer.Zone{Domain: d.Name, Member: member})
 	}
-	// mail: forwarders and mailbox names/quotas (hashes stay on the source)
-	type mbx struct {
-		Address string `json:"address"`
-		QuotaMB int64  `json:"quota_mb"`
-	}
-	mbs := []mbx{}
+	// mail: forwarders and mailbox names/quotas (the agent adds the password hashes)
+	mbs := []xferBox{}
 	if rows, err := s.Store.DB.QueryContext(ctx, `SELECT email, quota_mb FROM mailboxes WHERE user_id=? ORDER BY email`, u.ID); err == nil {
 		for rows.Next() {
-			var x mbx
+			var x xferBox
 			if rows.Scan(&x.Address, &x.QuotaMB) == nil {
 				mbs = append(mbs, x)
 			}
@@ -686,13 +757,22 @@ func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.X
 		}
 		rows.Close()
 	}
-	mb, _ := json.Marshal(mbs)
-	blobs = append(blobs, rpc.XferBlob{Name: "mail/mailboxes.json", Content: string(mb)})
-	raw, _ := json.Marshal(man)
+	if err := s.xferExportMore(ctx, u.ID, &man); err != nil {
+		return nil, err
+	}
+	return &xferParts{man: man, dbs: dbs, blobs: blobs, boxes: mbs}, nil
+}
+
+// xferPack lets the agent write the archive.
+func (s *Server) xferPack(ctx context.Context, u *store.User, p *xferParts, req rpc.XferExport) (*rpc.XferExportResult, error) {
+	mb, _ := json.Marshal(p.boxes)
+	raw, _ := json.Marshal(p.man)
+	req.User, req.Databases, req.Manifest = u.Username, p.dbs, raw
+	req.Blobs = append(slices.Clone(p.blobs), rpc.XferBlob{Name: "mail/mailboxes.json", Content: string(mb)})
 	var res rpc.XferExportResult
 	cctx, cancel := context.WithTimeout(ctx, 8*time.Hour)
 	defer cancel()
-	if err := s.Agent.Call(cctx, rpc.MXferExport, rpc.XferExport{User: u.Username, Archive: pl.Archive, Databases: dbs, Blobs: blobs, Manifest: raw}, &res); err != nil {
+	if err := s.Agent.Call(cctx, rpc.MXferExport, req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil

@@ -52,7 +52,7 @@ var accountField = map[string]struct {
 	rpc.MBackupCredsExport: {"user", false}, rpc.MBackupCredsLoad: {"user", false}, rpc.MBackupForget: {"user", false}, rpc.MBackupCopy: {"user", false}, // v0.4 backup_creds.go
 	rpc.MDBXRemoteSync: {"owner", false}, rpc.MDBXProcessList: {"owner", false}, rpc.MDBXKill: {"owner", false}, // v0.4 dbx.go
 	rpc.MPGCreate: {"owner", false}, rpc.MPGDrop: {"owner", false}, rpc.MPGPassword: {"owner", false}, rpc.MPGLimit: {"owner", false}, rpc.MPGSizes: {"owner", false}, // v0.4 pg.go
-	rpc.MXferRestoreHome: {"user", false}, rpc.MXferRestoreDB: {"owner", false}, rpc.MXferExport: {"user", false}, // v0.4 xfer.go
+	rpc.MXferRestoreHome: {"user", false}, rpc.MXferRestoreDB: {"owner", false}, rpc.MXferExport: {"user", false}, rpc.MXferPassword: {"user", false}, // v0.4 xfer.go
 }
 
 // gateExempt are the methods that name no tenant account (server-level) or
@@ -66,7 +66,7 @@ var gateExempt = map[string]string{
 	rpc.MAccountTerminate:  "own not_managed check (homeAny + isManaged)",
 	rpc.MAccountQuotaBatch: "checks every item with managedHome",
 	rpc.MProvidersDetect:   "server (read-only component inventory, no parameters)",
-	rpc.MXferList:          "server (admin xfer directory)", rpc.MXferAnalyse: "server (read-only parse of an archive in the xfer directory)", rpc.MXferFetch: "server (download into the xfer directory, SSRF-guarded)", rpc.MXferDelete: "server (xfer directory)", // v0.4 xfer.go
+	rpc.MXferList:          "server (admin xfer directory)", rpc.MXferAnalyse: "server (read-only parse of an archive in the xfer directory)", rpc.MXferFetch: "server (download into the xfer directory, SSRF-guarded)", rpc.MXferDelete: "server (xfer directory)", rpc.MXferUpload: "server (xfer directory)", rpc.MXferRemote: "server (reads the account list of another server, SSRF-guarded)", // v0.4 xfer.go
 	rpc.MDNSZoneList: "server (read-only list of zones)", rpc.MDNSZonePurge: "refuses a zone that has an owner", // v1.2 v12_dns.go
 	rpc.MPGStatus: "server (PostgreSQL presence/version, no parameters)", // v0.4 pg.go
 }

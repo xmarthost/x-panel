@@ -6,12 +6,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
@@ -43,7 +47,8 @@ func xferEnv(t *testing.T) (src, dst string) {
 
 func TestXferExportAnalyseRestoreHome(t *testing.T) {
 	_, dst := xferEnv(t)
-	a := &Agent{}
+	d := t.TempDir()
+	a := New(Config{OwnersDir: filepath.Join(d, "owners"), SSLDir: d, NoSystemd: true}, &distro.Layout{DovecotDir: d, FTPPasswd: filepath.Join(d, "ftp")}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	ctx := context.Background()
 	man, _ := json.Marshal(xfer.Manifest{Account: xfer.Account{Username: "bob", MainDomain: "bob.test"},
 		Domains: []xfer.Domain{{Name: "bob.test", Kind: "main"}}, Zones: []xfer.Zone{{Domain: "bob.test", Member: "dnszones/bob.test.zone"}}})
@@ -110,6 +115,32 @@ func TestXferFetchValidation(t *testing.T) {
 	for i, c := range cases {
 		if _, err := a.xferFetch(context.Background(), c); err == nil {
 			t.Errorf("case %d accepted", i)
+		}
+	}
+}
+
+func TestXferUploadAndPassword(t *testing.T) {
+	_, dst := xferEnv(t)
+	d := t.TempDir()
+	a := New(Config{OwnersDir: filepath.Join(d, "owners"), NoSystemd: true}, &distro.Layout{DovecotDir: d}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx := context.Background()
+	up := func(off int64, b string, done bool) error {
+		_, err := a.xferUpload(ctx, rpc.XferUpload{Archive: "backup-u.tar.gz", Offset: off, Data: []byte(b), Done: done})
+		return err
+	}
+	if up(0, "abc", false) != nil || up(2, "x", false) == nil || up(3, "def", true) != nil {
+		t.Fatal("parts")
+	}
+	if b, _ := os.ReadFile(filepath.Join(xferDir, "backup-u.tar.gz")); string(b) != "abcdef" {
+		t.Fatalf("%q in %s", b, dst)
+	}
+	if up(0, "abc", true) == nil {
+		t.Fatal("an existing archive was overwritten")
+	}
+	for _, p := range []rpc.XferPassword{{User: "root", Kind: "account", Hash: "$6$abcdefgh$" + strings.Repeat("a", 86)}, {User: "bob", Kind: "db", Name: "alice_x", Hash: "*" + strings.Repeat("A", 40)},
+		{User: "bob", Kind: "account", Hash: "x\nroot:y"}, {User: "bob", Kind: "none"}} {
+		if _, err := a.xferPassword(ctx, p); err == nil {
+			t.Errorf("accepted: %+v", p)
 		}
 	}
 }

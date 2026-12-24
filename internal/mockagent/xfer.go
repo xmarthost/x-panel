@@ -48,7 +48,7 @@ func (m *Mock) mockXfer(method string, params any) (any, error) {
 		ents, _ := os.ReadDir(XferDir)
 		for _, e := range ents {
 			if fi, err := e.Info(); err == nil && fi.Mode().IsRegular() && mockXferName.MatchString(e.Name()) {
-				out.Archives = append(out.Archives, rpc.XferArchive{Name: e.Name(), Bytes: fi.Size(), ModTime: fi.ModTime().Unix()})
+				out.Archives = append(out.Archives, rpc.XferArchive{Name: e.Name(), Bytes: fi.Size(), ModTime: fi.ModTime().Unix(), Dir: XferDir})
 			}
 		}
 		sort.Slice(out.Archives, func(i, j int) bool { return out.Archives[i].ModTime > out.Archives[j].ModTime })
@@ -64,7 +64,7 @@ func (m *Mock) mockXfer(method string, params any) (any, error) {
 		if err != nil {
 			return nil, xferRPCErr(err)
 		}
-		return rpc.XferAnalyseResult{Model: *md}, nil
+		return rpc.XferAnalyseResult{Model: *md, Secrets: md.Secrets}, nil
 	case rpc.MXferDelete:
 		var p rpc.XferArchiveRef
 		conv(params, &p)
@@ -74,6 +74,24 @@ func (m *Mock) mockXfer(method string, params any) (any, error) {
 		}
 		_ = os.Remove(ap)
 		return rpc.Empty{}, nil
+	case rpc.MXferPassword:
+		return rpc.Empty{}, nil
+	case rpc.MXferUpload:
+		var p rpc.XferUpload
+		conv(params, &p)
+		ap, err := path(p.Archive)
+		if err != nil {
+			return nil, err
+		}
+		f, err := os.OpenFile(ap, os.O_WRONLY|os.O_CREATE, 0o600)
+		if err != nil {
+			return nil, xferRPCErr(err)
+		}
+		defer f.Close()
+		_, err = f.WriteAt(p.Data, p.Offset)
+		return rpc.Empty{}, err
+	case rpc.MXferRemote:
+		return rpc.XferRemoteAccounts{Accounts: []xfer.RemoteAccount{{Username: "shop", Domain: "shop.example", Plan: "basic", Owner: "root"}, {Username: "blog", Domain: "blog.example", Plan: "basic", Owner: "root"}}}, nil
 	case rpc.MXferFetch:
 		return nil, &rpc.Error{Code: "unsupported", Message: "the mock agent does not connect to remote hosts"}
 	case rpc.MXferRestoreHome, rpc.MXferRestoreDB:

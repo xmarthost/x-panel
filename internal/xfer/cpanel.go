@@ -4,8 +4,10 @@ package xfer
 
 import (
 	"bufio"
+	"encoding/json"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,7 +19,13 @@ import (
 //   userdata/main           YAML: main_domain, addon_domains, parked_domains, sub_domains
 //   userdata/<domain>       YAML: documentroot
 //   homedir/                the home directory
-//   mysql/<db>.sql          per-database dumps (mysql.sql = grants, not imported)
+//   mysql/<db>.sql          per-database dumps
+//   mysql.sql               grants and password hashes of the database users
+//   mysql.sql-auth.json     the same hashes in newer versions
+//   shadow, quota           password hash of the account, disk quota in MB
+//   proftpdpasswd           FTP accounts
+//   cron/USER               crontab
+//   apache_tls/<domain>     key, certificate and chain of a website
 //   dnszones/<domain>.db    BIND zone files
 //   va/<domain>             mail forwarders "local@domain: target, target"
 //   etc/<domain>/passwd|shadow|quota   mailboxes, their crypt hashes and quotas
@@ -125,9 +133,20 @@ func analyseCPanel(s *scan) (*Model, error) {
 	if u := strings.ToLower(kv["USER"]); u != "" {
 		user = u
 	}
-	m.Account = Account{Username: user, Email: kv["CONTACTEMAIL"], Plan: kv["PLAN"], MainDomain: strings.ToLower(kv["DNS"])}
+	m.Limits = cpLimits(kv, get("quota"))
+	if f := strings.SplitN(strings.TrimSpace(string(get("shadow"))), ":", 3); len(f) > 0 {
+		h := f[0]
+		if !strings.HasPrefix(h, "$") && len(f) > 1 { // a whole line of /etc/shadow
+			h = f[1]
+		}
+		if strings.HasPrefix(h, "$") {
+			m.Secrets.Account, m.HasPassword = h, true
+		}
+	}
+	m.Account = Account{Username: user, Email: kv["CONTACTEMAIL"], Plan: kv["PLAN"], IP: kv["IP"], MainDomain: strings.ToLower(kv["DNS"])}
 
 	seen := map[string]bool{}
+	helper := map[string]string{} // addon domain → its internal subdomain, which holds the settings
 	add := func(name, kind string) {
 		name = strings.ToLower(strings.TrimSpace(name))
 		if name == "" || seen[name] {
@@ -139,9 +158,16 @@ func analyseCPanel(s *scan) (*Model, error) {
 		}
 		seen[name] = true
 		d := Domain{Name: name, Kind: kind}
-		if b := get("userdata/" + name); b != nil {
+		conf := name
+		if helper[name] != "" {
+			conf = helper[name]
+		}
+		if b := get("userdata/" + conf); b != nil {
 			sc, _, _ := parseYAMLish(b)
-			d.DocRoot = sc["documentroot"]
+			d.DocRoot = underHome(sc["documentroot"])
+			if v := eaPHP.FindStringSubmatch(sc["phpversion"]); v != nil {
+				d.PHP = v[1] + "." + v[2]
+			}
 		}
 		m.Domains = append(m.Domains, d)
 	}
@@ -156,6 +182,7 @@ func analyseCPanel(s *scan) (*Model, error) {
 		for k, v := range mp["addon_domains"] {
 			keys = append(keys, k)
 			addonSubs[strings.ToLower(v)] = true
+			helper[strings.ToLower(k)] = strings.ToLower(v)
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
@@ -196,11 +223,7 @@ func analyseCPanel(s *scan) (*Model, error) {
 					continue
 				}
 				m.Databases = append(m.Databases, Database{Name: db, Dump: "mysql/" + rest, Bytes: s.sizes[n]})
-			} else if rel == "mysql.sql" {
-				parts["mysql.sql"] = true
 			}
-		case "mysql.sql":
-			parts["mysql.sql"] = true
 		case "dnszones":
 			if strings.HasSuffix(rest, ".db") && !strings.Contains(rest, "/") {
 				d := strings.ToLower(strings.TrimSuffix(rest, ".db"))
@@ -217,27 +240,50 @@ func analyseCPanel(s *scan) (*Model, error) {
 			if file == "passwd" && okDomain(dom) {
 				m.Mailboxes = append(m.Mailboxes, parseMailboxes(dom, s.meta[n], get("etc/"+dom+"/shadow"), get("etc/"+dom+"/quota"))...)
 			}
+		case "apache_tls":
+			dom, file, _ := strings.Cut(strings.ToLower(rest), "/")
+			if pem := s.meta[n]; okDomain(dom) && (file == "" || file == "combined") && len(pem) > 0 {
+				if m.Secrets.Certs == nil {
+					m.Secrets.Certs = map[string]string{}
+				}
+				m.Secrets.Certs[dom] = string(pem)
+				m.Certs = append(m.Certs, Cert{Domain: dom, HasKey: strings.Contains(string(pem), "PRIVATE KEY-----")})
+			}
+		case "cron":
+			m.Cron, m.CronEmail = parseCron(s.meta[n])
+		case "proftpdpasswd":
+			parseFTP(m, s.meta[n])
 		case "sslcerts", "sslkeys", "ssl":
 			parts["ssl"] = true
-		case "cron", "vf", "vfilters", "fp", "proftpdpasswd", "psql", "logs", "bandwidth", "mm", "mma", "suspended", "suspendinfo", "homedir.tar", "pgsql", "apache_tls", "authnames", "ips", "resellerconfig", "resellerfeatures", "resellerpackages", "nobodyfiles", "locale", "sds", "sds2", "shells", "counters", "domainkeys", "httpfiles", "interchange", "meta", "my.cnf", "quota", "shadow", "ssldomain", "team":
+		case "vf", "vfilters", "fp", "psql", "logs", "bandwidth", "mm", "mma", "suspended", "suspendinfo", "homedir.tar", "pgsql", "authnames", "ips", "resellerconfig", "resellerfeatures", "resellerpackages", "nobodyfiles", "locale", "sds", "sds2", "shells", "counters", "domainkeys", "httpfiles", "interchange", "meta", "my.cnf", "ssldomain", "team":
 			parts[top] = true
 		}
 	}
 	reasons := map[string]string{
-		"mysql.sql":     "MySQL users and grants are not imported; database users are re-created on xPanel with new passwords",
-		"ssl":           "cPanel certificates are not imported; xPanel issues free Let's Encrypt certificates once DNS points here",
-		"cron":          "cron jobs are listed but never imported automatically (they could run arbitrary commands)",
-		"vf":            "mail filters (Exim filter syntax) are not converted",
-		"vfilters":      "mail filters (Exim filter syntax) are not converted",
-		"fp":            "FTP accounts are not imported; re-create them",
-		"proftpdpasswd": "FTP accounts are not imported; re-create them",
-		"psql":          "PostgreSQL dumps are not imported automatically",
-		"pgsql":         "PostgreSQL dumps are not imported automatically",
-		"mm":            "Mailman lists are not imported",
-		"mma":           "Mailman list archives are not imported",
-		"homedir.tar":   "nested homedir.tar (legacy layout) is not extracted; re-export with a current cPanel",
-		"domainkeys":    "DKIM keys are not imported; xPanel generates new keys (publish the new DNS record)",
-		"team":          "cPanel team users are not imported",
+		"ssl":         "stored certificates and keys that no website uses are not imported",
+		"vf":          "mail filters (Exim filter syntax) are not converted",
+		"vfilters":    "mail filters (Exim filter syntax) are not converted",
+		"fp":          "FTP accounts are not imported; re-create them",
+		"psql":        "PostgreSQL dumps are not imported automatically",
+		"pgsql":       "PostgreSQL dumps are not imported automatically",
+		"mm":          "Mailman lists are not imported",
+		"mma":         "Mailman list archives are not imported",
+		"homedir.tar": "nested homedir.tar (legacy layout) is not extracted; re-export with a current cPanel",
+		"domainkeys":  "DKIM keys are not imported; xPanel generates new keys (publish the new DNS record)",
+		"team":        "cPanel team users are not imported",
+	}
+	for i, c := range m.Certs { // the certificate of an addon domain is filed under its internal subdomain
+		for addon, sub := range helper {
+			if sub == c.Domain && m.Secrets.Certs[addon] == "" {
+				m.Secrets.Certs[addon] = m.Secrets.Certs[sub]
+				delete(m.Secrets.Certs, sub)
+				m.Certs[i].Domain = addon
+			}
+		}
+	}
+	parseGrants(m, get("mysql.sql"), get("mysql.sql-auth.json"))
+	if len(m.Certs) > 0 {
+		delete(parts, "ssl") // the same certificates
 	}
 	keys := make([]string, 0, len(parts))
 	for k := range parts {
@@ -256,6 +302,178 @@ func analyseCPanel(s *scan) (*Model, error) {
 	}
 	homeStats(m, s)
 	return m.normalise(), nil
+}
+
+var (
+	eaPHP   = regexp.MustCompile(`^ea-php([0-9])([0-9])$`)
+	homeRe  = regexp.MustCompile(`^/home[^/]*/[^/]+(?:/(.*))?$`)
+	grantRe = regexp.MustCompile("(?i)^GRANT (.+?) ON [`'\"]?([^`'\"]+?)[`'\"]?\\.\\* TO [`'\"]([^`'\"]+)[`'\"]@")
+	hashRe  = regexp.MustCompile(`(?i)(?:PASSWORD|AS|USING) '(\*[0-9A-F]{40})'`)
+	ownerRe = regexp.MustCompile("(?i)^(?:GRANT USAGE ON \\*\\.\\* TO|CREATE USER(?: IF NOT EXISTS)?|ALTER USER) [`'\"]([^`'\"]+)[`'\"]@")
+	nativeH = regexp.MustCompile(`^\*[0-9A-F]{40}$`)
+	ftpName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
+)
+
+// underHome returns an absolute path of the source relative to its home directory.
+func underHome(p string) string {
+	if m := homeRe.FindStringSubmatch(strings.TrimRight(p, "/")); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+func cpLimits(kv map[string]string, quota []byte) Limitset {
+	out := Limitset{}
+	set := func(name, v string, div int64) {
+		v = strings.TrimSpace(v)
+		if strings.EqualFold(v, "unlimited") {
+			out[name] = -1
+		} else if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 0 {
+			out[name] = n / div
+		}
+	}
+	for k, n := range map[string]string{"MAXADDON": "addon", "MAXPARK": "parked", "MAXSUB": "sub", "MAXPOP": "email", "MAXSQL": "db", "MAXFTP": "ftp", "MAXLST": "lists", "MAX_EMAILACCT_QUOTA": "mail_quota_mb", "MAX_EMAIL_PER_HOUR": "hourly_mail"} {
+		set(n, kv[k], 1)
+	}
+	set("bandwidth_mb", kv["BWLIMIT"], 1<<20)
+	if out["bandwidth_mb"] == 0 { // 0 = no limit there
+		out["bandwidth_mb"] = -1
+	}
+	set("disk_mb", string(quota), 1)
+	if out["disk_mb"] == 0 {
+		out["disk_mb"] = -1
+	}
+	return out
+}
+
+var cronMacro = map[string]string{"@hourly": "0 * * * *", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@weekly": "0 0 * * 0", "@monthly": "0 0 1 * *", "@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *"}
+
+var cronVar = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\s*=`)
+
+func parseCron(b []byte) (jobs []CronJob, mail string) {
+	for _, l := range strings.Split(string(b), "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || l[0] == '#' {
+			continue
+		}
+		if cronVar.MatchString(l) {
+			if k, v, _ := strings.Cut(l, "="); strings.TrimSpace(k) == "MAILTO" {
+				mail = strings.Trim(strings.TrimSpace(v), `"'`)
+			}
+			continue
+		}
+		if m, rest, ok := strings.Cut(l, " "); ok && cronMacro[m] != "" {
+			l = cronMacro[m] + " " + rest
+		}
+		var j CronJob
+		ok := true
+		for i := range j.Schedule {
+			f, rest, more := strings.Cut(strings.TrimLeft(strings.ReplaceAll(l, "\t", " "), " "), " ")
+			j.Schedule[i], l = f, rest
+			ok = ok && more
+		}
+		if j.Command = strings.TrimSpace(l); ok && j.Command != "" {
+			jobs = append(jobs, j)
+		}
+	}
+	return jobs, mail
+}
+
+// parseFTP reads login:hash:uid:gid:user:directory:shell lines.
+func parseFTP(m *Model, b []byte) {
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Split(strings.TrimSpace(l), ":")
+		if len(f) < 6 {
+			continue
+		}
+		name, dom, ok := strings.Cut(strings.ToLower(f[0]), "@")
+		if !ok {
+			dom = m.Account.MainDomain
+		}
+		if name == m.Account.Username || name == m.Account.Username+"_logs" || name == "ftp" || name == "anonymous" || !ftpName.MatchString(name) || !okDomain(dom) {
+			continue // the account itself and the built-in logins
+		}
+		a := FTPAccount{Login: name + "@" + dom, Dir: underHome(f[5])}
+		if strings.HasPrefix(f[1], "$") {
+			if m.Secrets.FTP == nil {
+				m.Secrets.FTP = map[string]string{}
+			}
+			m.Secrets.FTP[a.Login], a.HasHash = f[1], true
+		}
+		m.FTP = append(m.FTP, a)
+	}
+}
+
+func parseGrants(m *Model, sql, auth []byte) {
+	dbs := map[string]bool{}
+	for _, d := range m.Databases {
+		dbs[d.Name] = true
+	}
+	users, order := map[string]map[string][]string{}, []string{}
+	know := func(u string) bool {
+		if u == m.Account.Username { // the panel's own login
+			return false
+		}
+		if users[u] == nil {
+			users[u] = map[string][]string{}
+			order = append(order, u)
+		}
+		return true
+	}
+	hash := map[string]string{}
+	for _, l := range strings.Split(string(sql), "\n") {
+		l = strings.TrimSpace(l)
+		if o := ownerRe.FindStringSubmatch(l); o != nil && know(o[1]) {
+			if h := hashRe.FindStringSubmatch(l); h != nil {
+				hash[o[1]] = strings.ToUpper(h[1])
+			}
+			continue
+		}
+		g := grantRe.FindStringSubmatch(l)
+		if g == nil {
+			continue
+		}
+		db := strings.NewReplacer(`\_`, "_", `\%`, "%").Replace(g[2])
+		if !dbs[db] || !know(g[3]) {
+			continue
+		}
+		if strings.HasPrefix(strings.ToUpper(g[1]), "ALL") {
+			users[g[3]][db] = []string{"ALL"}
+			continue
+		}
+		for _, p := range strings.Split(g[1], ",") {
+			users[g[3]][db] = append(users[g[3]][db], strings.ToUpper(strings.TrimSpace(p)))
+		}
+	}
+	var js map[string]map[string]struct {
+		Hash string `json:"pass_hash"`
+	}
+	if json.Unmarshal(auth, &js) == nil {
+		for u, hosts := range js {
+			for _, h := range hosts {
+				if x := strings.ToUpper(h.Hash); nativeH.MatchString(x) && users[u] != nil {
+					hash[u] = x
+				}
+			}
+		}
+	}
+	sort.Strings(order)
+	for _, u := range order {
+		x := DBUser{Name: u, Grants: []DBGrant{}, HasHash: hash[u] != ""}
+		names := make([]string, 0, len(users[u]))
+		for d := range users[u] {
+			names = append(names, d)
+		}
+		sort.Strings(names)
+		for _, d := range names {
+			slices.Sort(users[u][d])
+			x.Grants = append(x.Grants, DBGrant{DB: d, Privileges: slices.Compact(users[u][d])})
+		}
+		m.DBUsers = append(m.DBUsers, x)
+	}
+	if len(hash) > 0 {
+		m.Secrets.DB = hash
+	}
 }
 
 func parseVA(domain string, b []byte) []Forwarder {

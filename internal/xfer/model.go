@@ -37,6 +37,13 @@ type Model struct {
 	Mailboxes     []Mailbox    `json:"mailboxes"`
 	Forwarders    []Forwarder  `json:"forwarders"`
 	Certs         []Cert       `json:"certs"`
+	DBUsers       []DBUser     `json:"db_users"`
+	FTP           []FTPAccount `json:"ftp"`
+	Cron          []CronJob    `json:"cron"`
+	CronEmail     string       `json:"cron_email,omitempty"`
+	Limits        Limitset     `json:"limits,omitempty"`
+	HasPassword   bool         `json:"has_password"`
+	Secrets       Secrets      `json:"-"`
 	Home          HomeInfo     `json:"home"`
 	Unsupported   []ReportItem `json:"unsupported"`
 	Warnings      []string     `json:"warnings"`
@@ -47,12 +54,52 @@ type Account struct {
 	Email      string `json:"email,omitempty"`
 	MainDomain string `json:"main_domain"`
 	Plan       string `json:"plan,omitempty"`
+	Was        string `json:"was,omitempty"` // earlier user name: the prefix of the databases in the archive
+	IP         string `json:"ip,omitempty"`  // address of the account on the old server
 }
 
 type Domain struct {
 	Name    string `json:"name"`
-	Kind    string `json:"kind"` // main | addon | parked | sub
-	DocRoot string `json:"docroot,omitempty"`
+	Kind    string `json:"kind"`              // main | addon | parked | sub
+	DocRoot string `json:"docroot,omitempty"` // relative to the home directory
+	PHP     string `json:"php,omitempty"`     // "8.3"; "" = the default
+}
+
+// Secrets are the password hashes and private keys of an archive. They go
+// from the agent to the API, never to a browser.
+type Secrets struct {
+	Account string            `json:"account,omitempty"` // system password hash ($6$…)
+	Panel   string            `json:"panel,omitempty"`   // hash of the panel login of another xPanel
+	Mail    map[string]string `json:"mail,omitempty"`    // mailbox → hash
+	DB      map[string]string `json:"db,omitempty"`      // database user → *HASH
+	FTP     map[string]string `json:"ftp,omitempty"`     // FTP login → hash
+	Certs   map[string]string `json:"certs,omitempty"`   // domain → key, certificate and chain (PEM)
+}
+
+// Limitset holds package limits of the source; -1 = unlimited.
+type Limitset map[string]int64
+
+type DBUser struct {
+	Name    string    `json:"name"`
+	Grants  []DBGrant `json:"grants"`
+	HasHash bool      `json:"has_hash"`
+}
+
+type DBGrant struct {
+	DB         string   `json:"db"`
+	Privileges []string `json:"privileges"` // ["ALL"] or single ones
+}
+
+type FTPAccount struct {
+	Login   string `json:"login"` // name@domain
+	Dir     string `json:"dir"`   // relative to the home directory
+	QuotaMB int64  `json:"quota_mb,omitempty"`
+	HasHash bool   `json:"has_hash"`
+}
+
+type CronJob struct {
+	Schedule [5]string `json:"schedule"`
+	Command  string    `json:"command"`
 }
 
 type Database struct {
@@ -117,6 +164,10 @@ type Manifest struct {
 	Zones         []Zone         `json:"zones"`
 	Forwarders    []Forwarder    `json:"forwarders"`
 	Certs         []Cert         `json:"certs"`
+	DBUsers       []DBUser       `json:"db_users,omitempty"`
+	FTP           []FTPAccount   `json:"ftp,omitempty"`
+	Cron          []CronJob      `json:"cron,omitempty"`
+	CronEmail     string         `json:"cron_email,omitempty"`
 	Files         []ManifestFile `json:"files"`
 }
 
@@ -196,6 +247,9 @@ func (w *Writer) Close(m Manifest) error {
 
 // ---- Analyse --------------------------------------------------------------------
 
+// secretsName is the member with the hashes and keys of an xPanel archive.
+const secretsName = "secrets/secrets.json"
+
 // scan is what one pass over an archive collects.
 type scan struct {
 	names  []string
@@ -212,6 +266,8 @@ func wantMeta(name string) bool {
 	}
 	if rel == ManifestName || strings.HasPrefix(rel, "mail/") || strings.HasPrefix(rel, "dnszones/") ||
 		strings.HasPrefix(rel, "cp/") || strings.HasPrefix(rel, "userdata/") || strings.HasPrefix(rel, "va/") ||
+		strings.HasPrefix(rel, "cron/") || strings.HasPrefix(rel, "apache_tls/") || rel == secretsName ||
+		rel == "shadow" || rel == "quota" || rel == "mysql.sql" || rel == "mysql.sql-auth.json" || rel == "proftpdpasswd" ||
 		strings.HasPrefix(rel, "sslcerts/") || strings.HasPrefix(rel, "sslkeys/") || strings.HasPrefix(rel, "ssl/") ||
 		rel == "version" || rel == "pam/passwd" || rel == "hestia/user.conf" {
 		return true
@@ -299,7 +355,19 @@ func analyseXPanel(s *scan) (*Model, error) {
 		}
 	}
 	md := &Model{Format: FormatXPanel, FormatVersion: m.Version, Account: m.Account, Domains: m.Domains,
-		Databases: m.Databases, Forwarders: m.Forwarders, Certs: m.Certs, Home: HomeInfo{Prefix: "homedir"}}
+		Databases: m.Databases, Forwarders: m.Forwarders, Certs: m.Certs, DBUsers: m.DBUsers, FTP: m.FTP, Cron: m.Cron, CronEmail: m.CronEmail, Home: HomeInfo{Prefix: "homedir"}}
+	if b := s.meta[secretsName]; b != nil {
+		if err := json.Unmarshal(b, &md.Secrets); err != nil {
+			return nil, errf(ErrManifest, "%s: %v", secretsName, err)
+		}
+		md.HasPassword = md.Secrets.Panel != "" || md.Secrets.Account != ""
+		for i := range md.DBUsers {
+			md.DBUsers[i].HasHash = md.Secrets.DB[md.DBUsers[i].Name] != ""
+		}
+		for i := range md.FTP {
+			md.FTP[i].HasHash = md.Secrets.FTP[md.FTP[i].Login] != ""
+		}
+	}
 	for _, z := range m.Zones {
 		z.Text = string(s.meta[z.Member])
 		md.Zones = append(md.Zones, z)
@@ -314,6 +382,9 @@ func analyseXPanel(s *scan) (*Model, error) {
 			return nil, errf(ErrManifest, "mail/mailboxes.json: %v", err)
 		}
 		for _, x := range mbs {
+			if x.Hash == "" {
+				x.Hash = md.Secrets.Mail[x.Address]
+			}
 			md.Mailboxes = append(md.Mailboxes, Mailbox{Address: x.Address, QuotaMB: x.QuotaMB, Hash: x.Hash, HasHash: x.Hash != ""})
 		}
 	}
@@ -349,6 +420,15 @@ func (m *Model) normalise() *Model {
 	}
 	if m.Certs == nil {
 		m.Certs = []Cert{}
+	}
+	if m.DBUsers == nil {
+		m.DBUsers = []DBUser{}
+	}
+	if m.FTP == nil {
+		m.FTP = []FTPAccount{}
+	}
+	if m.Cron == nil {
+		m.Cron = []CronJob{}
 	}
 	if m.Unsupported == nil {
 		m.Unsupported = []ReportItem{}

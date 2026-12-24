@@ -564,7 +564,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return err
 		}
 		out = r
-	case rpc.MXferList, rpc.MXferAnalyse, rpc.MXferDelete, rpc.MXferFetch, rpc.MXferRestoreHome, rpc.MXferRestoreDB, rpc.MXferExport: // v0.4 xfer
+	case rpc.MXferList, rpc.MXferAnalyse, rpc.MXferDelete, rpc.MXferFetch, rpc.MXferRestoreHome, rpc.MXferRestoreDB, rpc.MXferExport, rpc.MXferPassword, rpc.MXferUpload, rpc.MXferRemote: // v0.4 xfer
 		r, err := m.mockXfer(method, params)
 		if err != nil {
 			return err

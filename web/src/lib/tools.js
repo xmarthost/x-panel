@@ -3,7 +3,7 @@
 // working feature: there is no "coming soon" state.
 import { Wrench, ChartLine, ShieldBan, ListFilter,
 	Mail, Forward, AtSign, Reply, ShieldCheck, Inbox, Filter, ShieldAlert, Users, HardDrive, FolderOpen,
-	PieChart, Server, Archive, History, Lock, GitBranch, Database, Wand2, Table2, Globe, Link2, Waypoints,
+	PieChart, Server, Archive, ArchiveRestore, Replace, History, Lock, GitBranch, Database, Wand2, Table2, Globe, Link2, Waypoints,
 	Network, ArrowRightLeft, FileWarning, FileText, BarChart3, Gauge, KeyRound, Smartphone, Ban, Image,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
@@ -252,6 +252,9 @@ export const adminGroups = [
 		{ id: 'multi_modify', icon: Package, to: '/multi-fn/package', kw: 'package plan bulk' }
 	] },
 	{ id: 'transfers', icon: ArrowRightLeft, adminOnly: true, tools: [
+		{ id: 'convert_addon', icon: Replace, to: '/convert-addon', kw: 'addon domain split own account ek alan adı', adminOnly: true },
+		{ id: 'transfer_review', icon: History, to: '/transfer-review', kw: 'history sessions log restore geçmiş', adminOnly: true },
+		{ id: 'transfer_restore', icon: ArchiveRestore, to: '/transfer-restore', kw: 'cpmove backup import upload export yedek geri yükle', adminOnly: true },
 		{ id: 'transfer_tool', icon: ArrowRightLeft, to: '/transfer', kw: 'cpanel cpmove whm migration import export restore taşıma aktarım', adminOnly: true }
 	] },
 	{ id: 'packages', icon: Package, tools: [

@@ -629,6 +629,7 @@ var ErrorCodes = []string{
 	"xfer_format_unsupported",
 	"xfer_invalid_archive",
 	"xfer_manifest_invalid",
+	"xfer_pack_failed",
 	"xfer_remote_blocked",
 	"xfer_remote_failed",
 	"xfer_remote_invalid",

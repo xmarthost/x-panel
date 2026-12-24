@@ -44,6 +44,9 @@ func HashPassword(pw string) (string, error) {
 }
 
 func CheckPassword(hash, pw string) bool {
+	if strings.HasPrefix(hash, "$5$") || strings.HasPrefix(hash, "$6$") {
+		return checkCrypt(hash, pw)
+	}
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false
