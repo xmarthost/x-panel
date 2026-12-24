@@ -12,8 +12,9 @@ import (
 // PreferGo is needed: glibc does not look up a name with a dot at its end in /etc/hosts.
 type absResolver struct{ r *net.Resolver }
 
+// absName leaves names without a dot, such as localhost, for /etc/hosts.
 func absName(n string) string {
-	if n == "" || strings.HasSuffix(n, ".") || net.ParseIP(n) != nil {
+	if !strings.Contains(n, ".") || strings.HasSuffix(n, ".") || net.ParseIP(n) != nil {
 		return n
 	}
 	return n + "."

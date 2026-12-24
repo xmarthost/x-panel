@@ -212,18 +212,33 @@ func (in *Installer) setupSELinux(ctx context.Context) error {
 	if err := in.selinuxModule(ctx); err != nil {
 		in.warn("SELinux module: " + err.Error())
 	}
-	for _, fc := range plan.FContexts {
-		if err := in.sh(ctx, "semanage", "fcontext", "-a", "-t", fc.Type, fc.Spec); err != nil {
-			if err := in.sh(ctx, "semanage", "fcontext", "-m", "-t", fc.Type, fc.Spec); err != nil {
-				return err
+	listed, _ := in.shOut(ctx, nil, "semanage", "fcontext", "-l", "-C", "-n")
+	if todo := missingContexts(plan.FContexts, listed); len(todo) > 0 {
+		// one transaction: each one writes the policy again, which takes seconds
+		if _, err := in.shOut(ctx, []byte(contextImport(todo)), "semanage", "import"); err != nil {
+			for _, fc := range todo {
+				if err := in.sh(ctx, "semanage", "fcontext", "-a", "-t", fc.Type, fc.Spec); err != nil {
+					if err := in.sh(ctx, "semanage", "fcontext", "-m", "-t", fc.Type, fc.Spec); err != nil {
+						return err
+					}
+				}
 			}
 		}
 	}
-	for _, p := range plan.Ports {
-		if err := in.sh(ctx, "semanage", "port", "-a", "-t", "http_port_t", "-p", "tcp", p); err != nil {
-			// already defined (8080 is http_cache_port_t): modify instead
-			if err := in.sh(ctx, "semanage", "port", "-m", "-t", "http_port_t", "-p", "tcp", p); err != nil {
-				return err
+	listed, _ = in.shOut(ctx, nil, "semanage", "port", "-l", "-C", "-n")
+	if todo := missingPorts(plan.Ports, listed); len(todo) > 0 {
+		var lines strings.Builder
+		for _, p := range todo {
+			fmt.Fprintf(&lines, "port -a -t http_port_t -p tcp %s\n", p)
+		}
+		if _, err := in.shOut(ctx, []byte(lines.String()), "semanage", "import"); err != nil {
+			for _, p := range todo {
+				if err := in.sh(ctx, "semanage", "port", "-a", "-t", "http_port_t", "-p", "tcp", p); err != nil {
+					// already defined (8080 is http_cache_port_t): modify instead
+					if err := in.sh(ctx, "semanage", "port", "-m", "-t", "http_port_t", "-p", "tcp", p); err != nil {
+						return err
+					}
+				}
 			}
 		}
 	}
@@ -235,6 +250,56 @@ func (in *Installer) setupSELinux(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// missingContexts leaves out what `semanage fcontext -l -C -n` already lists
+// with the same type.
+func missingContexts(want []FContext, listed string) []FContext {
+	is := map[string]string{}
+	for _, l := range strings.Split(listed, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 3 {
+			continue
+		}
+		if c := strings.Split(f[len(f)-1], ":"); len(c) >= 3 {
+			is[f[0]] = c[2]
+		}
+	}
+	out := []FContext{}
+	for _, fc := range want {
+		if is[fc.Spec] != fc.Type {
+			out = append(out, fc)
+		}
+	}
+	return out
+}
+
+// missingPorts leaves out the ports `semanage port -l -C -n` lists for the web server.
+func missingPorts(want []string, listed string) []string {
+	is := map[string]bool{}
+	for _, l := range strings.Split(listed, "\n") {
+		if f := strings.Fields(strings.ReplaceAll(l, ",", " ")); len(f) > 2 && f[0] == "http_port_t" && f[1] == "tcp" {
+			for _, p := range f[2:] {
+				is[p] = true
+			}
+		}
+	}
+	out := []string{}
+	for _, p := range want {
+		if !is[p] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// contextImport is the input of `semanage import`.
+func contextImport(l []FContext) string {
+	var b strings.Builder
+	for _, fc := range l {
+		fmt.Fprintf(&b, "fcontext -a -t %s '%s'\n", fc.Type, fc.Spec)
+	}
+	return b.String()
 }
 
 // selinuxModule loads the panel's own policy rules when they are new.

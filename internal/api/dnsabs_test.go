@@ -2,13 +2,12 @@ package api
 
 import (
 	"context"
-	"net"
 	"testing"
 	"time"
 )
 
 func TestAbsName(t *testing.T) {
-	for in, want := range map[string]string{"a.e2e.test": "a.e2e.test.", "a.e2e.test.": "a.e2e.test.", "192.0.2.1": "192.0.2.1", "2001:db8::1": "2001:db8::1", "": ""} {
+	for in, want := range map[string]string{"a.e2e.test": "a.e2e.test.", "a.e2e.test.": "a.e2e.test.", "192.0.2.1": "192.0.2.1", "2001:db8::1": "2001:db8::1", "": "", "localhost": "localhost"} {
 		if got := absName(in); got != want {
 			t.Errorf("%q: %q", in, got)
 		}

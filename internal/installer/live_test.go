@@ -31,3 +31,14 @@ func TestLiveOutput(t *testing.T) {
 	}
 	in.out = io.Discard
 }
+
+func TestSELinuxContexts(t *testing.T) {
+	want := []FContext{{"a_t", "/srv/a(/.*)?"}, {"b_t", `/etc/b\.db`}, {"c_t", "/srv/c"}}
+	todo := missingContexts(want, "/srv/a(/.*)?    all files    system_u:object_r:a_t:s0 \n/srv/c   all files   system_u:object_r:old_t:s0\n\nSELinux Local fcontext Equivalence\n\n/home2 = /home\n")
+	if got := contextImport(todo); got != "fcontext -a -t b_t '/etc/b\\.db'\nfcontext -a -t c_t '/srv/c'\n" {
+		t.Errorf("%s", got)
+	}
+	if got := strings.Join(missingPorts([]string{"2083", "8080", "2087"}, "http_port_t    tcp   2087, 2083\nother_t   tcp   8080\n"), " "); got != "8080" {
+		t.Errorf("ports: %s", got)
+	}
+}
