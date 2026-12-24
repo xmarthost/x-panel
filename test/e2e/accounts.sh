@@ -17,7 +17,7 @@ job() { # waits for the job in BODY; prints the finished job
 site() { curl -s --noproxy '*' -m 20 -H "Host: $DOM" http://127.0.0.1/who.php; }
 site_is() { local o; o=$(site); [ "$o" = "$1 row-1 $SUM" ] || { echo "got: ${o:0:200} want: $1 row-1 $SUM"; return 1; }; }
 imap() { curl -s -k -m 30 --noproxy '*' "imaps://127.0.0.1/INBOX" -u "info@$DOM:$MP" -X 'SEARCH ALL'; }
-mail_in() { swaks --server 127.0.0.1 --from t@$DOM --to "info@$DOM" --header "Subject: $1" >/dev/null 2>&1; for _ in $(seq 40); do [ "$(imap | tr -d '\r' | wc -w)" -ge "$2" ] && return 0; sleep 1; done; echo "mails: $(imap)"; return 1; }
+mail_in() { swaks --server 127.0.0.1 --from t@$DOM --to "info@$DOM" --header "Subject: $1" >/dev/null 2>&1; for _ in $(seq 40); do [ "$(imap | tr -d '\r' | wc -w)" -ge "$(($2 + 2))" ] && return 0; sleep 1; done; echo "mails: $(imap)"; return 1; }
 ftp_up() { echo "$1" > /tmp/la.txt; curl -s -m 60 --noproxy '*' --ssl-reqd -k -T /tmp/la.txt "ftp://127.0.0.1/la.txt" --user "$FL:$FP" && grep -q "$1" "$(getent passwd "$2" | cut -d: -f6)/public_html/la.txt"; }
 tree() { (cd "$1" && find . -path ./tmp -prune -o -path ./logs -prune -o -path ./mail -prune -o -type f -name 'f*.bin' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16); }
 sql() { mysql -N -h 127.0.0.1 -u "$DBU" -p"$FP" "$DB" -e 'SELECT v FROM t' 2>/dev/null; }

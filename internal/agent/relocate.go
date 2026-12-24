@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -979,14 +980,17 @@ func (a *Agent) homeEquivalence(ctx context.Context, base string) error {
 		return nil
 	}
 	b, _ := os.ReadFile("/etc/selinux/targeted/contexts/files/file_contexts.subs")
-	for _, l := range strings.Split(string(b), "\n") {
-		if f := strings.Fields(l); len(f) == 2 && f[0] == base {
-			return nil
+	known := slices.ContainsFunc(strings.Split(string(b), "\n"), func(l string) bool {
+		f := strings.Fields(l)
+		return len(f) == 2 && f[0] == base
+	})
+	if !known {
+		if out, err := run(ctx, nil, "semanage", "fcontext", "-a", "-e", home, base); err != nil && !strings.Contains(out, "already") {
+			return errf("selinux_failed", "%s", lastLines(out, 3))
 		}
 	}
-	if out, err := run(ctx, nil, "semanage", "fcontext", "-a", "-e", home, base); err != nil && !strings.Contains(out, "already") {
-		return errf("selinux_failed", "%s", lastLines(out, 3))
-	}
+	// always: another disk may be mounted there since, and the mail server
+	// cannot enter a folder without a label
 	if _, err := run(ctx, nil, "restorecon", base); err != nil {
 		a.Log.Warn("relocate: restorecon", "path", base, "err", err)
 	}
