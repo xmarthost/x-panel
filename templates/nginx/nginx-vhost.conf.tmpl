@@ -4,7 +4,6 @@
     root "{{safe .DocRoot}}";
     # never follow a symlink to a file owned by someone else (shared-hosting symlink attacks)
     disable_symlinks if_not_owner from=$document_root;
-    index index.php index.html index.htm;
     access_log "/var/log/xpanel/domlogs/{{safe .Domain}}.access.log" combined;
     error_log  "/var/log/xpanel/domlogs/{{safe .Domain}}.error.log" warn;
     client_max_body_size 256m;
@@ -51,7 +50,6 @@
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 300;
     }
 {{- else if eq .Mode "nginx"}}
     location / { try_files $uri $uri/ /index.php?$args; }
@@ -63,7 +61,6 @@
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         fastcgi_param HTTPS $https if_not_empty;
-        fastcgi_read_timeout 300;
     }
     location ~* \.(?:css|js|jpe?g|png|gif|ico|svg|webp|avif|woff2?|ttf|eot|mp4|webm)$ { expires 7d; access_log off; try_files $uri =404; }
 {{- else}}
@@ -73,7 +70,6 @@
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 300;
     }
     location ~* \.(?:css|js|jpe?g|png|gif|ico|svg|webp|avif|woff2?|ttf|eot|mp4|webm)$ { expires 7d; access_log off; try_files $uri @apache; }
     location @apache {
@@ -113,7 +109,6 @@ server {
 {{- end}}
     ssl_certificate     "{{safe .CertFile}}";
     ssl_certificate_key "{{safe .KeyFile}}";
-    ssl_protocols TLSv1.2 TLSv1.3;
     ssl_session_cache shared:xpanel:10m;
 {{- if not .PlainHTTP}}
     add_header Strict-Transport-Security "max-age=31536000" always;

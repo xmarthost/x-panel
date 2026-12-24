@@ -1,12 +1,12 @@
 <script>
 	import { bare, goto, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
-	import { LayoutGrid, LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, Home, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound } from '@lucide/svelte';
+	import { LayoutGrid, LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
 	import ToolIcon from './ToolIcon.svelte';
 	import { t, fmt, languages, locale, setLocale } from '$lib/i18n/index.js';
 	import { session, meta, paletteOpen, logout, applyTheme } from '$lib/stores.js';
-	import { allTools, visibleGroups, hasFeature } from '$lib/tools.js';
+	import { adminGroups, allTools, visibleGroups, hasFeature } from '$lib/tools.js';
 	import { openTool } from '$lib/actions.js';
 	import { api } from '$lib/api.js';
 	import { norm, toolHaystack, matches, score } from '$lib/search.js';
@@ -25,7 +25,7 @@
 	let sideQ = $state('');
 	let entities = $state(null); // accounts (admin) or domains (user) for the top-bar search
 	let theme = $state(typeof document !== 'undefined' ? document.documentElement.dataset.theme || 'light' : 'light');
-	let openCats = $state(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('xp_admin_cats')) || '["account_functions","account_info"]'));
+	let openCats = $state(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('xp_admin_cats')) || 'null') ?? adminGroups.map((g) => g.id));
 
 	// notifications (recent audit events; hidden where the API offers none)
 	let notifOpen = $state(false);
@@ -213,7 +213,6 @@
 				<input id="side-search" type="search" bind:value={sideQ} placeholder={$t('shell.search_menu')} aria-label={$t('shell.search_menu')} />
 			</div>
 			<nav class="cats" aria-label={$t('shell.navigation')}>
-				<a href={u('/')} class="home" class:active={cur === '/'} aria-current={cur === '/' ? 'page' : undefined}><Home size={15} /> {$t('nav.home')}</a>
 				{#each sideGroups as g}
 					{@const open = openCats.includes(g.id) || sideQ.trim() !== ''}
 					<div class="cat">
@@ -246,7 +245,6 @@
 				{/each}
 			</nav>
 		{/if}
-		<div class="side-foot">{brandOf(realm)} {$meta?.version ?? ''}</div>
 	</aside>
 
 	<div class="main">
@@ -370,7 +368,6 @@
 	.main-nav a:hover { background: var(--sidebar-2); color: #fff; text-decoration: none; }
 	.main-nav a.active { background: var(--sidebar-active); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
 	aside a:focus-visible, aside button:focus-visible, aside input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-	.side-foot { margin-top: auto; padding: 14px 16px; font-size: 11px; color: var(--sidebar-foot); letter-spacing: 0.04em; }
 	.side-empty { padding: 8px 12px; font-size: 12.5px; color: var(--sidebar-foot); }
 	.side-search { margin: 0 12px 12px; }
 	.side-search input { width: 100%; background: #e5e7e9; border: 1px solid #e5e7e9; border-radius: 4px; color: #1c2143; font-size: 15px; min-height: 32px; height: 32px; padding: 4px 8px; }
@@ -381,8 +378,6 @@
 	.cats { padding: 6px 6px 12px 12px; border-top: 1px solid #4b5180; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b72a8 var(--sidebar); }
 	.shell.admin aside { overflow: hidden; }
 	.shell.admin .brand { padding: 14px 12px 14px; }
-	.home { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 15px; color: var(--sidebar-text); border-radius: 5px; }
-	.home:hover, .home.active { background: var(--sidebar-active); color: #fff; text-decoration: none; }
 	.cat-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 6px; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 15px; line-height: 22.5px; text-align: left; cursor: pointer; border-radius: 5px; }
 	.cat-h:hover { background: var(--sidebar-2); color: #fff; }
 	.cat ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 24px; }

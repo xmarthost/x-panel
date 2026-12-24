@@ -34,6 +34,9 @@ type RootVerifyParams struct {
 
 type RootVerifyResult struct {
 	OK bool `json:"ok"`
+	// Ticket opens root shells for a day in place of the password. Only who
+	// knows the password gets one, so the API alone still can not open a shell.
+	Ticket string `json:"ticket,omitempty"`
 }
 
 type RootPasswordParams struct {
@@ -43,7 +46,8 @@ type RootPasswordParams struct {
 // TermRootOpen starts a root shell. The password is checked by the agent, so
 // that the API alone can never open one.
 type TermRootOpen struct {
-	Password string `json:"password"`
+	Password string `json:"password,omitempty"`
+	Ticket   string `json:"ticket,omitempty"`
 	Cols     int    `json:"cols"`
 	Rows     int    `json:"rows"`
 }

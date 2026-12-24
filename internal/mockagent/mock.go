@@ -482,6 +482,12 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return err
 		}
 		out = r
+	case rpc.MSvcWeb, rpc.MSvcInclude, rpc.MSvcLogs, rpc.MSvcLogList, rpc.MSvcFTP, rpc.MSvcDovecot, rpc.MSvcUnit, rpc.MSvcCerts, rpc.MSvcCertSet:
+		r, err := mockSvc(method, params)
+		if err != nil {
+			return err
+		}
+		out = r
 	case rpc.MIsolationApply, rpc.MIsolationStatus, rpc.MIsolationStats:
 		out = mockIsolation(method, params)
 	case rpc.MUpdatesStatus, rpc.MUpdatesApply: // v0.4 adminx.go

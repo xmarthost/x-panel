@@ -1,6 +1,6 @@
 # Managed by xPanel
-/var/log/xpanel/install.log {
-    monthly
+/var/log/xpanel/db-upgrade.log /var/log/xpanel/install.log {
+    size 300M
     rotate 3
     missingok
     notifempty
@@ -8,7 +8,7 @@
     nocreate
 }
 
-/var/log/xpanel/domlogs/*.log {
+/var/log/xpanel/domlogs/*.access.log /var/log/xpanel/domlogs/*.error.log /var/log/xpanel/domlogs/*.apache-error.log {
     daily
     rotate 14
     missingok

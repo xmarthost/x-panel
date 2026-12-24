@@ -147,7 +147,7 @@ var tweakCatalogue = func() []tweak {
 
 var tweakByKey = func() map[string]tweak {
 	m := map[string]tweak{}
-	for _, t := range slices.Concat(tweakCatalogue, mailCatalogue) {
+	for _, t := range slices.Concat(tweakCatalogue, mailCatalogue, svcCatalogue) {
 		m[t.Key] = t
 	}
 	return m
@@ -210,7 +210,7 @@ type tweakItem struct {
 
 func (s *Server) tweakItems(page string) []tweakItem {
 	out := []tweakItem{}
-	for _, t := range slices.Concat(tweakCatalogue, mailCatalogue) {
+	for _, t := range slices.Concat(tweakCatalogue, mailCatalogue, svcCatalogue) {
 		if t.Page == page {
 			out = append(out, tweakItem{tweak: t, Value: s.tweakStr(t.Key)})
 		}

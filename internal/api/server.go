@@ -82,6 +82,8 @@ func DefaultConfig() Config {
 
 type Server struct {
 	mail     mailConfState // mailconf.go
+	svc      svcState      // svcconf.go
+	tickets  rootTicketMem // v12_session.go
 	ssl      autoSSLState  // autossl.go
 	Cfg      Config
 	Store    *store.Store
@@ -210,7 +212,8 @@ func agentStatus(code string) int {
 		"pipe_program_missing", "pipe_program_not_executable", "filter_test_failed", "mailbox_login_off", "bad_zip", "bad_zip_entry", "copy_into_self", "unknown_op", "bad_params", "reserved_username", "db_prefix_required",
 		"php_not_installed", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch",
 		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed", "db_setting_refused", "db_setting_memory", "db_root_socket_only",
-		"clamd_missing", "mail_config_invalid", "rspamd_config_invalid", "mail_value":
+		"clamd_missing", "mail_config_invalid", "rspamd_config_invalid", "mail_value",
+		"nginx_config_invalid", "apache_config_invalid", "ftp_config_invalid", "dovecot_config_invalid", "ftp_no_user", "svc_ciphers", "root_password_needed", "ssl_key_mismatch":
 		return http.StatusUnprocessableEntity
 	case "private_dir", "bad_request", "too_long":
 		return http.StatusBadRequest
@@ -757,13 +760,13 @@ func listenWait(ctx context.Context, addr string) (net.Listener, error) {
 
 // Run starts all listeners and blocks until ctx is done.
 func (s *Server) Run(ctx context.Context) error {
-	var tlsCfg *tls.Config
+	var tlsCfg, diskCfg *tls.Config // all panel ports; Web Disk
 	if !s.Cfg.PlainHTTP {
 		cert, err := loadOrSelfSign(s.Cfg.TLSCert, s.Cfg.TLSKey, s.Cfg.Hostname)
 		if err != nil {
 			return err
 		}
-		tlsCfg = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: cert.get}
+		tlsCfg, diskCfg = s.tlsFor("ps", cert), s.tlsFor("pd", cert)
 	}
 	type lis struct {
 		port int
@@ -801,6 +804,9 @@ func (s *Server) Run(ctx context.Context) error {
 		useTLS := l.tls && tlsCfg != nil
 		if useTLS {
 			srv.TLSConfig = tlsCfg
+			if l.port == s.Cfg.WebDiskPort {
+				srv.TLSConfig = diskCfg
+			}
 		}
 		go func() {
 			s.Log.Info("listening", "addr", srv.Addr, "tls", useTLS)
@@ -854,16 +860,27 @@ func (s *Server) housekeeping(ctx context.Context) {
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
 	s.migrateBackupSecrets(ctx) // v0.4 backup_secrets.go: one-time, idempotent
-	s.refreshVhosts(ctx)
+	// the site files rely on what the first call writes
+	if s.svcTick(ctx) == nil {
+		s.refreshVhosts(ctx)
+	}
+	s.svcStart(ctx)
 	s.mailTick(ctx)
+	watch := time.NewTicker(svcWatchEvery)
+	defer watch.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-watch.C:
+			s.svcWatch(ctx)
 		case <-t.C:
 			s.prune(ctx)
 			s.reconcileProvisioning(ctx, 30*time.Minute)
 			s.autoSSLTick(ctx)
+			if s.svcTick(ctx) == nil {
+				s.refreshVhosts(ctx) // does nothing when it is done
+			}
 			s.mailTick(ctx)
 			s.backupVerifyTick(ctx)   // v0.4: at most one weekly restore verification per tick
 			s.backupScheduleTick(ctx) // v0.4: at most one scheduled backup (+ retention) per tick

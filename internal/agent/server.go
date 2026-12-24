@@ -176,6 +176,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.dbAdminRoutes())   // dbadmin.go
 	mergeRoutes(a.routes, a.prefRoutes())      // mods.go
 	mergeRoutes(a.routes, a.mailConfRoutes())  // mailconf.go
+	mergeRoutes(a.routes, a.svcRoutes())       // svcconf.go
 	mergeRoutes(a.routes, a.mailxRoutes())     // v0.4 mailx (mailx.go)
 	mergeRoutes(a.routes, a.updatesRoutes())   // v0.4 adminx update preferences
 	mergeRoutes(a.routes, a.usagexRoutes())    // v0.4 usagex (bandwidth, fail2ban)

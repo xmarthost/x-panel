@@ -100,6 +100,8 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.mountAutoSSL(r)
 		s.mountServerSSL(r)
 		s.mountMailConf(r)
+		s.mountSvcConf(r)
+		s.mountSvcManager(r)
 	})
 }
 
@@ -160,25 +162,10 @@ func (s *Server) adminSummary(w http.ResponseWriter, r *http.Request) (any, erro
 	if me.Role == "reseller" {
 		pkgCount = s.count(`SELECT COUNT(*) FROM packages WHERE owner_id=?`, me.ID) // R2-UX-03
 	}
-	steps := []map[string]string{}
-	if me.Role == "admin" {
-		if s.Store.Get("nameservers", "") == "" {
-			steps = append(steps, map[string]string{"key": "nameservers", "tool": "settings"})
-		}
-		if s.Store.Get("contact_email", "") == "" {
-			steps = append(steps, map[string]string{"key": "contact", "tool": "settings"})
-		}
-		if !me.TOTPEnabled {
-			steps = append(steps, map[string]string{"key": "totp", "tool": "security"})
-		}
-		if s.count(`SELECT COUNT(*) FROM packages`) == 0 {
-			steps = append(steps, map[string]string{"key": "package", "tool": "packages"})
-		}
-	}
 	out := map[string]any{
 		"username": me.Username, "role": me.Role, "hostname": s.Cfg.Hostname, "version": s.Version, "sys": si,
 		"accounts": cnt(""), "suspended": cnt("status='suspended'"),
-		"packages": pkgCount, "next_steps": steps,
+		"packages": pkgCount, "server_ip": s.serverIP(),
 	}
 	if me.Role == "admin" {
 		out["resellers"] = cnt("role='reseller'") // resellers do not manage resellers (R2-UX-02)

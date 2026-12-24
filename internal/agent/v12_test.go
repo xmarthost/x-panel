@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
@@ -48,6 +49,37 @@ func TestRootPasswordValidation(t *testing.T) {
 	swap(t, &checkRootPassword, func(context.Context, string) (bool, error) { return false, nil })
 	if _, err := a.termRootOpen(context.Background(), rpc.TermRootOpen{Password: "wrong"}); err == nil {
 		t.Fatal("root shell without the password")
+	}
+	now := time.Now()
+	k := rootTickets.issue(now)
+	if !rootTickets.valid(k, now) || rootTickets.valid(k+"0", now) || rootTickets.valid(k, now.Add(25*time.Hour)) {
+		t.Fatal("ticket")
+	}
+	rootTickets.clear()
+	if _, err := a.termRootOpen(context.Background(), rpc.TermRootOpen{Ticket: k}); err == nil {
+		t.Fatal("a ticket from before the change of the password")
+	}
+	for range rootTicketMax + 20 {
+		rootTickets.issue(now)
+	}
+	if n := len(rootTickets.m); n > rootTicketMax {
+		t.Fatal(n)
+	}
+	rootTickets.clear()
+}
+
+func TestRootTerminalGate(t *testing.T) {
+	a := &Agent{}
+	for _, m := range []string{rpc.MTermRead, rpc.MTermWrite, rpc.MTermResize, rpc.MTermClose} {
+		if err := a.gate(m, []byte(`{"user":"root","id":"x"}`)); err != nil {
+			t.Fatalf("%s: %v", m, err)
+		}
+	}
+	if a.gate(rpc.MTermOpen, []byte(`{"user":"root"}`)) == nil {
+		t.Fatal("term.open for root without the password")
+	}
+	if _, err := a.termRead(context.Background(), rpc.TermIO{User: "root", ID: "of-somebody-else"}); err == nil {
+		t.Fatal("unknown session")
 	}
 }
 

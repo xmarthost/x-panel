@@ -148,8 +148,24 @@ func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, 
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	// the same throttle and lockout as the login page
 	ip := s.clientIP(r)
+	if in.Password == "" { // the login with the root password is enough
+		t := s.tickets.get(ss.IDHash)
+		if t == "" {
+			return nil, conflict("root_password_needed")
+		}
+		var out rpc.TermOpenResult
+		err := s.Agent.Call(r.Context(), rpc.MTermRootOpen, rpc.TermRootOpen{Ticket: t, Cols: in.Cols, Rows: in.Rows}, &out)
+		s.audit(r, "terminal.open", rootUser, agentCode(err), err == nil)
+		if err != nil {
+			if agentCode(err) == "root_password_needed" {
+				s.tickets.drop(ss.IDHash)
+			}
+			return nil, err
+		}
+		return s.keepRootTerm(out, ss.IDHash), nil
+	}
+	// the same throttle and lockout as the login page
 	if !s.loginIP.Allow(ip) {
 		w.Header().Set("Retry-After", "10")
 		return nil, &apiError{Status: 429, Code: "rate_limited"}
@@ -173,6 +189,10 @@ func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, 
 		return nil, err
 	}
 	s.audit(r, "terminal.open", rootUser, "", true)
+	return s.keepRootTerm(out, ss.IDHash), nil
+}
+
+func (s *Server) keepRootTerm(out rpc.TermOpenResult, session string) rpc.TermOpenResult {
 	rootTerms.Lock()
 	defer rootTerms.Unlock()
 	now := time.Now()
@@ -181,8 +201,8 @@ func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, 
 			delete(rootTerms.m, id)
 		}
 	}
-	rootTerms.m[out.ID] = rootTerm{session: ss.IDHash, expires: now.Add(30 * time.Second)}
-	return out, nil
+	rootTerms.m[out.ID] = rootTerm{session: session, expires: now.Add(30 * time.Second)}
+	return out
 }
 
 func (s *Server) rootTerminalWS(w http.ResponseWriter, r *http.Request) {

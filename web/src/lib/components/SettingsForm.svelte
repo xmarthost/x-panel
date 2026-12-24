@@ -22,7 +22,7 @@
 		return bw ? $t('tw.n_bandwidth_warn', { n: bw[1] }) : $t('tw.n_' + k);
 	}
 	const hint = (k) => (k.startsWith('bandwidth_warn_') ? $t('tw.h_bandwidth_warn') : $t('tw.h_' + k));
-	const option = (i, o) => (i.key === 'ssl_key_type' ? o.toUpperCase().replace('-', ' ') : $t('tw.o_' + o));
+	const option = (i, o) => (i.key === 'ssl_key_type' ? o.toUpperCase().replace('-', ' ') : i.key.endsWith('min_tls') ? 'TLSv' + o : $t('tw.o_' + o));
 	const unit = (i) => (i.unit ? $t('tw.u_' + i.unit) : '');
 	const groups = $derived([...new Set((items ?? []).map((i) => i.group))]);
 	const hit = (i) => !q.trim() || norm(name(i.key) + ' ' + hint(i.key)).includes(norm(q));

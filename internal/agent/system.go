@@ -513,6 +513,11 @@ func (a *Agent) allowedUnits() map[string]string {
 	for _, u := range l.UnitsNotInProfile(a.Cfg.Profile) {
 		delete(m, u)
 	}
+	for u, name := range map[string]string{"clamd@scan": "ClamAV", "clamav-daemon": "ClamAV", "rsyslog": "rsyslog", "fail2ban": "Fail2ban", "chronyd": "Chrony"} {
+		if unitFile(u) {
+			m[u] = name
+		}
+	}
 	for _, u := range a.Cfg.ExtraUnits {
 		if extraUnitOK(u) {
 			m[u] = u
@@ -521,6 +526,20 @@ func (a *Agent) allowedUnits() map[string]string {
 		}
 	}
 	return m
+}
+
+// unitFile: is the service installed?
+func unitFile(u string) bool {
+	name, _, inst := strings.Cut(u, "@")
+	if inst {
+		name += "@"
+	}
+	for _, d := range []string{"/usr/lib/systemd/system/", "/lib/systemd/system/", "/etc/systemd/system/"} {
+		if fileExists(d + name + ".service") {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *Agent) serviceStatus(ctx context.Context, p rpc.ServiceStatusReq) (rpc.ServiceStatus, error) {
@@ -567,18 +586,24 @@ func (a *Agent) serviceAction(ctx context.Context, p rpc.ServiceAction) (rpc.Emp
 		return rpc.Empty{}, errf("unit_not_allowed", "%s", p.Unit)
 	}
 	switch p.Action {
-	case "start", "stop", "restart", "reload":
+	case "start", "stop", "restart", "reload", "enable", "disable":
 	default:
 		return rpc.Empty{}, errf("invalid_action", "%s", p.Action)
 	}
-	if p.Action == "stop" && a.criticalUnit(p.Unit) {
+	if (p.Action == "stop" || p.Action == "disable") && a.criticalUnit(p.Unit) {
 		// R2-WB-14: stopping these from the panel locks the operator out
 		// (SSH) or kills the panel itself; restart/reload stay allowed
 		return rpc.Empty{}, errf("refused", "stopping %s from the panel is not allowed", p.Unit)
 	}
 	// Validate configuration before a restart/reload where we can.
-	if p.Action != "stop" {
+	if p.Action != "stop" && p.Action != "disable" {
 		if err := a.configTest(ctx, p.Unit); err != nil {
+			return rpc.Empty{}, err
+		}
+	}
+	if p.Action == "enable" || p.Action == "disable" { // now and for the next boot
+		first := map[string]string{"enable": "start", "disable": "stop"}[p.Action]
+		if err := a.systemctl(ctx, first, p.Unit); err != nil {
 			return rpc.Empty{}, err
 		}
 	}

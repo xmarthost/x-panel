@@ -1,44 +1,35 @@
 <script>
-	import { Cpu, RotateCw, Play, Square, RefreshCw } from '@lucide/svelte';
+	// Service Manager: which services run, and which ones are started again when they stop.
+	import { Cpu } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
-	import { t, fmt } from '$lib/i18n/index.js';
+	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
-	let list = $state(null);
-	let busy = $state('');
-	async function load() { try { list = await api.get('/admin/services'); } catch (e) { showErr(e); } }
-	load();
-	async function act(s, a) {
-		if (a === 'stop' && !ask('svc.confirm_stop', { name: s.name })) return;
-		busy = s.unit + a;
-		try { await api.post(`/admin/services/${s.unit}/${a}`); ok('svc.done_' + a, { name: s.name }); load(); } catch (e) { showErr(e); }
-		busy = '';
+	let list = $state(null), was = $state({}), busy = $state(false);
+	const take = (r) => { list = r.services; was = Object.fromEntries(list.map((x) => [x.unit, x.enabled])); };
+	api.get('/admin/service-manager').then(take).catch(showErr);
+	const about = (n) => { const k = 'svm.a_' + n.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^php_.*/, 'php').replace(/_$/, ''); return $t(k) === k ? '' : $t(k); };
+	async function save(e) {
+		e.preventDefault();
+		const stop = list.filter((x) => was[x.unit] && !x.enabled).map((x) => x.name);
+		if (stop.length && !ask('svm.ask', { names: stop.join(', ') })) return;
+		busy = true;
+		try { take(await api.put('/admin/service-manager', { services: list.map(({ unit, enabled, monitor }) => ({ unit, enabled, monitor })) })); ok('tw.saved'); } catch (err) { showErr(err); }
+		busy = false;
 	}
 </script>
 
-<PageHead title={$t('svc.title')} desc={$t('svc.desc')} icon={Cpu}>
-	{#snippet actions()}<button class="btn" onclick={load}><RefreshCw size={15} /> {$t('fm.reload')}</button>{/snippet}
-</PageHead>
-<div class="card tw">
-	<table class="table">
-		<thead><tr><th>{$t('svc.service')}</th><th>{$t('svc.unit')}</th><th>{$t('svc.status')}</th><th>{$t('svc.memory')}</th><th>{$t('svc.since')}</th><th><span class="sr-only">{$t('common.actions')}</span></th></tr></thead>
-		<tbody>
-			{#each list ?? [] as s}
-				<tr>
-					<td><b>{s.name}</b></td><td class="mono small">{s.unit}</td>
-					<td>{#if s.active === 'active'}<span class="badge green"><span aria-hidden="true">●</span> {$t('svc.running')}</span>{:else if s.active === 'failed'}<span class="badge red"><span aria-hidden="true">●</span> {$t('svc.failed')}</span>{:else}<span class="badge amber">● {$t('svc.state_' + s.active) === 'svc.state_' + s.active ? $t('svc.state_unknown', { state: s.active }) : $t('svc.state_' + s.active)}</span>{/if}</td>
-					<td>{s.memory_bytes ? $fmt.bytes(s.memory_bytes) : '—'}</td>
-					<td class="small">{s.since_unix ? $fmt.date(s.since_unix) : '—'}</td>
-					<td><div class="actions">
-						{#if s.active === 'active'}
-							<button class="btn sm" disabled={!!busy} onclick={() => act(s, 'restart')} aria-label={$t('svc.restart') + ': ' + s.name}><RotateCw size={13} class={busy === s.unit + 'restart' ? 'spin' : ''} /> {$t('svc.restart')}</button>
-							{#if s.unit !== 'xpanel-api'}<button class="btn sm danger" disabled={!!busy} onclick={() => act(s, 'stop')} aria-label={$t('svc.stop') + ': ' + s.name}><Square size={13} /> {$t('svc.stop')}</button>{/if}
-						{:else}
-							<button class="btn sm" disabled={!!busy} onclick={() => act(s, 'start')} aria-label={$t('svc.start') + ': ' + s.name}><Play size={13} /> {$t('svc.start')}</button>
-						{/if}
-					</div></td>
-				</tr>
-			{:else}<tr><td colspan="6" class="empty">{$t('common.loading')}</td></tr>{/each}
-		</tbody>
-	</table>
-</div>
+<PageHead title={$t('tools.service_manager')} icon={Cpu} />
+{#if list}
+	<form onsubmit={save}>
+		<p>{$t('svm.text')}</p>
+		<table class="lt"><thead><tr><th class="n">{$t('svm.enabled')}</th><th class="n">{$t('svm.monitor')}</th><th>{$t('svm.info')}</th></tr></thead><tbody>
+			{#each list as x (x.unit)}<tr><td class="n"><input type="checkbox" bind:checked={x.enabled} disabled={x.fixed} aria-label={$t('svm.enabled') + ': ' + x.name} /></td>
+				<td class="n"><input type="checkbox" bind:checked={x.monitor} disabled={!x.enabled || x.fixed} aria-label={$t('svm.monitor') + ': ' + x.name} /></td>
+				<td><b>{x.name}</b> {#if x.enabled && was[x.unit] && x.active !== 'active'}<span class="badge red">{$t('svm.down')}</span>{/if}<div class="muted">{about(x.name)}</div></td></tr>{/each}
+		</tbody></table>
+		<p><button class="btn primary" disabled={busy} aria-busy={busy}>{$t('common.save')}</button></p>
+	</form>
+{:else}<p class="muted">{$t('common.loading')}</p>{/if}
+
+<style>.n { width: 1%; white-space: nowrap; text-align: center !important; }</style>

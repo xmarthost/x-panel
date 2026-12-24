@@ -97,6 +97,9 @@ func (a *Agent) gate(method string, raw json.RawMessage) error {
 		}
 		return errf("owner_required", "%s: no account given (%s)", method, f.key)
 	}
+	if name == "root" && rootTermIO[method] {
+		return nil // the shell itself was opened by term.open_root with the root password
+	}
 	if name == serverZoneOwner && serverZoneMethods[method] {
 		return nil // a zone of the server itself; the owner registry still decides (mustOwn)
 	}

@@ -321,6 +321,13 @@ func (a *Agent) mailDomainDisable(ctx context.Context, p rpc.MailDomain) (rpc.Em
 func (a *Agent) fixDovecotPerms() {
 	a.ownDovecotFile(a.dovecotPasswd())
 	dovecotSettle(a.dovecotPasswd())
+	if !a.Cfg.NoSystemd && have("doveadm") { // a changed password must not live on in the cache of logins
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if _, err := run(ctx, nil, "doveadm", "auth", "cache", "flush"); err != nil {
+			a.Log.Warn("dovecot login cache", "err", err)
+		}
+	}
 	a.pruneWebmail()
 }
 

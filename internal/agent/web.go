@@ -14,6 +14,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/svcconf"
 	"github.com/xmarthost/x-panel/internal/validate"
 	"github.com/xmarthost/x-panel/templates"
 )
@@ -131,6 +132,9 @@ func (a *Agent) renderVhost(p rpc.Vhost, home string) (nginx, apache, wxNginx, w
 	}
 	if nginx, err = templates.Render("nginx-vhost.conf.tmpl", d); err != nil {
 		return
+	}
+	if ips := a.webListen(); len(ips) > 0 {
+		nginx = []byte(svcconf.Relisten(string(nginx), ips))
 	}
 	apache, err = templates.Render("apache-vhost.conf.tmpl", d)
 	return

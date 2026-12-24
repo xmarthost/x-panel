@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/xmarthost/x-panel/internal/agent"
 	"github.com/xmarthost/x-panel/internal/mailconf"
+	"github.com/xmarthost/x-panel/internal/svcconf"
 	"regexp"
 	"sort"
 	"strconv"
@@ -404,37 +405,11 @@ port = smtp,465,submission,imap,imaps,pop3,pop3s
 
 // ------------------------------------------------------------ logrotate ----
 
-// Logrotate renders /etc/logrotate.d/xpanel. /var/log/xpanel is root-owned
-// (root:xpanel 0750), so no `su` is needed; domain logs are written by the
-// root nginx/Apache masters, which reopen them on USR1 / graceful reload.
+// Logrotate renders /etc/logrotate.d/xpanel; the agent writes it again with
+// the settings of the pages for log rotation.
 func Logrotate(apacheUnit string) string {
-	reload := "        [ ! -s /run/nginx.pid ] || kill -USR1 \"$(cat /run/nginx.pid)\" 2>/dev/null || true\n"
-	if apacheUnit != "" {
-		reload += "        systemctl try-reload-or-restart " + apacheUnit + " >/dev/null 2>&1 || true\n"
-	}
-	return `# Managed by xPanel
-/var/log/xpanel/install.log {
-    monthly
-    rotate 3
-    missingok
-    notifempty
-    compress
-    nocreate
-}
-
-/var/log/xpanel/domlogs/*.log {
-    daily
-    rotate 14
-    missingok
-    notifempty
-    compress
-    delaycompress
-    sharedscripts
-    create 0640 root xpanel
-    postrotate
-` + reload + `    endscript
-}
-`
+	l := svcconf.DefaultLogs
+	return l.Render(apacheUnit, []string{"db-upgrade.log", "install.log"})
 }
 
 // -------------------------------------------------------------- selinux ----

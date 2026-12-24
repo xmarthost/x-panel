@@ -222,7 +222,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	var ok bool
 	var herr error
 	if err == nil && u.Username == rootUser { // v1.2: the root password of the server
-		ok, herr = s.verifyPassword(r.Context(), &u, in.Password)
+		var ticket string
+		ok, ticket, herr = s.verifyRoot(r.Context(), in.Password)
+		r = r.WithContext(context.WithValue(r.Context(), rootTicketKey{}, ticket))
 	} else {
 		ok, herr = s.checkPassword(r.Context(), hash, in.Password) // bounded argon2 (R2-PERF-1)
 	}
@@ -293,6 +295,9 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+int64(life), now, urlTok, box)
 	if err != nil {
 		return nil, err
+	}
+	if t, ok := r.Context().Value(rootTicketKey{}).(string); ok && impersonator == 0 {
+		s.tickets.put(auth.SHA256Hex(tok), t)
 	}
 	if impersonator == 0 && box == "" {
 		if _, err := s.Store.DB.Exec(`UPDATE users SET last_login_at=?, last_login_ip=? WHERE id=?`, now, s.clientIP(r), u.ID); err != nil {

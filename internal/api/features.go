@@ -17,7 +17,12 @@ import (
 // gatedFeatures are the flags /auth/me reports.
 var gatedFeatures = []string{"apache", "dns", "ftp", "mail", "webmail"}
 
-func (s *Server) featureOn(name string) bool { return s.Store.Get("feature_"+name, "1") != "0" }
+func (s *Server) featureOn(name string) bool {
+	if (name == "ftp" || name == "dns") && s.Store.Get(setSvc+name, "") == "off" { // switched off by the administrator (svcconf.go)
+		return false
+	}
+	return s.Store.Get("feature_"+name, "1") != "0"
+}
 
 func (s *Server) features() map[string]bool {
 	out := make(map[string]bool, len(gatedFeatures))

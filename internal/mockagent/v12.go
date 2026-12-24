@@ -35,7 +35,7 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 		var p rpc.RootPasswordParams
 		conv(params, &p)
 		m.RootPW = p.Password
-	case rpc.MTermRootOpen:
+	case rpc.MTermRootOpen: // no root shell in development mode
 		return nil, &rpc.Error{Code: "terminal_unsupported", Message: "no root shell in development mode"}
 	case rpc.MTimeGet, rpc.MTimeSet:
 		if method == rpc.MTimeSet {

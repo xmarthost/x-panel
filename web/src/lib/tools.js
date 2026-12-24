@@ -160,7 +160,16 @@ export const adminGroups = [
 		{ id: 'list_resellers', icon: Users, to: '/accounts?role=reseller', kw: 'reseller' }
 	] },
 	{ id: 'service_config', icon: Cpu, adminOnly: true, tools: [
+		{ id: 'apache_config', icon: Settings2, to: '/apache-config', kw: 'httpd nginx tls directoryindex include reserved ip memory' },
+		{ id: 'log_rotation', icon: History, to: '/service-config/logs', kw: 'logrotate' },
+		{ id: 'webdisk_config', icon: HardDrive, to: '/service-config/webdisk', kw: 'webdav tls cipher' },
+		{ id: 'webservices_config', icon: Globe, to: '/service-config/webservices', kw: 'panel tls cipher' },
 		{ id: 'mail_config', icon: Mail, to: '/mail-config', kw: 'exim postfix smtp acl rbl smarthost srs spamassassin' },
+		{ id: 'ftp_config', icon: Settings2, to: '/service-config/ftp', kw: 'pure-ftpd anonymous tls' },
+		{ id: 'ftp_selection', icon: ListChecks, to: '/service-choice/ftp', kw: 'pure-ftpd disable' },
+		{ id: 'mailserver_config', icon: Inbox, to: '/service-config/mailbox', kw: 'dovecot imap pop3 lmtp' },
+		{ id: 'service_certs', icon: ShieldCheck, to: '/service-certs', kw: 'ssl tls dovecot postfix ftp certificate' },
+		{ id: 'dns_selection', icon: ListChecks, to: '/service-choice/dns', kw: 'powerdns bind named disable' },
 		{ id: 'service_manager', icon: Cpu, to: '/services', kw: 'nginx apache mariadb' }
 	] },
 	{ id: 'backup', icon: Archive, adminOnly: true, tools: [
@@ -278,6 +287,11 @@ export const adminGroups = [
 		{ id: 'mail_queue', icon: Inbox, to: '/mail-queue', kw: 'postfix queue deferred hold flush kuyruk' },
 		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' }
 	] },
+	{ id: 'system_health', icon: Gauge, adminOnly: true, tools: [
+		{ id: 'process_manager', icon: Activity, to: '/processes', kw: 'kill top ps' },
+		{ id: 'current_disk_usage', icon: HardDrive, to: '/disks', kw: 'df iostat disk' },
+		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
+	] },
 	{ id: 'ssl_group', icon: ShieldCheck, tools: [
 		{ id: 'ssl_generate', icon: ShieldCheck, to: '/ssl/generate', adminOnly: true, kw: 'csr crt private key self signed' },
 		{ id: 'ssl_install', icon: ShieldCheck, to: '/ssl/install', adminOnly: true, kw: 'crt bundle' },
@@ -293,17 +307,16 @@ export const adminGroups = [
 		{ id: 'restart_http', icon: RefreshCw, to: '/restart/http', kw: 'apache nginx httpd web' },
 		{ id: 'restart_imap', icon: RefreshCw, to: '/restart/imap', kw: 'dovecot pop3' },
 		{ id: 'restart_mail', icon: RefreshCw, to: '/restart/mail', kw: 'postfix smtp exim' },
+		{ id: 'restart_nginx', icon: RefreshCw, to: '/restart/nginx', kw: 'proxy web' },
 		{ id: 'restart_php', icon: RefreshCw, to: '/restart/php', kw: 'php-fpm' },
-		{ id: 'restart_ssh', icon: RefreshCw, to: '/restart/ssh', kw: 'sshd' }
+		{ id: 'restart_ssh', icon: RefreshCw, to: '/restart/ssh', kw: 'sshd' },
+		{ id: 'restart_spam', icon: RefreshCw, to: '/restart/spam', kw: 'rspamd spamd spamassassin redis' },
+		{ id: 'restart_virus', icon: RefreshCw, to: '/restart/virus', kw: 'clamav clamd' },
+		{ id: 'restart_cron', icon: RefreshCw, to: '/restart/cron', kw: 'crond' }
 	] },
 	{ id: 'development', icon: Code2, tools: [
 		{ id: 'api_docs', icon: BookOpen, href: '/openapi.json', kw: 'openapi rest' },
 		{ id: 'billing', icon: Receipt, to: '/billing', adminOnly: true, kw: 'whmcs billing hostbill blesta provisioning fatura' }
-	] },
-	{ id: 'system_health', icon: Gauge, adminOnly: true, tools: [
-		{ id: 'process_manager', icon: Activity, to: '/processes', kw: 'kill top ps' },
-		{ id: 'current_disk_usage', icon: HardDrive, to: '/disks', kw: 'df iostat disk' },
-		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
 	] },
 	{ id: 'plugins_group', icon: PlugZap, adminOnly: true, tools: [
 		{ id: 'plugins', icon: PlugZap, to: '/plugins', adminOnly: true, kw: 'plugin extension addon ed25519 eklenti' }

@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
@@ -78,17 +79,52 @@ func tokenMatches(r *http.Request, ss *store.Session) bool {
 // against the hash in the panel database.
 func (s *Server) verifyPassword(ctx context.Context, u *store.User, pw string) (bool, error) {
 	if u.Username == rootUser && u.Role == "admin" {
-		return s.verifyRoot(ctx, pw)
+		ok, _, err := s.verifyRoot(ctx, pw)
+		return ok, err
 	}
 	return s.checkPassword(ctx, u.PasswordHash, pw)
 }
 
-func (s *Server) verifyRoot(ctx context.Context, pw string) (bool, error) {
+// verifyRoot also returns the ticket that opens the terminal later.
+func (s *Server) verifyRoot(ctx context.Context, pw string) (bool, string, error) {
 	var out rpc.RootVerifyResult
 	if err := s.Agent.Call(ctx, rpc.MRootVerify, rpc.RootVerifyParams{Password: pw}, &out); err != nil {
-		return false, err
+		return false, "", err
 	}
-	return out.OK, nil
+	return out.OK, out.Ticket, nil
+}
+
+type rootTicketKey struct{}
+
+// rootTicketMem holds the tickets by session, in memory only: after a restart
+// of the panel the terminal asks for the password once.
+type rootTicketMem struct {
+	mu sync.Mutex
+	m  map[string]string
+}
+
+func (t *rootTicketMem) put(session, ticket string) {
+	if session == "" || ticket == "" {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.m == nil || len(t.m) > 1000 {
+		t.m = map[string]string{}
+	}
+	t.m[session] = ticket
+}
+
+func (t *rootTicketMem) get(session string) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.m[session]
+}
+
+func (t *rootTicketMem) drop(session string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.m, session)
 }
 
 // EnsureRoot adds the administrator "root". It has no password of its own.

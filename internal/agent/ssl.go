@@ -233,7 +233,9 @@ func (a *Agent) reloadForCert(ctx context.Context, domain string) error {
 				return err
 			}
 		}
-		a.fanOutPanelCert(ctx, chain, key)
+		a.fanOutPanelCert(ctx)
+	} else {
+		a.mailCertsSoon(ctx)
 	}
 	if _, err := os.Stat(filepath.Join(a.L.NginxVhosts, domain+".conf")); err != nil {
 		if !isHostname {
@@ -261,14 +263,11 @@ func (a *Agent) ftpPEMPath() string {
 // I-3): Postfix and Dovecot read /etc/xpanel/ssl/panel/*, Pure-FTPd needs its
 // own key+chain PEM. Failures are logged, never fatal: the renewal itself
 // succeeded and nginx/xpanel-api already use the new certificate.
-func (a *Agent) fanOutPanelCert(ctx context.Context, chain, key []byte) {
+func (a *Agent) fanOutPanelCert(ctx context.Context) {
 	units := []string{}
 	if a.Cfg.Profile != "minimal" {
-		pem := append(append([]byte{}, key...), chain...)
-		if err := os.MkdirAll(filepath.Dir(a.ftpPEMPath()), 0o700); err == nil {
-			if err := writeAtomic(a.ftpPEMPath(), pem, 0o600, 0, 0); err != nil {
-				a.Log.Warn("panel cert: pure-ftpd pem", "err", err)
-			}
+		if err := a.writeFTPPEM(); err != nil {
+			a.Log.Warn("panel cert: pure-ftpd pem", "err", err)
 		}
 		units = append(units, a.L.FTPUnit)
 	}

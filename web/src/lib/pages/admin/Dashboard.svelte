@@ -1,23 +1,20 @@
 <script>
 	import { u } from '$lib/nav.js';
-	import { X, ChevronDown, ChevronRight, Star, Users, PauseCircle, Package, UserCog, ArrowRight, Pencil, Check, Plus, RotateCcw } from '@lucide/svelte';
+	import { X, ChevronDown, ChevronUp, Star, Check, Plus, RotateCcw } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { session, pageTitle } from '$lib/stores.js';
 	import { visibleGroups } from '$lib/tools.js';
 	import { openTool } from '$lib/actions.js';
+	import { ok } from '$lib/util.js';
+	const copy = (x) => navigator.clipboard?.writeText(x).then(() => ok('common.copied')).catch(() => {});
 	import ToolIcon from '$lib/components/ToolIcon.svelte';
 
 	let sum = $state(null);
 	let hideSteps = $state(localStorage.getItem('xp_hide_steps') === '1');
-	let open = $state([]);
+	let open = $state(JSON.parse(localStorage.getItem('xp_home_open') || '["plugins_group"]'));
 	api.get('/admin/summary').then((s) => (sum = s)).catch(() => {});
 	$effect(() => { pageTitle.set($t('adash.title')); return () => pageTitle.set(''); });
-	// R2-UX-03: a reseller's package count is the packages it owns, not the server total
-	let ownPackages = $state(null);
-	$effect(() => {
-		if ($session?.user?.role === 'reseller') api.get('/admin/packages').then((l) => (ownPackages = l.filter((p) => p.owner_id === $session.user.id).length)).catch(() => {});
-	});
 	// Favorites are stored on the server (PUT /account/preferences {favorites}, returned by
 	// GET /auth/me). A browser that still has the pre-0.2 localStorage list migrates it once.
 	// default favorites per role (R2-UX-01): never an administrator-only tool for a reseller
@@ -53,25 +50,19 @@
 	function toggleFav(id) { saveFavs(favIds.includes(id) ? favIds.filter((x) => x !== id) : [...favIds, id]); }
 	function moveFav(id, d) { const i = favIds.indexOf(id), j = i + d; if (j < 0 || j >= favIds.length) return; const a = [...favIds]; [a[i], a[j]] = [a[j], a[i]]; saveFavs(a); }
 
-	function level(p, warn, crit) { return p >= crit ? 'red' : p >= warn ? 'amber' : 'green'; }
-	let cpu = $derived(sum?.sys?.cpu_percent ?? 0);
-	let mem = $derived(sum?.sys?.mem_total ? (sum.sys.mem_used / sum.sys.mem_total) * 100 : 0);
-	let disk = $derived(sum?.sys?.disk_total ? (sum.sys.disk_used / sum.sys.disk_total) * 100 : 0);
-	function toggle(id) { open = open.includes(id) ? open.filter((x) => x !== id) : [...open, id]; }
-	const stepTool = { nameservers: '/settings', contact: '/settings', totp: '/security', package: '/packages/add' };
+	function toggle(id) { open = open.includes(id) ? open.filter((x) => x !== id) : [...open, id]; localStorage.setItem('xp_home_open', JSON.stringify(open)); }
+	const STEPS = [['contact', '/settings#contact', 'basic_setup'], ['nameservers', '/settings#nameservers', 'basic_setup'], ['device', '/settings#basic', 'basic_setup'], ['cluster', '/dns-cluster', 'dns_cluster']];
+	const desc = (id) => ($t('tooldesc.' + id) !== 'tooldesc.' + id ? $t('tooldesc.' + id) : '');
 </script>
 
-<h1 style="margin-bottom:16px">{$t('adash.title')}</h1>
+<h1 class="sr-only">{$t('adash.title')}</h1>
 
-{#if sum?.next_steps?.length && !hideSteps}
+{#if isAdmin && !hideSteps}
 	<section class="steps">
-		<div class="row sh"><h2 class="grow">{$t('adash.next_steps')}</h2><button class="linkbtn" onclick={() => { hideSteps = true; localStorage.setItem('xp_hide_steps', '1'); }}><X size={13} /> {$t('adash.dismiss')}</button></div>
-		<div class="grid2">
-			{#each sum.next_steps as s}
-				<a class="card step" href={u(stepTool[s.key])}>
-					<div class="grow"><b>{$t('adash.step_' + s.key)}</b><p class="muted small">{$t('adash.step_' + s.key + '_desc')}</p></div>
-					<ArrowRight size={16} />
-				</a>
+		<div class="hd"><h2>{$t('adash.next_steps')}</h2><button class="dis" onclick={() => { hideSteps = true; localStorage.setItem('xp_hide_steps', '1'); }}><X size={16} strokeWidth={3} aria-hidden="true" /><span>{$t('adash.dismiss')}</span></button></div>
+		<div class="cards">
+			{#each STEPS as [k, to, icon]}
+				<a class="tile" href={u(to)}><ToolIcon id={icon} size={48} /><span class="tx"><b>{$t('adash.step_' + k)}</b><span>{$t('adash.step_' + k + '_desc')}</span></span></a>
 			{/each}
 		</div>
 	</section>
@@ -79,12 +70,12 @@
 
 <div class="top">
 	<section>
-		<div class="row sh"><Star size={16} /><h2 class="grow">{$t('adash.favorites')}</h2>
+		<div class="hd"><h2>{$t('adash.favorites')}</h2>
 			{#if editFavs}
-				<button class="linkbtn" onclick={() => saveFavs(DEFAULT_FAVS)}><RotateCcw size={13} /> {$t('adash.reset_favorites')}</button>
-				<button class="btn sm primary" onclick={() => (editFavs = false)} aria-pressed="true"><Check size={14} /> {$t('adash.done')}</button>
+				<button class="ed" onclick={() => saveFavs(DEFAULT_FAVS)}><RotateCcw size={13} /> {$t('adash.reset_favorites')}</button>
+				<button class="btn sm primary" onclick={() => (editFavs = false)}><Check size={14} /> {$t('adash.done')}</button>
 			{:else}
-				<button class="btn sm" onclick={() => (editFavs = true)} aria-pressed="false"><Pencil size={13} /> {$t('adash.edit_favorites')}</button>
+				<button class="ed" onclick={() => (editFavs = true)}>{$t('adash.edit_favorites')}</button>
 			{/if}
 		</div>
 		{#if editFavs}
@@ -96,12 +87,12 @@
 				<button class="btn" disabled={!addPick}><Plus size={14} /> {$t('adash.add_favorite')}</button>
 			</form>
 		{/if}
-		<div class="grid2">
+		<div class="cards fv">
 			{#each favs as f, i (f.id)}
 				<div class="favwrap">
-					<button class="card fav" onclick={() => openTool(f)} disabled={editFavs}>
-						<ToolIcon icon={f.icon} id={f.id} size={34} />
-						<div><b>{$t('tools.' + f.id)}</b>{#if $t('tooldesc.' + f.id) !== 'tooldesc.' + f.id}<p class="muted small">{$t('tooldesc.' + f.id)}</p>{/if}</div>
+					<button class="tile" onclick={() => openTool(f)} disabled={editFavs}>
+						<ToolIcon icon={f.icon} id={f.id} size={48} />
+						<span class="tx"><b>{$t('tools.' + f.id)}</b>{#if desc(f.id)}<span>{desc(f.id)}</span>{/if}</span>
 					</button>
 					{#if editFavs}
 						<div class="favctl">
@@ -116,47 +107,33 @@
 			{/each}
 		</div>
 	</section>
-	<aside class="card">
-		<div class="card-head"><h2>{$t('adash.statistics')}</h2></div>
-		<div class="card-body">
-			{#if isAdmin && sum?.sys}
-				<ul class="dots">
-					<li><span class="dot {level(cpu, 50, 90)}"></span> CPU <b>{cpu.toFixed(0)}%</b></li>
-					<li><span class="dot {level(mem, 70, 95)}"></span> RAM <b>{mem.toFixed(0)}%</b></li>
-					<li><span class="dot {level(disk, 50, 90)}"></span> {$t('adash.disk')} <b>{disk.toFixed(0)}%</b></li>
-				</ul>
-				<div class="kv small">
-					<div>{$t('adash.memory')}</div><div>{$fmt.bytes(sum.sys.mem_used)} / {$fmt.bytes(sum.sys.mem_total)}</div>
-					<div>{$t('adash.disk')}</div><div>{$fmt.bytes(sum.sys.disk_used)} / {$fmt.bytes(sum.sys.disk_total)}</div>
-					<div>{$t('adash.uptime')}</div><div>{$fmt.duration(sum.sys.uptime_sec)}</div>
-				</div>
-			{/if}
-			<div class="counts">
-				<a href={u('/accounts')}><Users size={16} /><b>{sum?.accounts ?? '…'}</b><span>{$t('adash.accounts')}</span></a>
-				<a href={u('/accounts?status=suspended')}><PauseCircle size={16} /><b>{sum?.suspended ?? '…'}</b><span>{$t('adash.suspended')}</span></a>
-				{#if isAdmin}<a href={u('/accounts?role=reseller')}><UserCog size={16} /><b>{sum?.resellers ?? '…'}</b><span>{$t('adash.resellers')}</span></a>{/if}
-				<a href={u('/packages')}><Package size={16} /><b>{(isAdmin ? sum?.packages : ownPackages) ?? '…'}</b><span>{$t('adash.packages')}</span></a>
-			</div>
+	<aside>
+		<div class="hd"><h2>{$t('adash.statistics')}</h2></div>
+		<div class="st">
+			{#if sum?.server_ip}<b>{$t('adash.ipv4')}</b><p><button class="cp" title={$t('common.copy')} onclick={() => copy(sum.server_ip)}>{sum.server_ip}</button></p>{/if}
+			<b>{$t('adash.accounts')}</b>
+			<p><a href={u('/accounts')}>{$t('adash.view_accounts', { n: sum?.accounts ?? '…' })}</a></p>
+			{#if sum?.wordpress !== undefined}<b>WordPress</b><p>{$t('adash.wp_sites', { n: sum.wordpress })}</p>{/if}
 		</div>
 	</aside>
 </div>
 
-<h2 class="sh" style="margin-top:24px">{$t('adash.tools')}</h2>
+<div class="hd tl"><h2>{$t('adash.tools')}</h2></div>
 <div class="acc">
 	{#each groups as g}
 		{@const isOpen = open.includes(g.id)}
-		<section class="card">
-			<button class="card-head ah" aria-expanded={isOpen} onclick={() => toggle(g.id)}>
-				<ToolIcon icon={g.icon} id={"g:" + g.id} size={26} /><h2 class="grow">{$t('groups.' + g.id)}</h2>
-				{#if isOpen}<ChevronDown size={18} />{:else}<ChevronRight size={18} />{/if}
+		<section class="grp">
+			<button class="ah" aria-expanded={isOpen} onclick={() => toggle(g.id)}>
+				<ToolIcon icon={g.icon} id={'g:' + g.id} size={26} /><h3>{$t('groups.' + g.id)}</h3>
+				{#if isOpen}<ChevronUp size={18} />{:else}<ChevronDown size={18} />{/if}
 			</button>
 			{#if isOpen}
 				<div class="tools">
 					{#each g.tools as tool}
 						<div class="toolrow">
-							<button class="tool" onclick={() => openTool(tool)}><ToolIcon icon={tool.icon} id={tool.id} size={32} /><span>{$t('tools.' + tool.id)}</span></button>
-							<button class="star" class:on={favIds.includes(tool.id)} aria-pressed={favIds.includes(tool.id)} onclick={() => toggleFav(tool.id)}
-								aria-label={favIds.includes(tool.id) ? $t('adash.remove_favorite', { name: $t('tools.' + tool.id) }) : $t('adash.add_favorite_named', { name: $t('tools.' + tool.id) })}><Star size={14} /></button>
+							<button class="tool" onclick={() => openTool(tool)}><ToolIcon icon={tool.icon} id={tool.id} size={40} /><span>{$t('tools.' + tool.id)}</span></button>
+							{#if editFavs}<button class="star" class:on={favIds.includes(tool.id)} aria-pressed={favIds.includes(tool.id)} onclick={() => toggleFav(tool.id)}
+								aria-label={favIds.includes(tool.id) ? $t('adash.remove_favorite', { name: $t('tools.' + tool.id) }) : $t('adash.add_favorite_named', { name: $t('tools.' + tool.id) })}><Star size={14} /></button>{/if}
 						</div>
 					{/each}
 				</div>
@@ -166,43 +143,46 @@
 </div>
 
 <style>
-	.sh { margin-bottom: 10px; gap: 8px; }
-	.steps { margin-bottom: 22px; }
-	.step { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--text); border-left: 3px solid var(--amber); }
-	.step:hover { text-decoration: none; border-color: var(--accent); }
-	.step p { margin: 2px 0 0; }
-	.top { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-	.fav { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
-	.fav:hover:not(:disabled) { border-color: var(--primary); }
-	.fav:disabled { cursor: default; opacity: 1; }
+	.hd { display: flex; align-items: center; gap: 8px; min-height: 35px; margin-bottom: 12px; }
+	.hd h2 { flex: 1; margin: 0; font-size: 26px; font-weight: 400; line-height: 28.6px; color: var(--text); }
+	.steps { margin: 36px 0 24px; }
+	.dis { display: inline-flex; align-items: center; gap: 2px; padding: 6px 12px; border: 0; background: none; color: #003da6; font: inherit; font-size: 16px; cursor: pointer; }
+	.dis span { text-decoration: underline; }
+	.ed { padding: 4px 36px; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+	.ed:hover { text-decoration: underline; }
+	.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+	.tile { display: flex; align-items: flex-start; gap: 14px; width: 100%; height: 100%; padding: 14px; border: 0; border-radius: 4px; background: var(--card); box-shadow: 0 3px 10px rgba(10, 37, 64, 0.05); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+	.tile:hover { text-decoration: none; box-shadow: 0 3px 14px rgba(10, 37, 64, 0.16); }
+	.tile:disabled { cursor: default; opacity: 1; }
+	.tx { display: block; min-width: 0; padding-bottom: 10px; }
+	.tx b { display: block; margin-bottom: 10px; font-size: 17.6px; font-weight: 500; line-height: 26.4px; color: var(--tile, #08193e); }
+	.tx span { display: block; font-weight: 500; line-height: 24px; color: var(--tile, #08193e); opacity: 0.7; }
+	.top { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; align-items: start; }
 	.favwrap { position: relative; }
-	.favwrap .fav { width: 100%; height: 100%; }
 	.favctl { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; background: var(--card); border-radius: 6px; }
 	.addfav { margin-bottom: 10px; flex-wrap: wrap; }
 	.addfav select { flex: 1 1 220px; width: auto; }
-	.toolrow { display: flex; align-items: center; }
-	.toolrow .tool { flex: 1; min-width: 0; }
-	.star { background: none; border: 0; padding: 6px; border-radius: 6px; color: var(--muted); cursor: pointer; opacity: 0.6; }
-	.star:hover, .star:focus-visible { opacity: 1; background: var(--card-2); }
-	.star.on { color: var(--amber); opacity: 1; }
+	.st { padding: 6px 14px 14px; border-radius: 4px; background: var(--card); box-shadow: 0 3px 10px rgba(10, 37, 64, 0.05); }
+	.st b { display: block; padding-top: 6px; font-weight: 600; color: var(--tile, #08193e); }
+	.st p { margin: 0; padding: 8.4px; line-height: 21px; }
+	.cp { padding: 0; border: 0; background: none; color: var(--tile, #08193e); font: inherit; cursor: copy; }
+	.tl { margin-top: 24px; min-height: 29px; }
+	.acc { display: flex; flex-direction: column; gap: 14px; }
+	.grp { border-radius: 4px; background: var(--card); box-shadow: 0 3px 10px rgba(10, 37, 64, 0.05); }
+	.ah { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 15px 20px 15px 18px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+	.ah h3 { flex: 1; margin: 0; font-size: 16px; font-weight: 600; line-height: 17.6px; }
+	.ah :global(> svg:last-child) { color: #6b7a90; }
+	.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px 0; border-top: 1px solid #edeff2; }
+	.toolrow { display: flex; align-items: center; min-height: 62px; padding: 0 15px 0 19px; }
+	.tool { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--glink, #365aa2); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+	.tool:hover span { text-decoration: underline; }
+	.star { background: none; border: 0; padding: 6px; border-radius: 6px; color: var(--muted); cursor: pointer; }
+	.star.on { color: var(--amber); }
 	.star.on :global(svg) { fill: currentColor; }
-	.fav b { color: var(--link); }
-	.fav p { margin: 2px 0 0; }
-	.dots { list-style: none; padding: 0; margin: 0 0 10px; display: flex; gap: 14px; flex-wrap: wrap; }
-	.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
-	.dot.green { background: var(--green); }
-	.dot.amber { background: var(--amber); }
-	.dot.red { background: var(--red); }
-	.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
-	.counts a { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); }
-	.counts a:hover { text-decoration: none; border-color: var(--primary); }
-	.counts b { font-size: 20px; font-weight: 400; }
-	.counts span { font-size: 12px; color: var(--muted); }
-	.acc { display: flex; flex-direction: column; gap: 8px; }
-	.ah { width: 100%; background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; text-align: left; }
-	.tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 12px; padding: 10px 14px; border-top: 1px solid var(--border); }
-	.tool { display: flex; align-items: center; gap: 10px; padding: 8px; background: none; border: 0; color: var(--link); font: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
-	.tool:hover { background: var(--card-2); }
+	:global([data-theme='dark']) .hd, :global([data-theme='dark']) .tile, :global([data-theme='dark']) .st { --tile: var(--text); }
+	:global([data-theme='dark']) .tool { --glink: var(--link); }
+	:global([data-theme='dark']) .tools { border-color: var(--border); }
+	:global([data-theme='dark']) .dis { color: var(--link); }
 	@media (max-width: 1100px) { .top { grid-template-columns: 1fr; } .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	@media (max-width: 600px) { .tools { grid-template-columns: 1fr; } .sh { flex-wrap: wrap; } }
+	@media (max-width: 700px) { .tools, .cards { grid-template-columns: 1fr; } .steps { margin-top: 0; } }
 </style>

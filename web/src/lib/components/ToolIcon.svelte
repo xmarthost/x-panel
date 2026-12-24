@@ -1,11 +1,14 @@
 <script>
 	// Our own drawing for a tool or group (glyphs.js); anything else shows the given line icon.
-	import { DRAW, MARK, ICONS } from '$lib/glyphs.js';
+	import { DRAW, MARK, ICONS, GROUPS } from '$lib/glyphs.js';
 	let { icon: Icon = null, id = '', size = 30 } = $props();
 	let g = $derived(ICONS[id]);
+	let grp = $derived(id.startsWith('g:') ? GROUPS[id.slice(2)] : null);
 </script>
 
-{#if g}
+{#if grp}
+	<svg class="xi" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><path class="part" d={grp[1]} /><path class="thick" d={DRAW[grp[0]]} /></svg>
+{:else if g}
 	<svg class="xi" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
 		<path class:cut={g[1]} d={DRAW[g[0]]} />
 		{#if g[1]}<path class="mark" transform="translate(25.5 25.5)" d={MARK[g[1]]} />{/if}
@@ -19,5 +22,7 @@
 	.xi path { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
 	.xi .cut { clip-path: path(evenodd, 'M-2 -2H42V42H-2zM23.500 23.500H42V42H23.500z'); }
 	.xi .mark { stroke: #ef6820; stroke-width: 1.3; }
+	.xi .part { fill: #ff6c2c; stroke: none; }
+	.xi .thick { stroke-width: 2; }
 	.ti { display: inline-grid; place-items: center; width: var(--s); height: var(--s); color: var(--text); flex: none; }
 </style>

@@ -10,9 +10,13 @@ package agent
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
@@ -72,7 +76,10 @@ func (a *Agent) rootVerify(ctx context.Context, p rpc.RootVerifyParams) (rpc.Roo
 	if err != nil {
 		return rpc.RootVerifyResult{}, errf("action_failed", "the root password could not be checked")
 	}
-	return rpc.RootVerifyResult{OK: ok}, nil
+	if !ok {
+		return rpc.RootVerifyResult{}, nil
+	}
+	return rpc.RootVerifyResult{OK: true, Ticket: rootTickets.issue(time.Now())}, nil
 }
 
 func (a *Agent) rootPassword(ctx context.Context, p rpc.RootPasswordParams) (rpc.Empty, error) {
@@ -82,21 +89,85 @@ func (a *Agent) rootPassword(ctx context.Context, p rpc.RootPasswordParams) (rpc
 	if _, err := v11Cmd(ctx, []byte("root:"+p.Password+"\n"), "chpasswd"); err != nil {
 		return rpc.Empty{}, errf("action_failed", "chpasswd failed")
 	}
+	rootTickets.clear()
 	return rpc.Empty{}, nil
+}
+
+// rootTermIO: methods that work on an open session, which termGet binds to its
+// user. term.open is not one of them: it stays for hosting accounts.
+var rootTermIO = map[string]bool{rpc.MTermRead: true, rpc.MTermWrite: true, rpc.MTermResize: true, rpc.MTermClose: true}
+
+// ticketStore keeps hashes of the tickets that rootVerify gave out.
+type ticketStore struct {
+	mu sync.Mutex
+	m  map[[32]byte]time.Time
+}
+
+var rootTickets ticketStore
+
+const (
+	rootTicketLife = 24 * time.Hour
+	rootTicketMax  = 200
+)
+
+func (t *ticketStore) issue(now time.Time) string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return ""
+	}
+	s := hex.EncodeToString(b)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.m == nil {
+		t.m = map[[32]byte]time.Time{}
+	}
+	var oldest [32]byte
+	for k, end := range t.m {
+		if now.After(end) {
+			delete(t.m, k)
+		} else if at, ok := t.m[oldest]; !ok || end.Before(at) {
+			oldest = k
+		}
+	}
+	if len(t.m) >= rootTicketMax {
+		delete(t.m, oldest)
+	}
+	t.m[sha256.Sum256([]byte(s))] = now.Add(rootTicketLife)
+	return s
+}
+
+func (t *ticketStore) valid(s string, now time.Time) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	end, ok := t.m[sha256.Sum256([]byte(s))]
+	return ok && now.Before(end)
+}
+
+// clear ends all tickets: the root password changed.
+func (t *ticketStore) clear() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.m = nil
 }
 
 // termRootOpen starts a login shell of root. systemd runs it outside the
 // agent's own sandbox, like a login on the console.
 func (a *Agent) termRootOpen(ctx context.Context, p rpc.TermRootOpen) (rpc.TermOpenResult, error) {
-	if !validRootPassword(p.Password) {
-		return rpc.TermOpenResult{}, errf("wrong_current_password", "wrong root password")
-	}
-	ok, err := checkRootPassword(ctx, p.Password)
-	if err != nil {
-		return rpc.TermOpenResult{}, errf("action_failed", "the root password could not be checked")
-	}
-	if !ok {
-		return rpc.TermOpenResult{}, errf("wrong_current_password", "wrong root password")
+	if p.Ticket != "" {
+		if !rootTickets.valid(p.Ticket, time.Now()) {
+			return rpc.TermOpenResult{}, errf("root_password_needed", "log in again or give the root password")
+		}
+	} else {
+		if !validRootPassword(p.Password) {
+			return rpc.TermOpenResult{}, errf("wrong_current_password", "wrong root password")
+		}
+		ok, err := checkRootPassword(ctx, p.Password)
+		if err != nil {
+			return rpc.TermOpenResult{}, errf("action_failed", "the root password could not be checked")
+		}
+		if !ok {
+			return rpc.TermOpenResult{}, errf("wrong_current_password", "wrong root password")
+		}
 	}
 	return a.startTerm("root", "/root", p.Cols, p.Rows, []string{"systemd-run", "--pty", "--quiet", "--collect", "--working-directory=/root",
 		"--setenv=TERM=xterm-256color", "--setenv=HOME=/root", "--setenv=USER=root", "--setenv=LOGNAME=root", "--setenv=SHELL=/bin/bash", "/bin/bash", "-l"})

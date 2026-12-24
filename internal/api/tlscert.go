@@ -20,6 +20,7 @@ type certSource struct {
 	mu                sync.Mutex
 	cert              *tls.Certificate
 	mod               time.Time
+	from              string // the file cert was read from
 	fallback          *tls.Certificate
 }
 
@@ -39,18 +40,21 @@ func loadOrSelfSign(certFile, keyFile, host string) (*certSource, error) {
 func (c *certSource) get(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	st, err := os.Stat(c.certFile)
-	if err != nil {
-		return c.fallback, nil
-	}
-	if c.cert == nil || st.ModTime().After(c.mod) {
-		cert, err := tls.LoadX509KeyPair(c.certFile, c.keyFile)
+	for _, f := range panelCertFiles(c.certFile, c.keyFile) {
+		st, err := os.Stat(f[0])
 		if err != nil {
-			return c.fallback, nil
+			continue
 		}
-		c.cert, c.mod = &cert, st.ModTime()
+		if c.cert == nil || c.from != f[0] || !st.ModTime().Equal(c.mod) {
+			cert, err := tls.LoadX509KeyPair(f[0], f[1])
+			if err != nil {
+				continue
+			}
+			c.cert, c.mod, c.from = &cert, st.ModTime(), f[0]
+		}
+		return c.cert, nil
 	}
-	return c.cert, nil
+	return c.fallback, nil
 }
 
 func selfSigned(host string) (*tls.Certificate, error) {

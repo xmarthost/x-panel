@@ -96,6 +96,13 @@ func (s *Server) sslNames(ctx context.Context, d store.Domain) ([]string, error)
 		return nil, err
 	}
 	names := siteNames(d, aliases)
+	if s.featureOn("mail") { // mail programs connect to mail.<domain>
+		for _, x := range append([]store.Domain{d}, aliases...) {
+			if x.Kind != "sub" {
+				names = append(names, "mail."+x.Name)
+			}
+		}
+	}
 	if d.SSLNames != "" { // names chosen in the wizard; one that left the site is dropped
 		want := strings.Split(d.SSLNames, ",")
 		names = slices.DeleteFunc(names, func(n string) bool { return n != d.Name && !slices.Contains(want, n) })

@@ -14,6 +14,7 @@ import (
 	"github.com/xmarthost/x-panel/internal/agent"
 	"github.com/xmarthost/x-panel/internal/distro"
 	"github.com/xmarthost/x-panel/internal/mailx"
+	"github.com/xmarthost/x-panel/internal/svcconf"
 )
 
 func randHex(n int) string {
@@ -141,6 +142,20 @@ func (in *Installer) cfgNginx(ctx context.Context) error {
 		s := strings.ReplaceAll(string(b), "listen       80;", "listen       127.0.0.1:8999;")
 		s = strings.ReplaceAll(s, "listen       [::]:80;", "")
 		if err := in.writeFile("/etc/nginx/nginx.conf", s, 0o644); err != nil {
+			return err
+		}
+	}
+	// settings all sites share; the panel writes the file again with the administrator's values
+	const tuning = "/etc/nginx/conf.d/xpanel-tuning.conf"
+	if _, err := os.Stat(tuning); os.IsNotExist(err) {
+		b, err := os.ReadFile("/etc/nginx/nginx.conf")
+		if err != nil {
+			return err
+		}
+		if err := in.writeFile("/etc/nginx/nginx.conf", svcconf.Disown(string(b), svcconf.NginxNames, 1), 0o644); err != nil {
+			return err
+		}
+		if err := in.writeFile(tuning, svcconf.DefaultWeb().Nginx(""), 0o644); err != nil {
 			return err
 		}
 	}
@@ -473,7 +488,8 @@ func (in *Installer) cfgPostfix(ctx context.Context) error {
 	} else {
 		in.warn("no --email given: mail for root stays on this server (set it later in /etc/aliases and run newaliases)")
 	}
-	if err := in.sh(ctx, append([]string{"postconf", "-e"}, PostfixSettings(in.O.Hostname, mt, pd, panelCert, panelKey)...)...); err != nil {
+	smtpCert, smtpKey := serviceCert("smtp")
+	if err := in.sh(ctx, append([]string{"postconf", "-e"}, PostfixSettings(in.O.Hostname, mt, pd, smtpCert, smtpKey)...)...); err != nil {
 		return err
 	}
 	if err := in.sh(ctx, "newaliases"); err != nil {
@@ -631,13 +647,24 @@ func (in *Installer) ftpCertPath() string {
 	return "/etc/pki/pure-ftpd/pure-ftpd.pem"
 }
 
+// serviceCert: a certificate the administrator installed for one service stays
+// in use after an update.
+func serviceCert(svc string) (cert, key string) {
+	d := "/etc/xpanel/ssl/svc-" + svc
+	if _, err := os.Stat(d + "/fullchain.pem"); err == nil {
+		return d + "/fullchain.pem", d + "/privkey.pem"
+	}
+	return panelCert, panelKey
+}
+
 // writeFTPCert concatenates key + chain for Pure-FTPd.
 func (in *Installer) writeFTPCert() error {
-	k, err := os.ReadFile(panelKey)
+	cert, key := serviceCert("ftp")
+	k, err := os.ReadFile(key)
 	if err != nil {
 		return err
 	}
-	c, err := os.ReadFile(panelCert)
+	c, err := os.ReadFile(cert)
 	if err != nil {
 		return err
 	}

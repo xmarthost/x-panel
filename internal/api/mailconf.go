@@ -11,6 +11,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"regexp"
 	"slices"
@@ -202,6 +203,9 @@ var (
 
 // checkOne tells whether an entry of a list or a text is of the kind a setting wants.
 func checkOne(of, v string) bool {
+	if ok, known := checkSvcValue(of, v); known {
+		return ok
+	}
 	switch of {
 	case "net":
 		_, err := mailconf.Net(v)
@@ -247,8 +251,11 @@ func tidyList(of, v string) string {
 	for _, x := range strings.FieldsFunc(v, func(r rune) bool { return r == '\n' || r == '\r' || r == ',' || r == ' ' || r == '\t' }) {
 		if of == "country" {
 			x = strings.ToUpper(x)
-		} else if of != "word" {
+		} else if of != "word" && of != "index" {
 			x = strings.ToLower(x)
+		}
+		if a, err := netip.ParseAddr(x); of == "ip" && err == nil {
+			x = a.String()
 		}
 		if of == "net" || of == "host" {
 			if n, err := mailconf.Net(x); err == nil {
@@ -514,11 +521,17 @@ func (s *Server) saveValues(r *http.Request, page string, values map[string]stri
 		keys, clean[k], mail = append(keys, k), v, mail || isMailSetting(k)
 	}
 	slices.Sort(keys)
-	if !mail {
+	svc := isSvcPage(page)
+	if !mail && !svc {
 		return s.setAll(keys, clean)
 	}
-	s.mail.mu.Lock()
-	defer s.mail.mu.Unlock()
+	if svc {
+		s.svc.mu.Lock()
+		defer s.svc.mu.Unlock()
+	} else {
+		s.mail.mu.Lock()
+		defer s.mail.mu.Unlock()
+	}
 	ctx := r.Context()
 	old := map[string]string{}
 	for _, k := range keys {
@@ -559,6 +572,13 @@ func (s *Server) saveValues(r *http.Request, page string, values map[string]stri
 	forced := s.tweakOn("mc_spam_forced")
 	if err := s.setAll(keys, clean); err != nil {
 		revert()
+		return err
+	}
+	if svc {
+		err := s.applySvc(ctx, page, true)
+		if err != nil {
+			revert()
+		}
 		return err
 	}
 	if slices.Contains(keys, "mg_known") {

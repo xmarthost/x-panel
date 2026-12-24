@@ -339,7 +339,6 @@ func (r RenderCtx) phpBlock(w func(string, ...any)) {
 	w("        include fastcgi_params;")
 	w("        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;")
 	w("        fastcgi_param HTTPS $https if_not_empty;")
-	w("        fastcgi_read_timeout 300;")
 	w("    }")
 }
 
@@ -349,7 +348,6 @@ func (r RenderCtx) proxyApache(w func(string, ...any)) {
 	w("    proxy_set_header X-Real-IP $remote_addr;")
 	w("    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;")
 	w("    proxy_set_header X-Forwarded-Proto $scheme;")
-	w("    proxy_read_timeout 300;")
 }
 
 // RenderApache returns the Apache include (VirtualHost context) or nil.
