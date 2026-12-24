@@ -119,45 +119,49 @@ func (a *Agent) dbRename(ctx context.Context, p rpc.DBRenameReq) (rpc.Empty, err
 		return rpc.Empty{}, err
 	}
 	defer db.Close()
+	return rpc.Empty{}, a.renameSchema(ctx, db, p.Name, p.NewName)
+}
+
+func (a *Agent) renameSchema(ctx context.Context, db *sql.DB, from, to string) error {
 	var cs, coll string
-	if err := db.QueryRowContext(ctx, "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?", p.Name).Scan(&cs, &coll); err == sql.ErrNoRows {
-		return rpc.Empty{}, errf("not_found", "%s", p.Name)
+	if err := db.QueryRowContext(ctx, "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?", from).Scan(&cs, &coll); err == sql.ErrNoRows {
+		return errf("not_found", "%s", from)
 	} else if err != nil {
-		return rpc.Empty{}, err
+		return err
 	}
 	var n int
-	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?", p.NewName).Scan(&n); err != nil {
-		return rpc.Empty{}, err
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME=?", to).Scan(&n); err != nil {
+		return err
 	}
 	if n > 0 {
-		return rpc.Empty{}, errf("already_exists", "%s", p.NewName)
+		return errf("already_exists", "%s", to)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA=?) + (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=?)
-		+ (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=?) + (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA=?)`, p.Name, p.Name, p.Name, p.Name).Scan(&n); err != nil {
-		return rpc.Empty{}, err
+		+ (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=?) + (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA=?)`, from, from, from, from).Scan(&n); err != nil {
+		return err
 	}
 	if n > 0 {
-		return rpc.Empty{}, errf("db_has_routines", "%s", p.Name)
+		return errf("db_has_routines", "%s", from)
 	}
-	tables, err := column(ctx, db, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=?", p.Name)
+	tables, err := column(ctx, db, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=?", from)
 	if err != nil {
-		return rpc.Empty{}, err
+		return err
 	}
-	if _, err := db.ExecContext(ctx, "CREATE DATABASE "+ident(p.NewName)+" CHARACTER SET "+cs+" COLLATE "+coll); err != nil {
-		return rpc.Empty{}, err
+	if _, err := db.ExecContext(ctx, "CREATE DATABASE "+ident(to)+" CHARACTER SET "+cs+" COLLATE "+coll); err != nil {
+		return err
 	}
 	if len(tables) > 0 {
 		var mv []string
 		for _, t := range tables {
-			mv = append(mv, ident(p.Name)+"."+ident(t)+" TO "+ident(p.NewName)+"."+ident(t))
+			mv = append(mv, ident(from)+"."+ident(t)+" TO "+ident(to)+"."+ident(t))
 		}
 		if _, err := db.ExecContext(ctx, "RENAME TABLE "+strings.Join(mv, ", ")); err != nil {
-			a.dropEmptyDB(ctx, db, p.NewName)
-			return rpc.Empty{}, err
+			a.dropEmptyDB(ctx, db, to)
+			return err
 		}
 	}
-	a.dropEmptyDB(ctx, db, p.Name)
-	return rpc.Empty{}, nil
+	a.dropEmptyDB(ctx, db, from)
+	return nil
 }
 
 // dropEmptyDB drops a database only when it holds no table.
@@ -188,24 +192,28 @@ func (a *Agent) dbUserRename(ctx context.Context, p rpc.DBRenameReq) (rpc.Empty,
 		return rpc.Empty{}, err
 	}
 	defer db.Close()
-	if have, err := column(ctx, db, "SELECT Host FROM mysql.user WHERE User=?", p.NewName); err != nil {
-		return rpc.Empty{}, err
+	return rpc.Empty{}, renameLogin(ctx, db, p.Name, p.NewName)
+}
+
+func renameLogin(ctx context.Context, db *sql.DB, from, to string) error {
+	if have, err := column(ctx, db, "SELECT Host FROM mysql.user WHERE User=?", to); err != nil {
+		return err
 	} else if len(have) > 0 {
-		return rpc.Empty{}, errf("already_exists", "%s", p.NewName)
+		return errf("already_exists", "%s", to)
 	}
-	hosts, err := column(ctx, db, "SELECT Host FROM mysql.user WHERE User=?", p.Name)
+	hosts, err := column(ctx, db, "SELECT Host FROM mysql.user WHERE User=?", from)
 	if err != nil {
-		return rpc.Empty{}, err
+		return err
 	}
 	if len(hosts) == 0 {
-		return rpc.Empty{}, errf("not_found", "%s", p.Name)
+		return errf("not_found", "%s", from)
 	}
 	var parts []string
 	var args []any
 	for _, h := range hosts {
 		parts = append(parts, "?@? TO ?@?")
-		args = append(args, p.Name, h, p.NewName, h)
+		args = append(args, from, h, to, h)
 	}
 	_, err = db.ExecContext(ctx, "RENAME USER "+strings.Join(parts, ", "), args...)
-	return rpc.Empty{}, err
+	return err
 }

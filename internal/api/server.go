@@ -195,7 +195,7 @@ func agentStatus(code string) int {
 	case "not_found", "no_such_user", "invalid_token":
 		return http.StatusNotFound
 	case "already_exists", "user_exists", "home_exists", "zone_exists", "php_version_in_use", "not_empty", "mail_domain_disabled",
-		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account":
+		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account", "db_upgrade_running":
 		return http.StatusConflict
 	case "permission_denied", "unit_not_allowed", "not_managed", "symlink_in_path", "refused", "helper_must_not_run_as_root":
 		return http.StatusForbidden
@@ -206,7 +206,7 @@ func agentStatus(code string) int {
 	case "is_directory", "not_a_directory", "binary_file", "not_regular_file", "bad_upload", "bad_upload_offset", "bad_offset",
 		"pipe_program_missing", "pipe_program_not_executable", "filter_test_failed", "mailbox_login_off", "bad_zip", "bad_zip_entry", "copy_into_self", "unknown_op", "bad_params", "reserved_username", "db_prefix_required",
 		"php_not_installed", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch",
-		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed":
+		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed", "db_setting_refused", "db_setting_memory", "db_root_socket_only":
 		return http.StatusUnprocessableEntity
 	case "private_dir", "bad_request", "too_long":
 		return http.StatusBadRequest
@@ -635,6 +635,7 @@ func (s *Server) Handler(realm string) http.Handler {
 		r.Handle("/3rdparty/roundcube/*", s.roundcubeProxy())
 	}
 	if realm == RealmAdmin {
+		r.Handle("/3rdparty/phpMyAdmin/*", s.pmaProxy())
 		r.Get("/metrics", s.obsxMetrics) // v0.4 obsx.go (admin token or loopback)
 	}
 	r.Get("/openapi.json", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.OpenAPI()) })

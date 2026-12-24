@@ -94,6 +94,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.op(r, "PUT", "/admin/settings", "server", "Update server settings", SettingsReq{}, s.h(s.putSettings))
 		s.mountProviders(r)
 		s.procLogRoutes(r)
+		s.dbAdminRoutes(r)
 	})
 }
 

@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -109,10 +110,11 @@ func (s *Server) dbxMaxConn(ctx context.Context, uid int64) int {
 }
 
 // dbxSync pushes the account's complete remote/limit state to the agent.
-func (s *Server) dbxSync(r *http.Request, u *store.User) error {
+func (s *Server) dbxSync(r *http.Request, u *store.User) error { return s.dbxSyncCtx(r.Context(), u) }
+
+func (s *Server) dbxSyncCtx(ctx context.Context, u *store.User) error {
 	dbxMu.Lock()
 	defer dbxMu.Unlock()
-	ctx := r.Context()
 	hs, err := s.remoteHosts(ctx, u.ID)
 	if err != nil {
 		return err
@@ -121,6 +123,11 @@ func (s *Server) dbxSync(r *http.Request, u *store.User) error {
 	if s.remoteEnabled() { // switched off server-wide: every remote account is dropped
 		for _, h := range hs {
 			p.Hosts = append(p.Hosts, h.Host)
+		}
+		for _, h := range s.serverDBHosts() { // dbadmin.go: hosts of every account
+			if !slices.Contains(p.Hosts, h) {
+				p.Hosts = append(p.Hosts, h)
+			}
 		}
 	}
 	rows, err := s.Store.DB.QueryContext(ctx, `SELECT du.name, COALESCE(d.name,''), COALESCE(g.privileges,'')
@@ -170,7 +177,7 @@ func (s *Server) dbxAfterDBChange(r *http.Request, action string) {
 		return
 	}
 	var n int
-	if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT (SELECT COUNT(*) FROM dbx_remote_hosts WHERE user_id=?) + (SELECT COUNT(*) FROM dbx_limits WHERE user_id=? AND max_user_connections>0)`, u.ID, u.ID).Scan(&n); err != nil || n == 0 {
+	if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT (SELECT COUNT(*) FROM dbx_remote_hosts WHERE user_id=?) + (SELECT COUNT(*) FROM dbx_limits WHERE user_id=? AND max_user_connections>0)`, u.ID, u.ID).Scan(&n); err != nil || n == 0 && len(s.serverDBHosts()) == 0 {
 		return
 	}
 	if err := s.dbxSync(r, u); err != nil {
@@ -431,7 +438,7 @@ func (s *Server) putDBXSettings(w http.ResponseWriter, r *http.Request) (any, er
 	}
 	s.audit(r, "dbx.remote_switch", v, "", true)
 	if was != in.RemoteEnabled { // re-sync every account that has remote hosts
-		users, err := store.Select[store.User](r.Context(), s.Store.DB, `SELECT * FROM users WHERE id IN (SELECT DISTINCT user_id FROM dbx_remote_hosts)`)
+		users, err := store.Select[store.User](r.Context(), s.Store.DB, `SELECT * FROM users WHERE id IN (SELECT DISTINCT user_id FROM dbx_remote_hosts) OR (?<>'' AND id IN (SELECT user_id FROM db_users))`, strings.Join(s.serverDBHosts(), " "))
 		if err != nil {
 			return nil, err
 		}

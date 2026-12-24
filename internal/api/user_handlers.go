@@ -1696,19 +1696,28 @@ func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, err
 			return nil, err
 		}
 	}
+	url, err := s.pmaURL(ctx, name, pw)
+	if err != nil {
+		return nil, err
+	}
+	s.audit(r, "db.phpmyadmin", u.Username, "", true)
+	return map[string]string{"url": url}, nil
+}
+
+// pmaURL stores the login under a one-time token and returns the address that uses it.
+func (s *Server) pmaURL(ctx context.Context, user, pw string) (string, error) {
 	tok := auth.RandomToken(24)
 	// SEC-8: the MariaDB password is never stored in clear: it is sealed with
 	// a key derived from the one-time token, of which only the hash is kept.
 	sealed, err := auth.SealWithToken(tok, pw)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if _, err := s.Store.DB.ExecContext(ctx, `INSERT INTO pma_tokens(hash,db_user,password,expires_at) VALUES(?,?,?,?)`,
-		auth.SHA256Hex(tok), name, sealed, s.Now().Add(2*time.Minute).Unix()); err != nil {
-		return nil, err
+		auth.SHA256Hex(tok), user, sealed, s.Now().Add(2*time.Minute).Unix()); err != nil {
+		return "", err
 	}
-	s.audit(r, "db.phpmyadmin", u.Username, "", true)
-	return map[string]string{"url": "/3rdparty/phpMyAdmin/xpanel-signon.php?token=" + tok}, nil
+	return "/3rdparty/phpMyAdmin/xpanel-signon.php?token=" + tok, nil
 }
 
 func (s *Server) pmaTokenExchange(w http.ResponseWriter, r *http.Request) { s.tokenExchange(w, r, "") }

@@ -237,7 +237,17 @@ export const adminGroups = [
 		{ id: 'nameservers', icon: Network, to: '/settings', kw: 'ns', adminOnly: true }
 	] },
 	{ id: 'database_services', icon: Database, adminOnly: true, tools: [
-		{ id: 'manage_databases', icon: Database, to: '/for/databases', kw: 'mysql user' },
+		{ id: 'db_root_password', icon: Lock, to: '/database/root-password', kw: 'mysql mariadb root parola' },
+		{ id: 'db_user_password', icon: Lock, to: '/database/user-password', kw: 'mysql mariadb parola' },
+		{ id: 'db_map', icon: Database, to: '/database/map', kw: 'owner assign adopt sahip' },
+		{ id: 'db_config', icon: Database, to: '/database/config', kw: 'my.cnf max_connections innodb buffer tuning ayar' },
+		{ id: 'db_hosts', icon: Network, to: '/database/hosts', kw: 'remote mysql host uzak' },
+		{ id: 'manage_db_users', icon: Database, to: '/database/list/users', kw: 'mysql user rename' },
+		{ id: 'manage_databases', icon: Database, to: '/database/list/databases', kw: 'mysql rename' },
+		{ id: 'admin_phpmyadmin', icon: Table2, to: '/database/phpmyadmin', kw: 'pma sql' },
+		{ id: 'db_repair', icon: Database, to: '/database/repair', kw: 'check onar' },
+		{ id: 'admin_db_processes', icon: Activity, to: '/database/processes', kw: 'processlist query sorgu' },
+		{ id: 'db_upgrade', icon: Database, to: '/database/upgrade', kw: 'mariadb mysql version sürüm' },
 		{ id: 'db_settings', icon: Database, to: '/db-settings', kw: 'mysql postgresql remote 3306 max connections veritabanı', adminOnly: true }
 	] },
 	{ id: 'ip_group', icon: Layers, adminOnly: true, tools: [

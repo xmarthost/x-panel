@@ -31,6 +31,7 @@ Usage:
   xpanel admin --user NAME [--password PW] [--email E]              create/reset a panel administrator
   xpanel selftest                                                   check agent, database and listeners
   xpanel doctor                                                     check the services v0.4 modules need (ok/missing)
+  xpanel db-upgrade --to mariadb-11.4 [--dump]                      upgrade the database server
   xpanel openapi                                                    print the OpenAPI document
   xpanel secrets status|migrate --to openbao|local                  secret provider status / copy+verify+switch
 `
@@ -115,6 +116,8 @@ func main() {
 		}
 	case "secrets": // v0.4 baox (secrets_cmd.go)
 		os.Exit(secretsCmd(cfg, args))
+	case "db-upgrade": // started by the agent in a unit of its own
+		os.Exit(dbUpgrade(args))
 	case "openapi":
 		st, _ := store.Open(":memory:")
 		srv := api.New(cfg, st, nil, nil, slog.Default(), version.Version)
@@ -149,6 +152,22 @@ func profileUnits() []string {
 		return nil
 	}
 	return l.ProfileUnits(c.Profile)
+}
+
+func dbUpgrade(args []string) int {
+	fs := flag.NewFlagSet("db-upgrade", flag.ExitOnError)
+	to := fs.String("to", "", "release, for example mariadb-11.4")
+	dump := fs.Bool("dump", false, "copy all databases first")
+	fs.Parse(args)
+	in, err := installer.New(installer.Options{}, version.Version)
+	if err == nil {
+		err = in.UpgradeDB(context.Background(), *to, *dump)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "== failed:", err)
+		return 1
+	}
+	return 0
 }
 
 func selftest(cfg api.Config) int {

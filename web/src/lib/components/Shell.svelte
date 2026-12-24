@@ -1,7 +1,7 @@
 <script>
 	import { bare, goto, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
-	import { LayoutGrid, LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, Home, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, UserRound } from '@lucide/svelte';
+	import { LayoutGrid, LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, Home, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
 	import ToolIcon from './ToolIcon.svelte';
 	import { t, fmt, languages, locale, setLocale } from '$lib/i18n/index.js';
@@ -256,7 +256,11 @@
 				<span class="ellip"><em>{$t('shell.hostname')}</em> {sys?.hostname || $meta?.hostname || '—'}</span>
 				{#if sys?.os}<span class="hide-sm"><em>{$t('shell.os')}</em> {sys.os}</span>{/if}
 				<span class="hide-sm"><em>{$t('shell.version')}</em> {$meta?.version}</span>
-				{#if sys?.load}<span class="push hide-sm"><em>{$t('shell.load')}</em> {sys.load.map((x) => x.toFixed(2)).join(' ')}</span>{/if}
+				{#if sys?.load}
+					{@const trend = sys.load[0] > sys.load[1] * 1.05 ? 'up' : sys.load[0] < sys.load[1] * 0.95 ? 'down' : 'same'}
+					<svelte:element this={me?.role === 'admin' ? 'a' : 'span'} class="push hide-sm load" href={me?.role === 'admin' ? u('/processes') : undefined} title={$t('shell.load_' + trend)}><em>{$t('shell.load')}</em>
+						<span class="tr {trend}" role="img" aria-label={$t('shell.load_' + trend)}>{#if trend === 'up'}<ArrowUp size={13} />{:else if trend === 'down'}<ArrowDown size={13} />{:else}<ArrowUpDown size={13} />{/if}</span> {sys.load.map((x) => x.toFixed(2)).join('  ')}</svelte:element>
+				{/if}
 			</div>
 		{/if}
 		{#if $session?.impersonator}
@@ -390,6 +394,8 @@
 	.metastrip em { display: block; font-style: normal; font-size: 11px; line-height: 14px; color: var(--muted); }
 	.metastrip .push em { text-align: right; }
 	.metastrip .push { margin-left: auto; }
+	.metastrip a.load { color: inherit; text-decoration: none; } .metastrip a.load:hover { color: var(--link); }
+	.load .tr { display: inline-flex; vertical-align: -2px; margin-right: 4px; color: #1b8bc0; } .load .tr.up { color: var(--red); } .load .tr.down { color: var(--green); }
 	.imp { display: flex; align-items: center; gap: 8px; padding: 7px 24px; background: var(--amber-soft); color: var(--text); border-bottom: 1px solid var(--border); font-size: 13px; flex-wrap: wrap; }
 	.topbar { display: flex; align-items: center; gap: 8px; height: 61px; padding: 0 28px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); position: sticky; top: 0; z-index: 20; }
 	.burger, .mlogo, .msearch, .show-xs { display: none !important; }

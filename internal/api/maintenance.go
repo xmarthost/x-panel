@@ -46,7 +46,11 @@ func (s *Server) prunePMAUsers(ctx context.Context, ttl time.Duration) {
 	}
 	for _, r := range rows {
 		owner, _, _ := strings.Cut(r.DBUser, "_")
-		if err := s.Agent.Call(ctx, rpc.MDBUserDrop, rpc.DBUserRef{Owner: owner, User: r.DBUser}, nil); err != nil {
+		method, params := rpc.MDBUserDrop, any(rpc.DBUserRef{Owner: owner, User: r.DBUser})
+		if r.DBUser == rpc.DBSAdminUser {
+			method, params = rpc.MDBSAdminUser, rpc.DBSPassword{}
+		}
+		if err := s.Agent.Call(ctx, method, params, nil); err != nil {
 			s.Log.Warn("pma cleanup: drop user", "user", r.DBUser, "err", err)
 			continue
 		}
