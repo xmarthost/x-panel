@@ -11,6 +11,8 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 - NGINX caching per account, module installers for PEAR, PECL, Perl and Ruby, system and service updates.
 - Languages: copies of a language, changed texts, XML and XLIFF files, text from right to left.
 - Own logo, colours, links and default theme for the hosting panel; upgrade of the panel from its own page.
+- Brute-force protection with lists, countries and reports; root SSH keys; server information; bandwidth and domain lists.
+- Modify an Account: a new primary domain, language, start date, mailbox sizes, and DKIM, SPF and DMARC on or off.
 - Hosting panel: file manager, mail, databases, domains, metrics and security tools in the same places as people know them.
 
 ### Changed

@@ -5,5 +5,6 @@
 	import UsagePanel from '$lib/components/UsagePanel.svelte';
 </script>
 
-<PageHead title={$t('iso.user_title')} desc={$t('iso.user_desc')} icon={Gauge} />
-<div class="card pad"><UsagePanel src="/user/usage" /></div>
+<PageHead title={$t('iso.user_title')} icon={Gauge} />
+<p>{$t('iso.user_desc')}</p>
+<div class="sec"><UsagePanel src="/user/usage" /></div>

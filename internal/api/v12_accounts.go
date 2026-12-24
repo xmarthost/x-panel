@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"mime"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"strconv"
 	"strings"
@@ -35,6 +36,8 @@ type AccountFlagsReq struct {
 type AnnounceReq struct {
 	To      string `json:"to"`   // users | resellers | all
 	From    string `json:"from"` // sender address
+	Name    string `json:"name,omitempty"`
+	All     bool   `json:"all,omitempty"` // users: also the customers of resellers
 	Subject string `json:"subject"`
 	Body    string `json:"body"`
 }
@@ -260,6 +263,9 @@ func (s *Server) postAnnounce(w http.ResponseWriter, r *http.Request) (any, erro
 	if validate.Email(in.From) != nil {
 		return nil, badField("invalid_email", "from")
 	}
+	if in.Name = strings.TrimSpace(in.Name); len(in.Name) > 100 || strings.ContainsAny(in.Name, "\r\n") {
+		return nil, badField("invalid_value", "name")
+	}
 	if in.Subject == "" || len(in.Subject) > 200 || strings.ContainsAny(in.Subject, "\r\n") {
 		return nil, badField("invalid_value", "subject")
 	}
@@ -280,6 +286,9 @@ func (s *Server) runAnnounce(ctx context.Context, j *jobs.Job) (any, error) {
 		return nil, err
 	}
 	role := map[string]string{"users": "role='user'", "resellers": "role='reseller'", "all": "role IN ('user','reseller')"}[in.To]
+	if in.To == "users" && !in.All {
+		role += ` AND (owner_id IS NULL OR owner_id IN (SELECT id FROM users WHERE role='admin'))`
+	}
 	rows, err := s.Store.DB.QueryContext(ctx, `SELECT DISTINCT lower(email) FROM users WHERE email<>'' AND status IN ('active','suspended') AND `+role)
 	if err != nil {
 		return nil, err
@@ -297,7 +306,7 @@ func (s *Server) runAnnounce(ctx context.Context, j *jobs.Job) (any, error) {
 	}
 	sent, failed := 0, []string{}
 	for _, addr := range to { // one message each: nobody sees the other addresses
-		msg := "From: " + in.From + "\r\nTo: " + addr + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", in.Subject) +
+		msg := "From: " + (&mail.Address{Name: in.Name, Address: in.From}).String() + "\r\nTo: " + addr + "\r\nSubject: " + mime.QEncoding.Encode("utf-8", in.Subject) +
 			"\r\nDate: " + s.Now().Format(time.RFC1123Z) + "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" + wrap76(in.Body)
 		if err := obsxSendMail(obsxSMTPAddr, nil, in.From, []string{addr}, []byte(msg)); err != nil {
 			failed = append(failed, addr)

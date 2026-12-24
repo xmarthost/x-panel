@@ -34,6 +34,7 @@ type DomainReq struct {
 	ParentID   int64  `json:"parent_id,omitempty"`     // sub: parent domain; alias: target site
 	DocRoot    string `json:"docroot,omitempty"`
 	PHPVersion string `json:"php_version,omitempty"`
+	Primary    bool   `json:"primary,omitempty"` // Modify an Account adds it to make it the primary domain
 }
 
 type DomainUpdateReq struct {
@@ -472,6 +473,9 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 	switch in.Kind {
 	case "addon":
 		limit = pkg.MaxDomains
+		if ss := sessionOf(r); in.Primary && ss != nil && ss.ImpersonatorID != 0 {
+			limit = Unlimited // it takes the place of the primary domain, not of an addon domain
+		}
 	case "sub":
 		p, err := s.ownDomain(r, in.ParentID)
 		if err != nil || p.Kind == "alias" || p.Kind == "sub" {

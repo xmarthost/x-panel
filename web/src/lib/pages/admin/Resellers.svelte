@@ -107,7 +107,7 @@
 		</div></section>{/if}
 	</div>
 	{#if list.length}
-		<section class="pn"><h3>{$t('rsl.mail_owner')}</h3><div class="btns"><a class="btn" href={u('/account-fn/owner')}>{$t('tools.change_owner')}</a><a class="btn" href={u('/announce?to=resellers')}>{$t('tools.email_all_resellers')}</a><a class="btn" href={u('/resellers/reset')}>{$t('rsl.reset_link')}</a></div></section>
+		<section class="pn"><h3>{$t('rsl.mail_owner')}</h3><div class="btns"><a class="btn" href={u('/modify-account')}>{$t('tools.change_owner')}</a><a class="btn" href={u('/announce?to=resellers')}>{$t('tools.email_all_resellers')}</a><a class="btn" href={u('/resellers/reset')}>{$t('rsl.reset_link')}</a></div></section>
 		<section class="pn"><h3><label for="rs-act">{$t('rsl.actions_for')}</label> <select id="rs-act" bind:value={pick}>{#each list as r}<option value={String(r.id)}>{name(r)}</option>{/each}</select></h3>
 			<div class="btns">{#each LINKS as [to, tool]}<a class="btn" href={u(to + pick)}>{$t('tools.' + tool)}</a>{/each}<button class="btn" disabled={busy} onclick={login}>{$t('rsl.login')}</button></div></section>
 	{/if}

@@ -4,11 +4,16 @@
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
+	import { TableState } from '$lib/table.svelte.js';
+	import ListBar from '$lib/components/ListBar.svelte';
+	import SortTh from '$lib/components/SortTh.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
 	let versions = $state([]);
 	let v = $state('');
 	let data = $state(null);
-	let busy = $state('');
+	let busy = $state(''), q = $state('');
+	const tbl = new TableState(() => (data?.extensions ?? []).filter((x) => (x.name + ' ' + (x.package ?? '')).toLowerCase().includes(q.trim().toLowerCase())), { key: 'name', size: 50 });
+	$effect(() => { q; tbl.reset(); });
 	api.get('/admin/php').then((r) => {
 		versions = (r.versions ?? r).filter((x) => x.installed).map((x) => x.version);
 		v = versions[0] ?? '';
@@ -23,23 +28,22 @@
 	}
 </script>
 
-<PageHead title={$t('tools.php_extensions')} desc={$t('v11.ext_desc')} icon={Puzzle} />
-<div class="stack">
-	<div class="card"><div class="card-body">
-		<label class="field" style="max-width:200px"><span>PHP</span><select bind:value={v} onchange={load} disabled={!versions.length}>{#each versions as x}<option value={x}>{x}</option>{/each}</select></label>
-		{#if !versions.length}<p class="empty">{$t('v11.no_php')}</p>{/if}
-	</div></div>
+<PageHead title={$t('tools.php_extensions')} icon={Puzzle} />
+<p>{$t('v11.ext_desc')}</p>
+{#if !versions.length}<div class="callout">{$t('v11.no_php')}</div>
+{:else}
+	<p><label><b>{$t('php.version')}</b> <select class="pv" bind:value={v} onchange={load}>{#each versions as x}<option value={x}>PHP {x}</option>{/each}</select></label></p>
 	{#if data}
-		{#if data.status === 'not_installed'}<div class="card pad">{$t('v11.not_installed')} <span class="muted small">{data.reason}</span></div>{/if}
-		<div class="card tw"><table class="table small">
-			<thead><tr><th>{$t('v11.extension')}</th><th>{$t('v11.package')}</th><th>{$t('v11.status')}</th><th></th></tr></thead>
-			<tbody>
-				{#each data.extensions as x (x.name)}
-					<tr><td class="mono">{x.name}</td><td class="mono">{x.package || '—'}</td>
-						<td><span class="badge" class:green={x.installed}>{x.builtin ? $t('v11.builtin') : x.installed ? $t('v11.installed') : $t('v11.not_installed_short')}</span></td>
-						<td class="right">{#if !x.builtin && x.package}<button class="btn sm" disabled={!!busy} onclick={() => toggle(x)}>{busy === x.name ? '…' : x.installed ? $t('v11.remove') : $t('v11.install')}</button>{/if}</td></tr>
-				{/each}
-			</tbody></table></div>
+		{#if data.status === 'not_installed'}<div class="callout">{$t('v11.not_installed')} {data.reason}</div>{/if}
+		<ListBar {tbl} bind:search={q} onreload={load} label={$t('v11.extension')} />
+		<div class="tw"><table class="lt">
+			<thead><tr><SortTh {tbl} key="name" label={$t('v11.extension')} /><SortTh {tbl} key="package" label={$t('v11.package')} /><th>{$t('v11.status')}</th><th></th></tr></thead>
+			<tbody>{#each tbl.page as x (x.name)}<tr><td>{x.name}</td><td>{x.package || '—'}</td>
+				<td><span class="badge" class:green={x.installed}>{x.builtin ? $t('v11.builtin') : x.installed ? $t('v11.installed') : $t('v11.not_installed_short')}</span></td>
+				<td class="right">{#if !x.builtin && x.package}<button class="btn sm" class:danger={x.installed} disabled={!!busy} aria-busy={busy === x.name} onclick={() => toggle(x)}>{x.installed ? $t('v11.remove') : $t('v11.install')}</button>{/if}</td></tr>
+			{:else}<tr><td colspan="4" class="empty">{$t('sys.none')}</td></tr>{/each}</tbody></table></div>
 		<p class="muted small">{$t('v11.ext_help', { manager: data.manager || '—' })}</p>
-	{/if}
-</div>
+	{:else}<p class="muted">{$t('common.loading')}</p>{/if}
+{/if}
+
+<style>.pv { width: 200px; height: 34px; margin-left: 10px; }</style>

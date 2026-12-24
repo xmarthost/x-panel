@@ -55,10 +55,11 @@
 	load();
 </script>
 
-<PageHead title={$t('tools.dns_cluster')} desc={$t('clusterx.dns_desc')} icon={Waypoints} />
+<PageHead title={$t('tools.dns_cluster')} icon={Waypoints} />
 
+<div class="cl"><p>{$t('clusterx.dns_desc')}</p>
 {#if res}
-<section class="card">
+<section>
 	<h3>{$t('clusterx.secondaries')}</h3>
 	{#if res.last_apply}
 		<p>
@@ -67,11 +68,11 @@
 			<small>{$t('clusterx.notified', { n: res.last_apply.notified ?? 0 })}</small>
 		</p>
 	{/if}
-	<table class="table">
+	<table class="ct">
 		<thead><tr><th>{$t('clusterx.ip')}</th><th>{$t('clusterx.label')}</th><th></th></tr></thead>
 		<tbody>
 			{#each res.secondaries as s (s.id)}
-				<tr><td><code>{s.ip}</code></td><td>{s.name}</td><td><button class="btn ghost" disabled={busy} onclick={() => del(s)}>{$t('common.delete')}</button></td></tr>
+				<tr><td><code>{s.ip}</code></td><td>{s.name}</td><td><button class="btn sm" disabled={busy} onclick={() => del(s)}>{$t('common.delete')}</button></td></tr>
 			{:else}
 				<tr><td colspan="3"><small>{$t('clusterx.none')}</small></td></tr>
 			{/each}
@@ -80,18 +81,18 @@
 	<form class="bar" onsubmit={add}>
 		<input bind:value={ip} placeholder="192.0.2.53" aria-label={$t('clusterx.ip')} required />
 		<input bind:value={name} placeholder={$t('clusterx.label')} aria-label={$t('clusterx.label')} maxlength="64" />
-		<button class="btn" disabled={busy}>{$t('clusterx.add')}</button>
-		<button type="button" class="btn ghost" disabled={busy} onclick={apply}>{$t('clusterx.reapply')}</button>
+		<button class="btn primary" disabled={busy}>{$t('clusterx.add')}</button>
+		<button type="button" class="btn sm" disabled={busy} onclick={apply}>{$t('clusterx.reapply')}</button>
 	</form>
 	<p><small>{$t('clusterx.how')}</small></p>
 </section>
 
-<section class="card">
+<section>
 	<h3>{$t('clusterx.sync_status')}</h3>
 	<button class="btn" disabled={checking || !res.secondaries.length} onclick={check}>{checking ? $t('clusterx.checking') : $t('clusterx.check')}</button>
 	{#if status}
 		<p><small>{$t('clusterx.primary_q', { addr: status.primary })}</small>{#if status.truncated} <span class="badge amber">{$t('clusterx.truncated')}</span>{/if}</p>
-		<table class="table">
+		<table class="ct">
 			<thead><tr><th>{$t('clusterx.zone')}</th><th>{$t('clusterx.serial')}</th>{#each res.secondaries as s}<th><code>{s.ip}</code></th>{/each}</tr></thead>
 			<tbody>
 				{#each status.zones as z}
@@ -109,17 +110,17 @@
 	{/if}
 </section>
 
-<section class="card">
+<section>
 	<h3>{$t('clusterx.remotes')}</h3>
 	<p><small>{$t('clusterx.remotes_help')}</small></p>
-	<table class="table">
+	<table class="ct">
 		<thead><tr><th>{$t('clusterx.label')}</th><th>URL</th><th>{$t('clusterx.primary_ip')}</th><th>{$t('clusterx.last_sync')}</th><th></th></tr></thead>
 		<tbody>
 			{#each res.remotes as r (r.id)}
 				<tr>
 					<td>{r.name}</td><td><code>{r.url}</code></td><td><code>{r.primary_ip}</code></td>
 					<td>{r.last_sync ? new Date(r.last_sync * 1000).toLocaleString() : '—'} {#if r.last_error}<span class="badge amber">{r.last_error}</span>{/if}</td>
-					<td><button class="btn ghost" onclick={() => syncRemote(r)}>{$t('clusterx.sync')}</button> <button class="btn ghost" onclick={() => delRemote(r)}>{$t('common.delete')}</button></td>
+					<td><button class="btn sm" onclick={() => syncRemote(r)}>{$t('clusterx.sync')}</button> <button class="btn sm" onclick={() => delRemote(r)}>{$t('common.delete')}</button></td>
 				</tr>
 			{:else}
 				<tr><td colspan="5"><small>{$t('clusterx.none')}</small></td></tr>
@@ -132,9 +133,10 @@
 		<input bind:value={remote.url} placeholder="https://ns2.example.com:8081" aria-label="URL" required />
 		<input type="password" bind:value={remote.api_key} placeholder={$t('clusterx.api_key')} aria-label={$t('clusterx.api_key')} required autocomplete="off" />
 		<input bind:value={remote.primary_ip} placeholder={$t('clusterx.primary_ip')} aria-label={$t('clusterx.primary_ip')} required />
-		<button class="btn">{$t('clusterx.add')}</button>
+		<button class="btn primary">{$t('clusterx.add')}</button>
 	</form>
 </section>
-{/if}
+{:else}<p class="muted">{$t('common.loading')}</p>{/if}
+</div>
 
-<style>.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }</style>
+<style>section { margin-bottom: 40px; } .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 16px 0; } .bar input { height: 34px; width: 210px; max-width: 100%; }</style>

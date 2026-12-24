@@ -23,13 +23,14 @@
 	load();
 </script>
 
-<PageHead title={$t('usagex.waf_title')} desc={$t('usagex.waf_desc')} icon={ShieldAlert} />
+<PageHead title={$t('usagex.waf_title')} icon={ShieldAlert} />
+<p>{$t('usagex.waf_desc')}</p>
 {#if data}
 	{#if data.provider.status !== 'installed' && data.provider.status !== 'ok'}
-		<div class="card pad warn" role="status">{$t('usagex.waf_provider', { status: data.provider.status, reason: data.provider.reason || '' })}</div>
+		<div class="callout" role="status">{$t('usagex.waf_provider', { status: data.provider.status, reason: data.provider.reason || '' })}</div>
 	{/if}
-	<div class="card tw">
-		<table class="table">
+	<div class="tw">
+		<table class="lt">
 			<thead><tr><th>{$t('acc.domain')}</th><th>{$t('usagex.waf_mode')}</th><th>{$t('usagex.tok_status')}</th></tr></thead>
 			<tbody>
 				{#each data.domains as d (d.domain)}

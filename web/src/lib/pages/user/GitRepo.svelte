@@ -32,9 +32,10 @@
 	load();
 </script>
 
-<PageHead title={data ? data.repo.name : $t('devx.git_title')} desc={$t('devx.git_repo_desc')} icon={GitBranch} />
+<PageHead title={data ? data.repo.name : $t('devx.git_title')} icon={GitBranch} />
+<p>{$t('devx.git_repo_desc')}</p>
 {#if data}
-	<div class="card pad">
+	<div class="sec">
 		<p><strong>{$t('devx.git_path')}:</strong> <code>{data.repo.path}</code> · <strong>{$t('devx.git_current')}:</strong> {data.info.branch || '—'}</p>
 		{#if data.info.last}
 			<p class="small">{$t('devx.git_last')}: <code>{data.info.last.hash.slice(0, 10)}</code> {data.info.last.subject} — {data.info.last.author}, {when(data.info.last.unix)}</p>
@@ -45,13 +46,13 @@
 		</div>
 		{#if output}<pre class="small">{output}</pre>{/if}
 	</div>
-	<form class="card pad" onsubmit={save}>
+	<form class="sec" onsubmit={save}>
 		<label class="field"><span>{$t('devx.git_deploy_path')}</span><input bind:value={deployPath} placeholder="public_html" maxlength="255" /></label>
 		<p class="small muted">{$t('devx.git_deploy_help')}</p>
 		<button class="btn primary">{$t('common.save')}</button>
 	</form>
-	<div class="card tw">
-		<table class="table">
+	<div class="tw">
+		<table class="lt">
 			<thead><tr><th>{$t('devx.git_branches')}</th><th>{$t('devx.git_commit')}</th></tr></thead>
 			<tbody>
 				{#each data.info.branches as b (b.name + b.remote)}<tr><td>{b.name}{b.remote ? ' (' + $t('devx.git_remote') + ')' : ''}</td><td><code>{b.commit}</code></td></tr>

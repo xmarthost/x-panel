@@ -9,8 +9,8 @@
 	import { showErr, ask } from '$lib/util.js';
 	import { onDestroy } from 'svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
-	const to = page.url.searchParams.get('to') === 'resellers' ? 'resellers' : 'users';
-	let f = $state({ from: 'root@' + ($meta?.hostname || location.hostname), subject: '', body: '' });
+	let to = $derived(page.url.searchParams.get('to') === 'resellers' ? 'resellers' : 'users');
+	let f = $state({ name: 'root', from: 'root@' + ($meta?.hostname || location.hostname), subject: '', body: '', all: false });
 	let busy = $state(false);
 	let res = $state(null);
 	let alive = true;
@@ -27,11 +27,20 @@
 	}
 </script>
 
-<PageHead title={$t(to === 'users' ? 'tools.email_all_users' : 'tools.email_all_resellers')} desc={$t('fn.announce_desc')} icon={Mail} />
-<form class="card" onsubmit={send}><div class="card-body" style="max-width:720px">
-	<label class="field"><span>{$t('fn.from')}</span><input type="email" bind:value={f.from} required /></label>
-	<label class="field"><span>{$t('fn.subject')}</span><input bind:value={f.subject} required maxlength="200" /></label>
-	<label class="field"><span>{$t('fn.message')}</span><textarea rows="10" bind:value={f.body} required></textarea></label>
-	<button class="btn primary" disabled={busy}>{busy ? $t('sys.working') : $t('fn.send')}</button>
-</div></form>
-{#if res}<div class="alert {res.failed.length ? 'warn' : 'ok'}" style="margin-top:14px">{$t('fn.sent', { n: res.sent, failed: res.failed.length })} {res.failed.join(', ')}</div>{/if}
+<PageHead title={$t(to === 'users' ? 'tools.email_all_users' : 'tools.email_all_resellers')} icon={Mail} />
+<form class="cl" onsubmit={send}>
+	<p>{$t(to === 'users' ? 'fn.mail_users' : 'fn.mail_resellers')}</p>
+	{#if res}<div class="callout" class:good={!res.failed.length} role="status">{$t('fn.sent', { n: res.sent, failed: res.failed.length })} {res.failed.join(', ')}</div>{/if}
+	<label for="an-n"><b>{$t('fn.sender_name')}</b></label><input id="an-n" bind:value={f.name} maxlength="100" />
+	<label for="an-f"><b>{$t('fn.sender_mail')}</b></label><input id="an-f" type="email" bind:value={f.from} required />
+	<label for="an-s"><b>{$t('fn.subject')}</b></label><input id="an-s" bind:value={f.subject} required maxlength="200" />
+	<label for="an-b"><b>{$t('fn.body')}</b></label><textarea id="an-b" bind:value={f.body} required></textarea>
+	{#if to === 'users'}<label class="chk"><input type="checkbox" bind:checked={f.all} /> {$t('fn.mail_all')}</label>{/if}
+	<button class="btn primary" disabled={busy} aria-busy={busy}>{busy ? $t('sys.working') : $t('fn.send')}</button>
+</form>
+
+<style>
+	input:not([type='checkbox']), textarea { display: block; width: 443px; max-width: 100%; height: 34px; margin-bottom: 16px; }
+	textarea { height: 400px; }
+	.chk { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+</style>

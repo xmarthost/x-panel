@@ -62,7 +62,8 @@
 	load();
 </script>
 
-<PageHead title={$t('appx.installer_title')} desc={$t('appx.installer_desc')} icon={Puzzle} />
+<PageHead title={$t('appx.installer_title')} icon={Puzzle} />
+<p>{$t('appx.installer_desc')}</p>
 
 {#if result}
 	<div class="alert ok result" role="status">
@@ -149,10 +150,10 @@
 </div>
 </div>
 
-<section class="card installs">
-	<div class="card-head"><h2>{$t('appx.installs_title')}</h2></div>
+<section class="installs">
+	<h2>{$t('appx.installs_title')}</h2>
 	<div class="tw">
-		<table class="table">
+		<table class="lt">
 			<thead><tr><th>{$t('appx.app')}</th><th>{$t('appx.url')}</th><th>{$t('appx.database')}</th><th></th></tr></thead>
 			<tbody>
 				{#each installs.filter((i) => !only || i.app === only) as i}
@@ -184,7 +185,7 @@
 	.creds { display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; margin: 4px 0 8px; font-size: 13px; }
 	.creds dt { color: var(--muted); }
 	.creds dd { margin: 0; }
-	.installs .table td:first-child { white-space: nowrap; }
+	.installs .lt td:first-child { white-space: nowrap; }
 	.creds dd { overflow-wrap: anywhere; }
 	@media (max-width: 860px) { .lay { grid-template-columns: 1fr; } }
 </style>

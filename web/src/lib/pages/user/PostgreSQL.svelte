@@ -1,5 +1,5 @@
 <script>
-	import { Database, Trash2, Plus, KeyRound } from '@lucide/svelte';
+	import { Database, Trash2, KeyRound } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
@@ -31,29 +31,31 @@
 	load();
 </script>
 
-<PageHead title={$t('tools.postgresql')} desc={$t('dbx.pg_desc')} icon={Database} />
+<PageHead title={$t('tools.postgresql')} icon={Database} />
+<p>{$t('dbx.pg_desc')}</p>
 
-<section class="card">
+<section class="cl">
 	{#if res && !installed}
-		<p class="badge amber" role="status">{res.status.status === 'not_installed' ? $t('dbx.pg_not_installed') : $t('dbx.pg_unreachable')} {res.status.reason ?? ''}</p>
+		<p class="callout" role="status">{res.status.status === 'not_installed' ? $t('dbx.pg_not_installed') : $t('dbx.pg_unreachable')} {res.status.reason ?? ''}</p>
 	{:else if res}<p><small>{$t('dbx.pg_version', { v: res.status.version })}</small></p>{/if}
-	<form class="bar" onsubmit={create}>
-		<span class="prefix">{res?.prefix}</span>
-		<input bind:value={name} required maxlength="50" pattern="[a-z0-9_]+" placeholder={$t('dbx.pg_name')} aria-label={$t('dbx.pg_name')} disabled={!installed} />
-		<input type="password" bind:value={password} required minlength="10" autocomplete="new-password" placeholder={$t('common.password')} aria-label={$t('common.password')} disabled={!installed} />
-		<button class="btn" disabled={busy || !installed}><Plus size={15} /> {$t('common.create')}</button>
+	<h2>{$t('dbx.pg_new')}</h2>
+	<form onsubmit={create}>
+		<label for="pn"><b>{$t('dbx.pg_name')}</b></label><div class="ig f"><span class="at">{res?.prefix}</span><input id="pn" bind:value={name} required maxlength="50" pattern="[a-z0-9_]+" disabled={!installed} /></div>
+		<label for="pp"><b>{$t('common.password')}</b></label><input id="pp" class="f" type="password" bind:value={password} required minlength="10" autocomplete="new-password" disabled={!installed} />
+		<button class="btn primary" disabled={busy || !installed} aria-busy={busy}>{$t('common.create')}</button>
 	</form>
 	<p><small>{$t('dbx.pg_help')}</small></p>
-	<div class="tw"><table class="table">
+	<h2>{$t('dbx.pg_list')}</h2>
+	<div class="tw"><table class="lt">
 		<thead><tr><th>{$t('dbx.pg_name')}</th><th>{$t('dbx.pg_role')}</th><th>{$t('dbx.size')}</th><th>{$t('common.actions')}</th></tr></thead>
 		<tbody>
 			{#each res?.databases ?? [] as d}
 				<tr><td>{d.name}</td><td>{d.role}</td><td>{size(d.size_bytes)}</td>
-					<td><button class="btn ghost" onclick={() => pw(d)} aria-label={$t('dbx.pg_change_password')} disabled={!installed}><KeyRound size={15} /></button>
-						<button class="btn ghost" onclick={() => del(d)} aria-label={$t('common.delete')} disabled={!installed}><Trash2 size={15} /></button></td></tr>
+					<td><button class="btn sm" onclick={() => pw(d)} aria-label={$t('dbx.pg_change_password')} disabled={!installed}><KeyRound size={15} /></button>
+						<button class="btn sm" onclick={() => del(d)} aria-label={$t('common.delete')} disabled={!installed}><Trash2 size={15} /></button></td></tr>
 			{:else}<tr><td colspan="4" class="empty">{$t('common.none')}</td></tr>{/each}
 		</tbody>
 	</table></div>
 </section>
 
-<style>.bar { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; } .bar input { flex: 1; min-width: 140px; } .prefix { font-family: monospace; }</style>
+<style>.f { width: 420px; max-width: 100%; margin-bottom: 16px; } input.f { display: block; }</style>

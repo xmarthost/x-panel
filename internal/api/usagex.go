@@ -566,7 +566,7 @@ func (s *Server) adminBandwidth(w http.ResponseWriter, r *http.Request) (any, er
 		return nil, err
 	}
 	accounts, err := store.Select[bwAccount](r.Context(), s.Store.R, `SELECT u.id, u.username, u.primary_domain AS domain, u.role='reseller' AS reseller, u.bw_exceeded AS blocked,
-		COALESCE(o.username,'') AS owner, COALESCE(ov.bandwidth_mb,p.bandwidth_mb,-1) AS limit_mb`+` FROM users u LEFT JOIN packages p ON p.id=u.package_id LEFT JOIN users o ON o.id=u.owner_id`+
+		COALESCE(o.username,'') AS owner, COALESCE(ov.bandwidth_mb,p.bandwidth_mb,-1) AS limit_mb, COALESCE(p.bandwidth_mb,-1) AS plan_mb`+` FROM users u LEFT JOIN packages p ON p.id=u.package_id LEFT JOIN users o ON o.id=u.owner_id`+
 		accountJoins+` WHERE u.system_user=1 AND u.username<>'`+rootUser+`' `+where+` ORDER BY u.username`, args...)
 	if err != nil {
 		return nil, err
@@ -588,6 +588,7 @@ type bwAccount struct {
 	Reseller bool   `db:"reseller" json:"reseller"`
 	Blocked  bool   `db:"blocked" json:"blocked"` // the monthly limit is enforced now
 	LimitMB  int64  `db:"limit_mb" json:"limit_mb"`
+	PlanMB   int64  `db:"plan_mb" json:"plan_mb"` // what the package gives
 	FTPBytes int64  `db:"-" json:"ftp_bytes"`
 }
 

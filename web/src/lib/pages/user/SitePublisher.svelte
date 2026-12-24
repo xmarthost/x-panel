@@ -25,9 +25,10 @@
 	load();
 </script>
 
-<PageHead title={$t('tools.site_publisher')} desc={$t('v11.site_desc')} icon={LayoutTemplate} />
+<PageHead title={$t('tools.site_publisher')} icon={LayoutTemplate} />
+<p>{$t('v11.site_desc')}</p>
 {#if info}
-	<form class="card" onsubmit={publish}><div class="card-body stack">
+	<form class="sec" onsubmit={publish}><div class="stack">
 		<div class="row wraprow">
 			<label class="field"><span>{$t('webx.domain')}</span><select bind:value={f.domain_id} required>{#each info.domains as d}<option value={d.id}>{d.name}</option>{/each}</select></label>
 			<label class="field"><span>{$t('v11.template')}</span><select bind:value={f.template}>{#each info.templates as tp}<option value={tp.id}>{$t('v11.tpl_' + tp.id)}</option>{/each}</select></label>

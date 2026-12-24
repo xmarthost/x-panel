@@ -16,16 +16,20 @@
 	const label = (c) => { const k = 'v11.chk_' + c; const s = $t(k); return s === k ? c : s; };
 </script>
 
-<PageHead title={$t('tools.mail_troubleshooter')} desc={$t('v11.mt_desc')} icon={Stethoscope} />
-<form class="card" onsubmit={run}><div class="card-body row wraprow">
-	<label class="field" style="max-width:420px"><span>{$t('v11.address')}</span><input bind:value={address} required placeholder="user@example.com" maxlength="254" /></label>
-	<button class="btn primary" disabled={busy}>{$t('v11.trace')}</button>
-</div></form>
-{#if res}
-	{#if res.status === 'not_installed'}<div class="card pad">{$t('v11.not_installed')} <span class="muted small">{res.reason}</span></div>{/if}
-	<div class="card tw"><table class="table small"><tbody>
-		{#each res.steps as s}<tr><td>{label(s.check)}</td><td><span class="badge" class:green={s.result === 'pass'} class:red={s.result === 'fail'} class:amber={s.result === 'info'}>{$t('v11.res_' + s.result)}</span></td><td class="mono">{s.detail ?? ''}</td></tr>{/each}
-	</tbody></table></div>
-{/if}
+<PageHead title={$t('tools.mail_troubleshooter')} icon={Stethoscope} />
+<div class="cl">
+	<p>{$t('v11.mt_desc')}</p>
+	<form onsubmit={run}>
+		<label for="mt"><b>{$t('v11.address')}</b></label>
+		<input id="mt" class="mid" bind:value={address} required placeholder="user@example.com" maxlength="254" autocapitalize="off" spellcheck="false" />
+		<button class="btn primary" disabled={busy} aria-busy={busy}>{$t('v11.trace')}</button>
+	</form>
+	{#if res}
+		{#if res.status === 'not_installed'}<div class="callout">{$t('v11.not_installed')} {res.reason}</div>{/if}
+		<div class="tw out"><table class="ct"><tbody>
+			{#each res.steps as s}<tr><td><b>{label(s.check)}</b></td><td><span class="badge" class:green={s.result === 'pass'} class:red={s.result === 'fail'} class:amber={s.result === 'info'}>{$t('v11.res_' + s.result)}</span></td><td class="mono">{s.detail ?? ''}</td></tr>{/each}
+		</tbody></table></div>
+	{/if}
+</div>
 
-<style>.wraprow { flex-wrap: wrap; align-items: flex-end; gap: 12px; }</style>
+<style>.mid { display: block; width: 366px; max-width: 100%; height: 34px; margin-bottom: 16px; } .out { margin-top: 26px; }</style>

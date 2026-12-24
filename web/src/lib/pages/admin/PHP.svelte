@@ -1,5 +1,5 @@
 <script>
-	import { Code2, Download, Trash2, Loader2, Wrench, Search } from '@lucide/svelte';
+	import { Code2, Download, Trash2, Loader2, Wrench } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask, showWarnings } from '$lib/util.js';
@@ -7,7 +7,7 @@
 	import PageHead from '$lib/components/PageHead.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import SortTh from '$lib/components/SortTh.svelte';
-	import Pager from '$lib/components/Pager.svelte';
+	import ListBar from '$lib/components/ListBar.svelte';
 	import { TableState } from '$lib/table.svelte.js';
 	let tab = $state('system');
 	let data = $state(null);
@@ -56,17 +56,17 @@
 </script>
 
 <PageHead title={$t('tools.php_versions')} icon={Code2} />
-<div class="tabs" role="tablist">{#each ['system', 'domains'] as x}<button class="btn ghost" role="tab" aria-selected={tab === x} onclick={() => show(x)}>{$t('aphp.tab_' + x)}</button>{/each}</div>
+<div class="mt" role="tablist">{#each ['system', 'domains'] as x}<button role="tab" aria-selected={tab === x} onclick={() => show(x)}>{$t('aphp.tab_' + x)}</button>{/each}</div>
 {#if data && tab === 'system'}
-	<div class="card sys">
+	<div class="sys">
 		<div class="line"><h2><label for="def">{$t('php.version')}</label></h2><select id="def" bind:value={def} onchange={setDefault}>{#each installed as v}<option value={v}>PHP {v}</option>{/each}</select></div>
 		<p class="muted small">{$t('aphp.default_help')}</p>
 	</div>
-	<div class="card sys">
+	<div class="sys">
 		<div class="line"><h2>PHP-FPM</h2><span class="badge green">{$t('ini.enabled')}</span></div>
 		<p class="muted small">{$t('aphp.fpm_help')}</p>
 	</div>
-	<div class="card tw sys0"><table class="table">
+	<div class="tw sys0"><table class="lt">
 		<thead><tr><th>{$t('php.version')}</th><th>{$t('aphp.handler')}</th><th>{$t('svc.status')}</th><th>{$t('aphp.sites')}</th><th><span class="sr-only">{$t('common.actions')}</span></th></tr></thead>
 		<tbody>{#each data.versions as v}<tr>
 			<td>PHP {v.version} {#if v.default}<span class="badge teal">{$t('aphp.distro_default')}</span>{/if}</td>
@@ -79,13 +79,12 @@
 	</table></div>
 	<p class="muted small">{$t('aphp.note')}</p>
 {:else if tab === 'domains'}
-	<div class="srch"><input type="search" bind:value={q} placeholder={$t('aphp.search')} aria-label={$t('aphp.search')} /><Search size={15} /></div>
+	<ListBar {tbl} bind:search={q} onreload={loadDoms} label={$t('aphp.search')} />
 	<div class="acts">
 		<select bind:value={bulk} disabled={!sel.length || !!busy} aria-label={$t('aphp.set_version')} onchange={() => bulk && put(picked(), bulk)}><option value="">{$t('aphp.set_version')}</option>{#each installed as v}<option value={v}>PHP {v}</option>{/each}</select>
 		<button class="btn" disabled={!sel.length || !!busy} onclick={() => put(picked(), '')}>{$t('aphp.set_inherit')}</button>
-		<span class="grow"></span><span class="small muted">{$t('common.range', { from: tbl.from, to: tbl.to, total: tbl.total })}</span>
 	</div>
-	<div class="tw"><table class="table">
+	<div class="tw"><table class="lt">
 		<thead><tr><th style="width:36px"><input type="checkbox" checked={all} aria-label={$t('fm.select_all')} onchange={() => (sel = all ? [] : tbl.page.map((d) => d.id))} /></th><SortTh {tbl} key="name" label={$t('domains.domain')} /><SortTh {tbl} key="username" label={$t('aphp.account')} /><SortTh {tbl} key="php_version" label={$t('php.version')} /><th>PHP-FPM</th><th></th></tr></thead>
 		<tbody>{#each tbl.page as d (d.id)}<tr>
 			<td><input type="checkbox" value={d.id} bind:group={sel} aria-label={d.name} /></td><td>{d.name}</td><td>{d.username}</td>
@@ -95,7 +94,6 @@
 			<td class="right"><button class="btn sm outline" onclick={() => openFpm(d)}><Wrench size={12} /> {$t('aphp.fpm_settings')}</button></td></tr>
 		{:else}<tr><td colspan="6" class="empty">{$t(doms ? 'common.none' : 'common.loading')}</td></tr>{/each}</tbody>
 	</table></div>
-	<Pager {tbl} sizes={[20, 50, 100]} />
 {/if}
 
 <Modal bind:open={fpmOpen} title={fpm ? $t('aphp.fpm_settings') + ': ' + fpm.d.username + ' · PHP ' + fpm.v : ''}>
@@ -109,15 +107,16 @@
 </Modal>
 
 <style>
-	.sys { max-width: 860px; padding: 16px 20px; border-radius: 0; }
+	.mt { display: flex; border-bottom: 1px solid var(--border-strong); margin: 6px 0 20px; }
+	.mt button { padding: 9px 16px; margin-bottom: -1px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: none; font: inherit; color: var(--link); cursor: pointer; }
+	.mt button[aria-selected='true'] { background: var(--card); border-color: var(--border-strong); border-bottom-color: var(--card); color: var(--text); }
+	.sys { max-width: 860px; padding: 16px 20px; background: var(--card); border: 1px solid var(--border-strong); }
 	.sys + .sys { border-top: 0; }
 	.sys p { margin: 8px 0 0; }
 	.sys0 { max-width: 860px; margin-top: 20px; }
 	.line { display: flex; align-items: center; gap: 20px; }
 	.line h2 { min-width: 140px; margin: 0; font-weight: 400; }
 	.line select { width: 220px; }
-	.srch { position: relative; max-width: 360px; margin-bottom: 12px; }
-	.srch :global(svg) { position: absolute; right: 12px; top: 10px; pointer-events: none; }
 	.acts { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 	.acts select { width: 180px; }
 	.ver { white-space: nowrap; }

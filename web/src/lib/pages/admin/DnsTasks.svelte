@@ -2,7 +2,7 @@
 	// The smaller DNS functions of the server: /dns-tasks/<task>
 	import { Globe } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
-	import { u, goto } from '$lib/nav.js';
+	import { goto } from '$lib/nav.js';
 	import { allDomains } from '$lib/accounts.js';
 	import { waitJob } from '$lib/jobs.js';
 	import { t } from '$lib/i18n/index.js';
@@ -49,57 +49,64 @@
 </script>
 
 {#if !TITLE[task]}<NotFound />{:else}
-<PageHead title={$t('tools.' + TITLE[task])} desc={$t('zones.' + task.replace('-', '_') + '_desc')} icon={Globe} />
-{#if d}
-	{#if task === 'add'}
-		<form class="card" onsubmit={(e) => { e.preventDefault(); add(); }}><div class="card-body" style="max-width:520px">
-			<label class="field"><span>{$t('v11.address')}</span><input class="mono" bind:value={f.ip} required /></label>
-			<label class="field"><span>{$t('acc.domain')}</span><input bind:value={f.domain} required placeholder="example.com" autocapitalize="off" spellcheck="false" /></label>
-			<button class="btn primary" disabled={busy}>{$t('tools.add_zone')}</button>
-		</div></form>
-	{:else if task === 'template'}
-		<form class="card" onsubmit={(e) => { e.preventDefault(); saveTpl(f.text); }}><div class="card-body">
-			<p class="small muted">{$t('zones.template_help')} <code>{'{domain} {ip} {ns} {dkim}'}</code></p>
-			<textarea class="mono" rows="14" bind:value={f.text} spellcheck="false" aria-label={$t('tools.zone_templates')}></textarea>
-			<div class="row" style="margin-top:12px"><button class="btn primary" disabled={busy}>{$t('common.save')}</button><button type="button" class="btn" disabled={busy || d.text === d.default} onclick={() => saveTpl('')}>{$t('zones.template_reset')}</button></div>
-		</div></form>
-	{:else if task === 'ttl'}
-		<form class="card" onsubmit={(e) => { e.preventDefault(); setTTL(); }}><div class="card-body">
-			<label class="field" style="max-width:260px"><span>TTL ({$t('zones.seconds')})</span><input type="number" min="60" max="604800" bind:value={f.ttl} required /></label>
-			<input type="search" bind:value={f.q} placeholder={$t('zones.filter')} aria-label={$t('zones.filter')} style="max-width:320px;margin-bottom:8px" />
-			<div class="lst"><label><input type="checkbox" checked={pick.length === d.length && d.length > 0} onchange={(e) => (pick = e.currentTarget.checked ? d.map((x) => x.name) : [])} /> <b>{$t('common.all')}</b></label>
-				{#each d.filter((x) => x.name.includes(f.q.trim().toLowerCase())) as z (z.id)}<label><input type="checkbox" bind:group={pick} value={z.name} /> {z.name}</label>{/each}</div>
-			<button class="btn primary" disabled={busy || !pick.length}>{busy ? $t('sys.working') : $t('tools.zone_ttl')}</button>
-		</div></form>
-		{#if res}<div class="card tw" style="margin-top:16px"><table class="table small"><tbody>{#each res as r}<tr><td>{r.domain}</td><td><span class="badge {r.error ? 'red' : 'green'}">{r.error ? $t('sys.st_failed') : $t('sys.st_ok')}</span> {r.error ?? ''}</td></tr>{/each}</tbody></table></div>{/if}
-	{:else if task === 'cleanup'}
-		<div class="card"><div class="card-body">
-			<p>{$t('zones.cleanup_found', { n: d.zones.length, total: d.total })}</p>
-			{#if d.zones.length}
-				<div class="lst">{#each d.zones as z}<label><input type="checkbox" bind:group={pick} value={z.zone} /> {z.zone} {#if z.owner}<span class="muted small">({z.owner})</span>{/if}</label>{/each}</div>
-				<button class="btn danger" disabled={busy || !pick.length} onclick={cleanup}>{$t('zones.cleanup_go')}</button>
-			{/if}
-		</div></div>
-	{:else if task === 'hostname'}
-		<div class="card"><div class="card-body">
-			<div class="kv"><div>{$t('zones.hostname')}</div><div class="mono">{d.hostname || '—'}</div><div>{$t('v11.address')}</div><div class="mono">{d.ip}</div><div>{$t('zones.in_zone')}</div><div class="mono">{d.zone || $t('zones.new_zone')}</div>
-				<div>{$t('zones.resolves')}</div><div class="mono">{d.resolves.join(', ') || $t('zones.no_address')} <span class="badge {d.resolves.includes(d.ip) ? 'green' : 'amber'}">{d.resolves.includes(d.ip) ? $t('sys.st_ok') : $t('zones.not_yet')}</span></div></div>
-			<button class="btn primary" style="margin-top:14px" disabled={busy || !d.hostname} onclick={hostRec}>{$t('zones.add_entry')}</button>
-		</div></div>
-	{:else if task === 'nameservers'}
-		<div class="card tw"><table class="table small"><thead><tr><th>{$t('zones.nameserver')}</th><th>{$t('v11.address')}</th><th>{$t('zones.zones')}</th></tr></thead>
-			<tbody>{#each d.nameservers as n}<tr><td class="mono">{n.name} {#if n.configured}<span class="badge green">{$t('zones.this_server')}</span>{/if}</td><td class="mono">{n.addresses.join(', ') || $t('zones.no_address')}</td>
-				<td><details><summary>{n.zones.length}</summary>{n.zones.join(', ')}</details></td></tr>{/each}</tbody></table></div>
-		{#if d.unread.length}<div class="alert warn" style="margin-top:14px">{$t('zones.unread')}: {d.unread.join(', ')}</div>{/if}
-		<p style="margin-top:12px"><a href={u('/settings')}>{$t('tools.nameservers')}</a></p>
-	{:else}
-		<div class="card"><div class="card-body"><button class="btn primary" disabled={busy} onclick={auth}>{busy ? $t('sys.working') : $t('zones.auth_go')}</button></div></div>
-		{#if res}<div class="card tw" style="margin-top:16px"><table class="table small"><thead><tr><th>{$t('acc.domain')}</th><th>DKIM</th><th>SPF</th></tr></thead><tbody>{#each res as r}<tr><td>{r.domain}</td><td>{st(r.dkim)}</td><td>{st(r.spf)}</td></tr>{/each}</tbody></table></div>{/if}
-	{/if}
+<PageHead title={$t('tools.' + TITLE[task])} icon={Globe} />
+<div class="cl">
+<p>{$t('zones.' + task.replace('-', '_') + '_desc')}</p>
+{#if !d}<p class="muted">{$t('common.loading')}</p>
+{:else if task === 'add'}
+	<form onsubmit={(e) => { e.preventDefault(); add(); }}>
+		<label for="z-ip"><b>{$t('v11.address')}</b></label><input id="z-ip" class="mid" bind:value={f.ip} required />
+		<label for="z-dom"><b>{$t('acc.domain')}</b></label><input id="z-dom" class="mid" bind:value={f.domain} required placeholder="example.com" autocapitalize="off" spellcheck="false" />
+		<button class="btn primary" disabled={busy} aria-busy={busy}>{$t('zones.add_go')}</button>
+	</form>
+{:else if task === 'template'}
+	<form onsubmit={(e) => { e.preventDefault(); saveTpl(f.text); }}>
+		<p>{$t('zones.template_help')}</p>
+		<dl>{#each ['domain', 'ip', 'ns', 'dkim'] as k}<dt><code>{'{' + k + '}'}</code></dt><dd>{$t('zones.var_' + k)}</dd>{/each}</dl>
+		<textarea class="mono" bind:value={f.text} spellcheck="false" aria-label={$t('tools.zone_templates')}></textarea>
+		<button class="btn primary" disabled={busy} aria-busy={busy}>{$t('common.save')}</button> <button type="button" class="btn" disabled={busy || d.text === d.default} onclick={() => saveTpl('')}>{$t('zones.template_reset')}</button>
+	</form>
+{:else if task === 'ttl'}
+	<form onsubmit={(e) => { e.preventDefault(); setTTL(); }}>
+		<input type="search" class="mid" bind:value={f.q} placeholder={$t('common.search')} aria-label={$t('zones.filter')} />
+		<div class="lst"><label><input type="checkbox" checked={pick.length === d.length && d.length > 0} onchange={(e) => (pick = e.currentTarget.checked ? d.map((x) => x.name) : [])} /> <b>{$t('common.all')}</b></label>
+			{#each d.filter((x) => x.name.includes(f.q.trim().toLowerCase())) as z (z.id)}<label><input type="checkbox" bind:group={pick} value={z.name} /> <b>{z.name}</b>{z.username === 'root' ? '' : ` (${z.username})`}</label>{/each}</div>
+		<label for="z-ttl"><b>TTL ({$t('zones.seconds')})</b></label><input id="z-ttl" class="mid" type="number" min="60" max="604800" bind:value={f.ttl} required />
+		<button class="btn primary" disabled={busy || !pick.length} aria-busy={busy}>{$t('zones.ttl_go')}</button>
+	</form>
+	{#if res}<div class="callout" class:good={res.every((r) => !r.error)} role="status">{#each res as r}<div><b>{r.domain}</b>: {r.error ? $t('sys.st_failed') + ' ' + r.error : $t('sys.st_ok')}</div>{/each}</div>{/if}
+{:else if task === 'cleanup'}
+	{#if d.zones.length}
+		<div class="callout">{$t('zones.cleanup_found', { n: d.zones.length, total: d.total })}</div>
+		<div class="tw"><table class="gt"><thead><tr><th><input type="checkbox" aria-label={$t('common.select_all')} checked={pick.length === d.zones.length} onchange={(e) => (pick = e.currentTarget.checked ? d.zones.map((z) => z.zone) : [])} /></th><th>{$t('zones.in_zone')}</th><th>{$t('acc.owner')}</th></tr></thead>
+			<tbody>{#each d.zones as z}<tr><td class="c"><input type="checkbox" bind:group={pick} value={z.zone} aria-label={z.zone} /></td><td>{z.zone}</td><td>{z.owner || '—'}</td></tr>{/each}</tbody></table></div>
+		<button class="btn danger solid mt" disabled={busy || !pick.length} aria-busy={busy} onclick={cleanup}>{$t('zones.cleanup_go')}</button>
+	{:else}<div class="callout good">{$t('zones.cleanup_none', { total: d.total })}</div>{/if}
+{:else if task === 'hostname'}
+	<dl><dt>{$t('zones.hostname')}</dt><dd>{d.hostname || '—'}</dd><dt>{$t('v11.address')}</dt><dd>{d.ip}</dd><dt>{$t('zones.in_zone')}</dt><dd>{d.zone || $t('zones.new_zone')}</dd>
+		<dt>{$t('zones.resolves')}</dt><dd>{d.resolves.join(', ') || $t('zones.no_address')}</dd></dl>
+	<div class="callout" class:good={d.resolves.includes(d.ip)}>{$t(d.resolves.includes(d.ip) ? 'zones.host_ok' : 'zones.host_missing')}</div>
+	<button class="btn primary" disabled={busy || !d.hostname} aria-busy={busy} onclick={hostRec}>{$t('zones.add_entry')}</button>
+{:else if task === 'nameservers'}
+	<div class="tw"><table class="ct"><thead><tr><th>{$t('zones.nameserver')}</th><th>{$t('v11.address')}</th><th>{$t('zones.zone_count')}</th></tr></thead>
+		<tbody>{#each d.nameservers as n}<tr><td>{n.name} {#if n.configured}<span class="badge green">{$t('zones.this_server')}</span>{/if}</td><td>{n.addresses.join(', ') || $t('zones.no_address')}</td>
+			<td><details><summary>{n.zones.length}</summary>{n.zones.join(', ')}</details></td></tr>{:else}<tr><td colspan="3">{$t('sys.none')}</td></tr>{/each}</tbody></table></div>
+	{#if d.unread.length}<div class="callout">{$t('zones.unread')}: {d.unread.join(', ')}</div>{/if}
+{:else}
+	<button class="btn primary" disabled={busy} aria-busy={busy} onclick={auth}>{busy ? $t('sys.working') : $t('zones.auth_go')}</button>
+	{#if res}<div class="tw mt"><table class="ct"><thead><tr><th>{$t('acc.domain')}</th><th>DKIM</th><th>SPF</th></tr></thead><tbody>{#each res as r}<tr><td>{r.domain}</td><td>{st(r.dkim)}</td><td>{st(r.spf)}</td></tr>{:else}<tr><td colspan="3">{$t('sys.none')}</td></tr>{/each}</tbody></table></div>{/if}
 {/if}
+</div>
 {/if}
 
 <style>
-	.lst { display: grid; gap: 4px; max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 14px; }
-	textarea { width: 100%; }
+	.mid { display: block; width: 366px; max-width: 100%; height: 34px; margin-bottom: 16px; }
+	.lst { max-width: 920px; height: 350px; overflow-y: auto; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--card); margin-bottom: 18px; }
+	.lst label { display: flex; gap: 12px; align-items: center; min-height: 34px; padding: 7px 14px; margin: 0; border-bottom: 1px solid var(--border); }
+	.lst label:nth-child(even) { background: var(--card-2); }
+	textarea { display: block; width: 100%; max-width: 920px; height: 350px; margin-bottom: 16px; font-size: 13px; }
+	dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 24px; margin: 0 0 18px; }
+	dt { font-weight: 700; }
+	dd { margin: 0; }
+	.mt { margin-top: 16px; }
 </style>

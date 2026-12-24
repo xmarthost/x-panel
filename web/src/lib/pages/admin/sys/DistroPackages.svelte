@@ -17,9 +17,11 @@
 	}
 </script>
 
-<PageHead title={$t(rebuild ? 'tools.rebuild_rpmdb' : 'tools.distro_packages')} desc={$t(rebuild ? 'sys.rpmdb_desc' : 'sys.pkg_desc')} icon={Package} />
-<form class="card" onsubmit={go}><div class="card-body" style="max-width:640px">
-	{#if !rebuild}<label class="field"><span>{$t('sys.pkg_names')}</span><input class="mono" bind:value={names} required placeholder="htop ncdu" /></label>{/if}
-	<button class="btn primary" disabled={busy}>{busy ? $t('sys.working') : $t(rebuild ? 'sys.rpmdb_go' : 'sys.pkg_install')}</button>
-</div></form>
-{#if res}<section class="card" style="margin-top:16px"><div class="card-body"><p><span class="badge {res.status === 'ok' ? 'green' : 'red'}">{$t('sys.st_' + res.status)}</span></p>{#if res.output}<pre class="mono small" style="white-space:pre-wrap">{res.output}</pre>{/if}</div></section>{/if}
+<PageHead title={$t(rebuild ? 'tools.rebuild_rpmdb' : 'tools.distro_packages')} icon={Package} />
+<div class="cl"><p>{$t(rebuild ? 'sys.rpmdb_desc' : 'sys.pkg_desc')}</p>
+<form onsubmit={go}>
+	{#if !rebuild}<label for="pk"><b>{$t('sys.pkg_names')}</b></label><input id="pk" style="display:block;width:366px;max-width:100%;height:34px;margin-bottom:16px" bind:value={names} required placeholder="htop ncdu" autocapitalize="off" spellcheck="false" />{/if}
+	<button class="btn primary" disabled={busy} aria-busy={busy}>{busy ? $t('sys.working') : $t(rebuild ? 'sys.rpmdb_go' : 'sys.pkg_install')}</button>
+</form>
+</div>
+{#if res}<section style="margin-top:24px"><div><p><span class="badge {res.status === 'ok' ? 'green' : 'red'}">{$t('sys.st_' + res.status)}</span></p>{#if res.output}<pre class="mono small" style="white-space:pre-wrap">{res.output}</pre>{/if}</div></section>{/if}

@@ -1,36 +1,38 @@
 <script>
-	// Choose one account (or several) by domain or user name.
+	// Choose one account: search by user or domain, then one list of "user (domain)".
+	import { Search } from '@lucide/svelte';
 	import { t } from '$lib/i18n/index.js';
-	let { accounts, value = $bindable(''), values = $bindable([]), multi = false, note = null } = $props();
+	// accounts: rows of /admin/accounts; first: extra rows on top, e.g. { id: 0, username: 'root' }
+	let { accounts, value = $bindable(''), first = [], id = 'pick' } = $props();
 	let q = $state('');
-	let by = $state('domain');
-	let shown = $derived(accounts.filter((a) => !q || (by === 'domain' ? a.primary_domain : a.username).toLowerCase().includes(q.trim().toLowerCase())));
-	let allOn = $derived(shown.length > 0 && shown.every((a) => values.includes(a.id)));
-	function toggleAll() { values = allOn ? values.filter((v) => !shown.some((a) => a.id === v)) : [...new Set([...values, ...shown.map((a) => a.id)])]; }
+	let by = $state('all');
+	let shown = $derived.by(() => {
+		const s = q.trim().toLowerCase();
+		return [...first, ...accounts].filter((a) => !s || (by !== 'domains' && a.username.toLowerCase().includes(s)) || (by !== 'users' && (a.primary_domain ?? '').toLowerCase().includes(s)));
+	});
 </script>
 
-<div class="card pick">
-	<div class="card-head"><h2>{$t(multi ? 'pick.many' : 'pick.one')}</h2></div>
-	<div class="card-body">
-		<div class="row by">
-			<span>{$t('pick.by')}</span>
-			<label><input type="radio" bind:group={by} value="domain" /> {$t('acc.domain')}</label>
-			<label><input type="radio" bind:group={by} value="username" /> {$t('acc.username')}</label>
-			<input type="search" bind:value={q} placeholder={$t('common.search')} aria-label={$t('common.search')} />
-		</div>
-		<div class="tw list"><table class="table small">
-			<thead><tr><th class="c">{#if multi}<input type="checkbox" checked={allOn} onchange={toggleAll} aria-label={$t('common.all')} />{/if}</th><th>{$t('acc.domain')}</th><th>{$t('acc.username')}</th>{#if note}<th>{note.label}</th>{/if}</tr></thead>
-			<tbody>{#each shown as a (a.id)}<tr>
-				<td class="c">{#if multi}<input type="checkbox" bind:group={values} value={a.id} aria-label={a.username} />{:else}<input type="radio" bind:group={value} value={String(a.id)} aria-label={a.username} />{/if}</td>
-				<td>{a.primary_domain || '—'}</td><td>{a.username}</td>{#if note}<td>{note.of(a)}</td>{/if}
-			</tr>{:else}<tr><td colspan="4" class="empty">{$t('sys.none')}</td></tr>{/each}</tbody>
-		</table></div>
+<div class="ap">
+	<div class="s"><input type="search" bind:value={q} placeholder={$t('common.search')} aria-label={$t('ter.search')} /><span aria-hidden="true"><Search size={16} /></span></div>
+	<div class="by" role="group" aria-label={$t('pick.by')}><b>{$t('pick.by')}:</b>{#each ['all', 'users', 'domains'] as k}<button type="button" aria-pressed={by === k} onclick={() => (by = k)}>{$t('pick.' + k)}</button>{/each}</div>
+	<div class="list" role="radiogroup" aria-label={$t('pick.one')}>
+		{#each shown as a (a.id)}<label><input type="radio" name={id} value={String(a.id)} bind:group={value} /> <b>{a.username}{a.primary_domain ? ` (${a.primary_domain})` : ''}</b>{#if a.status === 'suspended'}<span class="badge amber">{$t('fn.suspended')}</span>{/if}</label>
+		{:else}<p class="muted">{$t('sys.none')}</p>{/each}
 	</div>
 </div>
 
 <style>
-	.by { flex-wrap: wrap; gap: 14px; margin-bottom: 12px; }
-	.by input[type='search'] { max-width: 280px; }
-	.list { max-height: 380px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
-	.c { width: 36px; }
+	.ap { max-width: 920px; }
+	.s { display: flex; }
+	.s input { flex: 1; min-width: 0; height: 34px; border-radius: 4px 0 0 4px; }
+	.s span { display: grid; place-items: center; width: 40px; border: 1px solid var(--border-strong); border-left: 0; border-radius: 0 4px 4px 0; background: var(--card); }
+	.by { display: flex; gap: 14px; align-items: center; margin: 12px 4px 26px; font-size: 14px; }
+	.by button { border: 0; background: none; color: var(--link); font: inherit; font-size: 12.5px; padding: 2px 5px; border-radius: 3px; cursor: pointer; }
+	.by button[aria-pressed='true'] { background: #428bca; color: #fff; }
+	.list { height: 350px; overflow-y: auto; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--card); }
+	.list label { display: flex; align-items: center; gap: 12px; padding: 7px 14px; min-height: 34px; border-bottom: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+	.list label:nth-child(even) { background: var(--card-2); }
+	.list label:hover { background: var(--blue-soft); }
+	.list b { font-weight: 700; overflow-wrap: anywhere; }
+	.list p { padding: 14px; margin: 0; }
 </style>

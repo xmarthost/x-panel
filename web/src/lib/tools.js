@@ -172,7 +172,7 @@ export const adminGroups = [
 		{ id: 'webhooks', icon: Webhook, to: '/webhooks', kw: 'webhook hmac notify bildirim', adminOnly: true }
 	] },
 	{ id: 'resellers', icon: Users, adminOnly: true, tools: [
-		{ id: 'change_owner', icon: UserCog, to: '/account-fn/owner', kw: 'reseller owner' },
+		{ id: 'change_owner', icon: UserCog, to: '/modify-account?for=owner', kw: 'reseller owner' },
 		{ id: 'multi_owner', icon: Users, to: '/multi-fn/owner', kw: 'reseller owner bulk' },
 		{ id: 'edit_reseller', icon: UserCog, to: '/edit-reseller', kw: 'reseller limits acl privileges nameservers bayi' },
 		{ id: 'email_all_resellers', icon: Mail, to: '/announce?to=resellers', kw: 'message mail' },
@@ -236,10 +236,9 @@ export const adminGroups = [
 	] },
 	{ id: 'account_functions', icon: UserPlus, tools: [
 		{ id: 'change_ip', icon: Network, to: '/account-fn/ip', kw: 'ip address dedicated', adminOnly: true },
-		{ id: 'change_contact_email', icon: Contact, to: '/modify-account?focus=email', kw: 'email contact iletişim' },
 		{ id: 'create_account', icon: UserPlus, to: '/accounts/new', kw: 'new add' },
 		{ id: 'email_all_users', icon: Mail, to: '/announce?to=users', kw: 'message mail', adminOnly: true },
-		{ id: 'force_password', icon: KeyRound, to: '/account-fn/force-password', kw: 'password expire' },
+		{ id: 'force_password', icon: KeyRound, to: '/force-password', kw: 'password expire' },
 		{ id: 'limit_bandwidth', icon: Gauge, to: '/account-fn/bandwidth', kw: 'traffic limit' },
 		{ id: 'manage_suspension', icon: PauseCircle, to: '/account-fn/suspension', kw: 'suspend unsuspend' },
 		{ id: 'manage_demo', icon: Info, to: '/account-fn/demo', kw: 'demo' },
@@ -250,7 +249,7 @@ export const adminGroups = [
 		{ id: 'raw_apache_log', icon: FileText, to: '/for/access', kw: 'access log' },
 		{ id: 'raw_ftp_log', icon: FileText, to: '/ftp-log', kw: 'ftp log download günlük', adminOnly: true },
 		{ id: 'rearrange_account', icon: HardDrive, to: '/account-fn/rearrange', kw: 'move partition home', adminOnly: true },
-		{ id: 'reset_bandwidth', icon: RefreshCw, to: '/account-fn/reset-bandwidth', kw: 'traffic' },
+		{ id: 'reset_bandwidth', icon: RefreshCw, to: '/reset-bandwidth', kw: 'traffic' },
 		{ id: 'terminate_account', icon: UserX, to: '/terminate', kw: 'delete remove' },
 		{ id: 'unsuspend_bandwidth', icon: PauseCircle, to: '/bandwidth-exceeders', kw: 'traffic limit 509 unsuspend trafik', adminOnly: true },
 		{ id: 'upgrade_account', icon: Package, to: '/account-fn/package', kw: 'package plan change' },
@@ -399,7 +398,7 @@ const PRIV = Object.fromEntries(`
 my_nameservers ns-config|account_ssl ssl|file_restoration file-restore|dns_cluster clustering
 apache_status status|process_log status|server_info status|service_status status|current_disk_usage stats
 list_accounts list-accts acct-summary|list_parked list-accts|list_subdomains list-accts|list_suspended list-accts|over_quota list-accts|view_bandwidth show-bandwidth
-change_contact_email edit-account|create_account create-acct|force_password passwd|limit_bandwidth limit-bandwidth edit-account|manage_suspension suspend-acct|manage_demo demo-setup
+create_account create-acct|force_password passwd|limit_bandwidth limit-bandwidth edit-account|manage_suspension suspend-acct|manage_demo demo-setup
 manage_shell allow-shell|modify_account edit-account|change_password passwd|quota_modification quota edit-account|raw_apache_log create-user-session|rearrange_account rearrange-accts
 reset_bandwidth limit-bandwidth edit-account|terminate_account kill-acct|upgrade_account upgrade-account
 add_package add-pkg|delete_package edit-pkg|packages edit-pkg|feature_manager edit-pkg|news list-pkgs|resource_limits edit-account

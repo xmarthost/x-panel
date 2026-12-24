@@ -67,6 +67,8 @@ func (s *Server) mountAdminx(r chi.Router) {
 	s.mountPanelGroup(r)
 	s.mountLocales(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/defaults", "accounts", "What a new account gets: address, name servers and SPF record", nil, s.h(s.accountDefaults))
+	s.opPerm(r, rbac.AccountsWrite, "GET", "/admin/accounts/{id}/mail-records", "accounts", "DKIM, SPF and DMARC records of the primary domain", nil, s.h(s.getMailRecords))
+	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/mail-records", "accounts", "Add or remove them", MailRecordsReq{}, s.h(s.putMailRecords))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/{id}/modify", "accounts", "Modify Account: current package, owner, shell access, overrides, contact email", nil, s.h(s.getModifyAccount))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/modify", "accounts", "Modify Account (package, owner [admin], shell access, domain overrides, contact email)", ModifyAccountReq{}, s.h(s.putModifyAccount))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/resellers/{id}/limits", "accounts", "Edit Reseller: limits, packages, privileges, name servers, addresses", nil, s.h(s.getResellerLimits))
@@ -171,6 +173,9 @@ type ModifyAccountReq struct {
 	// max_db, max_ftp, mail_quota_mb. null = the package value, -1 = unlimited.
 	Limits        map[string]*int64 `json:"limits,omitempty"`
 	Email         *string           `json:"email,omitempty"`
+	Lang          *string           `json:"lang,omitempty"`           // "" = the server's language
+	CreatedAt     *int64            `json:"created_at,omitempty"`     // start date (administrators)
+	MailQuotas    bool              `json:"mail_quotas,omitempty"`    // every mailbox gets the largest size allowed
 	PrimaryDomain *string           `json:"primary_domain,omitempty"` // an addon domain of the account to promote (see file comment)
 	Version       *int64            `json:"version,omitempty"`
 }
@@ -185,7 +190,7 @@ func (s *Server) getModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	return map[string]any{"id": u.ID, "username": u.Username, "role": u.Role, "package_id": u.PackageID, "owner_id": u.OwnerID,
 		"email": u.Email, "primary_domain": u.PrimaryDomain, "version": u.Version, "overrides": o,
 		"effective": effectiveLimits(pkg), "package_limits": effectiveLimits(s.plainPackage(r.Context(), &u)), "home": u.Home,
-		"rename_supported": true, "addon_domains": s.addonDomainNames(r.Context(), u.ID)}, nil
+		"rename_supported": true, "lang": u.Lang, "created_at": u.CreatedAt, "addon_domains": s.addonDomainNames(r.Context(), u.ID)}, nil
 }
 
 // addonDomainNames lists the addon domains that can become the primary domain.
@@ -227,7 +232,7 @@ func (s *Server) modifyPrivs(ctx context.Context, me *store.User, in *ModifyAcco
 	need := map[string]bool{}
 	need["upgrade-account"] = in.PackageID != nil
 	need["allow-shell"] = in.Shell != "" && in.Shell != "none" || in.ShellAccess != nil && *in.ShellAccess
-	need["edit-account"] = in.Email != nil || primary || in.MaxAddonDomains != nil || in.MaxSubdomains != nil || in.ResetOverrides
+	need["edit-account"] = in.Email != nil || in.Lang != nil || in.MailQuotas || primary || in.MaxAddonDomains != nil || in.MaxSubdomains != nil || in.ResetOverrides
 	for k := range in.Limits {
 		switch k {
 		case "disk_mb":
@@ -282,6 +287,15 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	if in.OwnerID != nil && me.Role != "admin" {
 		return nil, &apiError{Status: 403, Code: "permission_denied", Field: "owner_id"}
+	}
+	if in.CreatedAt != nil && me.Role != "admin" {
+		return nil, &apiError{Status: 403, Code: "permission_denied", Field: "created_at"}
+	}
+	if in.CreatedAt != nil && (*in.CreatedAt < 0 || *in.CreatedAt > s.Now().Add(24*time.Hour).Unix()) {
+		return nil, badField("invalid_value", "created_at")
+	}
+	if in.Lang != nil && *in.Lang != "" && validate.Lang(*in.Lang) != nil {
+		return nil, badField("invalid_language", "lang")
 	}
 	if err := validOverride(in.MaxAddonDomains, "max_addon_domains"); err != nil {
 		return nil, err
@@ -381,6 +395,9 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 		if n, err := res.RowsAffected(); err == nil && n == 0 {
 			return &apiError{Status: http.StatusPreconditionFailed, Code: "version_conflict"}
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET lang=COALESCE(?,lang), created_at=COALESCE(?,created_at) WHERE id=?`, in.Lang, in.CreatedAt, u.ID); err != nil {
+			return err
+		}
 		if newPrimaryID != 0 {
 			if _, err := tx.ExecContext(ctx, `UPDATE domains SET kind='addon' WHERE user_id=? AND kind='main'`, u.ID); err != nil {
 				return err
@@ -432,6 +449,9 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	if pkgChanged || bwChanged || in.ResetOverrides {
 		s.bandwidthEnforce(ctx, u.ID)
 	}
+	if in.MailQuotas {
+		warnings = append(warnings, s.allMailQuotas(r, &u, pkg.MailQuotaMB)...)
+	}
 	shellStatus := ""
 	if shellChanged {
 		shellStatus = s.applySSHJail(r)
@@ -457,6 +477,15 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	if in.Email != nil {
 		parts = append(parts, "contact_email")
+	}
+	if in.Lang != nil {
+		parts = append(parts, "lang="+*in.Lang)
+	}
+	if in.CreatedAt != nil {
+		parts = append(parts, "start_date")
+	}
+	if in.MailQuotas {
+		parts = append(parts, "mail_quotas")
 	}
 	if newPrimaryID != 0 {
 		parts = append(parts, "primary_domain="+newPrimary)

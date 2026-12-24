@@ -73,16 +73,17 @@
 	load();
 </script>
 
-<PageHead title={$t('appx.apps_title')} desc={$t('appx.apps_desc')} icon={Layers} />
+<PageHead title={$t('appx.apps_title')} icon={Layers} />
+<p>{$t('appx.apps_desc')}</p>
 {#if data}
-	{#if !data.systemd}<div class="card pad warn" role="status">{$t('appx.unsupported')}</div>{/if}
-	{#if data.runtimes.length === 0}<div class="card pad warn" role="status">{$t('appx.no_runtimes')}</div>{/if}
-	<div class="card pad">
+	{#if !data.systemd}<div class="callout" role="status">{$t('appx.unsupported')}</div>{/if}
+	{#if data.runtimes.length === 0}<div class="callout" role="status">{$t('appx.no_runtimes')}</div>{/if}
+	<div class="sec">
 		<p class="small muted">{$t('appx.runtimes')}: {data.runtimes.map((r) => r.runtime + ' ' + r.version).join(', ') || '—'}</p>
 		<button class="btn primary" onclick={() => edit(null)} disabled={data.runtimes.length === 0}>{$t('appx.new_app')}</button>
 	</div>
 	{#if editing}
-		<form class="card pad" onsubmit={save}>
+		<form class="sec" onsubmit={save}>
 			<label class="field"><span>{$t('appx.name')}</span><input bind:value={form.name} disabled={!!editing.id} maxlength="32" pattern="[a-z][a-z0-9-]*" required /></label>
 			<label class="field"><span>{$t('appx.runtime')}</span>
 				<select bind:value={form.runtime} onchange={() => (form.version = versions(form.runtime)[0] || '')}><option value="node">Node.js</option><option value="python">Python</option><option value="ruby">Ruby</option></select></label>
@@ -103,8 +104,8 @@
 			<button type="button" class="btn" onclick={() => (editing = null)}>{$t('common.cancel')}</button>
 		</form>
 	{/if}
-	<div class="card">
-		<table class="table">
+	<div class="sec">
+		<table class="lt">
 			<thead><tr><th>{$t('appx.name')}</th><th>{$t('appx.runtime')}</th><th>{$t('appx.url')}</th><th>{$t('appx.port')}</th><th>{$t('appx.state')}</th><th></th></tr></thead>
 			<tbody>
 				{#each data.apps as a}
@@ -130,5 +131,5 @@
 			</tbody>
 		</table>
 	</div>
-	{#if output}<pre class="card pad small" aria-label={$t('appx.output')}>{output}</pre>{/if}
+	{#if output}<pre class="sec small" aria-label={$t('appx.output')}>{output}</pre>{/if}
 {/if}

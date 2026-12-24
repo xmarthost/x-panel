@@ -35,9 +35,10 @@
 	load();
 </script>
 
-<PageHead title={$t('appx.wp_title')} desc={$t('appx.wp_desc')} icon={LayoutGrid} />
-<div class="card">
-	<table class="table">
+<PageHead title={$t('appx.wp_title')} icon={LayoutGrid} />
+<p>{$t('appx.wp_desc')}</p>
+<div class="sec">
+	<table class="lt">
 		<thead><tr><th>{$t('appx.url')}</th><th>{$t('appx.version')}</th><th>{$t('appx.maintenance')}</th><th></th></tr></thead>
 		<tbody>
 			{#each installs as i}
@@ -58,5 +59,5 @@
 	</table>
 	<p class="small muted pad">{$t('appx.wpcli_note')}</p>
 </div>
-{#if output}<pre class="card pad small">{output}</pre>{/if}
+{#if output}<pre class="sec small">{output}</pre>{/if}
 <Installer only="wordpress" />

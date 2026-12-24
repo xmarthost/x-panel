@@ -1,5 +1,5 @@
 <script>
-	import { Network, Trash2, Plus } from '@lucide/svelte';
+	import { Network, Trash2 } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
@@ -24,22 +24,25 @@
 	load();
 </script>
 
-<PageHead title={$t('tools.remote_mysql')} desc={$t('dbx.remote_desc')} icon={Network} />
+<PageHead title={$t('tools.remote_mysql')} icon={Network} />
+<p>{$t('dbx.remote_desc')}</p>
 
-<section class="card">
-	{#if res && !res.enabled}<p class="badge amber" role="status">{$t('dbx.remote_disabled')}</p>{/if}
-	<form class="bar" onsubmit={add}>
-		<input bind:value={host} required maxlength="60" placeholder={$t('dbx.host_ph')} aria-label={$t('dbx.host')} disabled={!res?.enabled} />
-		<input bind:value={note} maxlength="100" placeholder={$t('dbx.note')} aria-label={$t('dbx.note')} disabled={!res?.enabled} />
-		<button class="btn" disabled={busy || !res?.enabled}><Plus size={15} /> {$t('dbx.add_host')}</button>
+<section class="cl">
+	{#if res && !res.enabled}<div class="callout" role="status">{$t('dbx.remote_disabled')}</div>{/if}
+	<h2>{$t('dbx.add_host')}</h2>
+	<form onsubmit={add}>
+		<label for="rh"><b>{$t('dbx.host')}</b></label><input id="rh" class="w" bind:value={host} required maxlength="60" placeholder={$t('dbx.host_ph')} disabled={!res?.enabled} />
+		<label for="rn"><b>{$t('dbx.note')}</b></label><input id="rn" class="w" bind:value={note} maxlength="100" disabled={!res?.enabled} />
+		<p class="muted small">{$t('dbx.host_help')}</p>
+		<button class="btn primary" disabled={busy || !res?.enabled} aria-busy={busy}>{$t('dbx.add_host')}</button>
 	</form>
-	<p><small>{$t('dbx.host_help')}</small></p>
-	<div class="tw"><table class="table">
+	<h2>{$t('dbx.hosts')}</h2>
+	<div class="tw"><table class="lt">
 		<thead><tr><th>{$t('dbx.host')}</th><th>{$t('dbx.mysql_host')}</th><th>{$t('dbx.note')}</th><th>{$t('common.actions')}</th></tr></thead>
 		<tbody>
 			{#each res?.hosts ?? [] as h}
 				<tr><td>{h.host}</td><td><code>{h.mysql_host}</code></td><td>{h.note}</td>
-					<td><button class="btn ghost" onclick={() => del(h)} aria-label={$t('common.delete')}><Trash2 size={15} /></button></td></tr>
+					<td><button class="linkbtn" onclick={() => del(h)} aria-label={$t('common.delete') + ' ' + h.host}><Trash2 size={13} /> {$t('common.delete')}</button></td></tr>
 			{:else}<tr><td colspan="4" class="empty">{$t('common.none')}</td></tr>{/each}
 		</tbody>
 	</table></div>
@@ -47,4 +50,4 @@
 	<p><small>{$t('dbx.max_conn_info', { n: res.max_user_connections || $t('dbx.unlimited') })}</small></p>{/if}
 </section>
 
-<style>.bar { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; } .bar input { flex: 1; min-width: 160px; }</style>
+<style>.w { display: block; margin-bottom: 16px; }</style>

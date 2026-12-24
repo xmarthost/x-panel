@@ -21,7 +21,7 @@
 {#if id}
 	<TermView url={sessionBase() + '/api/v1/admin/terminal/ws?id=' + id} onclose={() => { id = ''; closed = true; }} />
 {:else if need}
-	<form class="card" onsubmit={(e) => { e.preventDefault(); open(pw); }}><div class="card-body" style="max-width:420px">
+	<form class="cl" onsubmit={(e) => { e.preventDefault(); open(pw); }}><div style="max-width:420px">
 		<p>{$t('sys.term_again')}</p>
 		<label class="field"><span>{$t('sys.root_password')}</span><input type="password" bind:value={pw} autocomplete="current-password" required /></label>
 		<button class="btn primary" disabled={busy}>{$t('sys.term_open')}</button>

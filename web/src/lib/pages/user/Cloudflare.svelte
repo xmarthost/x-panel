@@ -31,19 +31,20 @@
 	load();
 </script>
 
-<PageHead title={$t('tools.cloudflare')} desc={$t('v11.cf_desc')} icon={Cloud} />
+<PageHead title={$t('tools.cloudflare')} icon={Cloud} />
+<p>{$t('v11.cf_desc')}</p>
 {#if data}
 	<div class="stack">
 		{#if data.linked}
-			<div class="card pad row"><span class="badge green">{$t('v11.cf_linked_badge')}</span> {#if data.error}<span class="muted small">{data.error}</span>{/if}
+			<div class="sec row"><span class="badge green">{$t('v11.cf_linked_badge')}</span> {#if data.error}<span class="muted small">{data.error}</span>{/if}
 				<button class="btn sm" onclick={unlink}><Unlink size={14} /> {$t('v11.cf_unlink')}</button></div>
 		{:else}
-			<form class="card" onsubmit={link}><div class="card-body stack">
+			<form class="sec" onsubmit={link}><div class="stack">
 				<label class="field"><span>{$t('v11.cf_token')}</span><input type="password" bind:value={token} required minlength="20" maxlength="200" autocomplete="off" /><small>{$t('v11.cf_token_help')}</small></label>
 				<div><button class="btn primary" disabled={busy}><Link size={14} /> {$t('v11.cf_link')}</button></div>
 			</div></form>
 		{/if}
-		<div class="card tw"><table class="table">
+		<div class="tw"><table class="lt">
 			<thead><tr><th>{$t('acc.domain')}</th><th>{$t('v11.cf_on')}</th><th>NS</th><th>{$t('v11.cf_in_account')}</th><th></th></tr></thead>
 			<tbody>
 				{#each data.domains as d (d.id)}
@@ -53,7 +54,7 @@
 				{:else}<tr><td colspan="5" class="empty">{$t('webx.no_domains')}</td></tr>{/each}
 			</tbody></table></div>
 		{#if plan}
-			<div class="card pad">
+			<div class="sec">
 				<p>{$t('v11.cf_missing', { n: plan.missing.length, domain: plan.domain.domain })}</p>
 				<ul class="mono small">{#each plan.missing as r}<li>{r.type} {r.name} {r.content}</li>{/each}</ul>
 				{#if plan.missing.length}<button class="btn primary" disabled={busy} onclick={() => sync(plan.domain, false)}>{$t('v11.cf_create')}</button>{/if}

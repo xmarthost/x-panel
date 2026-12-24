@@ -24,23 +24,24 @@
 	load();
 </script>
 
-<PageHead title={$t('usagex.bw_title')} desc={$t('usagex.bw_desc')} icon={Activity}>
+<PageHead title={$t('usagex.bw_title')} icon={Activity}>
 	{#snippet actions()}{#if admin}<button class="btn" disabled={busy} onclick={collect}>{$t('usagex.bw_collect')}</button>{/if}{/snippet}
 </PageHead>
-<div class="card pad row">
+<p>{$t('usagex.bw_desc')}</p>
+<div class="row bw">
 	<label class="field"><span>{$t('usagex.bw_month')}</span><input type="month" bind:value={month} onchange={load} /></label>
 	{#if data}<div><strong>{fmt(data.total_bytes)}</strong> · {$t('usagex.bw_hits', { n: data.total_hits })}{#if data.limit_mb} · {$t('usagex.bw_limit', { mb: data.limit_mb })}{/if}</div>{/if}
 </div>
 {#if data}
 	{#if data.days.length}
-		<div class="card pad" role="img" aria-label={$t('usagex.bw_chart')}>
+		<div class="bw" role="img" aria-label={$t('usagex.bw_chart')}>
 			<div style="display:flex;align-items:flex-end;gap:2px;height:120px">
 				{#each data.days as d}<div title="{d.day}: {fmt(d.bytes)}" style="flex:1;background:var(--accent,#3b82f6);height:{Math.max(2, (d.bytes / max) * 100)}%"></div>{/each}
 			</div>
 		</div>
 	{/if}
-	<div class="card tw">
-		<table class="table">
+	<div class="tw">
+		<table class="lt">
 			<thead><tr><th>{$t('acc.domain')}</th>{#if admin}<th>{$t('acc.username')}</th>{/if}<th class="right">{$t('usagex.bw_bytes')}</th><th class="right">{$t('usagex.bw_requests')}</th></tr></thead>
 			<tbody>
 				{#each data.domains as d}<tr><td>{d.domain}</td>{#if admin}<td>{d.user}</td>{/if}<td class="right">{fmt(d.bytes)}</td><td class="right">{d.hits}</td></tr>
@@ -50,3 +51,5 @@
 	</div>
 	<p class="small muted">{$t('usagex.bw_help')}</p>
 {/if}
+
+<style>.bw { margin-bottom: 22px; gap: 24px; align-items: flex-end; flex-wrap: wrap; }</style>

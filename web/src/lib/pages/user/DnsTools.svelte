@@ -74,22 +74,23 @@
 	const lvClass = { error: 'red', warn: 'amber', info: 'blue' };
 </script>
 
-<PageHead title={$t('tools.dns_tools')} desc={$t('dnsx.desc')} icon={ShieldCheck} />
+<PageHead title={$t('tools.dns_tools')} icon={ShieldCheck} />
+<p>{$t('dnsx.desc')}</p>
 
-<section class="card">
+<section class="sec">
 	<label class="field"><span>{$t('dnsx.zone')}</span>
 		<select bind:value={zone} onchange={load}>{#each zones as z}<option value={z}>{z}</option>{/each}</select></label>
-	<div class="tabs" role="tablist">
+	<div class="mt" role="tablist">
 		{#each ['dnssec', 'import', 'check', 'history'] as x}
-			<button role="tab" class="btn" class:primary={tab === x} aria-selected={tab === x} onclick={() => pick(x)}>{$t('dnsx.tab_' + x)}</button>
+			<button role="tab" aria-selected={tab === x} onclick={() => pick(x)}>{$t('dnsx.tab_' + x)}</button>
 		{/each}
 	</div>
 </section>
 
 {#if zone && tab === 'dnssec' && sec}
-	<section class="card">
+	<section class="sec">
 		{#if sec.status === 'not_installed'}
-			<p class="badge amber" role="status">{$t('dnsx.dnssec_na')}: {sec.reason}</p>
+			<p class="callout" role="status">{$t('dnsx.dnssec_na')}: {sec.reason}</p>
 		{:else}
 			<p><span class="badge" class:green={sec.status === 'active'}>{$t(sec.status === 'active' ? 'dnsx.dnssec_active' : 'dnsx.dnssec_inactive')}</span></p>
 			{#if sec.reason}<p class="muted">{$t('dnsx.simulated')}</p>{/if}
@@ -106,7 +107,7 @@
 {/if}
 
 {#if zone && tab === 'import'}
-	<section class="card">
+	<section class="sec">
 		<button class="btn" onclick={exportZone}><Download size={16} /> {$t('dnsx.export')}</button>
 		<label class="field"><span>{$t('dnsx.import_text')}</span><textarea bind:value={text} rows="12" class="mono" maxlength="262144"></textarea></label>
 		<p class="muted">{$t('dnsx.import_help')}</p>
@@ -115,7 +116,7 @@
 		<button class="btn" disabled={busy || !text} onclick={preview}>{$t('dnsx.preview')}</button>
 	</section>
 	{#if pv}
-		<section class="card">
+		<section class="sec">
 			{#if pv.errors.length}
 				<h3>{$t('dnsx.parse_errors')}</h3>
 				<ul>{#each pv.errors as e}<li class="red">{$t('dnsx.line', { line: e.line })}: {$t('dnsx.p_' + e.code)} <code>{e.detail}</code></li>{/each}</ul>
@@ -123,8 +124,8 @@
 				{#each pv.notes as n}<p class="muted">{$t('dnsx.line', { line: n.line })}: {$t('errors.' + n.code)} ({n.type})</p>{/each}
 				<h3>{$t('dnsx.findings')}</h3>
 				{#each pv.findings as f}<p><span class="badge {lvClass[f.level]}">{$t('dnsx.lv_' + f.level)}</span> {f.name} {f.type}: {$t('dnsx.f_' + f.code)}</p>{:else}<p>{$t('dnsx.no_findings')}</p>{/each}
-				<div class="tw"><table class="table">
-					<thead><tr><th>{$t('common.actions')}</th><th>Name</th><th>Type</th><th>{$t('dnsx.before')}</th><th>{$t('dnsx.after')}</th></tr></thead>
+				<div class="tw"><table class="lt">
+					<thead><tr><th>{$t('common.actions')}</th><th>{$t('v11.name')}</th><th>{$t('v11.type')}</th><th>{$t('dnsx.before')}</th><th>{$t('dnsx.after')}</th></tr></thead>
 					<tbody>{#each pv.changes as c}<tr><td>{$t('dnsx.act_' + c.action)}</td><td>{c.name}</td><td>{c.type}</td><td class="mono">{recs(c.before)}</td><td class="mono">{recs(c.after)}</td></tr>
 					{:else}<tr><td colspan="5" class="empty">{$t('dnsx.no_changes')}</td></tr>{/each}</tbody>
 				</table></div>
@@ -138,14 +139,14 @@
 {/if}
 
 {#if zone && tab === 'check'}
-	<section class="card">
+	<section class="sec">
 		{#each findings as f}<p><span class="badge {lvClass[f.level]}">{$t('dnsx.lv_' + f.level)}</span> {f.name} {f.type}: {$t('dnsx.f_' + f.code)}</p>{:else}<p>{$t('dnsx.no_findings')}</p>{/each}
 	</section>
 {/if}
 
 {#if zone && tab === 'history'}
-	<section class="card"><div class="tw"><table class="table">
-		<thead><tr><th>{$t('dnsx.when')}</th><th>{$t('dnsx.who')}</th><th>{$t('common.actions')}</th><th>Name</th><th>{$t('dnsx.before')}</th><th>{$t('dnsx.after')}</th><th><span class="sr-only">{$t('dnsx.revert')}</span></th></tr></thead>
+	<section class="sec"><div class="tw"><table class="lt">
+		<thead><tr><th>{$t('dnsx.when')}</th><th>{$t('dnsx.who')}</th><th>{$t('common.actions')}</th><th>{$t('v11.name')}</th><th>{$t('dnsx.before')}</th><th>{$t('dnsx.after')}</th><th><span class="sr-only">{$t('dnsx.revert')}</span></th></tr></thead>
 		<tbody>{#each hist as c}<tr>
 			<td>{new Date(c.created_at * 1000).toLocaleString()}</td><td>{c.actor}</td><td>{$t('dnsx.act_' + c.action)}</td>
 			<td>{c.name} {c.type}</td><td class="mono">{recs(c.before)}</td><td class="mono">{recs(c.after)}</td>
@@ -155,7 +156,9 @@
 {/if}
 
 <style>
-	.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+	.mt { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border-strong); margin-top: 18px; }
+	.mt button { padding: 9px 16px; margin-bottom: -1px; border: 1px solid transparent; border-radius: 4px 4px 0 0; background: none; font: inherit; color: var(--link); cursor: pointer; }
+	.mt button[aria-selected='true'] { background: var(--card); border-color: var(--border-strong); border-bottom-color: var(--card); color: var(--text); }
 	.mono { font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
 	.red { color: var(--red, #c00); }
 </style>

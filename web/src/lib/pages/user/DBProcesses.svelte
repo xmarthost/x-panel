@@ -19,9 +19,10 @@
 	load();
 </script>
 
-<PageHead title={$t('tools.db_processes')} desc={$t('dbx.proc_desc')} icon={Activity} />
+<PageHead title={$t('tools.db_processes')} icon={Activity} />
+<p>{$t('dbx.proc_desc')}</p>
 
-<section class="card">
+<section>
 	<div class="bar">
 		<button class="btn" onclick={load} disabled={busy}><RefreshCw size={15} /> {$t('dbx.refresh')}</button>
 		{#if res}
@@ -29,13 +30,13 @@
 			<span class="badge {res.postgresql.status === 'ok' ? 'green' : ''}">PostgreSQL: {$t('dbx.engine_' + res.postgresql.status)}</span>
 		{/if}
 	</div>
-	<div class="tw"><table class="table">
+	<div class="tw"><table class="lt">
 		<thead><tr><th>{$t('dbx.engine')}</th><th>ID</th><th>{$t('dbx.user')}</th><th>{$t('dbx.db')}</th><th>{$t('dbx.state')}</th><th>{$t('dbx.seconds')}</th><th>{$t('dbx.query')}</th><th>{$t('common.actions')}</th></tr></thead>
 		<tbody>
 			{#each res?.processes ?? [] as p}
 				<tr><td>{p.engine}</td><td>{p.id}</td><td>{p.user}</td><td>{p.db}</td><td><small>{p.command} {p.state}</small></td>
 					<td class={p.seconds > 30 ? 'warn' : ''}>{p.seconds}</td><td><code class="q">{p.query}</code></td>
-					<td><button class="btn ghost" onclick={() => kill(p)} aria-label={$t('dbx.kill')}><XCircle size={15} /></button></td></tr>
+					<td><button class="linkbtn" onclick={() => kill(p)}><XCircle size={13} /> {$t('dbx.kill')}</button></td></tr>
 			{:else}<tr><td colspan="8" class="empty">{$t('dbx.no_queries')}</td></tr>{/each}
 		</tbody>
 	</table></div>

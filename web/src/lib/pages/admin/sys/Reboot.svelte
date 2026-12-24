@@ -14,11 +14,11 @@
 </script>
 
 <PageHead title={$t(force ? 'tools.reboot_force' : 'tools.reboot_graceful')} icon={Power} />
-<section class="card"><div class="card-body">
+<section class="cl"><div>
 	{#if started}
-		<p role="status">{$t('sys.reboot_started')}</p>
+		<div class="callout good" role="status">{$t('sys.reboot_started')}</div>
 	{:else}
-		<p>{$t(force ? 'sys.reboot_force_desc' : 'sys.reboot_desc')}</p>
-		<button class="btn danger" onclick={go}><Power size={15} /> {$t('sys.reboot_go')}</button>
+		<div class="callout">{$t(force ? 'sys.reboot_force_desc' : 'sys.reboot_desc')}</div>
+		<button class="btn primary" onclick={go}><Power size={15} /> {$t('sys.reboot_go')}</button>
 	{/if}
 </div></section>

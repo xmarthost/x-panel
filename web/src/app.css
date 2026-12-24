@@ -334,6 +334,12 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 .cl .back { margin: 46px 0 0 540px; }
 .cl .back .linkbtn, .ct .linkbtn { display: inline-flex; gap: 4px; align-items: center; }
 .btn.sh { box-shadow: 0 1px 4px rgb(0 0 0 / .3); border-radius: 2px; height: 34px; font-size: 14px; padding: 0 13px; }
+/* A grid with lines on every side, as wide as its content. */
+.gt { border-collapse: collapse; background: var(--card); font-size: 13.5px; }
+.gt th, .gt td { border: 1px solid var(--border-strong); padding: 7px 9px; text-align: left; }
+.gt th { background: var(--card-2); }
+.gt tbody tr:nth-child(even) { background: var(--card-2); }
+.gt .c { text-align: center; }
 .ct { width: 100%; border-collapse: collapse; font-size: 14px; }
 .ct th { text-align: left; font-weight: 600; padding: 8px; border-bottom: 2px solid #555; }
 .ct td { padding: 8px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
@@ -370,3 +376,6 @@ form.card + form.card, div.card + form.card, form.card + div.card { margin-top: 
 .gbox > div { padding: 6px; }
 :root[data-theme='dark'] .gbox { border-color: var(--border); }
 :root[data-theme='dark'] .gbox h3 { background: var(--border); }
+/* a part of a page without a frame */
+.sec { margin-bottom: 26px; }
+pre.sec { padding: 14px; background: var(--card); border: 1px solid var(--border-strong); overflow: auto; }

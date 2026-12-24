@@ -99,6 +99,7 @@
 			made = null;
 			const as = '/admin/as/' + r.account.id, after = [];
 			const extra = async (key, fn) => { try { await fn(); after.push({ key }); } catch (err) { after.push({ key, err: errText(err) }); } };
+			if (role === 'reseller' && form.own_self) await extra('own_self', () => api.put('/admin/accounts/' + r.account.id + '/modify', { owner_id: r.account.id }));
 			if (feat.mail !== false) {
 				if (!form.spam || !form.spam_box) await extra(form.spam ? 'box_off' : 'spam_off', async () => { const s = (await api.get(as + '/user/email/spam')).policy; await api.put(as + '/user/email/spam', { ...s, enabled: form.spam, no_box: !form.spam_box }); });
 				if (form.routing !== 'auto') await extra('routing', () => api.put(as + '/user/email/routing/' + encodeURIComponent(ascii), { mode: form.routing }));
@@ -213,7 +214,7 @@
 	{/if}
 	{#if isAdmin}
 		{#snippet rs()}<label class="wchk"><input type="checkbox" bind:checked={form.reseller} /> {$t('newacc.make_reseller')}</label>
-			{#if form.reseller}<LimitRow id="na-maxacc" label={$t('newacc.max_accounts')} bind:value={resLim.max_accounts} /><LimitRow id="na-rdisk" label={$t('newacc.reseller_disk')} min={1} bind:value={resLim.reseller_disk_mb} />{/if}{/snippet}
+			{#if form.reseller}<label class="wchk"><input type="checkbox" bind:checked={form.own_self} /> {$t('newacc.own_self')}</label><LimitRow id="na-maxacc" label={$t('newacc.max_accounts')} bind:value={resLim.max_accounts} /><LimitRow id="na-rdisk" label={$t('newacc.reseller_disk')} min={1} bind:value={resLim.reseller_disk_mb} />{/if}{/snippet}
 		{@render fold('reseller', $t('newacc.reseller_settings'), rs)}
 	{/if}
 	{#if feat.dns !== false}
