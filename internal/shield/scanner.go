@@ -52,7 +52,7 @@ type Scanner struct {
 // NewScanner returns a scanner with the builtin heuristic engine plus extra.
 func NewScanner(extra ...MalwareScannerProvider) *Scanner {
 	return &Scanner{Engines: append([]MalwareScannerProvider{&Heuristic{}}, extra...), Cache: NewVerdictCache(),
-		Policy: DefaultPolicy(), MaxRescans: 3, Archives: DefaultArchiveLimits(), ScanArchives: true, EngineTimeout: 60 * time.Second}
+		Policy: DefaultPolicy(), MaxRescans: 3, Archives: ScanArchiveLimits(), ScanArchives: true, EngineTimeout: 60 * time.Second}
 }
 
 type fileID struct {
@@ -223,7 +223,7 @@ func (s *Scanner) scanOnce(ctx context.Context, path, name string, size int64) (
 		res.Detections = append(res.Detections, er.Detections...)
 	}
 	if s.ScanArchives && res.Type.Class == ClassArchive {
-		aerr := WalkArchive(path, s.Archives, func(e ArchiveEntry, data []byte) error {
+		aerr := VisitArchive(path, s.Archives, func(e ArchiveEntry, data []byte) error {
 			r := HeuristicResult(data, e.Name, e.Name)
 			res.Detections = append(res.Detections, r.Detections...)
 			return nil

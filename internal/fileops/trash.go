@@ -236,6 +236,19 @@ func tarTo(root *os.Root, srcs []string, dst string, gz bool) (err error) {
 	return nil
 }
 
+// unpackTo opens a file for unpacking. A read-only file of the account (as Git
+// and Dovecot make them) is replaced.
+func unpackTo(root *os.Root, target string, mode os.FileMode) (*os.File, error) {
+	const flags = os.O_CREATE | os.O_TRUNC | os.O_WRONLY
+	out, err := root.OpenFile(target, flags, mode)
+	if errors.Is(err, os.ErrPermission) {
+		if st, serr := root.Lstat(target); serr == nil && st.Mode().IsRegular() && root.Remove(target) == nil {
+			return root.OpenFile(target, flags, mode)
+		}
+	}
+	return out, err
+}
+
 func untar(root *os.Root, src, dst, kind string) error {
 	f, err := root.Open(src)
 	if err != nil {
@@ -294,7 +307,7 @@ func untar(root *os.Root, src, dst, kind string) error {
 		if mode == 0 {
 			mode = 0o644
 		}
-		out, err := root.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode)
+		out, err := unpackTo(root, target, mode)
 		if err != nil {
 			return err
 		}

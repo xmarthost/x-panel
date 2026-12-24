@@ -88,3 +88,32 @@ func TestTrashSearchAndTar(t *testing.T) {
 	}
 	refuse("not_a_directory", rpc.FileOp{Op: "copy", Paths: []string{"public_html/a"}, Dest: "x.zip"})
 }
+
+// Unpacking over a read-only file (Git objects) replaces it.
+func TestUnpackOverReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	p := filepath.Join(dir, "obj")
+	for _, n := range []string{"a.tar.gz", "a.zip"} {
+		if err := os.WriteFile(p, []byte("old"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Exec(root, rpc.FileOp{Op: "zip", Paths: []string{"obj"}, Dest: n}); err != nil {
+			t.Fatal(err)
+		}
+		if os.WriteFile(p, []byte("changed"), 0o644) != nil || os.Chmod(p, 0o444) != nil {
+			t.Fatal("write")
+		}
+		if _, err := Exec(root, rpc.FileOp{Op: "unzip", Path: n, Dest: ""}); err != nil {
+			t.Fatalf("%s: %v", n, err)
+		}
+		if b, _ := os.ReadFile(p); string(b) != "old" {
+			t.Fatalf("%s: %q", n, b)
+		}
+		_ = os.Remove(p)
+	}
+}

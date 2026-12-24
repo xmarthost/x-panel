@@ -47,6 +47,10 @@ type ArchiveEntry struct {
 	Dir   bool   `json:"dir,omitempty"`
 }
 
+// rootEntry is the directory itself ("./"), which tar writes first when it packs
+// a whole folder. It names no file and is skipped.
+func rootEntry(name string) bool { return path.Clean(name) == "." && name != "" }
+
 // SafeEntryName validates an archive member name.
 func SafeEntryName(name string) (string, error) {
 	n := strings.ReplaceAll(name, "\\", "/")

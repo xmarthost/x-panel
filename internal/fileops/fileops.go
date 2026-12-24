@@ -519,6 +519,9 @@ func unzip(root *os.Root, src, dst string) error {
 			return fail("zip_too_large")
 		}
 		name, err := validate.FilePath(zf.Name)
+		if err == nil && (name == "" || name == ".") && zf.FileInfo().IsDir() {
+			continue // "./"
+		}
 		if err != nil || name == "" {
 			return fail("bad_zip_entry")
 		}
@@ -543,7 +546,7 @@ func unzip(root *os.Root, src, dst string) error {
 		if mode == 0 {
 			mode = 0o644
 		}
-		out, err := root.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, mode&0o755)
+		out, err := unpackTo(root, target, mode&0o755)
 		if err != nil {
 			rc.Close()
 			return err
