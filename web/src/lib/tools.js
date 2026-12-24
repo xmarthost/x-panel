@@ -8,7 +8,7 @@ import { ListFilter,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
 	Truck, LayoutGrid, Layers, Shield, Webhook, MonitorCog, PlugZap,
-	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog
+	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye
 } from '@lucide/svelte';
 
 export const userGroups = [
@@ -251,7 +251,15 @@ export const adminGroups = [
 		{ id: 'db_settings', icon: Database, to: '/db-settings', kw: 'mysql postgresql remote 3306 max connections veritabanı', adminOnly: true }
 	] },
 	{ id: 'ip_group', icon: Layers, adminOnly: true, tools: [
-		{ id: 'ip_functions', icon: Network, to: '/ips', kw: 'ip address dedicated additional ip adresi özel', adminOnly: true }
+		{ id: 'ipv6_ranges', icon: Network, to: '/ips/ipv6', kw: 'ip v6 network' },
+		{ id: 'add_ip', icon: Plus, to: '/ips/add', kw: 'ip address additional ekle' },
+		{ id: 'assign_ipv6', icon: Network, to: '/ips/assign-ipv6', kw: 'ip v6 account aaaa' },
+		{ id: 'remote_ips', icon: Server, to: '/ips/remote', kw: 'remote mail name server gateway' },
+		{ id: 'ip_migration', icon: ArrowRightLeft, to: '/ips/migrate', kw: 'ip move new address taşı' },
+		{ id: 'rebuild_ip_pool', icon: RefreshCw, to: '/ips/rebuild', kw: 'ip pool' },
+		{ id: 'ip_usage', icon: Eye, to: '/ips/usage', kw: 'ip address usage http ftp mail' },
+		{ id: 'list_ips', icon: ListChecks, to: '/ips/list', kw: 'ip address dedicated delete ip adresi' },
+		{ id: 'reserved_ips', icon: Lock, to: '/ips/reserved', kw: 'ip reserve' }
 	] },
 	{ id: 'software_group', icon: Boxes, adminOnly: true, tools: [
 		{ id: 'distro_packages', icon: Package, to: '/distro-packages', kw: 'dnf yum rpm install', adminOnly: true },

@@ -243,6 +243,7 @@ func mustJSONString(v any) string { b, _ := json.Marshal(v); return string(b) }
 
 func TestV11AdminTools(t *testing.T) {
 	e := newEnv(t)
+	dnsxOn(e.ag)
 	tu := e.tenant("ipu", "ipu.test")
 	root := adminLogin(t, e)
 	code, m := root.call("GET", "/api/v1/admin/mail-queue?q=z.test", nil)

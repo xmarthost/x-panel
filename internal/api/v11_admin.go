@@ -328,9 +328,12 @@ func (s *Server) ipRemove(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, conflict("ip_is_server_ip")
 	}
 	var n int
-	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM account_ips WHERE ip=?`, p.IP).Scan(&n)
+	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT (SELECT COUNT(*) FROM account_ips WHERE ip=?1)+(SELECT COUNT(*) FROM account_ip6 WHERE ip=?1)`, p.IP).Scan(&n)
 	if n > 0 {
 		return nil, conflict("ip_in_use")
+	}
+	if s.ipReserved(r.Context(), p.IP) {
+		return nil, conflict("ip_reserved")
 	}
 	err = s.agentCall(r, rpc.MNetIPRemove, p, nil)
 	s.audit(r, "ip.remove", p.IP, "", err == nil)
@@ -358,7 +361,7 @@ func (s *Server) accountIPSet(w http.ResponseWriter, r *http.Request) (any, erro
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	ip := strings.TrimSpace(in.IP)
+	ip, prev := strings.TrimSpace(in.IP), s.accountIP(r.Context(), u.ID)
 	if ip != "" {
 		a, err := netip.ParseAddr(ip)
 		if err != nil || !a.Is4() {
@@ -379,6 +382,9 @@ func (s *Server) accountIPSet(w http.ResponseWriter, r *http.Request) (any, erro
 		if !found {
 			return nil, badMsg("ip_not_configured", ip+" is not configured on this server (IP Functions)")
 		}
+		if s.ipReserved(r.Context(), ip) {
+			return nil, conflict("ip_reserved")
+		}
 		var other int
 		_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM account_ips WHERE ip=? AND user_id<>?`, ip, u.ID).Scan(&other)
 		if other > 0 && ip != s.serverIP() {
@@ -393,23 +399,8 @@ func (s *Server) accountIPSet(w http.ResponseWriter, r *http.Request) (any, erro
 	}
 	target := s.accountIP(r.Context(), u.ID)
 	warnings := []Warning{}
-	if s.featureOn("dns") {
-		doms, err := s.domainsOf(r.Context(), u.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, d := range doms {
-			if d.Kind == "alias" {
-				continue
-			}
-			zone := d.Name
-			if d.Kind == "sub" && d.ParentName != "" {
-				zone = d.ParentName
-			}
-			if err := s.Agent.Call(r.Context(), rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: zone, Name: d.Name, Type: "A", TTL: 3600, Records: []string{target}}, nil); err != nil {
-				warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", d.Name+": "+agentCode(err)))
-			}
-		}
+	if target != prev { // every record of the old address follows: mail., ftp. and subdomains too
+		warnings = s.eachZone(r.Context(), &u, swapIPs(map[string]string{prev: target}, false))
 	}
 	s.audit(r, "account.ip", u.Username, target, true)
 	events.Publish(r.Context(), events.Event{Type: "account.ip_changed", Severity: events.Info, AccountID: u.ID, Data: map[string]any{"ip": target}})

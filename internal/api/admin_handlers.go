@@ -95,6 +95,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.mountProviders(r)
 		s.procLogRoutes(r)
 		s.dbAdminRoutes(r)
+		s.ipxRoutes(r)
 	})
 }
 

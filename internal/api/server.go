@@ -106,6 +106,7 @@ type Server struct {
 	usageWake  chan struct{} // accountsx.go: measure stale disk usage now
 	sec        *secState     // v0.4 sec_found.go
 
+	ipMu         sync.Mutex // ipx.go: one change of addresses at a time
 	shieldPollMu sync.Mutex // v0.4 shield.go poller
 }
 

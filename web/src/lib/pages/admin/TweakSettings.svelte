@@ -10,6 +10,7 @@
 	async function load() {
 		try { items = (await api.get('/admin/tweak-settings')).settings; vals = Object.fromEntries(items.map((i) => [i.key, i.value])); } catch (e) { showErr(e); }
 	}
+	load();
 	let groups = $derived([...new Set(items.map((i) => i.group))]);
 	async function save(e) {
 		e.preventDefault();

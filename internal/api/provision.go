@@ -807,7 +807,7 @@ func (s *Server) freeIP(ctx context.Context) (string, error) {
 				continue
 			}
 			var n int
-			if s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM account_ips WHERE ip=?`, ad.IP).Scan(&n) == nil && n == 0 {
+			if s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM account_ips WHERE ip=?`, ad.IP).Scan(&n) == nil && n == 0 && !s.ipReserved(ctx, ad.IP) {
 				return ad.IP, nil
 			}
 		}
@@ -947,6 +947,9 @@ func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
 		if err := s.Agent.Call(ctx, rpc.MAccountTerminate, rpc.AccountRef{User: u.Username}, nil); err != nil {
 			return err
 		}
+	}
+	if err := s.dropIP6(ctx, u); err != nil {
+		s.Log.Warn("terminate: ipv6 address", "user", u.Username, "err", err)
 	}
 	if err := s.Store.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM pma_users WHERE owner_id=?`, u.ID); err != nil {

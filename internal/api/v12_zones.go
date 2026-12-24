@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -87,6 +88,13 @@ func (s *Server) zoneTemplateNS(domain, ip, dkim string, ns []string) []rpc.DNSR
 	if err != nil { // checked when it was saved; the built-in one always works
 		s.Log.Error("zone template", "err", err)
 		recs, _ = renderZoneTemplate(defaultZoneTemplate, domain, ip, dkim, ns)
+	}
+	if main := s.serverIP(); ip != main && !strings.Contains(main, ":") { // mail leaves from the main address
+		for i, rc := range recs {
+			if rc.Type == "TXT" && strings.Contains(rc.Content, "ip4:"+ip+" ") {
+				recs[i].Content = strings.Replace(rc.Content, "ip4:"+ip+" ", "ip4:"+ip+" +ip4:"+main+" ", 1)
+			}
+		}
 	}
 	return recs
 }
@@ -462,6 +470,7 @@ func (s *Server) nameserverReport(w http.ResponseWriter, r *http.Request) (any, 
 	type nsRow struct {
 		Name       string   `json:"name"`
 		Configured bool     `json:"configured"`
+		Remote     bool     `json:"remote"` // listed under Configure Remote Service IPs
 		Addresses  []string `json:"addresses"`
 		Zones      []string `json:"zones"`
 	}
@@ -493,6 +502,7 @@ func (s *Server) nameserverReport(w http.ResponseWriter, r *http.Request) (any, 
 	out := []*nsRow{}
 	for _, n := range rows {
 		n.Addresses = lookupAddrs(ctx, n.Name)
+		n.Remote = slices.ContainsFunc(n.Addresses, func(a string) bool { return slices.Contains(s.ipSetting(setDNSIPs), a) })
 		out = append(out, n)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

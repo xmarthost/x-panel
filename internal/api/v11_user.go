@@ -113,7 +113,10 @@ func (s *Server) mxIsLocal(ctx context.Context, domain string) (bool, []string) 
 		return true, []string{}
 	}
 	hosts := []string{}
-	local := map[string]bool{strings.ToLower(s.Cfg.ServerIP): true}
+	local := map[string]bool{strings.ToLower(s.serverIP()): true}
+	for _, ip := range s.ipSetting(setMailIPs) { // a filter in front of this server
+		local[ip] = true
+	}
 	if h := strings.ToLower(strings.TrimSuffix(s.Cfg.Hostname, ".")); h != "" {
 		local[h] = true
 	}

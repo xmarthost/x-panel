@@ -29,6 +29,7 @@ const (
 	MSysHostname     = "system.hostname"    // server: change the server hostname
 	MNetIPs          = "net.ips"            // server: interfaces and addresses
 	MNetIPAdd        = "net.ip.add"         // server: add an address (persisted by xpanel-ips.service)
+	MNetIPRestore    = "net.ip.restore"     // server: configure the panel-added addresses that are missing
 	MNetIPRemove     = "net.ip.remove"      // server: remove a panel-added address
 	MPHPExtList      = "php.ext.list"       // server: allowlisted extensions of one PHP version
 	MPHPExtSet       = "php.ext.set"        // server: install / remove one extension package
@@ -350,6 +351,11 @@ type NetIface struct {
 
 type NetIPsResult struct {
 	Interfaces []NetIface `json:"interfaces"`
+}
+
+type NetIPRestoreResult struct {
+	Restored []string `json:"restored"`
+	Failed   []string `json:"failed"`
 }
 
 type NetIPParams struct {

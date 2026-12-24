@@ -55,6 +55,7 @@ func init() {
 		rpc.MSysHostname:     "server (hostname; validated FQDN)",
 		rpc.MNetIPs:          "server (read-only interface list)",
 		rpc.MNetIPAdd:        "server (ip addr add of a validated address)",
+		rpc.MNetIPRestore:    "server (ip addr replace of panel-added addresses)",
 		rpc.MNetIPRemove:     "server (ip addr del of a panel-added address)",
 		rpc.MPHPExtList:      "server (read-only package query)",
 		rpc.MPHPExtSet:       "server (install/remove one allowlisted PHP extension package)",
@@ -67,7 +68,7 @@ func (a *Agent) v11ServerRoutes() map[string]handler {
 	return map[string]handler{
 		rpc.MMailQueueList: bind(a.mailQueueList), rpc.MMailQueueAction: bind(a.mailQueueAction), rpc.MMailQueueShow: bind(a.mailQueueShow),
 		rpc.MMailTrace: bind(a.mailTrace), rpc.MDavStatus: bind(a.davStatus), rpc.MSysHostname: bind(a.sysHostname),
-		rpc.MNetIPs: bind(a.netIPs), rpc.MNetIPAdd: bind(a.netIPAdd), rpc.MNetIPRemove: bind(a.netIPRemove),
+		rpc.MNetIPs: bind(a.netIPs), rpc.MNetIPAdd: bind(a.netIPAdd), rpc.MNetIPRemove: bind(a.netIPRemove), rpc.MNetIPRestore: bind(a.netIPRestore),
 		rpc.MPHPExtList: bind(a.phpExtList), rpc.MPHPExtSet: bind(a.phpExtSet),
 	}
 }
@@ -568,6 +569,40 @@ func (a *Agent) netIPRemove(ctx context.Context, p rpc.NetIPParams) (rpc.Empty, 
 		return rpc.Empty{}, errf("action_failed", "write %s", IPsConf)
 	}
 	return rpc.Empty{}, nil
+}
+
+func (a *Agent) netIPRestore(ctx context.Context, _ rpc.Empty) (rpc.NetIPRestoreResult, error) {
+	out := rpc.NetIPRestoreResult{Restored: []string{}, Failed: []string{}}
+	cur, err := a.netIPs(ctx, struct{}{})
+	if err != nil {
+		return out, err
+	}
+	have := map[string]bool{}
+	for _, i := range cur.Interfaces {
+		for _, ad := range i.Addrs {
+			have[ad.IP] = true
+		}
+	}
+	defer a.lock("ips")()
+	for _, l := range readIPsConf() {
+		f := strings.Fields(l)
+		if len(f) != 2 {
+			continue
+		}
+		pf, err := netip.ParsePrefix(f[0])
+		if err != nil || have[pf.Addr().String()] {
+			continue
+		}
+		if _, err := ValidIPParams(rpc.NetIPParams{IP: pf.Addr().String(), Prefix: pf.Bits(), Dev: f[1]}); err != nil {
+			continue
+		}
+		if _, err := v11Cmd(ctx, nil, "ip", "addr", "replace", pf.String(), "dev", f[1]); err != nil {
+			out.Failed = append(out.Failed, pf.Addr().String())
+			continue
+		}
+		out.Restored = append(out.Restored, pf.Addr().String())
+	}
+	return out, nil
 }
 
 // ---- PHP extensions (EasyApache-style) ---------------------------------------------

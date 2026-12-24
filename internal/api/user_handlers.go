@@ -580,13 +580,15 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 				warnings = append(warnings, warn(WarnMailSetupFailed, "mail", agentCode(err)))
 			}
 		}
-		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.zoneTemplate(in.Name, dkim)}, nil); err != nil {
+		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.zoneTemplateIP(in.Name, s.accountIP(ctx, u.ID), dkim)}, nil); err != nil {
 			warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", agentCode(err)))
 		}
+		s.newDomainIP6(ctx, u, in.Name)
 	case "sub":
-		if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: parent.Name, Name: in.Name, Type: "A", TTL: 3600, Records: []string{s.serverIP()}}, nil); err != nil {
+		if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: u.Username, Zone: parent.Name, Name: in.Name, Type: "A", TTL: 3600, Records: []string{s.accountIP(ctx, u.ID)}}, nil); err != nil {
 			warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", agentCode(err)))
 		}
+		s.newDomainIP6(ctx, u, parent.Name)
 	}
 	if in.Kind != "sub" {
 		s.resyncSpam(ctx, u)
@@ -953,6 +955,7 @@ func (s *Server) resetZone(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err := s.agentCall(r, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: userOf(r).Username, Zone: d.Name, Records: recs, Replace: true}, nil); err != nil {
 		return nil, err
 	}
+	s.newDomainIP6(r.Context(), userOf(r), d.Name)
 	if afterSets, _, aerr := s.zoneSets(r, d.Name); berr == nil && aerr == nil {
 		s.dnsxRecordDiff(r, d.Name, "reset", beforeSets, afterSets)
 	}
@@ -966,7 +969,8 @@ func (s *Server) resetZone(w http.ResponseWriter, r *http.Request) (any, error) 
 // alias domain the account placed below this zone, its own A/www records.
 // A reset used to drop them and take subdomain sites offline (R2-E2E-6).
 func (s *Server) resetRecords(ctx context.Context, uid int64, zone, dkim string) ([]rpc.DNSRecord, error) {
-	recs := s.zoneTemplate(zone, dkim)
+	ip := s.accountIP(ctx, uid)
+	recs := s.zoneTemplateIP(zone, ip, dkim)
 	have := map[string]bool{}
 	for _, rc := range recs {
 		have[rc.Name+"/"+rc.Type] = true
@@ -976,7 +980,6 @@ func (s *Server) resetRecords(ctx context.Context, uid int64, zone, dkim string)
 	if err != nil {
 		return nil, err
 	}
-	ip := s.serverIP()
 	for _, d := range doms {
 		if !strings.HasSuffix(d.Name, "."+zone) || have[d.Name+"/A"] || have[d.Name+"/CNAME"] {
 			continue

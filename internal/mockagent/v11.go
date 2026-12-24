@@ -34,7 +34,7 @@ var v11 = struct {
 var V11Methods = []string{rpc.MLogStats, rpc.MWebxLeechScan, rpc.MMailRoutingSet, rpc.MMailQueueList, rpc.MMailQueueAction,
 	rpc.MMailQueueShow, rpc.MMailTrace, rpc.MDavSync, rpc.MDavStatus, rpc.MGPGList, rpc.MGPGGenerate, rpc.MGPGImport, rpc.MGPGDelete,
 	rpc.MGPGExport, rpc.MSSHKeyList, rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MSSHKeyAuthorize, rpc.MSSHKeyShow, rpc.MSSHKeyDelete, rpc.MSysHostname,
-	rpc.MNetIPs, rpc.MNetIPAdd, rpc.MNetIPRemove, rpc.MPHPExtList, rpc.MPHPExtSet}
+	rpc.MNetIPs, rpc.MNetIPAdd, rpc.MNetIPRemove, rpc.MNetIPRestore, rpc.MPHPExtList, rpc.MPHPExtSet}
 
 func fakeFpr(s string) string {
 	h := sha256.Sum256([]byte(s))
@@ -225,6 +225,8 @@ func (m *Mock) mockV11(method string, params any) (any, error) {
 		return rpc.NetIPsResult{Interfaces: []rpc.NetIface{
 			{Name: "lo", Up: true, Addrs: []rpc.NetAddr{{IP: "127.0.0.1", Prefix: 8, Family: "ipv4", Scope: "loopback"}}},
 			{Name: "eth0", Up: true, MAC: "52:54:00:12:34:56", Addrs: append([]rpc.NetAddr{}, v11.ips...)}}}, nil
+	case rpc.MNetIPRestore:
+		return rpc.NetIPRestoreResult{Restored: []string{}, Failed: []string{}}, nil
 	case rpc.MNetIPAdd, rpc.MNetIPRemove:
 		var p rpc.NetIPParams
 		conv(params, &p)
