@@ -170,7 +170,7 @@ func (t tweak) check(v string) bool {
 		n, err := strconv.Atoi(v)
 		return err == nil && n >= t.Min && n <= t.Max
 	case "enum":
-		return slices.Contains(t.Options, v)
+		return slices.Contains(t.Options, v) || t.Key == "default_lang" && v != "" && validate.Lang(v) == nil
 	case "secret":
 		return len(v) <= t.Max && !strings.ContainsAny(v, "\r\n\x00")
 	case "list":

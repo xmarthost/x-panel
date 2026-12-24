@@ -1,10 +1,16 @@
 <script>
 	// xPanel wordmark: an "x" made of two facing chevrons, then "Panel" (Inter Bold outlines).
 	// Same drawing as docs/assets/logo.svg.
+	// In the hosting panel and webmail the administrator may show another picture.
+	import { meta } from '$lib/stores.js';
+	import { brandOf } from '$lib/brand.js';
 	let { size = 30, word = true, light = true, suffix = '' } = $props();
+	const own = $derived($meta && $meta.realm !== 'admin' ? ($meta.brand?.[!word ? 'favicon' : light ? 'logo' : 'logo_light'] ?? '') : '');
 </script>
 
-{#if word}
+{#if own}
+	<img class="own" src={own} alt={brandOf($meta.realm)} style:height={size + 'px'} style:max-width={word ? '190px' : size + 'px'} />
+{:else if word}
 	<span class="lw" class:light>
 	<svg class="logo" class:light viewBox="0 0 202 64" height={size} width={(size * 202) / 64} role="img" aria-label="xPanel">
 		<path d="M5.50 25.19L17.10 36.24L5.50 47.30" stroke="#2F7BFF" fill="none" stroke-width="9.4" stroke-linecap="round" stroke-linejoin="round" />
@@ -21,8 +27,9 @@
 {/if}
 
 <style>
+	.own { display: block; object-fit: contain; object-position: left center; }
 	.logo { display: block; flex: none; max-width: 100%; }
-	.lw { display: inline-flex; align-items: center; gap: 7px; }
+	.lw { direction: ltr; display: inline-flex; align-items: center; gap: 7px; }
 	.sfx { font-weight: 800; letter-spacing: 0.02em; color: #14b8a6; line-height: 1; }
 	.word { fill: var(--text); }
 	.light .word { fill: #fff; }

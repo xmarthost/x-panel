@@ -4,21 +4,30 @@
 // Lookup order: active language -> English -> the key itself.
 import { derived, writable, get } from 'svelte/store';
 
-const files = import.meta.glob('./locales/*.json', { eager: true });
+import english from './locales/en.json';
+
+// English is always there, because it fills every gap; another language is fetched when it is used.
+const files = import.meta.glob(['./locales/*.json', '!./locales/en.json'], { import: 'default' });
 
 /** @type {Record<string, Record<string, any>>} */
-const dicts = {};
-for (const [path, mod] of Object.entries(files)) {
-	const code = path.match(/([a-zA-Z-]+)\.json$/)?.[1];
-	if (code) dicts[code] = /** @type {any} */ (mod).default ?? mod;
+const dicts = { en: english };
+const SHIPPED = ['en', ...Object.keys(files).map((p) => p.match(/([a-zA-Z-]+)\.json$/)[1])];
+async function loadShipped(code) {
+	if (dicts[code] || !SHIPPED.includes(code)) return;
+	try { dicts[code] = await files['./locales/' + code + '.json'](); } catch { /* English stays */ }
 }
 
 export const FALLBACK = 'en';
 
-/** Available languages, sorted with English first. */
-export const languages = Object.keys(dicts)
-	.map((code) => ({ code, name: dicts[code]?._meta?.name ?? code, dir: dicts[code]?._meta?.dir ?? 'ltr' }))
-	.sort((a, b) => (a.code === FALLBACK ? -1 : b.code === FALLBACK ? 1 : a.name.localeCompare(b.name)));
+/**
+ * What the administrator added or changed (Locales): info[code] = {base, dir, numbers, changed, own, off},
+ * own[code] = {'a.b': text} for the texts that differ from the shipped language `base`.
+ */
+const info = {};
+const own = {};
+
+/** Languages people may choose, sorted with English first. Filled again by useLocales(). */
+export const languages = SHIPPED.map((code) => ({ code, name: code, dir: 'ltr' }));
 
 function lookup(dict, key) {
 	let cur = dict;
@@ -29,12 +38,40 @@ function lookup(dict, key) {
 	return typeof cur === 'string' ? cur : undefined;
 }
 
+const baseOf = (lang) => info[lang]?.base ?? lang;
+const tagOf = (lang) => { const l = info[lang]?.numbers || lang; return l === 'tr' ? 'tr-TR' : l; };
+const phrase = (lang, key) => own[lang]?.[key] ?? lookup(dicts[baseOf(lang)], key);
+const known = (c) => SHIPPED.includes(c) || !!info[c];
+
+/** The languages of this server (GET /meta). */
+export function useLocales(list) {
+	for (const k of Object.keys(info)) delete info[k];
+	for (const l of list ?? []) info[l.code] = l;
+	if (list?.length) languages.splice(0, languages.length, ...list.filter((l) => !l.off).map((l) => ({ code: l.code, name: l.name, dir: l.dir })));
+}
+/** Every text of a language: key -> text; `shipped` leaves the changes out. */
+export function allPhrases(lang, shipped = false) {
+	const out = {};
+	const walk = (o, p) => { for (const [k, v] of Object.entries(o)) if (typeof v === 'object') { if (p || k !== '_meta') walk(v, p + k + '.'); } else out[p + k] = v; };
+	walk(dicts[FALLBACK], ''); walk(dicts[baseOf(lang)] ?? {}, '');
+	return shipped ? out : { ...out, ...own[lang] };
+}
+/** Fetches the changed texts of a language once (`again`: once more). */
+export async function loadPhrases(lang, again = false) {
+	await loadShipped(baseOf(lang));
+	if (own[lang] && !again) return own[lang];
+	if (!again && !info[lang]?.changed) return (own[lang] = {});
+	try { const r = await fetch('/api/v1/locales/' + encodeURIComponent(lang)); own[lang] = r.ok ? await r.json() : {}; } catch { own[lang] = {}; }
+	return own[lang];
+}
+export const changedPhrases = (lang) => own[lang] ?? {};
+
 export function resolveLang(...candidates) {
 	for (const c of candidates) {
 		if (!c) continue;
-		if (dicts[c]) return c;
+		if (known(c)) return c;
 		const base = c.split('-')[0];
-		if (dicts[base]) return base;
+		if (SHIPPED.includes(base)) return base;
 	}
 	return FALLBACK;
 }
@@ -45,14 +82,21 @@ export const locale = writable(resolveLang(stored, FALLBACK));
 locale.subscribe((l) => {
 	if (typeof document !== 'undefined') {
 		document.documentElement.lang = l;
-		document.documentElement.dir = dicts[l]?._meta?.dir ?? 'ltr';
+		document.documentElement.dir = info[l]?.dir ?? dicts[l]?._meta?.dir ?? 'ltr';
 	}
 });
 
+function show(l) {
+	if (l === get(locale)) locale.set(''); // the same language with other texts: components have to look again
+	locale.set(l);
+}
+
 export function setLocale(code, persist = true) {
 	const l = resolveLang(code);
-	locale.set(l);
 	if (persist && typeof localStorage !== 'undefined') localStorage.setItem('xp_lang', l);
+	if (!dicts[baseOf(l)] || (info[l]?.changed && !own[l])) return loadPhrases(l).then(() => show(l));
+	show(l);
+	return Promise.resolve();
 }
 
 function format(str, params) {
@@ -63,7 +107,7 @@ function format(str, params) {
 const pluralRules = {};
 /** CLDR plural category for n in lang ('one', 'other', …). */
 export function pluralCategory(n, lang = get(locale)) {
-	const tag = lang === 'tr' ? 'tr-TR' : lang;
+	const tag = tagOf(lang);
 	try { return (pluralRules[tag] ??= new Intl.PluralRules(tag)).select(n); } catch { return n === 1 ? 'one' : 'other'; }
 }
 
@@ -75,10 +119,10 @@ export function pluralCategory(n, lang = get(locale)) {
 export function translate(key, params, lang = get(locale)) {
 	let s;
 	if (params && typeof params.n === 'number') {
-		s = lookup(dicts[lang], key + '_' + pluralCategory(params.n, lang)) ?? lookup(dicts[lang], key + '_other');
-		if (s === undefined && lang !== FALLBACK) s = lookup(dicts[FALLBACK], key + '_' + pluralCategory(params.n, FALLBACK));
+		s = phrase(lang, key + '_' + pluralCategory(params.n, lang)) ?? phrase(lang, key + '_other');
+		if (s === undefined && lang !== FALLBACK) s = phrase(FALLBACK, key + '_' + pluralCategory(params.n, FALLBACK));
 	}
-	s ??= lookup(dicts[lang], key) ?? lookup(dicts[FALLBACK], key) ?? key;
+	s ??= phrase(lang, key) ?? phrase(FALLBACK, key) ?? key;
 	return format(s, params);
 }
 
@@ -96,7 +140,7 @@ export const t = derived(locale, (l) => (key, params) => translate(key, params, 
  */
 export const te = derived(locale, (l) => (code) => {
 	const c = code || 'internal_error';
-	const s = lookup(dicts[l], 'errors.' + c) ?? lookup(dicts[FALLBACK], 'errors.' + c);
+	const s = phrase(l, 'errors.' + c) ?? phrase(FALLBACK, 'errors.' + c);
 	if (s) return s;
 	if (/^http_\d+$/.test(c)) return translate('errors.http_generic', { status: c.slice(5) }, l);
 	if (/^invalid_/.test(c)) return translate('errors.invalid_generic', { code: c }, l);
@@ -105,7 +149,7 @@ export const te = derived(locale, (l) => (code) => {
 
 /** Locale-aware number/size/date helpers */
 export const fmt = derived(locale, (l) => {
-	const tag = l === 'tr' ? 'tr-TR' : l;
+	const tag = tagOf(l);
 	return {
 		num: (n) => new Intl.NumberFormat(tag).format(n ?? 0),
 		bytes: (b) => {

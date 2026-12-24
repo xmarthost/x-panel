@@ -141,6 +141,9 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			note = "The storage engine for the table doesn't support repair"
 		}
 		out = rpc.DBCheckResult{Tables: []rpc.DBTableState{{Table: "wp_options", Text: note, NoRepair: p.Repair}, {Table: "wp_posts", Text: note, NoRepair: p.Repair}}}
+	case rpc.MPanelUpState:
+		out = rpc.PanelUpState{Installer: true, Key: true, Version: "1.2.1"}
+	case rpc.MPanelUpStart:
 	case rpc.MStatsHave:
 		out = rpc.StatsHave{Programs: []string{"awstats", "webalizer"}}
 	case rpc.MWebCacheApply, rpc.MWebCacheClear, rpc.MWebCacheInfo, rpc.MSrvModList, rpc.MSrvModChange:

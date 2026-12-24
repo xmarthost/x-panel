@@ -1,6 +1,6 @@
 // Search helpers shared by the top bar, the sidebar filter and the command palette.
 // Matching is accent- and Turkish-insensitive (ş→s, ı→i, ğ→g, ç→c, ö→o, ü→u, İ→i),
-// works across languages (EN and TR tool names both match) and knows a few synonyms.
+// works in the language in use and in English, and knows a few synonyms.
 import { translate, languages } from './i18n/index.js';
 
 const TR_MAP = { ş: 's', Ş: 's', ı: 'i', İ: 'i', ğ: 'g', Ğ: 'g', ç: 'c', Ç: 'c', ö: 'o', Ö: 'o', ü: 'u', Ü: 'u' };

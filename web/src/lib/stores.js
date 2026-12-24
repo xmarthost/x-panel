@@ -1,8 +1,9 @@
 import { writable, get } from 'svelte/store';
 import { api, setCSRF } from './api.js';
-import { setLocale, resolveLang } from './i18n/index.js';
+import { setLocale, resolveLang, useLocales } from './i18n/index.js';
 import { applyServerLimits } from './validate.js';
 import { noteMeta } from './limits.js';
+import { setCompany } from './brand.js';
 
 export const meta = writable(null); // /meta
 export const session = writable(null); // /auth/me
@@ -23,12 +24,28 @@ export function applyTheme(theme) {
 	localStorage.setItem('xp_theme', theme || 'light');
 }
 
+/** The administrator's name, colours and icon; the administration keeps its own look. */
+function applyBrand(m) {
+	const b = m.realm === 'admin' ? {} : (m.brand ?? {});
+	setCompany(b.company);
+	let css = '';
+	if (b.primary) css += `:root:not([data-theme='dark']){--primary:${b.primary};--link:${b.primary};--link-hover:color-mix(in srgb,${b.primary} 75%,#000)}`;
+	if (b.sidebar) css += `:root{--sidebar:${b.sidebar};--sidebar-2:color-mix(in srgb,${b.sidebar} 88%,#fff);--sidebar-active:color-mix(in srgb,${b.sidebar} 80%,#fff)}`;
+	let el = document.getElementById('xp-brand');
+	if (css && !el) { el = document.createElement('style'); el.id = 'xp-brand'; document.head.append(el); }
+	if (el) el.textContent = css;
+	if (b.favicon) document.querySelector('link[rel=icon]')?.setAttribute('href', b.favicon);
+}
+
 export async function loadMeta() {
 	const m = await api.get('/meta');
 	meta.set(m);
 	applyServerLimits(m.limits);
 	noteMeta(m);
-	if (!localStorage.getItem('xp_lang')) setLocale(m.default_lang, false);
+	applyBrand(m);
+	if (!localStorage.getItem('xp_theme')) document.documentElement.dataset.theme = m.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : (m.theme ?? 'light');
+	useLocales(m.locales);
+	await setLocale(localStorage.getItem('xp_lang') || m.default_lang, false);
 	return m;
 }
 
@@ -38,7 +55,7 @@ export async function loadSession() {
 		setCSRF(me.csrf);
 		session.set(me);
 		const m = get(meta);
-		setLocale(resolveLang(me.user.lang, localStorage.getItem('xp_lang'), me.default_lang, m?.default_lang), false);
+		await setLocale(resolveLang(me.user.lang, localStorage.getItem('xp_lang'), me.default_lang, m?.default_lang), false);
 		applyTheme(me.user.theme);
 		return me;
 	} catch {

@@ -1,6 +1,21 @@
 # Changelog
 
-All notable changes to BOZKURT PANEL (BPANEL). Dates are Europe/Istanbul.
+xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
+
+## xPanel — not released yet
+
+### Added
+- Server administration: account functions, transfers from other servers, backup destinations and restoration, bandwidth
+  limits, feature lists, mail server settings with an advanced editor, ModSecurity rule sets, security policies, external
+  logins, API tokens and reseller privileges, database, IP and SSL functions, service configuration and restarts.
+- NGINX caching per account, module installers for PEAR, PECL, Perl and Ruby, system and service updates.
+- Languages: copies of a language, changed texts, XML and XLIFF files, text from right to left.
+- Own logo, colours, links and default theme for the hosting panel; upgrade of the panel from its own page.
+- Hosting panel: file manager, mail, databases, domains, metrics and security tools in the same places as people know them.
+
+### Changed
+- The administrator is root and logs in with the root password of the server.
+- The installer asks which database server and version to install.
 
 ## v1.2.1 — 2026-10-11 (signed releases, one-command install)
 

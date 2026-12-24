@@ -163,7 +163,7 @@ func (s *Server) openWebmail(w http.ResponseWriter, r *http.Request) (any, error
 func (s *Server) webmailMe(r *http.Request) map[string]any {
 	u, ss := userOf(r), sessionOf(r)
 	return map[string]any{"csrf": ss.CSRF, "realm": RealmWebmail, "default_lang": s.Store.Get("default_lang", "en"), "features": s.features(),
-		"user": map[string]any{"username": ss.Mailbox, "role": RealmWebmail, "lang": u.Lang, "theme": "light"},
+		"user": map[string]any{"username": ss.Mailbox, "role": RealmWebmail, "lang": u.Lang, "theme": s.defaultTheme("webmail")},
 		// opened from the user panel: the page offers the way back
 		"from_panel": ss.ImpersonatorID != 0}
 }

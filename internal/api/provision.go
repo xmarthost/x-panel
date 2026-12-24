@@ -666,6 +666,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	now := s.Now().Unix()
 	reserved := s.reservedNames()
 	var uid int64
+	theme := s.defaultTheme("user")
 	err = s.Store.Tx(ctx, func(tx *sql.Tx) error {
 		if owner.Role == "reseller" {
 			if err := s.checkResellerAllocation(ctx, tx, owner, pkg, 0, true); err != nil {
@@ -688,8 +689,8 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 		if err := s.checkDomainClaim(ctx, tx, reserved, 0, in.Domain, owner.Role == "admin"); err != nil {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `INSERT INTO users(username,role,owner_id,package_id,email,password_hash,lang,status,system_user,home,primary_domain,php_version,web_mode,max_accounts,reseller_disk_mb,created_at)
-			VALUES(?,?,?,?,?,?,?,'provisioning',1,?,?,?,?,?,?,?)`, in.Username, role, owner.ID, pkg.ID, in.Email, hash, in.Lang,
+		res, err := tx.ExecContext(ctx, `INSERT INTO users(username,role,owner_id,package_id,email,password_hash,lang,theme,status,system_user,home,primary_domain,php_version,web_mode,max_accounts,reseller_disk_mb,created_at)
+			VALUES(?,?,?,?,?,?,?,?,'provisioning',1,?,?,?,?,?,?,?)`, in.Username, role, owner.ID, pkg.ID, in.Email, hash, in.Lang, theme,
 			"/home/"+in.Username, in.Domain, pkg.PHPVersion, in.WebMode, maxAccounts, resellerDisk, now)
 		if err != nil {
 			return err

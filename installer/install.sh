@@ -115,6 +115,14 @@ pubkey() {
   printf '%s' "$k"
 }
 
+# keep_script FILE: "Upgrade to Latest Version" of the panel starts this copy.
+# It lies in a folder of its own, away from the binaries, so that it downloads.
+keep_script() {
+  [ -f "$1" ] || return 0
+  install -d -m 0755 /usr/local/lib/xpanel/get
+  install -m 0644 "$1" /usr/local/lib/xpanel/get/install.sh
+}
+
 # ----------------------------------------------------------------- main ----
 
 main() {
@@ -166,6 +174,7 @@ main() {
     for b in xpanel-installer xpanel-api xpanel-agent xpanel; do
       [ "$HERE/$b" -ef "/usr/local/lib/xpanel/$b" ] || install -m 0755 "$HERE/$b" /usr/local/lib/xpanel/
     done
+    keep_script "$HERE/install.sh"
     ln -sfn /usr/local/lib/xpanel/xpanel-installer /usr/local/sbin/xpanel-installer
     exec /usr/local/lib/xpanel/xpanel-installer "$SUB" --bin-dir /usr/local/lib/xpanel "$@"
   fi
@@ -201,6 +210,7 @@ main() {
   # Keep the binaries in a stable place so `xpanel-installer uninstall` can be run later.
   install -d -m 0755 /usr/local/lib/xpanel
   install -m 0755 "$WORK/$NAME"/xpanel-installer "$WORK/$NAME"/xpanel-api "$WORK/$NAME"/xpanel-agent "$WORK/$NAME"/xpanel /usr/local/lib/xpanel/
+  keep_script "$WORK/$NAME/install.sh"
   ln -sfn /usr/local/lib/xpanel/xpanel-installer /usr/local/sbin/xpanel-installer
 
   exec /usr/local/lib/xpanel/xpanel-installer "$SUB" --bin-dir /usr/local/lib/xpanel "$@"

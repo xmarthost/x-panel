@@ -349,7 +349,7 @@
 			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
 		</main>
-		{#if realm}<footer class="foot"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a></nav></footer>{/if}
+		{#if realm}<footer class="foot"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a>{#if realm !== 'admin'}{#each ['docs_url', 'help_url', 'privacy_url'].filter((k) => $meta?.brand?.[k]) as k}<a href={$meta.brand[k]} target="_blank" rel="noopener noreferrer">{$t('brand.' + k)}</a>{/each}{/if}</nav></footer>{/if}
 	</div>
 </div>
 
@@ -358,6 +358,8 @@
 	.skip:focus { top: 8px; text-decoration: none; color: #fff; }
 	.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; background: linear-gradient(to right, var(--sidebar) 240px, transparent 240px); }
 	.shell.admin { grid-template-columns: 241px 1fr; background: linear-gradient(to right, var(--sidebar) 241px, transparent 241px); }
+	:global([dir='rtl']) .shell { background: linear-gradient(to left, var(--sidebar) 240px, transparent 240px); }
+	:global([dir='rtl']) .shell.admin { background: linear-gradient(to left, var(--sidebar) 241px, transparent 241px); }
 	aside { scrollbar-width: thin; scrollbar-color: var(--sidebar-active) var(--sidebar); background: var(--sidebar); color: var(--sidebar-text); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 30; }
 	.brand-row { display: flex; align-items: center; justify-content: space-between; }
 	.brand { display: block; padding: 28px 22px 32px; }

@@ -196,6 +196,15 @@ export const adminGroups = [
 		{ id: 'dns_selection', icon: ListChecks, to: '/service-choice/dns', kw: 'powerdns bind named disable' },
 		{ id: 'service_manager', icon: Cpu, to: '/services', kw: 'nginx apache mariadb' }
 	] },
+	{ id: 'locales_group', icon: Languages, adminOnly: true, tools: [
+		{ id: 'locale_configure', icon: Languages, to: '/locales/configure', kw: 'language translation default' },
+		{ id: 'locale_copy', icon: Languages, to: '/locales/copy', kw: 'language translation add new' },
+		{ id: 'locale_delete', icon: Languages, to: '/locales/delete', kw: 'language translation remove' },
+		{ id: 'locale_edit', icon: Languages, to: '/locales/edit', kw: 'language translation phrases texts' },
+		{ id: 'locale_download', icon: Languages, to: '/locales/download', kw: 'language translation xml xliff export' },
+		{ id: 'locale_upload', icon: Languages, to: '/locales/upload', kw: 'language translation xml xliff import' },
+		{ id: 'locale_view', icon: Languages, to: '/locales/view', kw: 'language translation list' }
+	] },
 	{ id: 'backup', icon: Archive, adminOnly: true, tools: [
 		{ id: 'backup_config', icon: Archive, to: '/backups', kw: 'restic retention verify destination s3 sftp yedek saklama' },
 		{ id: 'backup_restore', icon: History, to: '/backup-restoration', kw: 'restore queue account geri yükle' },
@@ -257,6 +266,9 @@ export const adminGroups = [
 		{ id: 'transfer_review', icon: History, to: '/transfer-review', kw: 'history sessions log restore geçmiş', adminOnly: true },
 		{ id: 'transfer_restore', icon: ArchiveRestore, to: '/transfer-restore', kw: 'cpmove backup import upload export yedek geri yükle', adminOnly: true },
 		{ id: 'transfer_tool', icon: ArrowRightLeft, to: '/transfer', kw: 'cpanel cpmove whm migration import export restore taşıma aktarım', adminOnly: true }
+	] },
+	{ id: 'themes_group', icon: LayoutTemplate, adminOnly: true, tools: [
+		{ id: 'theme_manager', icon: LayoutTemplate, to: '/themes', kw: 'dark light appearance default' }
 	] },
 	{ id: 'packages', icon: Package, tools: [
 		{ id: 'add_package', icon: Package, to: '/packages/add', kw: 'new plan' },
@@ -340,7 +352,12 @@ export const adminGroups = [
 		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
 	] },
 	{ id: 'panel_group', icon: LayoutGrid, tools: [
-		{ id: 'news', icon: Megaphone, to: '/news', kw: 'message announcement start page' }
+		{ id: 'changelog', icon: ScrollText, to: '/changelog', adminOnly: true, kw: 'release notes version' },
+		{ id: 'customization', icon: Palette, to: '/customization', adminOnly: true, kw: 'logo brand color favicon company' },
+		{ id: 'manage_plugins', icon: PlugZap, to: '/plugins', adminOnly: true, kw: 'extension addon install' },
+		{ id: 'news', icon: Megaphone, to: '/news', kw: 'message announcement start page' },
+		{ id: 'list_owners', icon: Users, to: '/list-owners', adminOnly: true, kw: 'mailman password mailing list mlmmj' },
+		{ id: 'panel_upgrade', icon: RefreshCw, to: '/panel-upgrade', adminOnly: true, kw: 'update release upcp new version' }
 	] },
 	{ id: 'ssl_group', icon: ShieldCheck, tools: [
 		{ id: 'account_ssl', icon: ShieldCheck, to: '/for/ssl', resellerOnly: true, kw: 'certificate https' },

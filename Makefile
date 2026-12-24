@@ -26,7 +26,7 @@ TARFLAGS := --sort=name --mtime=@$(SOURCE_DATE_EPOCH) --owner=0 --group=0 --nume
 #   make release VERSION=x.y.z          # builds, checksums and signs every archive
 #   make verify-release VERSION=x.y.z   # re-checks each signature with install.sh's own verifier
 #   upload dist/xpanel-x.y.z-linux-*.tar.gz and *.minisig to the GitHub release v x.y.z
-#   upload installer/install.sh (with the key) to the same release
+#   upload installer/install.sh (with the key) and dist/latest.txt to the same release
 # Key rotation: generate a new key, ship an install.sh with the new key, and
 # keep signing with the old key until the old install.sh is out of circulation.
 MINISIGN_KEY ?= $(HOME)/.minisign/xpanel-release.key
@@ -61,6 +61,7 @@ release: release-check dist   ## signed tarballs in the layout install.sh downlo
 	  $(MINISIGN) -S -s "$(MINISIGN_KEY)" -m dist/$$n.tar.gz -x dist/$$n.tar.gz.minisig \
 	    -t "xpanel-release file:$$n.tar.gz version:$(VERSION)" || exit 1; \
 	  (cd dist && sha256sum $$n.tar.gz > $$n.tar.gz.sha256); done
+	@echo $(VERSION) > dist/latest.txt
 	@$(MAKE) --no-print-directory verify-release VERSION=$(VERSION)
 
 release-unsigned: release-check dist ## UNSIGNED tarballs + .sha256 (what v1.x publishes until a release key exists)

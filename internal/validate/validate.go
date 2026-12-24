@@ -9,9 +9,11 @@ import (
 	"net"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -163,12 +165,20 @@ func Unit(s string) error {
 // UILanguages are the interface languages shipped with xPanel (web/src/lib/i18n).
 var UILanguages = []string{"en", "tr"}
 
-// Lang accepts a language tag ("tr", "en-US") whose base language has a
+var extraLanguages atomic.Pointer[[]string]
+
+// SetExtraLanguages names the languages an administrator added.
+func SetExtraLanguages(codes []string) { extraLanguages.Store(&codes) }
+
+// Lang accepts a language that was added, or a language tag ("tr", "en-US") whose base language has a
 // shipped translation; any other well-formed tag is refused, so a stored
 // preference can never point at a language the UI cannot show.
 func Lang(s string) error {
 	if !reLang.MatchString(s) {
 		return errors.New("invalid_language")
+	}
+	if l := extraLanguages.Load(); l != nil && slices.Contains(*l, s) {
+		return nil
 	}
 	for _, l := range UILanguages {
 		if s[:2] == l {

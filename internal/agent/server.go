@@ -174,29 +174,30 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.webPageRoutes())
 	mergeRoutes(a.routes, a.metricsRoutes())
 	mergeRoutes(a.routes, a.sslInstallRoutes())
-	mergeRoutes(a.routes, a.dbmRoutes())       // dbm.go
-	mergeRoutes(a.routes, a.ftpxRoutes())      // ftpx.go
-	mergeRoutes(a.routes, a.dbAdminRoutes())   // dbadmin.go
-	mergeRoutes(a.routes, a.webCacheRoutes())  // webcache.go
-	mergeRoutes(a.routes, a.srvModRoutes())    // srvmods.go
-	mergeRoutes(a.routes, a.prefRoutes())      // mods.go
-	mergeRoutes(a.routes, a.mailConfRoutes())  // mailconf.go
-	mergeRoutes(a.routes, a.svcRoutes())       // svcconf.go
-	mergeRoutes(a.routes, a.mailxRoutes())     // v0.4 mailx (mailx.go)
-	mergeRoutes(a.routes, a.updatesRoutes())   // v0.4 adminx update preferences
-	mergeRoutes(a.routes, a.usagexRoutes())    // v0.4 usagex (bandwidth, fail2ban)
-	mergeRoutes(a.routes, a.v11UserRoutes())   // v1.1 parity: stats, leech, routing, DAV, GnuPG, SSH keys
-	mergeRoutes(a.routes, a.v11ServerRoutes()) // v1.1 parity: mail queue, troubleshooter, hostname, IPs, PHP extensions
-	mergeRoutes(a.routes, a.v12RootRoutes())   // v1.2: sign in as root with the system password
-	mergeRoutes(a.routes, a.v12SystemRoutes()) // v1.2: clock, resolver, reboot, processes, disks, host switches
-	mergeRoutes(a.routes, a.devxRoutes())      // v0.4 devx (git, terminal, traceroute)
-	mergeRoutes(a.routes, a.webxRoutes())      // v0.4 webx (web extras include)
-	mergeRoutes(a.routes, a.appxRoutes())      // v0.4 appx (applications, installer, WordPress)
-	mergeRoutes(a.routes, a.dnsxRoutes())      // v0.4 dnsx (dnsx.go)
-	mergeRoutes(a.routes, a.obsxRoutes())      // v0.4 obsx (obsx.go)
-	mergeRoutes(a.routes, a.relocateRoutes())  // move/rename accounts (relocate.go)
-	mergeRoutes(a.routes, a.clusterxRoutes())  // v0.4 clusterx (DNS cluster, plugins)
-	a.netsecRecover()                          // roll back a change left pending by a previous process
+	mergeRoutes(a.routes, a.dbmRoutes())                                                                                        // dbm.go
+	mergeRoutes(a.routes, a.ftpxRoutes())                                                                                       // ftpx.go
+	mergeRoutes(a.routes, a.dbAdminRoutes())                                                                                    // dbadmin.go
+	mergeRoutes(a.routes, a.webCacheRoutes())                                                                                   // webcache.go
+	mergeRoutes(a.routes, a.srvModRoutes())                                                                                     // srvmods.go
+	mergeRoutes(a.routes, map[string]handler{rpc.MPanelUpState: bind(a.panelUpState), rpc.MPanelUpStart: bind(a.panelUpStart)}) // panelup.go
+	mergeRoutes(a.routes, a.prefRoutes())                                                                                       // mods.go
+	mergeRoutes(a.routes, a.mailConfRoutes())                                                                                   // mailconf.go
+	mergeRoutes(a.routes, a.svcRoutes())                                                                                        // svcconf.go
+	mergeRoutes(a.routes, a.mailxRoutes())                                                                                      // v0.4 mailx (mailx.go)
+	mergeRoutes(a.routes, a.updatesRoutes())                                                                                    // v0.4 adminx update preferences
+	mergeRoutes(a.routes, a.usagexRoutes())                                                                                     // v0.4 usagex (bandwidth, fail2ban)
+	mergeRoutes(a.routes, a.v11UserRoutes())                                                                                    // v1.1 parity: stats, leech, routing, DAV, GnuPG, SSH keys
+	mergeRoutes(a.routes, a.v11ServerRoutes())                                                                                  // v1.1 parity: mail queue, troubleshooter, hostname, IPs, PHP extensions
+	mergeRoutes(a.routes, a.v12RootRoutes())                                                                                    // v1.2: sign in as root with the system password
+	mergeRoutes(a.routes, a.v12SystemRoutes())                                                                                  // v1.2: clock, resolver, reboot, processes, disks, host switches
+	mergeRoutes(a.routes, a.devxRoutes())                                                                                       // v0.4 devx (git, terminal, traceroute)
+	mergeRoutes(a.routes, a.webxRoutes())                                                                                       // v0.4 webx (web extras include)
+	mergeRoutes(a.routes, a.appxRoutes())                                                                                       // v0.4 appx (applications, installer, WordPress)
+	mergeRoutes(a.routes, a.dnsxRoutes())                                                                                       // v0.4 dnsx (dnsx.go)
+	mergeRoutes(a.routes, a.obsxRoutes())                                                                                       // v0.4 obsx (obsx.go)
+	mergeRoutes(a.routes, a.relocateRoutes())                                                                                   // move/rename accounts (relocate.go)
+	mergeRoutes(a.routes, a.clusterxRoutes())                                                                                   // v0.4 clusterx (DNS cluster, plugins)
+	a.netsecRecover()                                                                                                           // roll back a change left pending by a previous process
 	return a
 }
 

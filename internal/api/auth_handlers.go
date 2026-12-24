@@ -63,6 +63,7 @@ type PrefsReq struct {
 }
 
 func (s *Server) authRoutes(r chi.Router) {
+	s.op(r, "GET", "/locales/{code}", "auth", "Texts of a language that differ from the shipped ones", nil, s.h(s.localePhrases))
 	s.op(r, "GET", "/meta", "auth", "Public server metadata (realm, version, default language)", nil, s.h(s.meta))
 	s.op(r, "POST", "/auth/login", "auth", "Log in with username, password and optional TOTP code", LoginReq{}, s.h(s.login))
 	s.mountExtAuth(r)
@@ -95,6 +96,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) (any, error) {
 		"default_lang": s.Store.Get("default_lang", "en"), "dev": s.Cfg.Dev,
 		"ports":    map[string]int{"user": s.Cfg.UserPort, "admin": s.Cfg.AdminPort, "webmail": s.Cfg.WebmailPort},
 		"external": s.extButtons(realmOf(r)), "login_autocomplete": s.tweakOn("login_autocomplete"), "reset_password": s.tweakOn(map[bool]string{true: "reset_password_sub", false: "reset_password"}[realmOf(r) == RealmWebmail]),
+		"brand": s.brand(r.Context()), "locales": s.metaLocales(r.Context()), "theme": s.defaultTheme(map[bool]string{true: "webmail", false: "login"}[realmOf(r) == RealmWebmail]),
 		"limits": validate.Limits(), // the UI mirrors these rules (CODE-24)
 	}, nil
 }

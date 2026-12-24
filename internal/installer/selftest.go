@@ -263,7 +263,7 @@ func (in *Installer) summary(ctx context.Context) error {
 	if in.full() {
 		fmt.Fprintf(in.out, T(in.O.Lang, "done_webmail")+"\n", h)
 	}
-	if link != "" {
+	if link != "" && os.Getenv("XPANEL_NO_LOGIN_LINK") == "" { // an upgrade started by the panel writes a log
 		fmt.Fprintf(in.out, T(in.O.Lang, "done_login")+"\n", link)
 	}
 	if in.S.AdminPass != "" {
