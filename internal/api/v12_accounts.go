@@ -140,6 +140,7 @@ type adminDomain struct {
 	DocRoot    string `db:"docroot" json:"docroot"`
 	Redirect   string `db:"redirect" json:"redirect"`
 	PHPVersion string `db:"php_version" json:"php_version"`
+	ZoneUser   string `db:"zone_user" json:"zone_user,omitempty"` // account a zone of the server was added for
 	SSLStatus  string `db:"ssl_status" json:"ssl_status"`
 	SSLExpires string `db:"ssl_expires" json:"ssl_expires"`
 	UserID     int64  `db:"user_id" json:"user_id"`
@@ -167,13 +168,13 @@ func (s *Server) adminDomains(w http.ResponseWriter, r *http.Request) (any, erro
 		l := "%" + likeEscape(strings.ToLower(t)) + "%"
 		where, args = append(where, `(d.name LIKE ? ESCAPE '\' OR u.username LIKE ? ESCAPE '\')`), append(args, l, l)
 	}
-	cond := " FROM domains d JOIN users u ON u.id=d.user_id LEFT JOIN domains p ON p.id=d.parent_id WHERE " + strings.Join(where, " AND ")
+	cond := " FROM domains d JOIN users u ON u.id=d.user_id LEFT JOIN domains p ON p.id=d.parent_id LEFT JOIN users zu ON zu.id=d.zone_user_id WHERE " + strings.Join(where, " AND ")
 	var total int
 	if err := s.Store.R.QueryRowContext(r.Context(), "SELECT COUNT(*)"+cond, args...).Scan(&total); err != nil {
 		return nil, err
 	}
 	limit, offset := pageParams(r)
-	rows, err := store.Select[adminDomain](r.Context(), s.Store.R, `SELECT d.id, d.name, d.kind, COALESCE(p.name,'') AS parent, d.docroot, d.redirect,
+	rows, err := store.Select[adminDomain](r.Context(), s.Store.R, `SELECT d.id, d.name, d.kind, COALESCE(p.name,'') AS parent, COALESCE(zu.username,'') AS zone_user, d.docroot, d.redirect,
 		d.php_version, d.ssl_status, d.ssl_expires, d.user_id, u.username, u.status`+cond+" ORDER BY d.name LIMIT ? OFFSET ?", append(args, limit, offset)...)
 	if err != nil {
 		return nil, err

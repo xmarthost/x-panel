@@ -485,7 +485,7 @@ func (s *Server) cfSync(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, badMsg("cloudflare_zone_missing", "add "+d.Name+" to your Cloudflare account first")
 	}
 	var z rpc.DNSZone
-	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: userOf(r).Username, Zone: d.Name}, &z); err != nil {
+	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: s.zoneAgentOwner(r, d.Name), Zone: d.Name}, &z); err != nil {
 		return nil, err
 	}
 	want := []cloudflare.Record{}

@@ -23798,6 +23798,9 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "account_id": {
+                    "type": "integer"
+                  },
                   "domain": {
                     "type": "string"
                   },
@@ -23959,7 +23962,7 @@
             "session": []
           }
         ],
-        "summary": "Add a DNS zone that belongs to no account",
+        "summary": "Add a DNS zone without a website, for the server or for an account to edit",
         "tags": [
           "dns"
         ]
@@ -30852,6 +30855,21 @@
       },
       "post": {
         "operationId": "post_admin_hostname_record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ip": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -38226,7 +38244,7 @@
             "session": []
           }
         ],
-        "summary": "Mail Queue Manager: queued messages (?q= filters sender/recipient/id)",
+        "summary": "Mail Queue Manager: queued messages (?q=, in=sender|recipient|id, match=begins|exact|partial, from=, to= in seconds)",
         "tags": [
           "mail"
         ]
@@ -71400,7 +71418,7 @@
             "session": []
           }
         ],
-        "summary": "Records a new zone starts with",
+        "summary": "Records a new zone starts with, for each kind of zone",
         "tags": [
           "dns"
         ]
@@ -71413,6 +71431,9 @@
               "schema": {
                 "properties": {
                   "text": {
+                    "type": "string"
+                  },
+                  "type": {
                     "type": "string"
                   }
                 },
@@ -115943,6 +115964,143 @@
         "summary": "Update WordPress core with WP-CLI (when installed)",
         "tags": [
           "apps"
+        ]
+      },
+      "servers": [
+        {
+          "url": "https://{host}:2083",
+          "variables": {
+            "host": {
+              "default": "server.example.com"
+            }
+          }
+        }
+      ]
+    },
+    "/api/v1/user/zones": {
+      "get": {
+        "operationId": "get_user_zones",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid input (error code names the field rule)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not logged in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden (role, ownership, reserved name), bad Origin or CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not found (or not owned by the caller)"
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Method not allowed"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Rate limited or too many failed attempts"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Internal error (message carries only a request id)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The root agent could not perform the action"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "agent_unreachable (agent down or circuit open), server_busy (password hashing / upload slots full; see Retry-After) or db_busy"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The root agent did not answer in time"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "summary": "Names of the DNS zones of the account",
+        "tags": [
+          "dns"
         ]
       },
       "servers": [

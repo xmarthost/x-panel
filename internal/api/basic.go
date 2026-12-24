@@ -255,7 +255,7 @@ func (s *Server) postHostAddress(w http.ResponseWriter, r *http.Request) (any, e
 	}
 	ctx := r.Context()
 	if s.hostZone(ctx, in.Host) == "" {
-		if err := s.createServerZone(ctx, in.Host, a.String()); err != nil {
+		if err := s.createServerZone(ctx, tplSimple, in.Host, a.String()); err != nil {
 			return nil, err
 		}
 	}

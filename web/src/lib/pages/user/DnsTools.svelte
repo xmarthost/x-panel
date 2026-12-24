@@ -18,7 +18,7 @@
 
 	async function init() {
 		try {
-			zones = (await api.get('/user/domains')).filter((d) => d.kind !== 'sub').map((d) => d.name);
+			zones = (await api.get('/user/zones')).map((d) => d.name);
 			zone = zones[0] || '';
 			if (zone) load();
 		} catch (e) { showErr(e); }

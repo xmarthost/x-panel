@@ -20,9 +20,9 @@
 <div class="cl">
 	<p>{$t('v11.mt_desc')}</p>
 	<form onsubmit={run}>
-		<label for="mt"><b>{$t('v11.address')}</b></label>
+		<label for="mt"><b>{$t('v11.mt_email')}</b></label>
 		<input id="mt" class="mid" bind:value={address} required placeholder="user@example.com" maxlength="254" autocapitalize="off" spellcheck="false" />
-		<button class="btn primary" disabled={busy} aria-busy={busy}>{$t('v11.trace')}</button>
+		<button class="btn primary" disabled={busy} aria-busy={busy}>{$t('v11.mt_submit')}</button> <button type="button" class="btn" onclick={() => { address = ''; res = null; }}>{$t('v11.mt_reset')}</button>
 	</form>
 	{#if res}
 		{#if res.status === 'not_installed'}<div class="callout">{$t('v11.not_installed')} {res.reason}</div>{/if}

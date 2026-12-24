@@ -30,8 +30,9 @@ import (
 const jobMailAuth = "dns.mail_auth"
 
 type ServerZoneReq struct {
-	Domain string `json:"domain"`
-	IP     string `json:"ip"`
+	Domain    string `json:"domain"`
+	AccountID int64  `json:"account_id,omitempty"` // this account may edit the zone
+	IP        string `json:"ip"`
 }
 
 type ZoneTTLReq struct {
@@ -40,6 +41,7 @@ type ZoneTTLReq struct {
 }
 
 type ZoneTemplateReq struct {
+	Type string `json:"type"` // simple | standard | standardvirtualftp (default)
 	Text string `json:"text"` // "" = back to the built-in template
 }
 
@@ -48,15 +50,15 @@ type ZonesReq struct {
 }
 
 func (s *Server) mountV12Zones(r chi.Router) {
-	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/dns-zones", "dns", "Add a DNS zone that belongs to no account", ServerZoneReq{}, s.h(s.addServerZone))
+	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/dns-zones", "dns", "Add a DNS zone without a website, for the server or for an account to edit", ServerZoneReq{}, s.h(s.addServerZone))
 	s.opPermReauth(r, rbac.NetworkWrite, "DELETE", "/admin/dns-zones/{domain}", "dns", "Delete a DNS zone (of the server or of an account)", nil, s.h(s.deleteZone))
 	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/dns-ttl", "dns", "Set the TTL of every record of up to 100 zones", ZoneTTLReq{}, s.h(s.setZoneTTL))
 	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/dns-cleanup", "dns", "Zones on the nameserver that belong to no domain of the panel", nil, s.h(s.getDNSCleanup))
 	s.opPermReauth(r, rbac.NetworkWrite, "POST", "/admin/dns-cleanup", "dns", "Remove such zones", ZonesReq{}, s.h(s.postDNSCleanup))
-	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/zone-template", "dns", "Records a new zone starts with", nil, s.h(s.getZoneTemplate))
+	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/zone-template", "dns", "Records a new zone starts with, for each kind of zone", nil, s.h(s.getZoneTemplate))
 	s.opPerm(r, rbac.NetworkWrite, "PUT", "/admin/zone-template", "dns", "Change them", ZoneTemplateReq{}, s.h(s.putZoneTemplate))
 	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/hostname-record", "dns", "Address record of the server's own name", nil, s.h(s.getHostnameRecord))
-	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/hostname-record", "dns", "Create it", nil, s.h(s.postHostnameRecord))
+	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/hostname-record", "dns", "Create it", HostnameRecordReq{}, s.h(s.postHostnameRecord))
 	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/nameserver-report", "dns", "Nameservers, their addresses and the zones that use them", nil, s.h(s.nameserverReport))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/mail-deliverability", "email", "Mail DNS status of the domains of all accounts (?q=, limit, offset)", nil, s.h(s.adminDeliverability))
 	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/mail-dmarc", "dns", "Add a DMARC record to every domain that has none (background job)", MailDMARCReq{}, s.h(s.postMailDMARC))
@@ -81,15 +83,42 @@ _dmarc {ttl} TXT v=DMARC1; p=none; rua=mailto:postmaster@{domain}
 xpanel._domainkey {ttl} TXT {dkim}
 `
 
-func (s *Server) zoneTemplateIP(domain, ip, dkim string) []rpc.DNSRecord {
-	return s.zoneTemplateNS(domain, ip, dkim, s.nameservers())
+// simpleZoneTemplate: a name without website and mailboxes, e.g. the hostname.
+const simpleZoneTemplate = `@ {nsttl} NS {ns}
+@ {ttl} A {ip}
+@ {ttl} TXT v=spf1 +a +ip4:{ip} ~all
+`
+
+// The kinds of zone template.
+const (
+	tplSimple   = "simple"             // only an address
+	tplStandard = "standard"           // accounts with an own address; addon and parked domains
+	tplShared   = "standardvirtualftp" // accounts on the shared address
+)
+
+// zoneTemplateText is the template in use and the built-in one. The setting
+// without a kind is older than the kinds: it still counts for "standard" until
+// that one is changed.
+func (s *Server) zoneTemplateText(kind string) (text, builtin string) {
+	switch kind {
+	case tplSimple:
+		return s.Store.Get("dns_zone_template_simple", simpleZoneTemplate), simpleZoneTemplate
+	case tplStandard:
+		return s.Store.Get("dns_zone_template_standard", s.Store.Get("dns_zone_template", defaultZoneTemplate)), defaultZoneTemplate
+	}
+	return s.Store.Get("dns_zone_template", defaultZoneTemplate), defaultZoneTemplate
 }
 
-func (s *Server) zoneTemplateNS(domain, ip, dkim string, ns []string) []rpc.DNSRecord {
-	recs, err := renderZoneTemplate(s.withTTL(s.Store.Get("dns_zone_template", defaultZoneTemplate)), domain, ip, dkim, ns)
+func (s *Server) zoneTemplateIP(kind, domain, ip, dkim string) []rpc.DNSRecord {
+	return s.zoneTemplateNS(kind, domain, ip, dkim, s.nameservers())
+}
+
+func (s *Server) zoneTemplateNS(kind, domain, ip, dkim string, ns []string) []rpc.DNSRecord {
+	text, builtin := s.zoneTemplateText(kind)
+	recs, err := renderZoneTemplate(s.withTTL(text), domain, ip, dkim, ns)
 	if err != nil { // checked when it was saved; the built-in one always works
 		s.Log.Error("zone template", "err", err)
-		recs, _ = renderZoneTemplate(s.withTTL(defaultZoneTemplate), domain, ip, dkim, ns)
+		recs, _ = renderZoneTemplate(s.withTTL(builtin), domain, ip, dkim, ns)
 	}
 	if main := s.serverIP(); ip != main && !strings.Contains(main, ":") { // mail leaves from the main address
 		for i, rc := range recs {
@@ -161,7 +190,17 @@ func renderZoneTemplate(text, domain, ip, dkim string, ns []string) ([]rpc.DNSRe
 }
 
 func (s *Server) getZoneTemplate(http.ResponseWriter, *http.Request) (any, error) {
-	return map[string]any{"text": s.Store.Get("dns_zone_template", defaultZoneTemplate), "default": defaultZoneTemplate}, nil
+	type tpl struct {
+		Type    string `json:"type"`
+		Text    string `json:"text"`
+		Default string `json:"default"`
+	}
+	out := []tpl{}
+	for _, k := range []string{tplSimple, tplStandard, tplShared} {
+		text, builtin := s.zoneTemplateText(k)
+		out = append(out, tpl{k, text, builtin})
+	}
+	return map[string]any{"templates": out}, nil
 }
 
 func (s *Server) putZoneTemplate(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -169,12 +208,16 @@ func (s *Server) putZoneTemplate(w http.ResponseWriter, r *http.Request) (any, e
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	key := map[string]string{"": "dns_zone_template", tplShared: "dns_zone_template", tplStandard: "dns_zone_template_standard", tplSimple: "dns_zone_template_simple"}[in.Type]
+	if key == "" {
+		return nil, badField("bad_params", "type")
+	}
 	in.Text = strings.ReplaceAll(in.Text, "\r\n", "\n")
 	if len(in.Text) > 20000 {
 		return nil, tooLong("text", 20000)
 	}
 	if strings.TrimSpace(in.Text) == "" {
-		in.Text = defaultZoneTemplate
+		_, in.Text = s.zoneTemplateText(in.Type)
 	}
 	recs, err := renderZoneTemplate(s.withTTL(in.Text), "example.com", "192.0.2.1", "v=DKIM1; k=rsa; p=AAAA", []string{"ns1.example.net", "ns2.example.net"})
 	if err != nil {
@@ -187,10 +230,10 @@ func (s *Server) putZoneTemplate(w http.ResponseWriter, r *http.Request) (any, e
 	if !hasNS {
 		return nil, badField("zone_template_needs_ns", "text")
 	}
-	if err := s.Store.Set("dns_zone_template", in.Text); err != nil {
+	if err := s.Store.Set(key, in.Text); err != nil {
 		return nil, err
 	}
-	s.audit(r, "dns.template", "", "", true)
+	s.audit(r, "dns.template", in.Type, "", true)
 	return s.getZoneTemplate(w, r)
 }
 
@@ -198,8 +241,8 @@ func (s *Server) putZoneTemplate(w http.ResponseWriter, r *http.Request) (any, e
 
 // A zone of the server itself is a row of domains owned by root, so that a
 // name can never be used twice. root has no websites: no other code acts on it.
-func (s *Server) createServerZone(ctx context.Context, name, ip string) error {
-	return s.newServerZone(ctx, name, s.zoneTemplateIP(name, ip, ""))
+func (s *Server) createServerZone(ctx context.Context, kind, name, ip string) error {
+	return s.newServerZone(ctx, name, s.zoneTemplateIP(kind, name, ip, ""))
 }
 
 func (s *Server) newServerZone(ctx context.Context, name string, recs []rpc.DNSRecord) error {
@@ -247,10 +290,23 @@ func (s *Server) addServerZone(w http.ResponseWriter, r *http.Request) (any, err
 	if net.ParseIP(in.IP) == nil {
 		return nil, badField("invalid_ip", "ip")
 	}
-	if err := s.createServerZone(r.Context(), name, in.IP); err != nil {
+	detail := in.IP
+	if in.AccountID != 0 {
+		u, err := s.userByID(r.Context(), in.AccountID)
+		if err != nil || !u.SystemUser || u.Username == rootUser {
+			return nil, badField("not_found", "account_id")
+		}
+		detail += " " + u.Username
+	}
+	if err := s.createServerZone(r.Context(), tplStandard, name, in.IP); err != nil {
 		return nil, err
 	}
-	s.audit(r, "dns.zone_add", name, in.IP, true)
+	if in.AccountID != 0 {
+		if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE domains SET zone_user_id=? WHERE name=?`, in.AccountID, name); err != nil {
+			return nil, err
+		}
+	}
+	s.audit(r, "dns.zone_add", name, detail, true)
 	return map[string]string{"name": name}, nil
 }
 
@@ -436,10 +492,27 @@ func (s *Server) getHostnameRecord(w http.ResponseWriter, r *http.Request) (any,
 	return map[string]any{"hostname": h, "ip": s.serverIP(), "zone": s.hostZone(r.Context(), h), "resolves": lookupAddrs(r.Context(), h)}, nil
 }
 
+// HostnameRecordReq: "" = the main address of this server.
+type HostnameRecordReq struct {
+	IP string `json:"ip"`
+}
+
 func (s *Server) postHostnameRecord(w http.ResponseWriter, r *http.Request) (any, error) {
 	h := strings.ToLower(s.Cfg.Hostname)
 	if validate.Domain(h) != nil {
 		return nil, bad("hostname_not_configured")
+	}
+	in := HostnameRecordReq{}
+	if r.ContentLength != 0 {
+		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+	}
+	if in.IP = strings.TrimSpace(in.IP); in.IP == "" {
+		in.IP = s.serverIP()
+	}
+	if net.ParseIP(in.IP) == nil {
+		return nil, badField("invalid_ip", "ip")
 	}
 	if z := s.hostZone(r.Context(), h); z != "" {
 		_, owner, err := s.zoneOwner(r.Context(), z)
@@ -447,16 +520,16 @@ func (s *Server) postHostnameRecord(w http.ResponseWriter, r *http.Request) (any
 			return nil, err
 		}
 		typ := "A"
-		if strings.Contains(s.serverIP(), ":") {
+		if strings.Contains(in.IP, ":") {
 			typ = "AAAA"
 		}
-		if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: owner, Zone: z, Name: h, Type: typ, TTL: s.newTTL(), Records: []string{s.serverIP()}}, nil); err != nil {
+		if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: owner, Zone: z, Name: h, Type: typ, TTL: s.newTTL(), Records: []string{in.IP}}, nil); err != nil {
 			return nil, err
 		}
-	} else if err := s.createServerZone(r.Context(), h, s.serverIP()); err != nil {
+	} else if err := s.createServerZone(r.Context(), tplSimple, h, in.IP); err != nil {
 		return nil, err
 	}
-	s.audit(r, "dns.hostname_record", h, s.serverIP(), true)
+	s.audit(r, "dns.hostname_record", h, in.IP, true)
 	return s.getHostnameRecord(w, r)
 }
 

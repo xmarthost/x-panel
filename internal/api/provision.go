@@ -70,7 +70,7 @@ func (s *Server) serverIP() string {
 // zoneTemplate returns the default records for a new zone (main/addon/alias
 // domains), from the template of Edit Zone Templates (v12_zones.go).
 func (s *Server) zoneTemplate(domain, dkim string) []rpc.DNSRecord {
-	return s.zoneTemplateIP(domain, s.serverIP(), dkim)
+	return s.zoneTemplateIP(tplShared, domain, s.serverIP(), dkim)
 }
 
 // unlimitedPackage is what an account without a package may use (G1: the
@@ -879,7 +879,11 @@ func registrarNS(ctx context.Context, domain string) []string {
 // accountZone is the zone of a new account: the zone template with the DNS
 // choices of the form.
 func (s *Server) accountZone(in CreateAccountReq, ip, dkim string, ns []string) []rpc.DNSRecord {
-	return s.newZoneRecords(in.Domain, s.zoneTemplateNS(in.Domain, ip, dkim, ns), !in.NoDMARC)
+	kind := tplStandard
+	if ip == s.serverIP() {
+		kind = tplShared
+	}
+	return s.newZoneRecords(in.Domain, s.zoneTemplateNS(kind, in.Domain, ip, dkim, ns), !in.NoDMARC)
 }
 
 // ---- terminate ---------------------------------------------------------------

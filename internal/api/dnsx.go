@@ -85,7 +85,7 @@ func (s *Server) mountDnsx(r chi.Router) {
 
 func (s *Server) zoneSets(r *http.Request, zone string) ([]dnsx.RRSet, int64, error) {
 	var z rpc.DNSZone
-	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: userOf(r).Username, Zone: zone}, &z); err != nil {
+	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: s.zoneAgentOwner(r, zone), Zone: zone}, &z); err != nil {
 		return nil, 0, err
 	}
 	return dnsx.Group(z.Records), z.Serial, nil
@@ -158,9 +158,9 @@ func (s *Server) dnsxRecordDiff(r *http.Request, zone, action string, before, af
 // rrset agent methods.
 func (s *Server) applySet(r *http.Request, zone, name, typ string, after *dnsx.RRSet) error {
 	if after == nil || len(after.Records) == 0 {
-		return s.agentCall(r, rpc.MDNSRRSetDelete, rpc.RRSetRef{Owner: userOf(r).Username, Zone: zone, Name: name, Type: typ}, nil)
+		return s.agentCall(r, rpc.MDNSRRSetDelete, rpc.RRSetRef{Owner: s.zoneAgentOwner(r, zone), Zone: zone, Name: name, Type: typ}, nil)
 	}
-	return s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: userOf(r).Username, Zone: zone, Name: name, Type: typ, TTL: after.TTL, Records: after.Records}, nil)
+	return s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: s.zoneAgentOwner(r, zone), Zone: zone, Name: name, Type: typ, TTL: after.TTL, Records: after.Records}, nil)
 }
 
 // ---- DNSSEC ----------------------------------------------------------------
@@ -171,7 +171,7 @@ func (s *Server) dnssecCall(r *http.Request, action string) (rpc.DNSSECStatus, e
 	if err != nil {
 		return st, err
 	}
-	if err := s.agentCall(r, rpc.MDNSSEC, rpc.DNSSECReq{Owner: userOf(r).Username, Zone: d.Name, Action: action}, &st); err != nil {
+	if err := s.agentCall(r, rpc.MDNSSEC, rpc.DNSSECReq{Owner: s.zoneAgentOwner(r, d.Name), Zone: d.Name, Action: action}, &st); err != nil {
 		return st, err
 	}
 	if st.DS == nil {
@@ -292,7 +292,7 @@ func (s *Server) exportZone(w http.ResponseWriter, r *http.Request) (any, error)
 		return nil, err
 	}
 	var z rpc.DNSZone
-	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: userOf(r).Username, Zone: d.Name}, &z); err != nil {
+	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: s.zoneAgentOwner(r, d.Name), Zone: d.Name}, &z); err != nil {
 		return nil, err
 	}
 	return map[string]any{"zone": d.Name, "filename": d.Name + ".zone", "text": dnsx.Export(d.Name, z.Records, z.Serial)}, nil

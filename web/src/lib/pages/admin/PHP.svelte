@@ -1,6 +1,7 @@
 <script>
 	import { Code2, Download, Trash2, Loader2, Wrench } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
+	import { u } from '$lib/nav.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask, showWarnings } from '$lib/util.js';
 	import { allDomains } from '$lib/accounts.js';
@@ -77,7 +78,7 @@
 				{:else if v.installed}<button class="btn sm danger" disabled={!!busy || v.default} onclick={() => act(v.version, 'remove')} aria-label={$t('aphp.remove') + ' PHP ' + v.version}><Trash2 size={13} /> {$t('aphp.remove')}</button>
 				{:else}<button class="btn sm outline" disabled={!!busy} onclick={() => act(v.version, 'install')} aria-label={$t('aphp.install') + ' PHP ' + v.version}><Download size={13} /> {$t('aphp.install')}</button>{/if}</td></tr>{/each}</tbody>
 	</table></div>
-	<p class="muted small">{$t('aphp.note')}</p>
+	<p class="muted small">{$t('aphp.note')} <a href={u('/easyapache')}>{$t('tools.easyapache')}</a></p>
 {:else if tab === 'domains'}
 	<ListBar {tbl} bind:search={q} onreload={loadDoms} label={$t('aphp.search')} />
 	<div class="acts">

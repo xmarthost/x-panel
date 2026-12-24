@@ -94,6 +94,7 @@ type Domain struct {
 	SSLNames     string `db:"ssl_names" json:"ssl_names"`
 	CreatedAt    int64  `db:"created_at" json:"created_at"`
 	ParentName   string `db:"parent_name" json:"parent_name"`
+	ZoneUserID   *int64 `db:"zone_user_id" json:"-"` // account that may edit this zone of the server
 }
 
 type Database struct {

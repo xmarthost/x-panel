@@ -13,7 +13,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	let zones = $state(null), search = $state(''), menu = $state(false), open = $state(false), busy = $state(false);
 	let f = $state({ zone: '', type: 'A', name: '', rec: { value: '' } });
-	async function load() { try { zones = (await api.get('/user/domains')).filter((x) => x.kind !== 'sub'); } catch (e) { zones = []; showErr(e); } }
+	async function load() { try { zones = await api.get('/user/zones'); } catch (e) { zones = []; showErr(e); } }
 	load();
 	const tbl = new TableState(() => (zones ?? []).filter((z) => z.name.includes(search.trim().toLowerCase())), { key: 'name', size: 20 });
 	function form(zone, type) { f = { zone, type, name: '', rec: type === 'MX' ? { priority: '', host: '' } : blankRecord(type) }; open = true; }

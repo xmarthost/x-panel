@@ -68,6 +68,10 @@ func DefaultFIMTargets(panelBin []string) []FIMTarget {
 		{"/etc/group", FIMMeta},
 		{"/etc/sudoers", FIMMeta},
 	}
+	ea, _ := filepath.Glob("/opt/cpanel/ea-php*/root/etc") // EasyApache 4
+	for _, d := range ea {
+		t = append(t, FIMTarget{d, FIMHash})
+	}
 	for _, b := range panelBin {
 		t = append(t, FIMTarget{b, FIMHash})
 	}

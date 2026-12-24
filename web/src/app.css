@@ -103,6 +103,8 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--link); font: inherit; cursor: pointer; }
 .linkbtn:hover { text-decoration: underline; }
 .linkbtn.danger { color: var(--red); }
+.iconbtn { background: none; border: 0; padding: 4px; color: var(--link); cursor: pointer; vertical-align: middle; line-height: 0; }
+.iconbtn:disabled { color: var(--muted); opacity: .5; cursor: default; }
 label.field { display: block; margin-bottom: 14px; }
 label.field > span { display: block; font-weight: 600; font-size: 13px; margin-bottom: 5px; }
 label.field > small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }

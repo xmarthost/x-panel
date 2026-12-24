@@ -15,6 +15,8 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 - Modify an Account: a new primary domain, language, start date, mailbox sizes, and DKIM, SPF and DMARC on or off.
 - EasyApache 4: Apache and PHP packages with profiles, a review before each change and an automatic way back when the
   new configuration does not work. Used on new AlmaLinux installations (docs/easyapache.md).
+- DNS: zones an account may edit without hosting the domain, three zone templates, a chosen address for the hostname.
+  Mail queue: reports by sender, recipient, message and time.
 - Hosting panel: file manager, mail, databases, domains, metrics and security tools in the same places as people know them.
 
 ### Changed

@@ -176,6 +176,36 @@ func TestServerZonesAndTemplate(t *testing.T) {
 	if code, r := s.call("PUT", "/api/v1/admin/zone-template", map[string]string{"text": "@ 300 A {ip}"}); code != 400 || r["error"] != "zone_template_needs_ns" {
 		t.Errorf("template without NS: %d %v", code, r)
 	}
+	for _, k := range []string{"simple", "standard", "standardvirtualftp"} {
+		if code, r := s.call("PUT", "/api/v1/admin/zone-template", map[string]string{"type": k, "text": "@ 300 NS {ns}\n" + k + " 300 A {ip}"}); code != 200 {
+			t.Errorf("template %s: %d %v", k, code, r)
+		}
+	}
+	if code, _ := s.call("PUT", "/api/v1/admin/zone-template", map[string]string{"type": "other", "text": ""}); code != 400 {
+		t.Errorf("unknown template: %d", code)
+	}
+	// a zone that is added for an account: it may edit the records, it has no website
+	var alice int64
+	e.srv.Store.DB.QueryRow(`SELECT id FROM users WHERE username='alice'`).Scan(&alice)
+	if code, r := s.call("POST", "/api/v1/admin/dns-zones", map[string]any{"domain": "extra.e2e.test", "account_id": alice}); code != 200 {
+		t.Fatalf("zone for an account: %d %v", code, r)
+	}
+	c = e.ag.find(rpc.MDNSZoneCreate)
+	if last := string(c[len(c)-1].Params); !strings.Contains(last, "standard.extra.e2e.test") {
+		t.Errorf("template used: %s", last)
+	}
+	u := mustLogin(t, e, e.user, "alice", "")
+	set := map[string]any{"name": "x", "type": "A", "ttl": 300, "records": []string{"192.0.2.9"}}
+	if code, r := u.call("PUT", "/api/v1/user/dns/extra.e2e.test/rrset", set); code != 200 {
+		t.Errorf("the account edits it: %d %v", code, r)
+	}
+	c = e.ag.find(rpc.MDNSRRSetReplace)
+	if last := string(c[len(c)-1].Params); !strings.Contains(last, `"owner":"root"`) {
+		t.Errorf("owner: %s", last)
+	}
+	if code, _ := u.call("PUT", "/api/v1/user/dns/infra.e2e.test/rrset", set); code != 404 {
+		t.Errorf("a zone of the server: %d", code)
+	}
 	if code, r := s.call("DELETE", "/api/v1/admin/dns-zones/infra.e2e.test", nil); code != 200 {
 		t.Errorf("delete: %d %v", code, r)
 	}

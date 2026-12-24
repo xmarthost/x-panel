@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,7 +65,7 @@ var (
 )
 
 func (s *Server) mountV11Admin(r chi.Router) {
-	s.opPerm(r, rbac.MailQueueRead, "GET", "/admin/mail-queue", "mail", "Mail Queue Manager: queued messages (?q= filters sender/recipient/id)", nil, s.h(s.mailQueueList))
+	s.opPerm(r, rbac.MailQueueRead, "GET", "/admin/mail-queue", "mail", "Mail Queue Manager: queued messages (?q=, in=sender|recipient|id, match=begins|exact|partial, from=, to= in seconds)", nil, s.h(s.mailQueueList))
 	s.opPerm(r, rbac.MailQueueRead, "GET", "/admin/mail-queue/{qid}", "mail", "Mail Queue Manager: headers and body of one message (bounded)", nil, s.h(s.mailQueueShow))
 	s.opPerm(r, rbac.MailQueueWrite, "POST", "/admin/mail-queue/action", "mail", "Mail Queue Manager: delete, hold, release, requeue, deliver or flush", MailQueueActionReq{}, s.h(s.mailQueueAction))
 	s.opPerm(r, rbac.MailQueueRead, "GET", "/admin/mail-troubleshooter", "mail", "Mail Troubleshooter: trace how Postfix would route an address (?address=)", nil, s.h(s.mailTroubleshoot))
@@ -88,22 +89,37 @@ func (s *Server) mountV11Admin(r chi.Router) {
 
 func (s *Server) mailQueueList(w http.ResponseWriter, r *http.Request) (any, error) {
 	var out rpc.MailQueueListResult
-	if err := s.agentCall(r, rpc.MMailQueueList, rpc.MailQueueListParams{Limit: s.tweakInt("mail_queue_page_size", 500)}, &out); err != nil {
+	v := r.URL.Query()
+	q, in, match := strings.ToLower(strings.TrimSpace(v.Get("q"))), v.Get("in"), v.Get("match")
+	from, _ := strconv.ParseInt(v.Get("from"), 10, 64)
+	to, _ := strconv.ParseInt(v.Get("to"), 10, 64)
+	limit := s.tweakInt("mail_queue_page_size", 500)
+	if q != "" || from > 0 || to > 0 {
+		limit = 5000 // search more than one page
+	}
+	if err := s.agentCall(r, rpc.MMailQueueList, rpc.MailQueueListParams{Limit: limit}, &out); err != nil {
 		return nil, err
 	}
-	if q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q"))); q != "" {
-		keep := out.Messages[:0]
-		for _, m := range out.Messages {
-			hit := strings.Contains(strings.ToLower(m.ID+" "+m.Sender), q)
-			for _, rc := range m.Recipients {
-				hit = hit || strings.Contains(strings.ToLower(rc.Address), q)
-			}
-			if hit {
-				keep = append(keep, m)
-			}
+	hit := func(field, value string) bool {
+		if in != "" && in != field {
+			return false
 		}
-		out.Messages = keep
+		value = strings.ToLower(value)
+		switch match {
+		case "exact":
+			return value == q
+		case "begins":
+			return strings.HasPrefix(value, q)
+		}
+		return strings.Contains(value, q)
 	}
+	out.Messages = slices.DeleteFunc(out.Messages, func(m rpc.QueueMsg) bool {
+		if from > 0 && m.Arrival < from || to > 0 && m.Arrival > to {
+			return true
+		}
+		return q != "" && !hit("id", m.ID) && !hit("sender", m.Sender) &&
+			!slices.ContainsFunc(m.Recipients, func(rc rpc.QueueRcpt) bool { return hit("recipient", rc.Address) })
+	})
 	if out.Messages == nil {
 		out.Messages = []rpc.QueueMsg{}
 	}

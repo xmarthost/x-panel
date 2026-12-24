@@ -171,6 +171,7 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.mountRedirects(r)
 		s.op(r, "PUT", "/user/domains/{id}", "domains", "Change document root, PHP version or redirect", DomainUpdateReq{}, s.h(s.updateDomain))
 		s.op(r, "DELETE", "/user/domains/{id}", "domains", "Delete a domain", nil, s.h(s.deleteDomain))
+		s.op(r, "GET", "/user/zones", "dns", "Names of the DNS zones of the account", nil, s.h(s.userZones))
 		s.op(r, "GET", "/user/dns/{domain}", "dns", "Get a DNS zone (?limit=&offset=&q=&type= page the records)", nil, s.h(s.getZone))
 		s.op(r, "PUT", "/user/dns/{domain}/rrset", "dns", "Replace one record set (name+type)", RRSetReq{}, s.h(s.putRRSet))
 		s.op(r, "DELETE", "/user/dns/{domain}/rrset/{name}/{type}", "dns", "Delete one record set", nil, s.h(s.deleteRRSet))
@@ -590,7 +591,7 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 				warnings = append(warnings, warn(WarnMailSetupFailed, "mail", agentCode(err)))
 			}
 		}
-		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.newZoneRecords(in.Name, s.zoneTemplateNS(in.Name, s.accountIP(ctx, u.ID), dkim, s.nameserversFor(ctx, u)), s.tweakOn("new_dmarc"))}, nil); err != nil {
+		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.newZoneRecords(in.Name, s.zoneTemplateNS(tplStandard, in.Name, s.accountIP(ctx, u.ID), dkim, s.nameserversFor(ctx, u)), s.tweakOn("new_dmarc"))}, nil); err != nil {
 			warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", agentCode(err)))
 		}
 		s.newDomainIP6(ctx, u, in.Name)
@@ -793,14 +794,36 @@ func (s *Server) deleteDomain(w http.ResponseWriter, r *http.Request) (any, erro
 // ---- DNS ----------------------------------------------------------------------------
 
 func (s *Server) zoneDomain(r *http.Request) (store.Domain, error) {
-	d, err := s.ownDomainByName(r, chi.URLParam(r, "domain"))
+	name := chi.URLParam(r, "domain")
+	d, err := s.ownDomainByName(r, name)
+	if err != nil { // a zone of the server that was added for this account
+		d, err = store.One[store.Domain](r.Context(), s.Store.DB, `SELECT d.*, '' AS parent_name FROM domains d WHERE d.name=? AND d.zone_user_id=?`, strings.ToLower(name), userOf(r).ID)
+	}
 	if err != nil {
-		return d, err
+		return d, notFound()
 	}
 	if d.Kind == "sub" {
 		return d, bad("subdomain_has_no_zone")
 	}
 	return d, nil
+}
+
+// zoneAgentOwner is the owner the nameserver knows for a zone zoneDomain gave:
+// the account, or root for a zone that was only added for it.
+func (s *Server) zoneAgentOwner(r *http.Request, zone string) string {
+	var n int
+	if s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM domains WHERE name=? AND zone_user_id=?`, strings.ToLower(zone), userOf(r).ID).Scan(&n) == nil && n > 0 {
+		return rootUser
+	}
+	return userOf(r).Username
+}
+
+// userZones lists the names an account has a DNS zone for.
+func (s *Server) userZones(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return store.Select[struct {
+		Name string `db:"name" json:"name"`
+		Kind string `db:"kind" json:"kind"` // dns = a zone without a domain of the account
+	}](r.Context(), s.Store.R, `SELECT name, CASE WHEN user_id=?1 THEN kind ELSE 'dns' END AS kind FROM domains WHERE (user_id=?1 AND kind<>'sub') OR zone_user_id=?1 ORDER BY name`, userOf(r).ID)
 }
 
 // zonePage is the zone with its records paged on the server (R2-PERF-8).
@@ -822,7 +845,7 @@ func (s *Server) getZone(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	var z rpc.DNSZone
-	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: userOf(r).Username, Zone: d.Name}, &z); err != nil {
+	if err := s.agentCall(r, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: s.zoneAgentOwner(r, d.Name), Zone: d.Name}, &z); err != nil {
 		return nil, err
 	}
 	limit, offset := pageParams(r)
@@ -929,7 +952,7 @@ func (s *Server) putRRSet(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, bad("invalid_ttl")
 	}
 	before := s.dnsxBefore(r, d.Name, name, in.Type) // v0.4 dnsx history
-	if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: userOf(r).Username, Zone: d.Name, Name: name, Type: in.Type, TTL: in.TTL, Records: in.Records}, nil); err != nil {
+	if err := s.agentCall(r, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: s.zoneAgentOwner(r, d.Name), Zone: d.Name, Name: name, Type: in.Type, TTL: in.TTL, Records: in.Records}, nil); err != nil {
 		return nil, err
 	}
 	s.dnsxRecord(r, d.Name, name, in.Type, "replace", before, normSet(name, in.Type, in.TTL, in.Records), 0)
@@ -950,7 +973,7 @@ func (s *Server) deleteRRSet(w http.ResponseWriter, r *http.Request) (any, error
 		return nil, bad(err.Error())
 	}
 	before := s.dnsxBefore(r, d.Name, name, typ) // v0.4 dnsx history
-	if err := s.agentCall(r, rpc.MDNSRRSetDelete, rpc.RRSetRef{Owner: userOf(r).Username, Zone: d.Name, Name: name, Type: typ}, nil); err != nil {
+	if err := s.agentCall(r, rpc.MDNSRRSetDelete, rpc.RRSetRef{Owner: s.zoneAgentOwner(r, d.Name), Zone: d.Name, Name: name, Type: typ}, nil); err != nil {
 		return nil, err
 	}
 	if before != nil {
@@ -976,10 +999,12 @@ func (s *Server) resetZone(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	beforeSets, _, berr := s.zoneSets(r, d.Name) // v0.4 dnsx history
 	// reset in place (PATCH), never delete + re-create the zone
-	if err := s.agentCall(r, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: userOf(r).Username, Zone: d.Name, Records: recs, Replace: true}, nil); err != nil {
+	if err := s.agentCall(r, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: s.zoneAgentOwner(r, d.Name), Zone: d.Name, Records: recs, Replace: true}, nil); err != nil {
 		return nil, err
 	}
-	s.newDomainIP6(r.Context(), userOf(r), d.Name)
+	if d.UserID == userOf(r).ID {
+		s.newDomainIP6(r.Context(), userOf(r), d.Name)
+	}
 	if afterSets, _, aerr := s.zoneSets(r, d.Name); berr == nil && aerr == nil {
 		s.dnsxRecordDiff(r, d.Name, "reset", beforeSets, afterSets)
 	}
@@ -998,7 +1023,11 @@ func (s *Server) resetRecords(ctx context.Context, uid int64, zone, dkim string)
 	if u, err := s.userByID(ctx, uid); err == nil {
 		ns = s.nameserversFor(ctx, &u)
 	}
-	recs := s.zoneTemplateNS(zone, ip, dkim, ns)
+	kind := tplStandard
+	if ip == s.serverIP() && s.count(`SELECT COUNT(*) FROM domains WHERE user_id=? AND name=? AND kind='main'`, uid, zone) > 0 {
+		kind = tplShared
+	}
+	recs := s.zoneTemplateNS(kind, zone, ip, dkim, ns)
 	have := map[string]bool{}
 	for _, rc := range recs {
 		have[rc.Name+"/"+rc.Type] = true
