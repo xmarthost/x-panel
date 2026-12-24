@@ -54,7 +54,9 @@ func (s *Server) mountV12System(r chi.Router) {
 
 	s.opPerm(r, rbac.SecurityRead, "GET", "/admin/host-tweaks", "security", "Host security switches (compilers, traceroute, shell limits, SMTP, SSH)", nil, agentGet[rpc.HostTweaksResult](s, rpc.MHostTweaksGet))
 	s.opPermReauth(r, rbac.RootAccess, "PUT", "/admin/host-tweaks", "security", "Change one host security switch", rpc.HostTweakSetParams{},
-		agentDo[rpc.HostTweakSetParams, rpc.HostTweaksResult](s, rpc.MHostTweaksSet, "server.host_tweak", func(p rpc.HostTweakSetParams) string { return p.Key + "=" + strconv.FormatBool(p.On) }))
+		agentDo[rpc.HostTweakSetParams, rpc.HostTweaksResult](s, rpc.MHostTweaksSet, "server.host_tweak", func(p rpc.HostTweakSetParams) string {
+			return strings.TrimSpace(p.Key + "=" + strconv.FormatBool(p.On) + " " + p.User)
+		}))
 	s.opPerm(r, rbac.RootAccess, "GET", "/admin/root-keys", "security", "SSH keys that may log in as root", nil, agentGet[rpc.RootKeysResult](s, rpc.MRootKeysGet))
 	s.opPermReauth(r, rbac.RootAccess, "PUT", "/admin/root-keys", "security", "Add or remove an SSH key of root", rpc.RootKeysSetParams{},
 		agentDo[rpc.RootKeysSetParams, rpc.RootKeysResult](s, rpc.MRootKeysSet, "server.root_key", func(p rpc.RootKeysSetParams) string { return p.Remove }))

@@ -312,6 +312,7 @@ func (a *Agent) serveFTPAnon(ctx context.Context) {
 				return
 			case <-time.After(5 * time.Minute):
 				a.anonSweepAll()
+				a.keepClosed(ctx)
 			}
 		}
 	}()

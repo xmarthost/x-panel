@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/store"
@@ -360,5 +361,32 @@ func TestCreateAccountPackageSettings(t *testing.T) {
 	}
 	if code, m := s.call("POST", "/api/v1/admin/packages", map[string]any{"name": "bad", "shell": "root"}); code != 400 {
 		t.Fatalf("bad shell: %d %v", code, m)
+	}
+}
+
+func TestAutomaticUpdates(t *testing.T) {
+	e := newEnv(t)
+	admin := mustLoginAdmin(t, e)
+	at := func(day, hour int) time.Time { return time.Date(2026, 12, day, hour, 5, 0, 0, time.Local) }
+	n := func() int {
+		for e.srv.Jobs().RunOnce(context.Background()) {
+		}
+		return len(e.ag.find(rpc.MUpdatesApply))
+	}
+	e.srv.updatesTick(context.Background(), at(1, 3))
+	if n() != 0 {
+		t.Fatal("manual policy installed updates")
+	}
+	if c, _ := admin.call("PUT", "/api/v1/admin/updates/prefs", map[string]any{"policy": "all", "auto_reboot": "never", "hour": 24}); c != 400 {
+		t.Fatal(c)
+	}
+	if c, m := admin.call("PUT", "/api/v1/admin/updates/prefs", map[string]any{"policy": "all", "auto_reboot": "never", "hour": 4}); c != 200 {
+		t.Fatal(c, m)
+	}
+	for _, x := range []struct{ day, hour, want int }{{1, 3, 0}, {1, 4, 1}, {1, 4, 1}, {2, 5, 1}, {2, 4, 2}} {
+		e.srv.updatesTick(context.Background(), at(x.day, x.hour))
+		if got := n(); got != x.want {
+			t.Fatalf("%+v: %d", x, got)
+		}
 	}
 }

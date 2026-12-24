@@ -5,9 +5,7 @@
 	import { showErr, ok } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import PasswordField from '$lib/components/PasswordField.svelte';
-	let pw = $state('');
-	let again = $state('');
-	let busy = $state(false);
+	let pw = $state(''), again = $state(''), busy = $state(false);
 	async function save(e) {
 		e.preventDefault();
 		busy = true;
@@ -16,10 +14,14 @@
 	}
 </script>
 
-<PageHead title={$t('tools.change_root_password')} desc={$t('sys.rootpw_desc')} icon={KeyRound} />
-<form class="card" onsubmit={save}><div class="card-body" style="max-width:520px">
-	<PasswordField bind:value={pw} label={$t('sys.new_password')} id="rootpw" />
-	<label class="field"><span>{$t('sys.confirm_password')}</span><input type="password" bind:value={again} autocomplete="new-password" required />
-		{#if again && again !== pw}<small style="color:var(--red-text)">{$t('sys.password_mismatch')}</small>{/if}</label>
-	<button class="btn primary" disabled={busy || !pw || pw !== again}>{$t('sys.change_password')}</button>
-</div></form>
+<PageHead title={$t('tools.change_root_password')} icon={KeyRound} />
+<form onsubmit={save}>
+	<PasswordField bind:value={pw} label={$t('sys.new_root_password')} id="rootpw" />
+	<label for="rootpw2"><b>{$t('sys.confirm_password')}</b></label>
+	<input id="rootpw2" type="password" bind:value={again} autocomplete="new-password" required />
+	{#if again && again !== pw}<small class="field-err">{$t('sys.password_mismatch')}</small>{/if}
+	<button class="btn primary" disabled={busy || !pw || pw !== again} aria-busy={busy}>{$t('sys.change_password')}</button>
+</form>
+<p class="muted">{$t('sys.rootpw_desc')}</p>
+
+<style>form { width: 462px; max-width: 100%; margin-bottom: 24px; } form > label { display: block; margin: 0 0 5px; } form > input { display: block; width: 100%; } form > button { margin-top: 13px; }</style>

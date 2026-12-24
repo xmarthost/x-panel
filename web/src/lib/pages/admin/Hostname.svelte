@@ -1,26 +1,42 @@
 <script>
-	// v1.1: Change Hostname — system hostname, /etc/hosts, Postfix myhostname and the panel config.
+	// Change Hostname: system hostname, /etc/hosts, mail server and the panel's own configuration.
 	import { Server } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
-	let host = $state('');
-	let cur = $state('');
-	let res = $state(null);
+	import Panel from '$lib/components/Panel.svelte';
+	let host = $state(''), cur = $state(''), res = $state(null), busy = $state(false);
 	api.get('/admin/server').then((s) => { cur = s.sys?.hostname ?? ''; host = cur; }).catch(showErr);
 	async function save(e) {
 		e.preventDefault();
 		if (!ask('v11.hostname_confirm', { host })) return;
-		try { res = await api.put('/admin/hostname', { hostname: host }); ok('v11.hostname_changed'); } catch (err) { showErr(err); }
+		busy = true;
+		try { res = await api.put('/admin/hostname', { hostname: host }); cur = res.hostname; ok('v11.hostname_changed'); } catch (err) { showErr(err); }
+		busy = false;
 	}
 </script>
 
-<PageHead title={$t('tools.change_hostname')} desc={$t('v11.hostname_desc')} icon={Server} />
-<form class="card" onsubmit={save}><div class="card-body stack">
-	<p class="small">{$t('v11.current')}: <span class="mono">{cur || '—'}</span></p>
-	<label class="field" style="max-width:420px"><span>{$t('v11.new_hostname')}</span><input class="mono" bind:value={host} required placeholder="server.example.com" maxlength="253" /></label>
-	<p class="muted small">{$t('v11.hostname_help')}</p>
-	<div><button class="btn primary">{$t('common.save')}</button></div>
-	{#if res}<div class="small"><p>{res.previous} → <strong>{res.hostname}</strong></p><ul class="mono">{#each res.steps as s}<li>{s}</li>{/each}</ul><p class="muted">{$t('v11.restart_required')}</p></div>{/if}
-</div></form>
+<PageHead title={$t('tools.change_hostname')} icon={Server} />
+<div class="hn">
+	<div>
+		<Panel title={$t('host.instructions')}>{$t('host.rules')}</Panel>
+		<Panel title={$t('host.cloud')} kind="info">{$t('host.cloud_text')}</Panel>
+		<Panel title={$t('host.current')} kind="info">{cur || '—'}</Panel>
+		<Panel title={$t('tools.change_hostname')} kind="main">
+			<form onsubmit={save}>
+				<label for="hn"><b>{$t('host.new')}</b></label>
+				<input id="hn" bind:value={host} required maxlength="60" pattern="[a-z][a-z0-9\-]*(\.[a-z0-9\-]+)+" title={$t('host.rules')} autocapitalize="none" spellcheck="false" />
+				<button class="btn primary" disabled={busy || host === cur} aria-busy={busy}>{$t('host.change')}</button>
+			</form>
+			{#if res}<div class="callout good"><p>{res.previous} → <b>{res.hostname}</b></p><ul>{#each res.steps as s}<li>{s}</li>{/each}</ul><p>{$t('v11.restart_required')}</p></div>{/if}
+		</Panel>
+	</div>
+	<div><Panel title={$t('host.samples')}><ul><li>server1.example.com</li><li>web.example.net</li><li>eu2.example.org</li></ul></Panel></div>
+</div>
+
+<style>
+	.hn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 0 12px; font-size: 14px; line-height: 20px; }
+	@media (max-width: 800px) { .hn { grid-template-columns: 1fr; } }
+	form label { display: block; margin-bottom: 5px; } form input { display: block; width: 100%; max-width: 330px; margin-bottom: 15px; } ul { margin: 0; padding-left: 40px; }
+</style>

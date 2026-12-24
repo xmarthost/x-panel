@@ -9,6 +9,7 @@ package agent
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/netip"
@@ -486,9 +487,18 @@ func sshdEffective(ctx context.Context) map[string]string {
 func (a *Agent) hostTweaksGet(ctx context.Context, _ rpc.Empty) (rpc.HostTweaksResult, error) {
 	cc, tr := realBins(compilerBins), realBins(tracerouteBins)
 	sc := sshdEffective(ctx)
+	compilers := rpc.HostTweak{Key: rpc.TweakCompilers, On: othersMayRun(cc), Available: len(cc) > 0, Programs: programModes(cc)}
+	in := groupMembers(compilerGroup)
+	for _, u := range shellUsers() {
+		if in[u] {
+			compilers.Allowed = append(compilers.Allowed, u)
+		} else {
+			compilers.Users = append(compilers.Users, u)
+		}
+	}
 	return rpc.HostTweaksResult{Tweaks: []rpc.HostTweak{
-		{Key: rpc.TweakCompilers, On: othersMayRun(cc), Available: len(cc) > 0},
-		{Key: rpc.TweakTraceroute, On: othersMayRun(tr), Available: len(tr) > 0},
+		compilers,
+		{Key: rpc.TweakTraceroute, On: othersMayRun(tr), Available: len(tr) > 0, Programs: programModes(tr)},
 		{Key: rpc.TweakForkBomb, On: regularFile(forkBombConf), Available: true},
 		{Key: rpc.TweakSMTP, On: regularFile(smtpNftConf), Available: v11Have("nft")},
 		{Key: rpc.TweakSSHPassword, On: sc["passwordauthentication"] == "yes", Available: len(sc) > 0},
@@ -496,17 +506,128 @@ func (a *Agent) hostTweaksGet(ctx context.Context, _ rpc.Empty) (rpc.HostTweaksR
 	}}, nil
 }
 
-func setOthersRun(bins []string, on bool) error {
+// compilerGroup holds the accounts that may run the compilers while everybody
+// else may not.
+const compilerGroup = "xpanel-compilers"
+
+func programModes(bins []string) []rpc.HostProgram {
+	out := []rpc.HostProgram{}
 	for _, b := range bins {
-		mode := os.FileMode(0o750)
-		if on {
-			mode = 0o755
+		if fi, err := os.Stat(b); err == nil {
+			out = append(out, rpc.HostProgram{Path: b, Mode: strconv.FormatUint(uint64(fi.Mode().Perm()), 8)})
+		}
+	}
+	return out
+}
+
+func setOthersRun(bins []string, on bool, group string) error {
+	gid, mode := 0, os.FileMode(0o755)
+	if !on {
+		mode = 0o750
+		if group != "" {
+			g, err := groupID(group)
+			if err != nil {
+				return err
+			}
+			gid = g
+		}
+	}
+	for _, b := range bins {
+		if err := os.Chown(b, 0, gid); err != nil {
+			return err
 		}
 		if err := os.Chmod(b, mode); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// closedDir remembers which programs are closed to the accounts: an update of
+// their package opens them again, and keepClosed closes them.
+var closedDir = "/etc/xpanel/closed"
+
+func closedPrograms(key string) ([]string, string) {
+	if key == rpc.TweakCompilers {
+		return realBins(compilerBins), compilerGroup
+	}
+	return realBins(tracerouteBins), ""
+}
+
+func (a *Agent) setPrograms(ctx context.Context, key string, on bool) error {
+	bins, group := closedPrograms(key)
+	if group != "" && !on {
+		if _, err := groupID(group); err != nil {
+			if _, err := v11Cmd(ctx, nil, "groupadd", "-r", "-f", group); err != nil {
+				return err
+			}
+		}
+	}
+	if err := setOthersRun(bins, on, group); err != nil {
+		return err
+	}
+	mark := filepath.Join(closedDir, key)
+	if on {
+		if err := os.Remove(mark); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	if err := os.MkdirAll(closedDir, 0o755); err != nil {
+		return err
+	}
+	return writeAtomic(mark, nil, 0o644, 0, 0)
+}
+
+func (a *Agent) keepClosed(ctx context.Context) {
+	for _, key := range []string{rpc.TweakCompilers, rpc.TweakTraceroute} {
+		func() {
+			defer a.lock("host-tweaks")()
+			if !regularFile(filepath.Join(closedDir, key)) {
+				return
+			}
+			if bins, _ := closedPrograms(key); othersMayRun(bins) {
+				if err := a.setPrograms(ctx, key, false); err != nil {
+					a.Log.Warn("closed programs", "key", key, "err", err)
+				}
+			}
+		}()
+	}
+}
+
+// compilerUser lets one account run the compilers, or no longer.
+func compilerUser(ctx context.Context, user string, on bool) error {
+	if !slices.Contains(shellUsers(), user) {
+		return errf("not_found", "no such user")
+	}
+	if _, err := v11Cmd(ctx, nil, "groupadd", "-r", "-f", compilerGroup); err != nil {
+		return err
+	}
+	if groupMembers(compilerGroup)[user] == on {
+		return nil
+	}
+	how := "-d"
+	if on {
+		how = "-a"
+	}
+	_, err := v11Cmd(ctx, nil, "gpasswd", how, user, compilerGroup)
+	return err
+}
+
+// shellUsers are the ordinary users of the server; the programs of an account
+// without a login shell run as that user too.
+func shellUsers() []string {
+	out := []string{}
+	b, _ := os.ReadFile("/etc/passwd")
+	for _, l := range strings.Split(string(b), "\n") {
+		if f := strings.Split(l, ":"); len(f) >= 7 {
+			if uid, _ := strconv.Atoi(f[2]); uid >= 1000 && uid < 65534 {
+				out = append(out, f[0])
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 const forkBombLimits = `# Written by xPanel: limits for the shells of hosting accounts
@@ -620,9 +741,11 @@ func (a *Agent) hostTweaksSet(ctx context.Context, p rpc.HostTweakSetParams) (rp
 	var err error
 	switch p.Key {
 	case rpc.TweakCompilers:
-		err = setOthersRun(realBins(compilerBins), p.On)
+		err = a.setPrograms(ctx, p.Key, p.On)
 	case rpc.TweakTraceroute:
-		err = setOthersRun(realBins(tracerouteBins), p.On)
+		err = a.setPrograms(ctx, p.Key, p.On)
+	case rpc.TweakCompilerFor:
+		err = compilerUser(ctx, p.User, p.On)
 	case rpc.TweakForkBomb:
 		if p.On {
 			err = writeAtomic(forkBombConf, []byte(forkBombLimits), 0o644, 0, 0)
@@ -645,6 +768,9 @@ func (a *Agent) hostTweaksSet(ctx context.Context, p rpc.HostTweakSetParams) (rp
 		err = a.sshdSet(ctx, "PermitRootLogin", map[bool]string{true: "yes", false: "no"}[p.On])
 	default:
 		return rpc.HostTweaksResult{}, errf("bad_params", "unknown switch")
+	}
+	if re := (*rpc.Error)(nil); errors.As(err, &re) {
+		return rpc.HostTweaksResult{}, err
 	}
 	if err != nil {
 		return rpc.HostTweaksResult{}, errf("action_failed", "%s", lastLines(err.Error(), 2))

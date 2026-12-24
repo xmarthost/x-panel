@@ -885,6 +885,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 				s.refreshVhosts(ctx) // does nothing when it is done
 			}
 			s.mailTick(ctx)
+			s.updatesTick(ctx, time.Now())
 			s.backupVerifyTick(ctx)   // v0.4: at most one weekly restore verification per tick
 			s.backupScheduleTick(ctx) // v0.4: at most one scheduled backup (+ retention) per tick
 		}

@@ -144,12 +144,23 @@ const (
 	TweakSMTP        = "smtp_restrict"  // only the mail server may send to port 25
 	TweakSSHPassword = "ssh_password"   // sshd accepts passwords
 	TweakSSHRootPass = "ssh_root_login" // root may log in over SSH
+	TweakCompilerFor = "compiler_user"  // one account may run the compilers although they are off
 )
 
 type HostTweak struct {
 	Key       string `json:"key"`
 	On        bool   `json:"on"`
 	Available bool   `json:"available"`
+	// The programs behind a switch and who may run them.
+	Programs []HostProgram `json:"programs,omitempty"`
+	// Compilers only: accounts that may run them while they are switched off.
+	Allowed []string `json:"allowed,omitempty"`
+	Users   []string `json:"users,omitempty"`
+}
+
+type HostProgram struct {
+	Path string `json:"path"`
+	Mode string `json:"mode"`
 }
 
 type HostTweaksResult struct {
@@ -159,6 +170,8 @@ type HostTweaksResult struct {
 type HostTweakSetParams struct {
 	Key string `json:"key"`
 	On  bool   `json:"on"`
+	// With the key compiler_user: the account that On lets run the compilers.
+	User string `json:"user"`
 }
 
 type RootKey struct {

@@ -20915,6 +20915,9 @@
                   },
                   "on": {
                     "type": "boolean"
+                  },
+                  "user": {
+                    "type": "string"
                   }
                 },
                 "type": "object"
@@ -45533,6 +45536,9 @@
                 "properties": {
                   "auto_reboot": {
                     "type": "string"
+                  },
+                  "hour": {
+                    "type": "integer"
                   },
                   "policy": {
                     "type": "string"

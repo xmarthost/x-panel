@@ -788,10 +788,11 @@ func (s *Server) serverPackage(ctx context.Context, pkg store.Package) bool {
 type UpdatePrefs struct {
 	Policy     string `json:"policy"`      // security | all | manual
 	AutoReboot string `json:"auto_reboot"` // never | when_required
+	Hour       int    `json:"hour"`        // of the server's clock, when the updates start
 }
 
 func (s *Server) updatePrefs() UpdatePrefs {
-	return UpdatePrefs{Policy: s.Store.Get("update_policy", "manual"), AutoReboot: s.Store.Get("update_auto_reboot", "never")}
+	return UpdatePrefs{Policy: s.Store.Get("update_policy", "manual"), AutoReboot: s.Store.Get("update_auto_reboot", "never"), Hour: s.settingInt("update_hour", 3)}
 }
 
 func (s *Server) getUpdatePrefs(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -805,9 +806,12 @@ func (s *Server) putUpdatePrefs(w http.ResponseWriter, r *http.Request) (any, er
 	if err := adminOnly(r); err != nil {
 		return nil, err
 	}
-	var in UpdatePrefs
+	in := UpdatePrefs{Hour: s.settingInt("update_hour", 3)}
 	if err := decode(r, &in); err != nil {
 		return nil, err
+	}
+	if in.Hour < 0 || in.Hour > 23 {
+		return nil, badField("invalid_update_policy", "hour")
 	}
 	switch in.Policy {
 	case "security", "all", "manual":
@@ -823,6 +827,9 @@ func (s *Server) putUpdatePrefs(w http.ResponseWriter, r *http.Request) (any, er
 		return nil, err
 	}
 	if err := s.Store.Set("update_auto_reboot", in.AutoReboot); err != nil {
+		return nil, err
+	}
+	if err := s.Store.Set("update_hour", strconv.Itoa(in.Hour)); err != nil {
 		return nil, err
 	}
 	s.audit(r, "server.update_prefs", "", in.Policy+" reboot="+in.AutoReboot, true)
@@ -869,6 +876,20 @@ func (s *Server) postUpdatesApply(w http.ResponseWriter, r *http.Request) (any, 
 	_ = s.Store.Set("update_last_job", id)
 	s.audit(r, "server.updates_apply", id, "security_only="+strconv.FormatBool(pl.SecurityOnly)+" auto_reboot="+strconv.FormatBool(pl.AutoReboot), true)
 	return map[string]any{"job_id": id}, nil
+}
+
+// updatesTick installs the updates once a day, unless the policy is manual.
+func (s *Server) updatesTick(ctx context.Context, now time.Time) {
+	p, day := s.updatePrefs(), now.Format("2006-01-02")
+	if p.Policy == "manual" || now.Hour() != p.Hour || s.Store.Get("update_auto_day", "") == day {
+		return
+	}
+	id, err := s.Jobs().Enqueue(ctx, jobs.Spec{Kind: jobUpdatesApply, Payload: updatesApplyPayload{SecurityOnly: p.Policy == "security", AutoReboot: p.AutoReboot == "when_required"}})
+	if err != nil {
+		s.Log.Warn("automatic updates", "err", err)
+		return
+	}
+	_ = s.setAll([]string{"update_auto_day", "update_last_job"}, map[string]string{"update_auto_day": day, "update_last_job": id})
 }
 
 func (s *Server) runUpdatesApply(ctx context.Context, j *jobs.Job) (any, error) {

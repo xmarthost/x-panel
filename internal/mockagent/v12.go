@@ -22,6 +22,7 @@ var v12 = struct {
 	tweaks   map[string]bool
 	keys     []rpc.RootKey
 	wheel    []string
+	compile  []string
 }{zone: "UTC", resolver: rpc.ResolverConf{Servers: []string{"192.0.2.53", "192.0.2.54"}, Search: []string{}, Manager: "file"},
 	tweaks: map[string]bool{rpc.TweakTraceroute: true, rpc.TweakSSHPassword: true, rpc.TweakSSHRootPass: true}, wheel: []string{}}
 
@@ -71,11 +72,32 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 		if method == rpc.MHostTweaksSet {
 			var p rpc.HostTweakSetParams
 			conv(params, &p)
-			v12.tweaks[p.Key] = p.On
+			if p.Key == rpc.TweakCompilerFor {
+				v12.compile = slices.DeleteFunc(v12.compile, func(u string) bool { return u == p.User })
+				if p.On {
+					v12.compile = append(v12.compile, p.User)
+				}
+			} else {
+				v12.tweaks[p.Key] = p.On
+			}
 		}
 		r := rpc.HostTweaksResult{}
 		for _, k := range []string{rpc.TweakCompilers, rpc.TweakTraceroute, rpc.TweakForkBomb, rpc.TweakSMTP, rpc.TweakSSHPassword, rpc.TweakSSHRootPass} {
-			r.Tweaks = append(r.Tweaks, rpc.HostTweak{Key: k, On: v12.tweaks[k], Available: true})
+			x := rpc.HostTweak{Key: k, On: v12.tweaks[k], Available: true}
+			mode := map[bool]string{true: "755", false: "750"}[x.On]
+			switch k {
+			case rpc.TweakTraceroute:
+				x.Programs = []rpc.HostProgram{{Path: "/usr/bin/traceroute", Mode: mode}}
+			case rpc.TweakCompilers:
+				x.Programs = []rpc.HostProgram{{Path: "/usr/bin/gcc", Mode: mode}}
+				x.Allowed = append([]string{}, v12.compile...)
+				for _, u := range []string{"demo", "democlient"} {
+					if !slices.Contains(x.Allowed, u) {
+						x.Users = append(x.Users, u)
+					}
+				}
+			}
+			r.Tweaks = append(r.Tweaks, x)
 		}
 		return r, nil
 	case rpc.MRootKeysGet, rpc.MRootKeysSet:
