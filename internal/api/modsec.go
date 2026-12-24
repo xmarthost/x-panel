@@ -231,25 +231,30 @@ func (s *Server) modsecVendorRule(_ http.ResponseWriter, r *http.Request) (any, 
 	})
 }
 
-// modsecFetch loads a public address; private targets are refused at connect time, redirects included.
-var modsecFetch = func(ctx context.Context, raw string, limit int64) ([]byte, error) {
+// publicClient refuses private targets at connect time.
+func publicClient(limit time.Duration, private bool) *http.Client {
 	d := &net.Dialer{Timeout: 15 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
 		host, _, err := net.SplitHostPort(address)
 		if err != nil {
 			return err
 		}
-		if blockedIP(net.ParseIP(host)) {
+		if !private && blockedIP(net.ParseIP(host)) {
 			return errBlockedTarget
 		}
 		return nil
 	}}
-	c := &http.Client{Timeout: 2 * time.Minute, Transport: &http.Transport{DialContext: d.DialContext, TLSHandshakeTimeout: 15 * time.Second, DisableKeepAlives: true},
-		CheckRedirect: func(q *http.Request, via []*http.Request) error {
-			if len(via) > 4 || via[0].URL.Scheme == "https" && q.URL.Scheme != "https" {
-				return errors.New("redirect refused")
-			}
-			return nil
-		}}
+	return &http.Client{Timeout: limit, Transport: &http.Transport{DialContext: d.DialContext, TLSHandshakeTimeout: 15 * time.Second, DisableKeepAlives: true}}
+}
+
+// modsecFetch loads a public address; private targets are refused at connect time, redirects included.
+var modsecFetch = func(ctx context.Context, raw string, limit int64) ([]byte, error) {
+	c := publicClient(2*time.Minute, false)
+	c.CheckRedirect = func(q *http.Request, via []*http.Request) error {
+		if len(via) > 4 || via[0].URL.Scheme == "https" && q.URL.Scheme != "https" {
+			return errors.New("redirect refused")
+		}
+		return nil
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
 	if err != nil {
 		return nil, err

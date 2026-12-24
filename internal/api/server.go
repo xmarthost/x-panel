@@ -84,6 +84,7 @@ type Server struct {
 	mail     mailConfState // mailconf.go
 	svc      svcState      // svcconf.go
 	tickets  rootTicketMem // v12_session.go
+	ext      extState      // logins on their way to an external provider
 	ssl      autoSSLState  // autossl.go
 	Cfg      Config
 	Store    *store.Store

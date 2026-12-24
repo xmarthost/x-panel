@@ -144,6 +144,7 @@ export const adminGroups = [
 		{ id: 'security_policies', icon: ListChecks, to: '/security-policies', kw: 'login policy password age 2fa verified ip', adminOnly: true },
 		{ id: 'brute_force', icon: ShieldAlert, to: '/brute-force', adminOnly: true, kw: 'fail2ban cphulk ban unban allowlist kaba kuvvet' },
 		{ id: 'host_access', icon: HousePlug, to: '/host-access', kw: 'port allow deny tcp wrappers iptables nftables', adminOnly: true },
+		{ id: 'external_auth', icon: KeyRound, to: '/external-auth', kw: 'openid google microsoft slack sso login provider', adminOnly: true },
 		{ id: 'root_ssh_keys', icon: KeySquare, to: '/root-keys', kw: 'authorized_keys ssh', adminOnly: true },
 		{ id: 'wheel_users', icon: Users, to: '/wheel', kw: 'sudo su', adminOnly: true },
 		{ id: 'modsec_config', icon: ShieldAlert, to: '/modsecurity-configuration', kw: 'waf engine audit log', adminOnly: true },

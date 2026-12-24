@@ -472,7 +472,8 @@
 		"modsec_config": "ModSecurity Yapılandırması",
 		"modsec_tools": "ModSecurity Araçları",
 		"modsec_vendors": "ModSecurity Sağlayıcıları",
-		"userdir_tweak": "Apache mod_userdir Ayarı"
+		"userdir_tweak": "Apache mod_userdir Ayarı",
+		"external_auth": "Harici Kimlik Doğrulamaları Yönet"
 	},
 	"tooldesc": {
 		"create_account": "Sitesi, veritabanı erişimi ve e-postasıyla bir barındırma hesabı oluşturun.",
@@ -2105,7 +2106,9 @@
 		"account_known_ip": "Bilinen adresler değiştirildi",
 		"modsec_change": "ModSecurity değiştirildi",
 		"modsec_vendor": "Kural kümesi değiştirildi",
-		"security_userdir": "Kullanıcı dizinleri değiştirildi"
+		"security_userdir": "Kullanıcı dizinleri değiştirildi",
+		"account_external": "Harici giriş değiştirildi",
+		"security_external": "Harici giriş sağlayıcısı değiştirildi"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -2856,7 +2859,18 @@
 		"invalid_vendor_url": "meta_<sağlayıcı>.yaml ile biten bir https adresi girin.",
 		"vendor_fetch_failed": "Kural kümesi indirilemedi.",
 		"invalid_vendor": "Bu kural kümesi burada kullanılamaz.",
-		"vendor_exists": "Bu sağlayıcı zaten kurulu."
+		"vendor_exists": "Bu sağlayıcı zaten kurulu.",
+		"ext_provider_failed": "Sağlayıcı beklendiği gibi yanıt vermedi. Tekrar deneyin veya ayarlarını kontrol edin.",
+		"ext_provider_off": "Bu sağlayıcı burada etkin değil.",
+		"ext_expired": "Bu giriş çok uzun sürdü veya başka bir tarayıcıda başlatıldı. Yeniden başlayın.",
+		"ext_refused": "Sağlayıcı girişi reddetti veya giriş iptal edildi.",
+		"ext_linked_elsewhere": "Bu kimlik zaten başka bir kullanıcıya bağlı.",
+		"ext_own_login_only": "Bunu yalnızca kendi girişinizle yapabilirsiniz.",
+		"ext_open_by_name": "Bunun için paneli adresiyle değil, sunucunun adıyla açın.",
+		"invalid_client_id": "İstemci kimliği geçerli değil.",
+		"secret_required": "İstemci sırrını girin.",
+		"invalid_discovery": "Bu adreste OpenID yapılandırması bulunamadı. Herkese açık bir https adresi olmalı.",
+		"provider_exists": "Bu adda bir sağlayıcı zaten var."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -7923,5 +7937,44 @@
 		"default": "Varsayılan ana makine",
 		"exclude": "Korumayı Kaldır",
 		"users": "Ek Kullanıcılar"
+	},
+	"ext": {
+		"intro": "İnsanların giriş yapabileceği sağlayıcıları seçin ve hangi kullanıcıların bağlı olduğunu görün.",
+		"tab_users": "Kullanıcıları Yönet",
+		"tab_configure": "Yapılandır",
+		"no_users": "Henüz bir sağlayıcıya bağlı kullanıcı yok.",
+		"provider": "Kimlik Sağlayıcı",
+		"identity": "Kimlik",
+		"used": "Son kullanım",
+		"user": "Kullanıcı",
+		"st_user": "Durum (kullanıcı paneli)",
+		"st_admin": "Durum (sunucu yönetimi)",
+		"s_user": "kullanıcı paneli",
+		"s_admin": "sunucu yönetimi",
+		"via": "{name} ile giriş yap",
+		"or": "veya",
+		"not_ready": "Henüz yapılandırılmadı. Etkinleştirmeden önce sağlayıcıyı yapılandırın.",
+		"configure": "Yapılandır",
+		"configure_x": "{name} yapılandır",
+		"add": "Sağlayıcı Ekle",
+		"callbacks": "Sağlayıcıda bir OpenID Connect uygulaması (web, yetkilendirme kodu) oluşturun ve şu yönlendirme adreslerini girin:",
+		"name": "Ad",
+		"discovery": "OpenID yapılandırma adresi",
+		"client_id": "İstemci kimliği",
+		"secret": "İstemci sırrı",
+		"secret_kept": "Kayıtlı sırrı korumak için boş bırakın.",
+		"remove": "Ayarları kaldır",
+		"remove_sure": "{name} ayarları kaldırılsın mı? Tüm kullanıcıların bağlantısı silinir.",
+		"unlink": "Bağlantıyı kaldır",
+		"unlink_sure": "{name} bağlantınız kaldırılsın mı?",
+		"unlink_user_sure": "{user} kullanıcısının {name} bağlantısı kaldırılsın mı?",
+		"link": "Bağla",
+		"linked": "Bağlandı. Artık bu sağlayıcıyla giriş yapabilirsiniz.",
+		"not_linked": "Bağlı değil",
+		"none": "Sunucu yöneticisi bir sağlayıcı etkinleştirmedi.",
+		"mine": "Harici Girişler",
+		"mine_text": "Parola yazmadan giriş yapmak için hesabınızı bir sağlayıcıya bağlayın. İki adımlı doğrulama geçerli kalır.",
+		"manage": "Harici girişleri yönet",
+		"link_login": "{provider} sizi {name} olarak doğruladı. Bu kimliği hesabınıza bağlamak için parolanızla bir kez giriş yapın."
 	}
 }

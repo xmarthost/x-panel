@@ -39,6 +39,8 @@ type LoginReq struct {
 	RecoveryCode string `json:"recovery_code,omitempty"`
 	// Answers to the security questions, asked at an unknown address.
 	Answers []string `json:"answers,omitempty"`
+	// Ext is the ticket of an external login that is to be linked to this user.
+	Ext string `json:"ext,omitempty"`
 }
 
 type OnceReq struct {
@@ -63,6 +65,7 @@ type PrefsReq struct {
 func (s *Server) authRoutes(r chi.Router) {
 	s.op(r, "GET", "/meta", "auth", "Public server metadata (realm, version, default language)", nil, s.h(s.meta))
 	s.op(r, "POST", "/auth/login", "auth", "Log in with username, password and optional TOTP code", LoginReq{}, s.h(s.login))
+	s.mountExtAuth(r)
 	s.op(r, "POST", "/auth/once", "auth", "Exchange a one-time login token for a session", OnceReq{}, s.h(s.loginOnce))
 	s.op(r, "POST", "/auth/reset", "auth", "Send a link for a new password to the account's contact address (always the same answer)", ResetReq{}, s.h(s.requestReset))
 	s.op(r, "POST", "/auth/password-link", "auth", "Whose password a link sets", PasswordLinkReq{}, s.h(s.checkPasswordLink))
@@ -79,6 +82,7 @@ func (s *Server) accountRoutes(r chi.Router) {
 	s.op(r, "POST", "/account/totp/disable", "account", "Disable TOTP (requires a current code)", TOTPReq{}, s.h(s.totpDisable))
 	s.op(r, "PUT", "/account/preferences", "account", "Set language, theme and dashboard favorites", PrefsReq{}, s.h(s.setPrefs))
 	s.mountQuestions(r)
+	s.mountExtAccount(r)
 	s.op(r, "POST", "/account/reauth", "account", "Confirm identity again (password or TOTP) for sensitive actions", ReauthReq{}, s.h(s.reauth))
 	s.mountSecAccount(r) // v0.4 tokens, recovery codes, sessions (sec_tokens.go)
 	s.op(r, "GET", "/account/activity", "account", "Own activity feed for the notifications bell (?limit=&since_id=); resellers also see their accounts", nil, s.h(s.activity))
@@ -89,8 +93,8 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) (any, error) {
 	return map[string]any{
 		"product": "xPanel", "version": s.Version, "realm": realmOf(r), "hostname": host,
 		"default_lang": s.Store.Get("default_lang", "en"), "dev": s.Cfg.Dev,
-		"ports":              map[string]int{"user": s.Cfg.UserPort, "admin": s.Cfg.AdminPort, "webmail": s.Cfg.WebmailPort},
-		"login_autocomplete": s.tweakOn("login_autocomplete"), "reset_password": s.tweakOn(map[bool]string{true: "reset_password_sub", false: "reset_password"}[realmOf(r) == RealmWebmail]),
+		"ports":    map[string]int{"user": s.Cfg.UserPort, "admin": s.Cfg.AdminPort, "webmail": s.Cfg.WebmailPort},
+		"external": s.extButtons(realmOf(r)), "login_autocomplete": s.tweakOn("login_autocomplete"), "reset_password": s.tweakOn(map[bool]string{true: "reset_password_sub", false: "reset_password"}[realmOf(r) == RealmWebmail]),
 		"limits": validate.Limits(), // the UI mirrors these rules (CODE-24)
 	}, nil
 }
@@ -242,6 +246,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 		s.audit(r, "auth.login", in.Username, "bad credentials", false)
 		return nil, &apiError{Status: 401, Code: "invalid_credentials"}
 	}
+	return s.finishLogin(w, r, &u, in, ip)
+}
+
+// finishLogin goes on after the user proved to be u, by password or by an external provider.
+func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, u *store.User, in LoginReq, ip string) (any, error) {
 	if !s.realmAllows(realmOf(r), u.Role) {
 		s.audit(r, "auth.login", in.Username, "wrong realm", false)
 		return nil, &apiError{Status: 403, Code: "wrong_panel"}
@@ -270,14 +279,25 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, &apiError{Status: 401, Code: "invalid_totp"}
 		}
 	}
-	if ask, err := s.checkAddress(r, &u, ip, in.Answers); err != nil || ask != nil {
+	if ask, err := s.checkAddress(r, u, ip, in.Answers); err != nil || ask != nil {
 		return ask, err
 	}
-	s.loginPolicy(r.Context(), &u, in.Password)
+	if in.Ext != "" {
+		f, err := s.extTicket(r, in.Ext, true)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.extLink(r, f, u.ID); err != nil {
+			return nil, err
+		}
+	}
+	if in.Password != "" {
+		s.loginPolicy(r.Context(), u, in.Password)
+	}
 	if _, err := s.Store.DB.Exec(`DELETE FROM login_failures WHERE username=? AND ip=?`, in.Username, ip); err != nil {
 		s.Log.Warn("clear login failures", "err", err)
 	}
-	return s.startSession(w, r, &u, 0)
+	return s.startSession(w, r, u, 0)
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u *store.User, impersonator int64) (any, error) {

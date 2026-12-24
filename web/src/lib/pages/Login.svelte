@@ -54,6 +54,21 @@
 		busy = false;
 	}
 
+	// logins through an external provider come back with a ticket, or with an error
+	let ext = $state(''), extWho = $state(null);
+	async function external(x = {}) {
+		busy = true; error = null;
+		try {
+			const res = await api.post('/auth/ext/finish', { ticket: ext, ...x }, { noRedirect: true });
+			if (res.link_required) extWho = res;
+			else if (res.totp_required) needTotp = true;
+			else if (res.questions) { questions = res.questions; answers = questions.map(() => ''); }
+			else return await finish(res);
+		} catch (err) { error = err; if (err?.code === 'ext_expired') { ext = ''; needTotp = false; questions = []; } }
+		busy = false;
+	}
+	const EXT_ERRORS = ['ext_provider_off', 'ext_provider_failed', 'ext_refused', 'ext_expired', 'rate_limited'];
+
 	async function finish(res) {
 		setCSRF(res.csrf);
 		setSessionBase(res.session_path);
@@ -63,6 +78,9 @@
 	}
 
 	onMount(async () => {
+		const qp = page.url.searchParams, bad = qp.get('ext_error');
+		if (bad) { error = { code: EXT_ERRORS.includes(bad) ? bad : 'ext_provider_failed' }; kitGoto('/login', { replaceState: true }); }
+		if (qp.get('ext')) { ext = qp.get('ext'); kitGoto('/login', { replaceState: true }); return external(); }
 		const m = bare(page.url.pathname).match(/^\/login\/once\/([a-f0-9]+)$/);
 		if (m) {
 			busy = once = true;
@@ -73,10 +91,11 @@
 
 	async function submit(e) {
 		e.preventDefault();
+		if (ext && !extWho) return external({ totp: needTotp ? totp : undefined, answers: questions.length ? answers : undefined });
 		error = null;
 		busy = true;
 		try {
-			const res = await api.post('/auth/login', { username, password, totp: needTotp ? totp : undefined, answers: questions.length ? answers : undefined }, { noRedirect: true });
+			const res = await api.post('/auth/login', { username, password, totp: needTotp ? totp : undefined, answers: questions.length ? answers : undefined, ext: extWho ? ext : undefined }, { noRedirect: true });
 			if (res.totp_required) { needTotp = true; busy = false; return; }
 			if (res.questions) { questions = res.questions; answers = questions.map(() => ''); busy = false; return; }
 			await finish(res);
@@ -117,6 +136,7 @@
 		<form onsubmit={submit} aria-label={$t('login.submit')}>
 			{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}
 				{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>{/if}
+			{#if extWho && !needTotp && !questions.length}<div class="msg"><ShieldCheck size={18} /><div>{$t('ext.link_login', { provider: extWho.provider, name: extWho.name })} <button type="button" class="il" onclick={() => { ext = ''; extWho = null; }}>{$t('common.cancel')}</button></div></div>{/if}
 			{#if questions.length}
 				<div class="msg"><ShieldCheck size={18} /><div>{$t('sq.login')}</div></div>
 				{#each questions as q, i}<label for="login-q{i}">{q}</label>
@@ -133,6 +153,8 @@
 			{/if}
 			<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.submit')}</button>
 		</form>
+		{#if !needTotp && !questions.length && !ext && $meta?.external?.length}<div class="ex"><span>{$t('ext.or')}</span>
+			{#each $meta.external as p (p.id)}<a class="go alt" href="/api/v1/auth/ext/{p.id}/start" rel="external" data-sveltekit-reload>{$t('ext.via', { name: p.name })}</a>{/each}</div>{/if}
 		{#if realm !== 'admin' && !needTotp && !questions.length && $meta?.reset_password !== false}<button type="button" class="rl" onclick={() => show('/login/reset')}>{$t('login.reset')}</button>{/if}
 		{/if}
 	</main>
@@ -159,6 +181,8 @@
 	.np { color: #333; margin-bottom: 14px; }
 	.go { width: 100%; height: 34px; display: flex; gap: 6px; align-items: center; justify-content: center; border: 1px solid #1f5f90; border-radius: 3px; background: #2a78b3; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 	.go:hover { background: #236899; }
+	.ex { display: grid; gap: 8px; margin-top: 18px; text-align: center; } .go.alt { background: #fff; color: #1f5f90; text-decoration: none; } .go.alt:hover { background: #e8f1f8; }
+	.il { background: none; border: 0; padding: 0; color: #1f5f90; font: inherit; text-decoration: underline; cursor: pointer; }
 	.go:disabled { opacity: 0.7; cursor: default; }
 	.msg { display: flex; gap: 10px; align-items: flex-start; background: #fff; color: #333; border-left: 4px solid #2a78b3; padding: 10px 12px; margin-bottom: 22px; border-radius: 2px; }
 	.msg.bad { border-color: #c33; }

@@ -2,7 +2,8 @@
 	// Password & Security: change the account password, with advice.
 	import { Info } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
-	import { session, loadSession } from '$lib/stores.js';
+	import { session, loadSession, meta } from '$lib/stores.js';
+	import { u } from '$lib/nav.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
@@ -26,6 +27,7 @@
 		<PasswordPair bind:value={pw} id="np" label={$t('pws.new')} again_label={$t('pws.again')} />
 		<button class="btn primary sh" disabled={busy} aria-busy={busy}>{$t('pws.change_now')}</button>
 	</form>
+	{#if $meta?.external?.length}<h2>{$t('ext.mine')}</h2><p>{$t('ext.mine_text')}</p><p><a href={u('/external-login')}>{$t('ext.manage')}</a></p>{/if}
 	<h2>{$t('pws.protect')}</h2>
 	<p>{$t('pws.protect_text')}</p>
 	<h2>{$t('pws.hard')}</h2>

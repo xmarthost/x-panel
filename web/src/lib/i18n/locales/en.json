@@ -472,7 +472,8 @@
 		"modsec_config": "ModSecurity Configuration",
 		"modsec_tools": "ModSecurity Tools",
 		"modsec_vendors": "ModSecurity Vendors",
-		"userdir_tweak": "Apache mod_userdir Tweak"
+		"userdir_tweak": "Apache mod_userdir Tweak",
+		"external_auth": "Manage External Authentications"
 	},
 	"tooldesc": {
 		"create_account": "Create a hosting account with its site, database access and mail.",
@@ -2105,7 +2106,9 @@
 		"account_known_ip": "Known addresses changed",
 		"modsec_change": "ModSecurity changed",
 		"modsec_vendor": "Rule set changed",
-		"security_userdir": "User directories changed"
+		"security_userdir": "User directories changed",
+		"account_external": "External login changed",
+		"security_external": "External login provider changed"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -2856,7 +2859,18 @@
 		"invalid_vendor_url": "Enter an https address that ends in meta_<vendor>.yaml.",
 		"vendor_fetch_failed": "The rule set could not be downloaded.",
 		"invalid_vendor": "This rule set cannot be used here.",
-		"vendor_exists": "This vendor is already installed."
+		"vendor_exists": "This vendor is already installed.",
+		"ext_provider_failed": "The provider did not answer as expected. Try again, or check its settings.",
+		"ext_provider_off": "This provider is not enabled here.",
+		"ext_expired": "This login took too long or was started in another browser. Start again.",
+		"ext_refused": "The provider refused the login, or it was cancelled.",
+		"ext_linked_elsewhere": "This identity is already linked to another user.",
+		"ext_own_login_only": "You can only do this when you are logged in as yourself.",
+		"ext_open_by_name": "Open the panel by the name of the server for this, not by its address.",
+		"invalid_client_id": "The client ID is not valid.",
+		"secret_required": "Enter the client secret.",
+		"invalid_discovery": "No OpenID configuration was found at this address. It has to be a public https address.",
+		"provider_exists": "A provider with this name exists already."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -7923,5 +7937,44 @@
 		"default": "DefaultHost",
 		"exclude": "Exclude Protection",
 		"users": "Additional Users"
+	},
+	"ext": {
+		"intro": "Choose the providers people may log in with, and see which users are linked to one.",
+		"tab_users": "Manage Users",
+		"tab_configure": "Configure",
+		"no_users": "No user is linked to a provider yet.",
+		"provider": "Authentication Provider",
+		"identity": "Identity",
+		"used": "Last used",
+		"user": "User",
+		"st_user": "Status (user panel)",
+		"st_admin": "Status (server administration)",
+		"s_user": "user panel",
+		"s_admin": "server administration",
+		"via": "Log in via {name}",
+		"or": "or",
+		"not_ready": "Not configured yet. Configure the provider before you enable it.",
+		"configure": "Configure",
+		"configure_x": "Configure {name}",
+		"add": "Add Provider",
+		"callbacks": "Create an OpenID Connect application (web, authorization code) at the provider and enter these redirect addresses there:",
+		"name": "Name",
+		"discovery": "Address of the OpenID configuration",
+		"client_id": "Client ID",
+		"secret": "Client secret",
+		"secret_kept": "Leave this empty to keep the stored secret.",
+		"remove": "Remove settings",
+		"remove_sure": "Remove the settings of {name}? All users lose their link to it.",
+		"unlink": "Unlink",
+		"unlink_sure": "Remove your link to {name}?",
+		"unlink_user_sure": "Remove the link of {user} to {name}?",
+		"link": "Link",
+		"linked": "Linked. You can log in with this provider now.",
+		"not_linked": "Not linked",
+		"none": "The server administrator has not enabled a provider.",
+		"mine": "External Logins",
+		"mine_text": "Link your account with a provider to log in without typing your password. Two-factor authentication still applies.",
+		"manage": "Manage external logins",
+		"link_login": "{provider} confirmed you as {name}. Log in once with your password to link this identity to your account."
 	}
 }
