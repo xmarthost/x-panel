@@ -207,7 +207,7 @@ func agentStatus(code string) int {
 	case "not_found", "no_such_user", "invalid_token":
 		return http.StatusNotFound
 	case "already_exists", "user_exists", "home_exists", "zone_exists", "php_version_in_use", "not_empty", "mail_domain_disabled",
-		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account", "db_upgrade_running", "own_file_exists", "panel_upgrade_running", "ea4_running", "ea4_profile_exists", "ea4_needed", "ea4_conflict", "ea4_not_used":
+		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account", "db_upgrade_running", "own_file_exists", "panel_upgrade_running", "ea4_running", "compat_running", "compat_foreign", "ea4_profile_exists", "ea4_needed", "ea4_conflict", "ea4_not_used":
 		return http.StatusConflict
 	case "permission_denied", "unit_not_allowed", "not_managed", "symlink_in_path", "refused", "helper_must_not_run_as_root":
 		return http.StatusForbidden

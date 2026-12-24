@@ -73,14 +73,22 @@ func (s *Server) svcManagerPut(w http.ResponseWriter, r *http.Request) (any, err
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	now, err := s.svcManagerRows(r.Context())
-	if err != nil {
+	if err := s.svcManagerSet(r, in.Services); err != nil {
 		return nil, err
 	}
+	return s.svcManager(w, r)
+}
+
+// svcManagerSet changes the named services and leaves the others alone.
+func (s *Server) svcManagerSet(r *http.Request, items []SvcManagerItem) error {
+	now, err := s.svcManagerRows(r.Context())
+	if err != nil {
+		return err
+	}
 	want := map[string]SvcManagerItem{}
-	for _, x := range in.Services {
+	for _, x := range items {
 		if !slices.ContainsFunc(now, func(y svcManagerRow) bool { return y.Unit == x.Unit }) {
-			return nil, badField("invalid_unit", "services")
+			return badField("invalid_unit", "services")
 		}
 		want[x.Unit] = x
 	}
@@ -96,7 +104,7 @@ func (s *Server) svcManagerPut(w http.ResponseWriter, r *http.Request) (any, err
 	}
 	// before the services: the watcher must not start one that is being switched off
 	if err := s.Store.Set(keyUnmonitored, strings.Join(off, "\n")); err != nil {
-		return nil, err
+		return err
 	}
 	for _, y := range now {
 		x, ok := want[y.Unit]
@@ -104,13 +112,13 @@ func (s *Server) svcManagerPut(w http.ResponseWriter, r *http.Request) (any, err
 			continue
 		}
 		if y.Fixed {
-			return nil, conflict("refused")
+			return conflict("refused")
 		}
 		act := map[bool]string{true: "enable", false: "disable"}[x.Enabled]
 		err := s.agentCall(r, rpc.MServiceAction, rpc.ServiceAction{Unit: y.Unit, Action: act}, nil)
 		s.audit(r, "service."+act, y.Unit, "", err == nil)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if k := map[string]string{"Pure-FTPd": "ftp", "PowerDNS": "dns"}[y.Name]; k != "" { // same switch as the selection pages
 			v := "off"
@@ -118,12 +126,12 @@ func (s *Server) svcManagerPut(w http.ResponseWriter, r *http.Request) (any, err
 				v = ""
 			}
 			if err := s.Store.Set(setSvc+k, v); err != nil {
-				return nil, err
+				return err
 			}
 		}
 	}
 	s.audit(r, "service.monitor", "", strings.Join(off, ","), true)
-	return s.svcManager(w, r)
+	return nil
 }
 
 // svcWatch starts enabled and monitored services that do not run.

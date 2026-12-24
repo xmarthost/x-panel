@@ -22,6 +22,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/certs"
+	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/fileops"
 	"github.com/xmarthost/x-panel/internal/sysinfo"
 	"github.com/xmarthost/x-panel/internal/validate"
@@ -430,8 +431,22 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 				Paths: []string{"/" + db + ".sql"}, Tags: []string{"db", db}}}, m.snaps[p.User]...)
 		}
 		out = rpc.BackupRunResult{SnapshotIDs: []string{id}}
-	case rpc.MBackupCopy, rpc.MBackupProbe, rpc.MCompatSync, rpc.MCompatHook:
+	case rpc.MBackupCopy, rpc.MBackupProbe, rpc.MCompatSync, rpc.MCompatHook, rpc.MCompatSet, rpc.MCompatUnhook, rpc.MAccessRevoke:
 		return nil
+	case rpc.MCompatInfo:
+		out = rpc.CompatInfo{Installed: true, Version: compat.Version, Events: compat.HookEvents, Log: "on\nCOMPLETED\n",
+			Apps:  []compat.App{{Name: "demo", Service: "whostmgr", URLs: []string{"/cgi/demo"}, User: "root", ACLs: []string{"all"}, Title: "Demo plugin", Entry: "/cgi/demo/index.php"}},
+			Hooks: []compat.Hook{{Command: "/usr/local/bin/demo-hook", Category: "Whostmgr", Event: "Accounts::Create", Stage: "post"}}}
+	case rpc.MSupportReport:
+		out = rpc.SupportReport{Text: "== System\nLinux 5.14 x86_64\n\n== Failed units\nnone\n"}
+	case rpc.MAccessList:
+		out = rpc.SupportAccessList{Access: []rpc.SupportAccess{{ID: "0123456789ab", Name: "Support staff", From: "192.0.2.0/24", Until: time.Now().Add(5 * time.Hour).Unix(), Fingerprint: "SHA256:demo"}}}
+	case rpc.MAccessGrant:
+		out = rpc.SupportAccess{ID: "0123456789ac", Name: "Support staff", Until: time.Now().Add(5 * time.Hour).Unix(), Fingerprint: "SHA256:demo"}
+	case rpc.MQuotaState:
+		out = rpc.QuotaState{Mounts: []rpc.QuotaMount{{Mount: "/", Type: "xfs", Supported: true}}}
+	case rpc.MQuotaSetup:
+		out = rpc.QuotaSetup{Reboot: true}
 	case rpc.MBackupList:
 		var p rpc.BackupListReq
 		conv(params, &p)

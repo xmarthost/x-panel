@@ -95,6 +95,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.mountMailConf(r)
 		s.mountSvcConf(r)
 		s.mountSvcManager(r)
+		s.mountSupport(r) // support.go
 	})
 }
 

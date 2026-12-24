@@ -19,6 +19,8 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
   Mail queue: reports by sender, recipient, message and time.
 - Compatibility layer (`xpanel compat on`): paths, commands and API functions other hosting software expects, plugins in both
   panels and hooks. Softaculous installs and runs with it (docs/compat.md).
+- Support: a request by e-mail, a server report without secrets, and root access by SSH key that ends by itself.
+  Development: API documentation, registered plugins, hooks and a plugin file generator. Server profiles and disk quota setup.
 - Hosting panel: file manager, mail, databases, domains, metrics and security tools in the same places as people know them.
 
 ### Changed

@@ -111,3 +111,17 @@ func manageHooks(args []string, out io.Writer) error {
 	fmt.Fprintln(out, map[string]string{"add": "Added hook", "delete": "Deleted hook"}[words[0]], h.Category, h.Event, h.Stage)
 	return nil
 }
+
+// Unhook removes exactly one hook.
+func Unhook(h Hook) error {
+	l := Hooks()
+	i := slices.Index(l, h)
+	if i < 0 {
+		return errors.New("this hook is not registered")
+	}
+	b, err := json.MarshalIndent(slices.Delete(l, i, i+1), "", "  ")
+	if err != nil {
+		return err
+	}
+	return write(hookFile, b, 0o600)
+}

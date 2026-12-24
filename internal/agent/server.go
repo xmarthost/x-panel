@@ -91,6 +91,7 @@ type Agent struct {
 	Log                             *slog.Logger
 	locks                           sync.Map // per-subsystem mutexes
 	routes                          map[string]handler
+	supportMu                       sync.Mutex // support.go: root's authorized_keys
 	semOnce                         sync.Once
 	conns, bigLines                 chan struct{}   // R2-WB-6
 	testExempt                      map[string]bool // tests only: extra gate-exempt methods
@@ -199,6 +200,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.rootKeyRoutes())
 	mergeRoutes(a.routes, map[string]handler{rpc.MHardware: bind(a.hardware)})
 	mergeRoutes(a.routes, a.ea4Routes())      // ea4x.go
+	mergeRoutes(a.routes, a.supportRoutes())  // support.go
 	mergeRoutes(a.routes, a.compatRoutes())   // compat.go
 	mergeRoutes(a.routes, a.relocateRoutes()) // move/rename accounts (relocate.go)
 	mergeRoutes(a.routes, a.clusterxRoutes()) // v0.4 clusterx (DNS cluster, plugins)

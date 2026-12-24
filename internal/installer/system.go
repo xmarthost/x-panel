@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
@@ -455,5 +456,12 @@ func (in *Installer) cronPAMSystemd() error {
 	if next := CronPAMWithSystemd(string(orig)); next != string(orig) {
 		return in.writeFile(p, next, 0o644)
 	}
+	return nil
+}
+
+// QuotaSetup is the quota step of the installation on its own.
+func QuotaSetup(ctx context.Context, out io.Writer) error {
+	in := &Installer{S: &State{}, out: out, log: io.Discard}
+	in.setupQuota(ctx)
 	return nil
 }

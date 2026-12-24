@@ -8,7 +8,7 @@ import { Wrench, ChartLine, ShieldBan, ListFilter,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
 	Truck, LayoutGrid, Layers, Shield, Webhook, MonitorCog, PlugZap,
-	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp, Megaphone, Feather } from '@lucide/svelte';
+	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp, Megaphone, Feather, LifeBuoy, FileCode } from '@lucide/svelte';
 
 import { get } from 'svelte/store';
 import { session } from './stores.js';
@@ -131,11 +131,18 @@ export const adminGroups = [
 		{ id: 'servers', icon: Server, to: '/servers', kw: 'multi server node cluster mtls agent sunucu düğüm', adminOnly: true },
 		{ id: 'integrations', icon: Cpu, to: '/integrations', kw: 'providers license imunify monarx detect' },
 		{ id: 'cron_times', icon: CalendarCog, to: '/cron-times', kw: 'cron update backup time schedule', adminOnly: true },
+		{ id: 'quota_setup', icon: HardDrive, to: '/quota-setup', kw: 'disk quota xfs ext4 limit', adminOnly: true },
+		{ id: 'server_profile', icon: Server, to: '/server-profile', kw: 'role dns mail database node standard', adminOnly: true },
 		{ id: 'server_time', icon: Clock, to: '/time', kw: 'timezone ntp clock saat', adminOnly: true },
 		{ id: 'stats_config', icon: ChartLine, to: '/stats-config', kw: 'awstats webalizer statistics bandwidth', adminOnly: true },
 		{ id: 'root_terminal', icon: Terminal, to: '/terminal', kw: 'ssh shell console root', adminOnly: true },
 		{ id: 'tweak_settings', icon: SlidersHorizontal, to: '/tweak-settings', kw: 'tweak settings feature toggle ince ayar', adminOnly: true },
 		{ id: 'update_prefs', icon: RefreshCw, to: '/update-prefs', kw: 'apt dnf upgrade security reboot güncelleme', adminOnly: true }
+	] },
+	{ id: 'support', icon: LifeBuoy, adminOnly: true, tools: [
+		{ id: 'support_ticket', icon: Mail, to: '/support/ticket', kw: 'help request email', adminOnly: true },
+		{ id: 'support_access', icon: KeyRound, to: '/support/access', kw: 'grant temporary ssh key root', adminOnly: true },
+		{ id: 'support_center', icon: LifeBuoy, to: '/support/center', kw: 'help diagnostics report', adminOnly: true }
 	] },
 	{ id: 'networking', icon: Network, adminOnly: true, tools: [
 		{ id: 'change_hostname', icon: Server, to: '/hostname', kw: 'hostname fqdn sunucu adı', adminOnly: true },
@@ -383,8 +390,11 @@ export const adminGroups = [
 		{ id: 'restart_cron', icon: RefreshCw, to: '/restart/cron', kw: 'crond' }
 	] },
 	{ id: 'development', icon: Code2, tools: [
-		{ id: 'api_docs', icon: BookOpen, href: '/openapi.json', kw: 'openapi rest' },
+		{ id: 'api_docs', icon: BookOpen, to: '/dev/api-docs', kw: 'openapi rest uapi whmapi1' },
+		{ id: 'appconfig', icon: PlugZap, to: '/dev/apps', kw: 'plugin register compat cpanel softaculous', adminOnly: true },
+		{ id: 'plugin_file', icon: FileCode, to: '/dev/plugin-file', kw: 'install.json tar.gz icon', adminOnly: true },
 		{ id: 'admin_tokens', icon: KeyRound, to: '/api-tokens', kw: 'api token bearer key whmcs' },
+		{ id: 'manage_hooks', icon: Webhook, to: '/dev/hooks', kw: 'event script plugin', adminOnly: true },
 		{ id: 'billing', icon: Receipt, to: '/billing', adminOnly: true, kw: 'whmcs billing hostbill blesta provisioning fatura' }
 	] },
 	{ id: 'plugins_group', icon: PlugZap, adminOnly: true, tools: [

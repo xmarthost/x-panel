@@ -126,6 +126,16 @@ func main() {
 		os.Exit(ea4Rebuild())
 	case "ea4-apply": // started by the agent in a unit of its own
 		os.Exit(ea4Apply())
+	case "quota-setup": // called by the agent (Initial Quota Setup)
+		if os.Geteuid() != 0 {
+			fmt.Fprintln(os.Stderr, "only root can do this")
+			os.Exit(1)
+		}
+		if err := installer.QuotaSetup(context.Background(), os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	case "compat": // folders and commands other hosting software expects
 		os.Exit(compatCmd(args))
 	case "openapi":

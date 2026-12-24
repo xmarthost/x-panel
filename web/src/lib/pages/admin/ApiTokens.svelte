@@ -46,7 +46,7 @@
 </script>
 
 <PageHead title={$t('tools.admin_tokens')} icon={Webhook} />
-<p>{$t('tok.admin_intro')} <a href="/openapi.json" target="_blank" rel="noreferrer">{$t('tools.api_docs')}</a></p>
+<p>{$t('tok.admin_intro')} <a href={u("/openapi.json")} target="_blank" rel="noreferrer">{$t('tools.api_docs')}</a></p>
 {#if !list}<p aria-busy="true">{$t('common.loading')}</p>
 {:else if made}
 	<div class="alert ok" role="status"><div><b>{$t('tok.made', { name: made.name })}</b><p>{$t('tok.once')}</p><p><code>{made.token}</code> <button class="btn sm" onclick={copy}><Copy size={13} /> {$t('ddn.copy')}</button></p><p>{$t('tok.use')} <code>Authorization: Bearer …</code></p></div></div>

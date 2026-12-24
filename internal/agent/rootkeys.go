@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/crypto/ssh"
 
@@ -68,11 +69,13 @@ func rootKeyCount() int {
 	b, _ := os.ReadFile(rootAuthKeys)
 	n := 0
 	for len(b) > 0 {
-		_, _, _, rest, err := ssh.ParseAuthorizedKey(b)
+		_, comment, _, rest, err := ssh.ParseAuthorizedKey(b)
 		if err != nil {
 			break
 		}
-		n, b = n+1, rest
+		if b = rest; !strings.HasPrefix(comment, accessMark) { // those end by themselves
+			n++
+		}
 	}
 	return n
 }
