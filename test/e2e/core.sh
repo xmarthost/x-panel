@@ -158,9 +158,9 @@ s_ssl() {
 
 s_logs() {
   web "$CDOM" -L -o /dev/null "http://$CDOM/core-log-probe-$XP_TAG"; sleep 2
-  api cu GET /api/v1/user/logs "/api/v1/user/logs?domain=$CDOM&kind=access"; check logs "raw access log contains the request" bash -c "echo '$BODY' | grep -q core-log-probe-$XP_TAG"
-  api cu GET /api/v1/user/logs "/api/v1/user/logs?domain=$CDOM&kind=error"; check logs "error log readable" code_is 200
-  api cu GET /api/v1/user/logs "/api/v1/user/logs?domain=other.example&kind=access"; check logs "foreign domain refused" code_4xx
+  api cu GET /api/v1/user/stats/latest "/api/v1/user/stats/latest?domain=$CDOM"; check logs "raw access log contains the request" bash -c "echo '$BODY' | grep -q core-log-probe-$XP_TAG"
+  api cu GET /api/v1/user/stats/errors /api/v1/user/stats/errors; check logs "error log readable" code_is 200
+  api cu GET /api/v1/user/stats/latest "/api/v1/user/stats/latest?domain=other.example"; check logs "foreign domain refused" code_4xx
 }
 
 s_php() {

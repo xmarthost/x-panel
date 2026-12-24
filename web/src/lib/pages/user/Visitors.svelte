@@ -1,74 +1,50 @@
 <script>
-	// v1.1: visitor statistics (Awstats/Visitors style) from the domain's access log.
-	import { BarChart3 } from '@lucide/svelte';
+	// Visitors: the latest requests of one domain.
+	import { Search, Settings, RefreshCw, ArrowLeft } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr } from '$lib/util.js';
+	import { TableState } from '$lib/table.svelte.js';
 	import PageHead from '$lib/components/PageHead.svelte';
-	let domains = $state([]);
-	let domain = $state('');
-	let st = $state(null);
-	let busy = $state(false);
-	async function load() {
-		try {
-			domains = (await api.get('/user/stats/visitors')).domains ?? [];
-			if (!domain && domains.length) { domain = domains[0]; show(); }
-		} catch (e) { showErr(e); }
-	}
-	async function show() {
-		if (!domain) return;
-		busy = true;
-		try { st = (await api.get('/user/stats/visitors?domain=' + encodeURIComponent(domain))).stats; } catch (e) { showErr(e); }
-		busy = false;
-	}
-	const max = (rows) => Math.max(1, ...(rows ?? []).map((r) => r.n ?? 0));
-	const tot = (k) => (st?.days ?? []).reduce((a, d) => a + (d[k] ?? 0), 0);
-	const fmtB = (n) => (n > 1 << 30 ? (n / (1 << 30)).toFixed(1) + ' GB' : n > 1 << 20 ? (n / (1 << 20)).toFixed(1) + ' MB' : Math.round((n ?? 0) / 1024) + ' KB');
-	load();
+	import SortTh from '$lib/components/SortTh.svelte';
+	import PageKeys from '$lib/components/PageKeys.svelte';
+	let doms = $state(null), dom = $state(''), rows = $state(null), search = $state(''), menu = $state(false);
+	const COLS = ['ip', 'url', 'time', 'size', 'status', 'method', 'referrer', 'agent'];
+	let on = $state({ ip: true, url: true, time: true, size: true, status: false, method: false, referrer: true, agent: true });
+	api.get('/user/stats/programs').then((d) => (doms = d.domains)).catch((e) => { doms = []; showErr(e); });
+	const list = new TableState(() => doms ?? [], { key: 'domain', size: 100 });
+	const tbl = new TableState(() => { const q = search.trim().toLowerCase(); return (rows ?? []).filter((r) => !q || COLS.some((c) => on[c] && String(c === 'time' ? when(r.time) : r[c]).toLowerCase().includes(q))); }, { key: 'time', dir: -1, size: 50 });
+	const when = (s) => new Date(s * 1000).toLocaleString(undefined, { timeZone: 'UTC' });
+	const sent = $derived((rows ?? []).reduce((a, r) => a + r.size, 0));
+	const span = $derived((rows ?? []).length ? [Math.min(...rows.map((r) => r.time)), Math.max(...rows.map((r) => r.time))] : null);
+	async function show(d) { dom = d; rows = null; menu = false; try { rows = (await api.get('/user/stats/latest?domain=' + encodeURIComponent(d))).rows; } catch (e) { rows = []; showErr(e); } }
 </script>
 
-<PageHead title={$t('tools.visitors')} desc={$t('v11.visitors_desc')} icon={BarChart3} />
-<div class="stack">
-	<div class="card"><div class="card-body row wraprow">
-		<label class="field" style="max-width:360px"><span>{$t('webx.domain')}</span>
-			<select bind:value={domain} onchange={show} disabled={!domains.length}>{#each domains as d}<option value={d}>{d}</option>{/each}</select></label>
-		<button class="btn" onclick={show} disabled={busy || !domain}>{$t('v11.refresh')}</button>
-	</div></div>
-	{#if st}
-		{#if st.status !== 'ok'}<p class="empty">{$t('v11.no_log')}</p>{/if}
-		<div class="card"><div class="card-body kv small">
-			<div>{$t('v11.hits')}</div><div>{tot('hits')}</div>
-			<div>{$t('v11.pages')}</div><div>{tot('pages')}</div>
-			<div>{$t('v11.unique_visitors')}</div><div>{tot('visitors')}</div>
-			<div>{$t('v11.bandwidth')}</div><div>{fmtB(tot('bytes'))}</div>
-			{#if st.truncated}<div></div><div class="muted">{$t('v11.truncated')}</div>{/if}
-		</div></div>
-		{#if st.days?.length}
-			<div class="card tw"><div class="card-head"><h2>{$t('v11.by_day')}</h2></div>
-				<table class="table"><thead><tr><th>{$t('v11.day')}</th><th>{$t('v11.hits')}</th><th>{$t('v11.pages')}</th><th>{$t('v11.unique_visitors')}</th><th>{$t('v11.bandwidth')}</th></tr></thead>
-					<tbody>{#each st.days as d}<tr><td>{d.day}</td><td>{d.hits}</td><td>{d.pages}</td><td>{d.visitors}</td><td>{fmtB(d.bytes)}</td></tr>{/each}</tbody></table></div>
-		{/if}
-		{#each [['pages', 'v11.top_pages'], ['referrers', 'v11.top_referrers'], ['browsers', 'v11.browsers'], ['systems', 'v11.systems'], ['codes', 'v11.status_codes'], ['hosts', 'v11.top_hosts']] as [k, label]}
-			{#if st[k]?.length}
-				<div class="card tw">
-					<div class="card-head"><h2>{$t(label)}</h2></div>
-					<table class="table"><tbody>
-						{#each st[k] as r}
-							<tr><td class="mono small">{r.key}</td><td style="width:45%"><div class="bar" style="width:{Math.round((r.n / max(st[k])) * 100)}%"></div></td><td class="right">{r.n}</td></tr>
-						{/each}
-					</tbody></table>
-				</div>
-			{/if}
-		{/each}
-		{#if st.recent?.length}
-			<div class="card tw"><div class="card-head"><h2>{$t('v11.recent')}</h2></div>
-				<table class="table small"><tbody>{#each st.recent as h}<tr><td>{new Date(h.time * 1000).toLocaleString()}</td><td class="mono">{h.ip}</td><td class="mono">{h.method} {h.path}</td><td>{h.status}</td></tr>{/each}</tbody></table></div>
-		{/if}
-		{#if !tot('hits')}<p class="empty">{$t('v11.no_traffic')}</p>{/if}
+<PageHead title={$t('tools.visitors')} />
+<div class="cl">
+	{#if !dom}
+		<p>{$t('met.vis_intro')}</p>
+		<h2>{$t('met.select_domain')}</h2>
+		<table class="ct"><thead><tr><SortTh tbl={list} key="domain" label={$t('domains.domain')} /><th style="width:30%">{$t('met.view')}</th></tr></thead>
+			<tbody>{#each list.page as d (d.domain)}<tr><td>{d.domain}</td><td><button class="linkbtn" onclick={() => show(d.domain)} aria-label={$t('met.view_x', { x: d.domain })}><Search size={15} /></button></td></tr>
+			{:else}<tr><td colspan="2" class="none">{$t(doms ? 'zed.no_domains' : 'common.loading')}</td></tr>{/each}</tbody></table>
+	{:else}
+		<p>{$t('met.vis_of', { x: dom })}</p>
+		{#if span}<p>{$t('met.period', { from: when(span[0]), to: when(span[1]) })}<br />{$t('met.sent', { n: sent.toLocaleString() })}</p>{/if}
+		<div class="bar"><input type="search" bind:value={search} oninput={() => tbl.go(1)} placeholder={$t('common.search')} aria-label={$t('common.search')} /><span>{$t('met.matches', { n: tbl.total })}</span>
+			<div class="g"><button class="ib" onclick={() => (menu = !menu)} aria-expanded={menu} aria-label={$t('met.columns')}><Settings size={16} /></button><button class="ib" onclick={() => show(dom)} aria-label={$t('zed.refresh')}><RefreshCw size={16} /></button>
+				{#if menu}<div class="mn">{#each COLS as c}<label><input type="checkbox" bind:checked={on[c]} /> {$t('met.c_' + c)}</label>{/each}</div>{/if}</div></div>
+		<div class="tw"><table class="ct vt"><thead><tr>{#each COLS as c}{#if on[c]}<SortTh {tbl} key={c} label={$t('met.c_' + c)} />{/if}{/each}</tr></thead>
+			<tbody>{#each tbl.page as r}<tr>{#each COLS as c}{#if on[c]}<td class={c}>{c === 'time' ? when(r.time) : c === 'size' ? r.size.toLocaleString() : r[c]}</td>{/if}{/each}</tr>
+			{:else}<tr><td colspan="8" class="none">{$t(rows ? 'met.no_visits' : 'common.loading')}</td></tr>{/each}</tbody></table></div>
+		{#if rows?.length}<PageKeys {tbl} sizes={[20, 50, 100, 500, 1000]} />{/if}
+		<p class="gb"><button class="linkbtn" onclick={() => (dom = '')}><ArrowLeft size={14} /> {$t('common.go_back')}</button></p>
 	{/if}
 </div>
 
 <style>
-	.wraprow { flex-wrap: wrap; align-items: flex-end; gap: 12px; }
-	.bar { height: 8px; border-radius: 4px; background: var(--accent, #3b82f6); min-width: 2px; }
+	.bar { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border: 1px solid var(--border); border-bottom: 0; background: linear-gradient(var(--card), var(--card-2)); } .bar input[type='search'] { width: 260px; height: 32px; }
+	.g { margin-left: auto; display: flex; gap: 4px; position: relative; } .ib { border: 1px solid var(--border); background: var(--card); height: 32px; width: 34px; display: grid; place-items: center; cursor: pointer; color: var(--text); }
+	.mn { position: absolute; right: 0; top: 36px; z-index: 5; background: var(--card); border: 1px solid var(--border); box-shadow: 0 2px 8px rgb(0 0 0 / .2); padding: 10px 14px; display: grid; gap: 8px; white-space: nowrap; }
+	.vt { font-size: 13px; } .vt td.url, .vt td.referrer, .vt td.agent { max-width: 260px; } .vt td.time, .vt td.ip { white-space: nowrap; } .gb { text-align: center; margin-top: 30px !important; } .gb .linkbtn { display: inline-flex; gap: 5px; align-items: center; }
 </style>

@@ -30,15 +30,21 @@ type BWDay struct {
 	Hits  int64  `json:"hits"`
 }
 
+type BWHour struct {
+	Hour  int64 `json:"hour"` // unix time of the full hour
+	Bytes int64 `json:"bytes"`
+}
+
 type BWDomainResult struct {
-	Domain  string  `json:"domain"`
-	Inode   uint64  `json:"inode"`
-	Offset  int64   `json:"offset"`
-	Days    []BWDay `json:"days"`
-	Skipped int64   `json:"skipped"`          // unparsable lines
-	More    bool    `json:"more"`             // bound hit: more data waiting
-	Status  string  `json:"status"`           // ok | no_log | rotated
-	Reason  string  `json:"reason,omitempty"` // when not ok
+	Domain  string   `json:"domain"`
+	Inode   uint64   `json:"inode"`
+	Offset  int64    `json:"offset"`
+	Days    []BWDay  `json:"days"`
+	Hours   []BWHour `json:"hours"`
+	Skipped int64    `json:"skipped"`          // unparsable lines
+	More    bool     `json:"more"`             // bound hit: more data waiting
+	Status  string   `json:"status"`           // ok | no_log | rotated
+	Reason  string   `json:"reason,omitempty"` // when not ok
 }
 
 type BWScanResult struct {

@@ -622,8 +622,8 @@ func (a *Agent) logTail(ctx context.Context, p rpc.LogTail) (rpc.LogLines, error
 		return out, err
 	}
 	kind := "access"
-	if p.Kind == "error" {
-		kind = "error"
+	if p.Kind == "error" || p.Kind == "apache-error" {
+		kind = p.Kind
 	}
 	n := p.Lines
 	if n <= 0 || n > 1000 {
@@ -642,7 +642,7 @@ func (a *Agent) logTail(ctx context.Context, p rpc.LogTail) (rpc.LogLines, error
 	if err != nil {
 		return out, err
 	}
-	const max = 512 << 10
+	const max = 2 << 20 // 1,000 long lines; stays below the message limit
 	off := int64(0)
 	if st.Size() > max {
 		off = st.Size() - max

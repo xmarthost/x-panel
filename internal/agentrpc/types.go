@@ -536,7 +536,7 @@ type ServiceAction struct {
 type LogTail struct {
 	User   string `json:"user"`
 	Domain string `json:"domain"`
-	Kind   string `json:"kind"` // access|error
+	Kind   string `json:"kind"` // access|error|apache-error
 	Lines  int    `json:"lines"`
 }
 

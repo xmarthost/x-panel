@@ -90,7 +90,7 @@ func (a *Agent) bandwidthScan(ctx context.Context, p rpc.BWScanParams) (rpc.BWSc
 // ScanDomlog reads at most max bytes of complete lines of one log, starting at
 // offset when the file is still the same inode (else from 0: rotated).
 func ScanDomlog(path, domain string, inode uint64, offset, max int64) rpc.BWDomainResult {
-	res := rpc.BWDomainResult{Domain: domain, Status: "ok", Days: []rpc.BWDay{}, Inode: inode, Offset: offset}
+	res := rpc.BWDomainResult{Domain: domain, Status: "ok", Days: []rpc.BWDay{}, Hours: []rpc.BWHour{}, Inode: inode, Offset: offset}
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		res.Status, res.Reason = "no_log", "log file not found"
@@ -121,7 +121,8 @@ func ScanDomlog(path, domain string, inode uint64, offset, max int64) rpc.BWDoma
 		return res
 	}
 	days := map[string]*rpc.BWDay{}
-	consumed, skipped, more := ParseAccessLog(io.LimitReader(f, max), days)
+	hours := map[int64]int64{}
+	consumed, skipped, more := ParseAccessLog(io.LimitReader(f, max), days, hours)
 	res.Offset = offset + consumed
 	res.Skipped = skipped
 	res.More = more || res.Offset < st.Size() && consumed >= max-bwMaxLine
@@ -133,6 +134,10 @@ func ScanDomlog(path, domain string, inode uint64, offset, max int64) rpc.BWDoma
 	for _, k := range keys {
 		res.Days = append(res.Days, *days[k])
 	}
+	for h, n := range hours {
+		res.Hours = append(res.Hours, rpc.BWHour{Hour: h, Bytes: n})
+	}
+	sort.Slice(res.Hours, func(i, j int) bool { return res.Hours[i].Hour < res.Hours[j].Hour })
 	return res
 }
 
@@ -140,7 +145,7 @@ func ScanDomlog(path, domain string, inode uint64, offset, max int64) rpc.BWDoma
 // into days (UTC). Only complete (newline-terminated) lines are consumed; the
 // returned count is the number of bytes consumed so a partial trailing line is
 // re-read next time. Over-long lines are skipped as unparsable.
-func ParseAccessLog(r io.Reader, days map[string]*rpc.BWDay) (consumed, skipped int64, more bool) {
+func ParseAccessLog(r io.Reader, days map[string]*rpc.BWDay, hours map[int64]int64) (consumed, skipped int64, more bool) {
 	br := bufio.NewReaderSize(r, 64<<10)
 	for {
 		line, err := br.ReadSlice('\n')
@@ -162,11 +167,13 @@ func ParseAccessLog(r io.Reader, days map[string]*rpc.BWDay) (consumed, skipped 
 			return consumed, skipped, len(line) > 0
 		}
 		consumed += int64(len(line))
-		day, b, ok := parseCombined(line)
+		at, b, ok := parseCombined(line)
 		if !ok {
 			skipped++
 			continue
 		}
+		day := at.Format("2006-01-02")
+		hours[at.Truncate(time.Hour).Unix()] += b
 		d := days[day]
 		if d == nil {
 			d = &rpc.BWDay{Day: day}
@@ -177,22 +184,23 @@ func ParseAccessLog(r io.Reader, days map[string]*rpc.BWDay) (consumed, skipped 
 	}
 }
 
-// parseCombined extracts the UTC day and the bytes field of one combined line:
+// parseCombined extracts the UTC time and the bytes field of one combined line:
 // ip - user [10/Oct/2026:13:55:36 +0300] "GET / HTTP/1.1" 200 1234 "ref" "ua"
-func parseCombined(l []byte) (string, int64, bool) {
+func parseCombined(l []byte) (time.Time, int64, bool) {
+	var none time.Time
 	i := bytes.IndexByte(l, '[')
 	j := bytes.IndexByte(l, ']')
 	if i < 0 || j < i {
-		return "", 0, false
+		return none, 0, false
 	}
 	t, err := time.Parse("02/Jan/2006:15:04:05 -0700", string(l[i+1:j]))
 	if err != nil {
-		return "", 0, false
+		return none, 0, false
 	}
 	rest := l[j+1:]
 	q1 := bytes.IndexByte(rest, '"')
 	if q1 < 0 {
-		return "", 0, false
+		return none, 0, false
 	}
 	q2 := q1 + 1
 	for q2 < len(rest) { // request may contain escaped quotes (\x22 in nginx, but be safe)
@@ -202,23 +210,23 @@ func parseCombined(l []byte) (string, int64, bool) {
 		q2++
 	}
 	if q2 >= len(rest) {
-		return "", 0, false
+		return none, 0, false
 	}
 	f := bytes.Fields(rest[q2+1:])
 	if len(f) < 2 {
-		return "", 0, false
+		return none, 0, false
 	}
 	if _, err := strconv.Atoi(string(f[0])); err != nil {
-		return "", 0, false
+		return none, 0, false
 	}
 	var n int64
 	if string(f[1]) != "-" {
 		n, err = strconv.ParseInt(string(f[1]), 10, 64)
 		if err != nil || n < 0 {
-			return "", 0, false
+			return none, 0, false
 		}
 	}
-	return t.UTC().Format("2006-01-02"), n, true
+	return t.UTC(), n, true
 }
 
 // ---- fail2ban --------------------------------------------------------------

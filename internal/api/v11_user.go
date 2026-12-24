@@ -48,6 +48,7 @@ type SSHAuthorizeReq struct {
 
 func (s *Server) mountV11User(r chi.Router) {
 	s.op(r, "GET", "/user/stats/visitors", "stats", "Visitor statistics (Awstats/Visitors style) of one own domain (?domain=); without it, the list of domains", nil, s.h(s.visitorStats))
+	s.mountMetrics(r)
 	s.op(r, "GET", "/user/email/routing", "email", "Email routing (local / remote / backup MX / automatic) of the own mail domains", nil, s.h(s.emailRoutingList))
 	s.op(r, "PUT", "/user/email/routing/{domain}", "email", "Set the email routing of one own mail domain", EmailRoutingReq{}, s.h(s.emailRoutingSet))
 	s.mountBoxTrapper(r)

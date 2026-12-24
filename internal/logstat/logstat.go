@@ -27,6 +27,7 @@ type Hit struct {
 	Time     time.Time
 	Method   string
 	Path     string // without the query string
+	Query    string
 	Status   int
 	Bytes    int64
 	Referrer string
@@ -89,7 +90,7 @@ func ParseLine(l []byte) (Hit, bool) {
 	if f := strings.Fields(req); len(f) >= 2 {
 		h.Method, h.Path = f[0], f[1]
 		if q := strings.IndexByte(h.Path, '?'); q >= 0 {
-			h.Path = h.Path[:q]
+			h.Path, h.Query = h.Path[:q], h.Path[q+1:]
 		}
 	}
 	f := bytes.Fields(rest)

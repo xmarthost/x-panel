@@ -140,6 +140,22 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			note = "The storage engine for the table doesn't support repair"
 		}
 		out = rpc.DBCheckResult{Tables: []rpc.DBTableState{{Table: "wp_options", Text: note, NoRepair: p.Repair}, {Table: "wp_posts", Text: note, NoRepair: p.Repair}}}
+	case rpc.MStatsHave:
+		out = rpc.StatsHave{Programs: []string{"awstats", "webalizer"}}
+	case rpc.MStatsRun, rpc.MFTPScan:
+		conv(rpc.StatsRunResult{Failed: []string{}}, result)
+		return nil
+	case rpc.MStatsPage:
+		out = rpc.StatsText{Text: "<!DOCTYPE html><title>development build</title><p>AWStats is not part of the development build."}
+	case rpc.MLogChunk:
+		var p rpc.LogChunk
+		conv(params, &p)
+		b := []byte("198.51.100.20 - - [24/Dec/2026:10:00:00 +0000] \"GET / HTTP/2.0\" 200 1234 \"-\" \"development build\"\n")
+		c := rpc.LogChunkData{Size: int64(len(b)), ModUnix: time.Now().Unix()}
+		if p.Length > 0 && p.Offset < c.Size {
+			c.Content = base64.StdEncoding.EncodeToString(b[p.Offset:])
+		}
+		out = c
 	case rpc.MFTPUsage:
 		var p rpc.FTPUsageReq
 		conv(params, &p)
@@ -287,6 +303,9 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		t := time.Now()
 		for i := 0; i < 25; i++ {
 			ts := t.Add(-time.Duration(i*97) * time.Second)
+			if p.Kind == "apache-error" {
+				break
+			}
 			if p.Kind == "error" {
 				lines = append(lines, fmt.Sprintf("%s [error] 1234#1234: *%d open() \"/home/demo/public_html/favicon.ico\" failed (2: No such file or directory), client: 203.0.113.%d, server: %s",
 					ts.Format("2006/01/02 15:04:05"), 900+i, 10+i, p.Domain))

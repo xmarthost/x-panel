@@ -52,6 +52,8 @@ func featureOf(method, path string) []string {
 		return []string{"mail", "calendars"}
 	case strings.HasPrefix(path, "/user/stats/visitors"):
 		return []string{"visitors"}
+	case strings.HasPrefix(path, "/user/stats/webalizer-ftp"):
+		return []string{"ftp"}
 	case strings.HasPrefix(path, "/user/gpg"):
 		return []string{"encryption"}
 	case strings.HasPrefix(path, "/user/ssh-keys"):

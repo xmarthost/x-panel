@@ -20,7 +20,7 @@ garbage line
 
 func TestParseAccessLog(t *testing.T) {
 	days := map[string]*rpc.BWDay{}
-	n, skipped, more := ParseAccessLog(strings.NewReader(bwLines+`9.9.9.9 - - [11/Oct/2026:12:00:00 +0000] "GET`), days)
+	n, skipped, more := ParseAccessLog(strings.NewReader(bwLines+`9.9.9.9 - - [11/Oct/2026:12:00:00 +0000] "GET`), days, map[int64]int64{})
 	if n != int64(len(bwLines)) || skipped != 1 || !more {
 		t.Fatalf("consumed=%d want %d skipped=%d more=%v", n, len(bwLines), skipped, more)
 	}
@@ -36,7 +36,7 @@ func TestParseAccessLog(t *testing.T) {
 func TestParseAccessLogLongLine(t *testing.T) {
 	long := `1.1.1.1 - - [10/Oct/2026:10:00:00 +0000] "GET /` + strings.Repeat("a", 200<<10) + ` HTTP/1.1" 200 5 "-" "-"` + "\n"
 	days := map[string]*rpc.BWDay{}
-	n, skipped, _ := ParseAccessLog(strings.NewReader(long+bwLines), days)
+	n, skipped, _ := ParseAccessLog(strings.NewReader(long+bwLines), days, map[int64]int64{})
 	if n != int64(len(long)+len(bwLines)) || skipped != 2 {
 		t.Fatalf("n=%d skipped=%d", n, skipped)
 	}

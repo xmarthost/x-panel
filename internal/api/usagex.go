@@ -411,6 +411,11 @@ func (s *Server) bandwidthCollect(ctx context.Context) (int, error) {
 					return lines, err
 				}
 			}
+			for _, h := range d.Hours {
+				if err := s.addHourly(ctx, d.Domain, "http", h.Hour, h.Bytes); err != nil {
+					return lines, err
+				}
+			}
 			if _, err := s.Store.DB.ExecContext(ctx, `INSERT INTO bw_cursors(domain,inode,offset,status,updated_at) VALUES(?,?,?,?,?)
 				ON CONFLICT(domain) DO UPDATE SET inode=excluded.inode, offset=excluded.offset, status=excluded.status, updated_at=excluded.updated_at`,
 				d.Domain, int64(d.Inode), d.Offset, d.Status, now); err != nil {
@@ -422,13 +427,19 @@ func (s *Server) bandwidthCollect(ctx context.Context) (int, error) {
 		}
 		cur = next
 	}
-	return lines, nil
+	return lines, s.ftpCollect(ctx)
 }
 
 // bandwidthHousekeep drops old days and cursors of deleted domains.
 func (s *Server) bandwidthHousekeep(ctx context.Context, now time.Time) {
 	cut := now.UTC().AddDate(0, 0, -bwRetainDays).Format("2006-01-02")
 	_, _ = s.Store.DB.ExecContext(ctx, `DELETE FROM bw_daily WHERE day<?`, cut)
+	_, _ = s.Store.DB.ExecContext(ctx, `DELETE FROM bw_hourly WHERE (service='http' AND hour<?) OR hour<?`, now.AddDate(0, 0, -9).Unix(), now.AddDate(0, 0, -bwRetainDays).Unix())
+	for _, q := range []string{`DELETE FROM bw_hourly WHERE domain NOT IN (SELECT name FROM domains)`, `DELETE FROM stats_off WHERE domain NOT IN (SELECT name FROM domains)`,
+		`DELETE FROM stats_state WHERE source LIKE 'web:%' AND substr(source,5) NOT IN (SELECT name FROM domains)`,
+		`DELETE FROM stats_state WHERE source LIKE 'ftp:%' AND source<>'ftp:' AND CAST(substr(source,5) AS INTEGER) NOT IN (SELECT id FROM users)`} {
+		_, _ = s.Store.DB.ExecContext(ctx, q)
+	}
 	_, _ = s.Store.DB.ExecContext(ctx, `DELETE FROM bw_cursors WHERE domain NOT IN (SELECT name FROM domains)`)
 }
 

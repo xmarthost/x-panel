@@ -36,7 +36,7 @@ func MethodTimeout(method string) time.Duration {
 	case MSSLIssue:
 		return 5 * time.Minute
 	case MAccountCreate, MAccountTerminate, MDiskUsage, MMailUsage, MFiles,
-		MDBCheck, MDBRename, MXferAnalyse, MBackupFind,
+		MDBCheck, MDBRename, MXferAnalyse, MBackupFind, MStatsRun,
 		MAppxInstall, MAppxAppDeps: // large downloads: Nextcloud, npm packages
 		return 10 * time.Minute
 	default:

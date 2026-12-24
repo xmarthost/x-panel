@@ -85,7 +85,7 @@ email_accounts person+letter|forwarders forward+letter|email_routing branch+lett
 file_manager folder+pencil|images picture|directory_privacy eye+folder|disk_usage disk+pie|ftp_accounts person+ftp|ftp_connections branch+ftp|backups clock|web_disk disk+branch|backup_wizard clock|git git|file_restore clock+folder
 phpmyadmin table+wand|mysql_databases database+gear|db_wizard database+wand|remote_mysql database+globe|postgresql database+star|pg_browser table+eye|db_processes database+pulse
 wordpress layout+wand|site_publisher layout+pencil|domains globe|subdomains globe+plus|aliases link|redirects swap+globe|zone_editor globe+pencil|dynamic_dns cycle+globe|dns_tools globe+gear|cloudflare cloud+globe
-visitors people+eye|errors page+warn|bandwidth chart+pulse|raw_access page+down|resource_usage gauge
+visitors people+eye|errors page+warn|bandwidth chart+pulse|raw_access page+down|awstats chart+eye|traffic_summary chart+globe|webalizer chart+gear|webalizer_ftp chart+ftp|metrics_editor chart+pencil|resource_usage gauge
 ssh_access screen+key|ssh_keys key|ip_blocker globe+stop|ssl_status shield+lock|api_tokens key+code|hotlink link+stop|leech_protection people+stop|modsecurity shield+gear|two_factor phone+lock
 multiphp php+gear|php_ini php+pencil|app_installer cube+down|nodejs stack+code
 terminal screen|cron_jobs watch+gear|track_dns lens+globe|directory_indexes tree|error_pages layout+warn|apache_handlers cog|mime_types page+gear|malware_scans bug+check

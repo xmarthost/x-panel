@@ -359,7 +359,7 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 		p = []string{"nginx", "mariadb-server", "mariadb-client", "quota", "acl", "rsync", "cron", "nftables", "fail2ban", "python3-systemd",
 			"unzip", "zip", "bzip2", "logrotate", "openssl", "sqlite3", "openssh-server", "strace", "bubblewrap"}
 		if profile != "minimal" {
-			p = append(p, "apache2", "pdns-server", "pdns-backend-sqlite3", "pure-ftpd", "php"+l.DefaultPHP+"-sqlite3")
+			p = append(p, "apache2", "pdns-server", "pdns-backend-sqlite3", "pure-ftpd", "php"+l.DefaultPHP+"-sqlite3", "awstats", "webalizer")
 		}
 		if profile == "full" {
 			p = append(p, "postfix", "postfix-lmdb", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sieve", "dovecot-managesieved", "rspamd", "redis-server")
@@ -371,7 +371,7 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 		p = []string{"nginx", "mariadb-server", "mariadb", "quota", "acl", "rsync", "cronie", "nftables", "fail2ban-server", "fail2ban-systemd",
 			"unzip", "zip", "bzip2", "logrotate", "openssl", "sqlite", "policycoreutils-python-utils", "openssh-server", "strace", "bubblewrap"}
 		if profile != "minimal" {
-			p = append(p, "httpd", "pdns", "pdns-backend-sqlite", "pure-ftpd", "php-pdo")
+			p = append(p, "httpd", "pdns", "pdns-backend-sqlite", "pure-ftpd", "php-pdo", "awstats", "webalizer")
 		}
 		if profile == "full" {
 			p = append(p, "postfix", "postfix-lmdb", "dovecot", "dovecot-pigeonhole", "rspamd", "redis")

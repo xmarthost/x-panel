@@ -192,6 +192,16 @@ func (in *Installer) cfgApache(ctx context.Context) error {
 				return err
 			}
 		}
+		// These packages publish their pages below every site, for "local"
+		// visitors; behind nginx everyone is local. Emptied, not removed: a
+		// package update would bring a missing file back.
+		for _, f := range []string{"/etc/httpd/conf.d/awstats.conf", "/etc/httpd/conf.d/webalizer.conf"} {
+			if _, err := os.Stat(f); err == nil {
+				if err := in.writeFile(f, "# Managed by xPanel: the statistics are shown in the panel only.\n", 0o644); err != nil {
+					return err
+				}
+			}
+		}
 		if err := in.writeFile("/etc/httpd/conf.d/xpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
 			return err
 		}

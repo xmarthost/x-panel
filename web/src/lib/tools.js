@@ -67,10 +67,15 @@ export const userGroups = [
 		{ id: 'cloudflare', icon: Cloud, to: '/cloudflare', kw: 'cloudflare cdn proxy dns', feature: 'cloudflare' }
 	] },
 	{ id: 'metrics', icon: BarChart3, tools: [
-		{ id: 'visitors', icon: Users, to: '/stats/visitors', kw: 'visits awstats webalizer analytics ziyaretçi istatistik', feature: 'visitors' },
+		{ id: 'visitors', icon: Users, to: '/stats/visitors', kw: 'visits analytics latest ziyaretçi' },
 		{ id: 'errors', icon: FileWarning, to: '/logs/error', kw: 'error log' },
 		{ id: 'bandwidth', icon: Activity, to: '/bandwidth', kw: 'traffic transfer trafik bant genişliği' },
-		{ id: 'raw_access', icon: FileText, to: '/logs/access', kw: 'access log visitors' },
+		{ id: 'raw_access', icon: FileText, to: '/logs/access', kw: 'access log archive download' },
+		{ id: 'awstats', icon: BarChart3, to: '/stats/program/awstats', kw: 'awstats statistics istatistik' },
+		{ id: 'traffic_summary', icon: BarChart3, to: '/stats/summary', kw: 'analog pages referrers browsers statistics istatistik', feature: 'visitors' },
+		{ id: 'webalizer', icon: BarChart3, to: '/stats/program/webalizer', kw: 'webalizer statistics istatistik' },
+		{ id: 'webalizer_ftp', icon: BarChart3, to: '/stats/program/webalizer-ftp', kw: 'ftp statistics istatistik', feature: 'ftp' },
+		{ id: 'metrics_editor', icon: Settings, to: '/stats/editor', kw: 'statistics programs choose istatistik' },
 		{ id: 'resource_usage', icon: Gauge, to: '/usage', kw: 'cpu memory io kaynak kullanımı' }
 	] },
 	{ id: 'security', icon: Shield, tools: [

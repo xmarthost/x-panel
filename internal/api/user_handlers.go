@@ -213,7 +213,6 @@ func (s *Server) userRoutes(r chi.Router) {
 		s.op(r, "POST", "/user/ssl/autossl", "ssl", "Run AutoSSL (Let's Encrypt) for one domain", SSLReq{}, s.h(s.runAutoSSL))
 		s.op(r, "GET", "/user/php", "php", "Installed PHP versions and per-domain selection", nil, s.h(s.userPHP))
 		s.op(r, "GET", "/user/disk", "metrics", "Disk usage by directory, databases and mail (?path= one folder)", nil, s.h(s.diskUsage))
-		s.op(r, "GET", "/user/logs", "metrics", "Access or error log tail (?domain=&kind=access|error)", nil, s.h(s.logs))
 		s.op(r, "GET", "/user/backups", "backup", "List restic snapshots", nil, s.h(s.listBackups))
 		s.op(r, "POST", "/user/backups", "backup", "Run a backup now", BackupReq{}, s.h(s.runBackup))
 		s.op(r, "POST", "/user/backups/restore", "backup", "Restore files, a directory or a database from a snapshot", RestoreReq{}, s.h(s.restoreBackup))
@@ -2242,24 +2241,6 @@ func (s *Server) diskUsage(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	pkg := s.packageOf(r.Context(), u)
 	return map[string]any{"usage": du, "databases": sizes.Sizes, "quota_bytes": bytesLimit(pkg.DiskMB)}, nil
-}
-
-func (s *Server) logs(w http.ResponseWriter, r *http.Request) (any, error) {
-	q := r.URL.Query()
-	u := userOf(r)
-	domain := q.Get("domain")
-	if domain == "" {
-		domain = u.PrimaryDomain
-	}
-	d, err := s.ownDomainByName(r, domain)
-	if err != nil || d.Kind == "alias" {
-		return nil, notFound()
-	}
-	var out rpc.LogLines
-	if err := s.agentCall(r, rpc.MLogTail, rpc.LogTail{User: u.Username, Domain: d.Name, Kind: q.Get("kind"), Lines: 300}, &out); err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 // ---- backups ---------------------------------------------------------------------------------
