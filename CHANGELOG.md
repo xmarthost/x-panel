@@ -27,6 +27,8 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 - The administrator is root and logs in with the root password of the server.
 - New AlmaLinux installations use the EasyApache 4 packages and their paths; existing servers keep theirs.
 - The installer asks which database server and version to install.
+- The installer leaves download mirrors that are too slow instead of waiting for them.
+- Park a Domain and Email Routing Configuration start with the domain, not with the account.
 
 ## v1.2.1 — 2026-10-11 (signed releases, one-command install)
 

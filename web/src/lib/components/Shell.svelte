@@ -349,7 +349,7 @@
 			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
 		</main>
-		{#if realm}<footer class="foot"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a>{#if realm !== 'admin'}{#each ['docs_url', 'help_url', 'privacy_url'].filter((k) => $meta?.brand?.[k]) as k}<a href={$meta.brand[k]} target="_blank" rel="noopener noreferrer">{$t('brand.' + k)}</a>{/each}{/if}</nav></footer>{/if}
+		{#if realm}<footer class="foot"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a>{#if realm === 'admin'}<a href={u('/news')}>{$t('nav.news')}</a><a href={u('/dev/api-docs')}>{$t('nav.docs')}</a>{#if me?.role === 'admin'}<a href={u('/support/center')}>{$t('groups.support')}</a>{/if}{/if}{#if realm !== 'admin'}{#each ['docs_url', 'help_url', 'privacy_url'].filter((k) => $meta?.brand?.[k]) as k}<a href={$meta.brand[k]} target="_blank" rel="noopener noreferrer">{$t('brand.' + k)}</a>{/each}{/if}</nav></footer>{/if}
 	</div>
 </div>
 

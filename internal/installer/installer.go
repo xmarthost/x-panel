@@ -222,7 +222,21 @@ func (in *Installer) sh(ctx context.Context, argv ...string) error {
 	return err
 }
 
+// dnfFast makes dnf leave a mirror that stays below 30 kB/s for 20 seconds; by
+// default it waits for hours. Without another mirror the plain command follows.
+var dnfFast = []string{"--setopt=timeout=20", "--setopt=minrate=30000"}
+
 func (in *Installer) shOut(ctx context.Context, stdin []byte, argv ...string) (string, error) {
+	if argv[0] == "dnf" && !strings.HasPrefix(argv[1], "--setopt") {
+		fast := append(append([]string{"dnf"}, dnfFast...), argv[1:]...)
+		if out, err := in.shRun(ctx, stdin, fast...); err == nil {
+			return out, nil
+		}
+	}
+	return in.shRun(ctx, stdin, argv...)
+}
+
+func (in *Installer) shRun(ctx context.Context, stdin []byte, argv ...string) (string, error) {
 	in.logf("$ %s", strings.Join(argv, " "))
 	cctx, cancel := context.WithTimeout(ctx, 45*time.Minute)
 	defer cancel()

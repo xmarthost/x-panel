@@ -33,12 +33,12 @@
 {#if fn}
 	<h2>{$t('devt.layer')}</h2>
 	<p>{$t('devt.layer_api')}</p>
-	{#each [['whmapi1', fn.whm], ['uapi', fn.uapi], ['cpapi2', fn.api2]] as [n, l]}<h3>{n}</h3><p class="fn">{#each l as x}<code>{x}</code> {/each}</p>{/each}
+	{#each [['whmapi1', fn.whm], ['uapi', fn.uapi], ['cpapi2', fn.api2]] as [n, l]}<h3>{n}</h3><p class="fn">{#each l as x}<code>{x}</code>{' '}{/each}</p>{/each}
 {/if}
 
 <style>
 	.p { font-family: monospace; font-size: 12px; word-break: break-all; }
-	.fn { line-height: 2; }
+	.fn { line-height: 2; overflow-wrap: anywhere; }
 	input { max-width: 420px; margin: 8px 0 12px; }
 	pre { white-space: pre-wrap; }
 </style>

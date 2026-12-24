@@ -1,17 +1,19 @@
 <script>
 	// Email Routing: whether this server keeps a domain's mail or passes it on.
+	import { untrack } from 'svelte';
 	import { Route, Info, SquareChevronDown } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { u } from '$lib/nav.js';
 	import { showErr, ok } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
+	let { params } = $props();
 	let data = $state(null);
-	let name = $state('');
+	let name = $state(untrack(() => params?.domain ?? '')); // set when the administrator chose the domain
 	let mode = $state('');
 	let busy = $state(false);
 	let more = $state({});
-	async function load() { try { data = await api.get('/user/email/routing'); name ||= data.domains[0]?.domain ?? ''; mode = cur?.mode ?? ''; } catch (e) { showErr(e); } }
+	async function load() { try { data = await api.get('/user/email/routing'); if (!data.domains.some((d) => d.domain === name)) name = data.domains[0]?.domain ?? ''; mode = cur?.mode ?? ''; } catch (e) { showErr(e); } }
 	let cur = $derived(data?.domains.find((d) => d.domain === name));
 	load();
 	async function save(e) {

@@ -103,7 +103,9 @@
 		"ssl": "SSL/TLS",
 		"backups": "Backups",
 		"security": "Password & Security",
-		"preferences": "Preferences"
+		"preferences": "Preferences",
+		"docs": "Documentation",
+		"news": "News"
 	},
 	"shell": {
 		"search_tools": "Search tools (/)",
@@ -9307,5 +9309,17 @@
 		"path": "Address",
 		"does": "What it does",
 		"layer_api": "Functions for software made for other panels, as commands and at /json-api and /execute."
+	},
+	"dfn": {
+		"park_lead": "A parked domain shows the website of another domain on this server and shares its mail.",
+		"on": "Park on this domain",
+		"type": "Type the domain",
+		"or": "or choose it from the list",
+		"new": "Domain to park",
+		"submit": "Submit",
+		"reset": "Reset",
+		"parked": "{name} now shows {on}.",
+		"mx_lead": "Choose the domain whose mail routing you want to change.",
+		"ttl_default": "Default: {n}"
 	}
 }

@@ -5,7 +5,7 @@
 	import { goto, u } from '$lib/nav.js';
 	import { allAccounts, allDomains } from '$lib/accounts.js';
 	import { waitJob } from '$lib/jobs.js';
-	import { t } from '$lib/i18n/index.js';
+	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import { onDestroy } from 'svelte';
 	import AccountPicker from '$lib/components/AccountPicker.svelte';
@@ -81,7 +81,7 @@
 		<input type="search" class="mid" bind:value={f.q} placeholder={$t('common.search')} aria-label={$t('zones.filter')} />
 		<div class="lst"><label><input type="checkbox" checked={pick.length === d.length && d.length > 0} onchange={(e) => (pick = e.currentTarget.checked ? d.map((x) => x.name) : [])} /> <b>{$t('common.all')}</b></label>
 			{#each d.filter((x) => x.name.includes(f.q.trim().toLowerCase())) as z (z.id)}<label><input type="checkbox" bind:group={pick} value={z.name} /> <b>{z.name}</b>{z.username === 'root' ? '' : ` (${z.username})`}</label>{/each}</div>
-		<label for="z-ttl"><b>TTL ({$t('zones.seconds')})</b></label><input id="z-ttl" class="mid" type="number" min="60" max="604800" bind:value={f.ttl} required />
+		<label for="z-ttl"><b>TTL ({$t('zones.seconds')})</b></label><input id="z-ttl" class="mid" type="number" min="60" max="604800" bind:value={f.ttl} required /> <span class="muted">{$t('dfn.ttl_default', { n: $fmt.num(14400) })}</span>
 		<button class="btn primary" disabled={busy || !pick.length} aria-busy={busy}>{$t('zones.ttl_go')}</button>
 	</form>
 	{#if res}<div class="callout" class:good={res.every((r) => !r.error)} role="status">{#each res as r}<div><b>{r.domain}</b>: {r.error ? $t('sys.st_failed') + ' ' + r.error : $t('sys.st_ok')}</div>{/each}</div>{/if}

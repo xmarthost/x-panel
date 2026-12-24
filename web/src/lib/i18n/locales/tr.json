@@ -103,7 +103,9 @@
 		"ssl": "SSL/TLS",
 		"backups": "Yedekler",
 		"security": "Parola ve Güvenlik",
-		"preferences": "Tercihler"
+		"preferences": "Tercihler",
+		"docs": "Belgeler",
+		"news": "Haberler"
 	},
 	"shell": {
 		"search_tools": "Araçlarda ara (/)",
@@ -9307,5 +9309,17 @@
 		"path": "Adres",
 		"does": "Ne yapar",
 		"layer_api": "Diğer paneller için yazılmış yazılımlara yönelik işlevler; komut olarak ve /json-api ile /execute adreslerinde."
+	},
+	"dfn": {
+		"park_lead": "Park edilen alan adı, bu sunucudaki başka bir alan adının sitesini gösterir ve e-postasını paylaşır.",
+		"on": "Şu alan adının üzerine",
+		"type": "Alan adını yazın",
+		"or": "veya listeden seçin",
+		"new": "Park edilecek alan adı",
+		"submit": "Gönder",
+		"reset": "Sıfırla",
+		"parked": "{name} artık {on} sitesini gösteriyor.",
+		"mx_lead": "E-posta yönlendirmesini değiştirmek istediğiniz alan adını seçin.",
+		"ttl_default": "Varsayılan: {n}"
 	}
 }

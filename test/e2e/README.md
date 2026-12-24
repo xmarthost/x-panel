@@ -23,7 +23,7 @@ ClamAV and YARA.
 ## Run
 
 ```sh
-export XP_ADMIN_PASS='…'          # printed once by the installer
+export XP_ADMIN_PASS='…'          # the root password of the server
 export XP_TAG=run1 XP_OUT=$PWD/out # unique suffix for test accounts, output directory
 ./v11.sh            # v1.1 parity features (needs to run first: creates the webhook receiver + account u$XP_TAG)
 ./v10.sh            # v0.4 features

@@ -11,6 +11,7 @@
 	import { showErr } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import AccountPicker from '$lib/components/AccountPicker.svelte';
+	import DomainFn from './DomainFn.svelte';
 	import NotFound from '$lib/pages/NotFound.svelte';
 	let { params } = $props();
 	// tool -> [page, title, fixed parameters]
@@ -70,10 +71,11 @@
 	<div onclickcapture={links}>{#if Comp}<Comp params={{ domain: sp.get('domain') ?? '', ...(tool[3] ?? {}) }} />{/if}</div>
 {:else}
 	<PageHead title={$t(tool[1])} />
-	<form onsubmit={open}>
+	{#if params.tool === 'park' || params.tool === 'routing'}{#key params.tool}<DomainFn fn={params.tool} />{/key}
+	{:else}<form onsubmit={open}>
 		<AccountPicker {accounts} bind:value={sel} />
 		<button class="btn primary" style="margin-top:14px" disabled={!sel}>{$t('pick.go')}</button>
-	</form>
+	</form>{/if}
 {/if}
 
 <style>.who { margin: 0 0 8px; }</style>

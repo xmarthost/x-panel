@@ -5,7 +5,7 @@ set -u
 : "${XP_HOST:=127.0.0.1}"
 : "${XP_ADMIN_PORT:=2087}"
 : "${XP_USER_PORT:=2083}"
-: "${XP_ADMIN_USER:=xpadmin}"
+: "${XP_ADMIN_USER:=root}"
 : "${XP_ADMIN_PASS:?set XP_ADMIN_PASS (installer prints it once)}"
 : "${XP_OUT:=$(pwd)/out}"
 : "${XP_TAG:=e2e$(date +%H%M)}"           # unique suffix for usernames/domains
