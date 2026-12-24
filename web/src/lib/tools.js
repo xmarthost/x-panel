@@ -230,9 +230,9 @@ export const adminGroups = [
 		{ id: 'list_accounts', icon: ListChecks, to: '/accounts', kw: 'users' },
 		{ id: 'list_parked', icon: Link2, to: '/list/parked', kw: 'alias park' },
 		{ id: 'list_subdomains', icon: Waypoints, to: '/list/subdomains', kw: 'sub' },
-		{ id: 'list_suspended', icon: PauseCircle, to: '/accounts?status=suspended', kw: 'suspend' },
+		{ id: 'list_suspended', icon: PauseCircle, to: '/list/suspended', kw: 'suspend' },
 		{ id: 'over_quota', icon: PieChart, to: '/list/over-quota', kw: 'disk quota kota' },
-		{ id: 'bandwidth', icon: Activity, to: '/bandwidth', kw: 'traffic transfer trafik' }
+		{ id: 'view_bandwidth', icon: Activity, to: '/bandwidth', kw: 'traffic transfer trafik' }
 	] },
 	{ id: 'account_functions', icon: UserPlus, tools: [
 		{ id: 'change_ip', icon: Network, to: '/account-fn/ip', kw: 'ip address dedicated', adminOnly: true },
@@ -349,7 +349,7 @@ export const adminGroups = [
 		{ id: 'process_killer', icon: ShieldBan, to: '/process-killer', kw: 'irc bouncer bot sniffer psybnc' },
 		{ id: 'process_manager', icon: Activity, to: '/processes', kw: 'kill top ps' },
 		{ id: 'current_disk_usage', icon: HardDrive, to: '/disks', kw: 'df iostat disk' },
-		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
+		{ id: 'running_processes', icon: ListChecks, to: '/running-processes', kw: 'ps top' }
 	] },
 	{ id: 'panel_group', icon: LayoutGrid, tools: [
 		{ id: 'changelog', icon: ScrollText, to: '/changelog', adminOnly: true, kw: 'release notes version' },
@@ -398,7 +398,7 @@ export const adminGroups = [
 const PRIV = Object.fromEntries(`
 my_nameservers ns-config|account_ssl ssl|file_restoration file-restore|dns_cluster clustering
 apache_status status|process_log status|server_info status|service_status status|current_disk_usage stats
-list_accounts list-accts acct-summary|list_parked list-accts|list_subdomains list-accts|list_suspended list-accts|over_quota list-accts|bandwidth show-bandwidth
+list_accounts list-accts acct-summary|list_parked list-accts|list_subdomains list-accts|list_suspended list-accts|over_quota list-accts|view_bandwidth show-bandwidth
 change_contact_email edit-account|create_account create-acct|force_password passwd|limit_bandwidth limit-bandwidth edit-account|manage_suspension suspend-acct|manage_demo demo-setup
 manage_shell allow-shell|modify_account edit-account|change_password passwd|quota_modification quota edit-account|raw_apache_log create-user-session|rearrange_account rearrange-accts
 reset_bandwidth limit-bandwidth edit-account|terminate_account kill-acct|upgrade_account upgrade-account

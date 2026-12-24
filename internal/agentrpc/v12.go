@@ -10,35 +10,42 @@ import (
 // v1.2: the administrator signs in as root with the server's root password,
 // and the server functions an administrator expects in the panel.
 const (
-	MRootVerify    = "root.verify"          // server: is this the root password of the system?
-	MRootPassword  = "root.password"        // server: change the root password of the system
-	MTermRootOpen  = "term.open_root"       // server: a root shell; the agent checks the root password itself
-	MTimeGet       = "system.time.get"      // server: time zone and clock state
-	MTimeSet       = "system.time.set"      // server: time zone, NTP synchronisation
-	MResolverGet   = "system.resolver.get"  // server: nameservers this server asks
-	MResolverSet   = "system.resolver.set"  // server: change them
-	MReboot        = "system.reboot"        // server: restart the machine
-	MProcList      = "system.proc.list"     // server: running processes
-	MProcKill      = "system.proc.kill"     // server: end one process, or all of a hosting account
-	MProcTrace     = "system.proc.trace"    // server: system calls of one process for a few seconds
-	MDiskInfo      = "system.disk.info"     // server: file systems and disk activity
-	MHostTweaksGet = "system.tweaks.get"    // server: security switches of the host
-	MHostTweaksSet = "system.tweaks.set"    // server: change one of them
-	MRootKeysGet   = "system.rootkeys.get"  // server: keys that may log in as root
-	MRootKeysSet   = "system.rootkeys.set"  // server: add or remove one
-	MUserdirSet    = "web.userdir.set"      // server: addresses of the form /~user
-	MModSecGet     = "modsec.get"           // server: ModSecurity settings, own rules and vendors
-	MModSecSet     = "modsec.set"           // server: replace the settings (tested, taken back on failure)
-	MModSecVendor  = "modsec.vendor"        // server: install, replace or remove the files of a vendor
-	MModSecRules   = "modsec.rules"         // server: rules of all vendors
-	MModSecHits    = "modsec.hits"          // server: newest entries of the audit log
-	MHostAccessGet = "system.access.get"    // server: Host Access Control rules
-	MHostAccessSet = "system.access.set"    // server: replace them
-	MWheelGet      = "system.wheel.get"     // server: users that may become root
-	MWheelSet      = "system.wheel.set"     // server: add or remove one
-	MApacheStatus  = "system.apache.status" // server: Apache workers and requests
-	MPkgInstall    = "system.pkg.install"   // server: install distribution packages
-	MPkgRebuildDB  = "system.pkg.rebuilddb" // server: rebuild the RPM database
+	MRootVerify    = "root.verify"         // server: is this the root password of the system?
+	MRootPassword  = "root.password"       // server: change the root password of the system
+	MTermRootOpen  = "term.open_root"      // server: a root shell; the agent checks the root password itself
+	MTimeGet       = "system.time.get"     // server: time zone and clock state
+	MTimeSet       = "system.time.set"     // server: time zone, NTP synchronisation
+	MResolverGet   = "system.resolver.get" // server: nameservers this server asks
+	MResolverSet   = "system.resolver.set" // server: change them
+	MReboot        = "system.reboot"       // server: restart the machine
+	MProcList      = "system.proc.list"    // server: running processes
+	MProcFiles     = "system.proc.files"   // server: program file and directory of each
+	MProcKill      = "system.proc.kill"    // server: end one process, or all of a hosting account
+	MProcTrace     = "system.proc.trace"   // server: system calls of one process for a few seconds
+	MDiskInfo      = "system.disk.info"    // server: file systems and disk activity
+	MHostTweaksGet = "system.tweaks.get"   // server: security switches of the host
+	MHostTweaksSet = "system.tweaks.set"   // server: change one of them
+	// root: the actions of ssh.keys.* on ~root/.ssh, with the same parameters
+	MRootKeyList      = "system.rootkeys.list"
+	MRootKeyImport    = "system.rootkeys.import"
+	MRootKeyGenerate  = "system.rootkeys.generate"
+	MRootKeyAuthorize = "system.rootkeys.authorize"
+	MRootKeyShow      = "system.rootkeys.show"
+	MRootKeyDelete    = "system.rootkeys.delete"
+	MHardware         = "system.hardware"      // server: processors, memory and disks
+	MUserdirSet       = "web.userdir.set"      // server: addresses of the form /~user
+	MModSecGet        = "modsec.get"           // server: ModSecurity settings, own rules and vendors
+	MModSecSet        = "modsec.set"           // server: replace the settings (tested, taken back on failure)
+	MModSecVendor     = "modsec.vendor"        // server: install, replace or remove the files of a vendor
+	MModSecRules      = "modsec.rules"         // server: rules of all vendors
+	MModSecHits       = "modsec.hits"          // server: newest entries of the audit log
+	MHostAccessGet    = "system.access.get"    // server: Host Access Control rules
+	MHostAccessSet    = "system.access.set"    // server: replace them
+	MWheelGet         = "system.wheel.get"     // server: users that may become root
+	MWheelSet         = "system.wheel.set"     // server: add or remove one
+	MApacheStatus     = "system.apache.status" // server: Apache workers and requests
+	MPkgInstall       = "system.pkg.install"   // server: install distribution packages
+	MPkgRebuildDB     = "system.pkg.rebuilddb" // server: rebuild the RPM database
 )
 
 type RootVerifyParams struct {
@@ -102,6 +109,10 @@ type Proc struct {
 	Mem     float64 `json:"mem"`
 	Elapsed int64   `json:"elapsed"`
 	Command string  `json:"command"`
+	// MProcFiles only
+	Name string `json:"name,omitempty"`
+	File string `json:"file,omitempty"`
+	Cwd  string `json:"cwd,omitempty"`
 }
 
 type ProcListResult struct {
@@ -187,20 +198,41 @@ type HostTweakSetParams struct {
 	User string `json:"user"`
 }
 
-type RootKey struct {
-	Fingerprint string `json:"fingerprint"`
-	Type        string `json:"type"`
-	Comment     string `json:"comment"`
+// HardwareResult is the page Server Information.
+type HardwareResult struct {
+	Processors []Processor    `json:"processors"`
+	Uname      string         `json:"uname"`
+	Memory     []string       `json:"memory"` // what the kernel found at start
+	Usage      MemoryUsage    `json:"usage"`
+	Disks      []PhysicalDisk `json:"disks"`
 }
 
-type RootKeysResult struct {
-	Keys []RootKey `json:"keys"`
+type Processor struct {
+	Vendor string `json:"vendor"`
+	Name   string `json:"name"`
+	MHz    string `json:"mhz"`
+	Cache  string `json:"cache"`
 }
 
-// RootKeysSetParams adds a public key, or removes the one with a fingerprint.
-type RootKeysSetParams struct {
-	Add    string `json:"add"`
-	Remove string `json:"remove"`
+// MemoryUsage in bytes.
+type MemoryUsage struct {
+	Total     uint64 `json:"total"`
+	Used      uint64 `json:"used"`
+	Free      uint64 `json:"free"`
+	Shared    uint64 `json:"shared"`
+	Cache     uint64 `json:"cache"`
+	Available uint64 `json:"available"`
+	SwapTotal uint64 `json:"swap_total"`
+	SwapUsed  uint64 `json:"swap_used"`
+	SwapFree  uint64 `json:"swap_free"`
+}
+
+type PhysicalDisk struct {
+	Name     string `json:"name"`
+	Model    string `json:"model"`
+	Size     uint64 `json:"size"`
+	Rotating bool   `json:"rotating"`
+	ReadOnly bool   `json:"read_only"`
 }
 
 // UserdirDefault among the hosts stands for the addresses of the server.

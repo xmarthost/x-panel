@@ -25,8 +25,6 @@ import (
 	"syscall"
 	"time"
 
-	"golang.org/x/crypto/ssh"
-
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/netsec"
 	"github.com/xmarthost/x-panel/internal/validate"
@@ -40,11 +38,10 @@ func init() {
 		rpc.MResolverSet:   "server (validated nameserver addresses)",
 		rpc.MReboot:        "server (reboot, no arguments from the caller)",
 		rpc.MProcList:      "server (read-only process list)",
+		rpc.MProcFiles:     "server (read-only process list)",
 		rpc.MDiskInfo:      "server (read-only file system list)",
 		rpc.MHostTweaksGet: "server (read-only host switches)",
 		rpc.MHostTweaksSet: "server (one switch from a fixed list)",
-		rpc.MRootKeysGet:   "server (read-only list of root's keys)",
-		rpc.MRootKeysSet:   "server (one parsed public key of root)",
 		rpc.MUserdirSet:    "server (accounts and document roots checked, generated file)",
 		rpc.MModSecGet:     "server (read-only)", rpc.MModSecRules: "server (read-only)", rpc.MModSecHits: "server (read-only, bounded part of the audit log)",
 		rpc.MModSecSet: "server (validated settings and rules, config test before use)", rpc.MModSecVendor: "server (checked rule files below a fixed folder)",
@@ -66,9 +63,8 @@ func (a *Agent) v12SystemRoutes() map[string]handler {
 	return map[string]handler{
 		rpc.MTimeGet: bind(a.timeGet), rpc.MTimeSet: bind(a.timeSet),
 		rpc.MResolverGet: bind(a.resolverGet), rpc.MResolverSet: bind(a.resolverSet),
-		rpc.MReboot: bind(a.reboot), rpc.MProcList: bind(a.procList), rpc.MProcKill: bind(a.procKill), rpc.MProcTrace: bind(a.procTrace),
+		rpc.MReboot: bind(a.reboot), rpc.MProcList: bind(a.procList), rpc.MProcFiles: bind(a.procFiles), rpc.MProcKill: bind(a.procKill), rpc.MProcTrace: bind(a.procTrace),
 		rpc.MDiskInfo: bind(a.diskInfo), rpc.MHostTweaksGet: bind(a.hostTweaksGet), rpc.MHostTweaksSet: bind(a.hostTweaksSet),
-		rpc.MRootKeysGet: bind(a.rootKeysGet), rpc.MRootKeysSet: bind(a.rootKeysSet),
 		rpc.MUserdirSet: bind(a.userdirSet),
 		rpc.MModSecGet:  bind(a.modsecGet), rpc.MModSecSet: bind(a.modsecSet), rpc.MModSecVendor: bind(a.modsecVendor),
 		rpc.MModSecRules: bind(a.modsecRules), rpc.MModSecHits: bind(a.modsecHits),
@@ -286,6 +282,35 @@ func (a *Agent) procList(ctx context.Context, _ rpc.Empty) (rpc.ProcListResult, 
 		return rpc.ProcListResult{}, errf("action_failed", "ps failed")
 	}
 	return rpc.ProcListResult{Processes: ParsePS(out)}, nil
+}
+
+// procFiles adds the name, the program file and the current directory. The
+// links in /proc of other users' processes need more than the agent may do,
+// so a short unit of its own reads them.
+func (a *Agent) procFiles(ctx context.Context, _ rpc.Empty) (rpc.ProcListResult, error) {
+	r, err := a.procList(ctx, rpc.Empty{})
+	if err != nil {
+		return r, err
+	}
+	argv := []string{"/usr/bin/find", procDir, "-maxdepth", "2", "-regex", procDir + "/[0-9]+/\\(exe\\|cwd\\)", "-printf", "%P\\t%l\\n"}
+	if appxSystemd(a) {
+		argv = append([]string{"/usr/bin/systemd-run", "--quiet", "--collect", "--wait", "--pipe", "--"}, argv...)
+	}
+	out, _ := v11Cmd(ctx, nil, argv...) // processes end while it runs: what was read is good
+	links := map[string]string{}
+	for _, l := range strings.Split(out, "\n") {
+		if k, v, ok := strings.Cut(l, "\t"); ok {
+			links[k] = v
+		}
+	}
+	for i := range r.Processes {
+		p := &r.Processes[i]
+		id := strconv.Itoa(p.PID)
+		b, _ := os.ReadFile(filepath.Join(procDir, id, "comm"))
+		p.Name, p.File, p.Cwd = strings.TrimSpace(string(b)), links[id+"/exe"], links[id+"/cwd"]
+	}
+	sort.Slice(r.Processes, func(i, j int) bool { return r.Processes[i].PID < r.Processes[j].PID })
+	return r, nil
 }
 
 // procUID is the owner of a process (replaced in tests).
@@ -828,7 +853,7 @@ func (a *Agent) hostTweaksSet(ctx context.Context, p rpc.HostTweakSetParams) (rp
 	case rpc.TweakSMTP:
 		err = a.smtpRestrict(ctx, p.On)
 	case rpc.TweakSSHPassword:
-		if !p.On && len(readRootKeys()) == 0 {
+		if !p.On && rootKeyCount() == 0 {
 			return rpc.HostTweaksResult{}, errf("no_root_key", "root has no SSH key: switching passwords off would lock you out")
 		}
 		err = a.sshdSet(ctx, "PasswordAuthentication", map[bool]string{true: "yes", false: "no"}[p.On])
@@ -849,91 +874,6 @@ func (a *Agent) hostTweaksSet(ctx context.Context, p rpc.HostTweakSetParams) (rp
 		return rpc.HostTweaksResult{}, errf("action_failed", "%s", lastLines(err.Error(), 2))
 	}
 	return a.hostTweaksGet(ctx, rpc.Empty{})
-}
-
-// ---- root's SSH keys ------------------------------------------------------------
-
-type rootKeyLine struct {
-	line string
-	key  rpc.RootKey
-}
-
-func readRootKeys() []rootKeyLine {
-	out := []rootKeyLine{}
-	b, _ := os.ReadFile(rootAuthKeys)
-	for _, l := range strings.Split(string(b), "\n") {
-		k, c, _, _, err := ssh.ParseAuthorizedKey([]byte(l))
-		if err != nil {
-			continue
-		}
-		out = append(out, rootKeyLine{l, rpc.RootKey{Fingerprint: ssh.FingerprintSHA256(k), Type: k.Type(), Comment: c}})
-	}
-	return out
-}
-
-func (a *Agent) rootKeysGet(_ context.Context, _ rpc.Empty) (rpc.RootKeysResult, error) {
-	r := rpc.RootKeysResult{Keys: []rpc.RootKey{}}
-	for _, k := range readRootKeys() {
-		r.Keys = append(r.Keys, k.key)
-	}
-	return r, nil
-}
-
-func (a *Agent) rootKeysSet(ctx context.Context, p rpc.RootKeysSetParams) (rpc.RootKeysResult, error) {
-	defer a.lock("root-keys")()
-	b, err := os.ReadFile(rootAuthKeys)
-	if err != nil && !os.IsNotExist(err) {
-		return rpc.RootKeysResult{}, errf("action_failed", "root's keys cannot be read")
-	}
-	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
-	if len(b) == 0 {
-		lines = nil
-	}
-	switch {
-	case p.Add != "" && p.Remove == "":
-		k, c, opts, rest, err := ssh.ParseAuthorizedKey([]byte(p.Add))
-		if err != nil || len(opts) > 0 || len(strings.TrimSpace(string(rest))) > 0 {
-			return rpc.RootKeysResult{}, errf("invalid_ssh_key", "this is not one public key")
-		}
-		for _, x := range readRootKeys() {
-			if x.key.Fingerprint == ssh.FingerprintSHA256(k) {
-				return rpc.RootKeysResult{}, errf("key_exists", "the key is already there")
-			}
-		}
-		c = strings.Map(func(r rune) rune {
-			if r < 32 || r == 127 {
-				return -1
-			}
-			return r
-		}, c)
-		lines = append(lines, strings.TrimSpace(strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k)))+" "+c))
-	case p.Remove != "" && p.Add == "":
-		n := len(lines)
-		for _, x := range readRootKeys() {
-			if x.key.Fingerprint == p.Remove {
-				lines = slices.DeleteFunc(lines, func(l string) bool { return l == x.line })
-			}
-		}
-		if len(lines) == n {
-			return rpc.RootKeysResult{}, errf("not_found", "no such key")
-		}
-		if len(readRootKeys()) == 1 && sshdEffective(ctx)["passwordauthentication"] == "no" {
-			return rpc.RootKeysResult{}, errf("no_root_key", "this is the last key and password logins are off")
-		}
-	default:
-		return rpc.RootKeysResult{}, errf("bad_params", "add or remove one key")
-	}
-	if err := os.MkdirAll(filepath.Dir(rootAuthKeys), 0o700); err != nil {
-		return rpc.RootKeysResult{}, errf("action_failed", "root's .ssh directory cannot be created")
-	}
-	out := ""
-	if len(lines) > 0 {
-		out = strings.Join(lines, "\n") + "\n"
-	}
-	if err := writeAtomic(rootAuthKeys, []byte(out), 0o600, 0, 0); err != nil {
-		return rpc.RootKeysResult{}, errf("action_failed", "root's keys cannot be written")
-	}
-	return a.rootKeysGet(ctx, rpc.Empty{})
 }
 
 // ---- wheel ----------------------------------------------------------------------

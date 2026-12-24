@@ -42,6 +42,19 @@ func TestBandwidthLimitBlocksSites(t *testing.T) {
 	if exceeded() {
 		t.Fatal("a higher limit does not open the sites")
 	}
+	// FTP belongs to the same limit
+	if _, err := db.Exec(`INSERT INTO bw_hourly(domain,service,hour,bytes) VALUES('bw.e2e.test','ftp',?,?),('bw.e2e.test','http',?,?)`, e.srv.Now().Unix()/3600*3600, 15<<20, e.srv.Now().Unix()/3600*3600, 20<<20); err != nil {
+		t.Fatal(err)
+	}
+	e.srv.bandwidthEnforce(ctx, 0)
+	if !exceeded() {
+		t.Fatal("20 MB web and 15 MB FTP of 30 MB used and not blocked")
+	}
+	_, b := a.call("GET", "/api/v1/admin/bandwidth", nil)
+	acc, _ := b["accounts"].([]any)
+	if len(acc) != 1 || acc[0].(map[string]any)["ftp_bytes"] != float64(15<<20) || acc[0].(map[string]any)["limit_mb"] != float64(30) || acc[0].(map[string]any)["blocked"] != true {
+		t.Fatalf("%v", acc)
+	}
 	set("10")
 	if c, b := a.call("POST", "/api/v1/admin/bandwidth/lift", json.RawMessage(`{}`)); c != 200 || b["unblocked"] != float64(1) {
 		t.Fatalf("lift: %d %s", c, b)

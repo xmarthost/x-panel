@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package ppk writes SSH private keys in the format of PuTTY and WinSCP
-// (version 2, which old and new versions read).
+// (version 2, which old and new versions read) and reads versions 2 and 3.
 package ppk
 
 import (

@@ -1,13 +1,10 @@
 <script>
 	import { Activity } from '@lucide/svelte';
-	import { page } from '$app/state';
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import Modal from '$lib/components/Modal.svelte';
-	// /processes = Process Manager (may end processes); /processes?view=1 = Show Current Running Processes
-	let viewOnly = $derived(page.url.searchParams.get('view') === '1');
 	let rows = $state(null);
 	let user = $state('');
 	let trace = $state(null);
@@ -26,19 +23,17 @@
 	}
 </script>
 
-<PageHead title={$t(viewOnly ? 'tools.running_processes' : 'tools.process_manager')} icon={Activity} />
+<PageHead title={$t('tools.process_manager')} icon={Activity} />
 {#if rows}
-	{#if !viewOnly}
-		<form class="kill" onsubmit={(e) => { e.preventDefault(); if (user) kill(0, user); }}>
-			<label for="pu">{$t('sys.kill_all_of')}</label>
-			<select id="pu" bind:value={user}>{#each users as u}<option value={u}>{u}</option>{/each}</select>
-			<button class="btn primary" disabled={!user}>{$t('sys.kill_all')}</button>
-		</form>
-	{/if}
+	<form class="kill" onsubmit={(e) => { e.preventDefault(); if (user) kill(0, user); }}>
+		<label for="pu">{$t('sys.kill_all_of')}</label>
+		<select id="pu" bind:value={user}>{#each users as u}<option value={u}>{u}</option>{/each}</select>
+		<button class="btn primary" disabled={!user}>{$t('sys.kill_all')}</button>
+	</form>
 	<div class="tw"><table class="pt">
 		<thead><tr><th>{$t('sys.pid')}</th><th>{$t('sys.owner')}</th><th>{$t('sys.priority')}</th><th class="cpu">{$t('sys.cpu')}</th><th class="mem">{$t('sys.mem')}</th><th>{$t('sys.command')}</th></tr></thead>
 		<tbody>{#each rows as p (p.pid)}<tr>
-			<td class="nw">{p.pid}{#if !viewOnly}{' '}(<button class="linkbtn" onclick={() => follow(p)}>{$t('sys.trace')}</button>) (<button class="linkbtn" onclick={() => kill(p.pid, p.user)}>{$t('sys.kill')}</button>){/if}</td>
+			<td class="nw">{p.pid}{' '}(<button class="linkbtn" onclick={() => follow(p)}>{$t('sys.trace')}</button>) (<button class="linkbtn" onclick={() => kill(p.pid, p.user)}>{$t('sys.kill')}</button>)</td>
 			<td>{p.user}</td><td>{p.nice}</td>
 			<td class="nw"><i class="bar" style="width:{(p.cpu / top) * 78}%"></i> {p.cpu.toFixed(2)}</td>
 			<td class="nw"><i class="bar" style="width:{Math.min(50, p.mem)}%"></i> {p.mem.toFixed(2)}</td>

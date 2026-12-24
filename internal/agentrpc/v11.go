@@ -283,7 +283,8 @@ type SSHKeyImportParams struct {
 	User       string `json:"user"`
 	Name       string `json:"name"`
 	PublicKey  string `json:"public_key"`
-	PrivateKey string `json:"private_key,omitempty"`
+	PrivateKey string `json:"private_key,omitempty"` // OpenSSH, PEM or .ppk
+	Passphrase string `json:"passphrase,omitempty"`  // of a .ppk file; the stored key keeps it
 	Authorize  bool   `json:"authorize"`
 }
 

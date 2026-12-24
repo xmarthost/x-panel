@@ -518,7 +518,8 @@
 		"locale_edit": "Edit a Locale",
 		"locale_download": "Locale XML Download",
 		"locale_upload": "Locale XML Upload",
-		"locale_view": "View Available Locales"
+		"locale_view": "View Available Locales",
+		"view_bandwidth": "View Bandwidth Usage"
 	},
 	"tooldesc": {
 		"create_account": "Create a hosting account with its site, database access and mail.",
@@ -1773,7 +1774,29 @@
 		"agent": "Agent",
 		"cpu_usage": "CPU usage",
 		"processes": "Processes",
-		"swap": "Swap"
+		"swap": "Swap",
+		"processors": "Processor Information",
+		"total_processors": "Total processors: {n}",
+		"processor_n": "Processor #{n}",
+		"vendor": "Vendor",
+		"speed": "Speed",
+		"cache": "Cache",
+		"memory_info": "Memory Information",
+		"system_info": "System Information",
+		"physical_disks": "Physical Disks",
+		"rotating": "rotating disk",
+		"read_only": "read-only",
+		"no_disks": "The system reports no physical disk.",
+		"memory_now": "Current Memory Usage",
+		"m_total": "Total",
+		"m_used": "Used",
+		"m_free": "Free",
+		"m_shared": "Shared",
+		"m_buff": "Buffers/cache",
+		"m_available": "Available",
+		"m_mem": "Memory",
+		"m_all": "Total",
+		"in_kb": "Values in KB."
 	},
 	"audit": {
 		"desc": "Every login and change made through the panel, with who, from where and the result.",
@@ -4591,10 +4614,10 @@
 		"inodes_used": "Inodes used",
 		"mount_point": "Mount point",
 		"tps": "Trans./sec",
-		"read_s": "Read/sec",
-		"write_s": "Written/sec",
-		"read_total": "Read total",
-		"write_total": "Written total",
+		"read_s": "Blocks Read/sec",
+		"write_s": "Blocks Written/sec",
+		"read_total": "Total Blocks Read",
+		"write_total": "Total Blocks Written",
 		"none": "Nothing to show.",
 		"enabled": "Enabled",
 		"disabled": "Disabled",
@@ -4699,7 +4722,10 @@
 		"sshpw_enable": "Enable Password Auth",
 		"sshroot_on": "root can log in over SSH.",
 		"sshroot_off": "root cannot log in over SSH; use a member of the wheel group.",
-		"sshroot_sure": "Stop root from logging in over SSH? Make sure that a member of the wheel group can log in."
+		"sshroot_sure": "Stop root from logging in over SSH? Make sure that a member of the wheel group can log in.",
+		"file": "File",
+		"cwd": "Current Directory",
+		"cmdline": "Command Line"
 	},
 	"pick": {
 		"one": "Choose an account",
@@ -4742,7 +4768,20 @@
 		"subject": "Subject",
 		"message": "Message",
 		"send": "Send",
-		"sent": "{n} sent, {failed} failed."
+		"sent": "{n} sent, {failed} failed.",
+		"date_suspended": "Date Suspended",
+		"locked": "Locked",
+		"none_suspended": "No account is suspended.",
+		"none_over": "No account is over its quota.",
+		"none_parked": "There are no parked domains.",
+		"parked_note": "Domains with a website of their own (addon domains) are on another page:",
+		"primary_domain": "Primary Domain",
+		"parked_domains": "Parked Domains",
+		"addon_or_parked": "Addon or Parked Domain",
+		"remove": "Remove",
+		"unpark": "Unpark",
+		"remove_sub_q": "Remove the subdomain {name} of {user}? Its files stay in the account.",
+		"unpark_q": "Take the domain {name} away from {user}? The files stay in the account."
 	},
 	"zones": {
 		"desc": "Records of every domain on this server.",
@@ -6267,7 +6306,10 @@
 		"size_help": "Larger keys are safer but slower to check.",
 		"status": "Authorization Status",
 		"type": "Key Type",
-		"view": "View/Download"
+		"view": "View/Download",
+		"root_text": "SSH keys let you and other servers log in to this server as root without typing a password. Generate a key pair here, or import a key you already have. A public key works for logins only after you authorize it.",
+		"new": "Create a New Key",
+		"import_pass": "Passphrase of the private key (only for a PuTTY .ppk file)"
 	},
 	"tok": {
 		"a_1": "It is a long secret text with which a program can use the panel in your name, without your password.",
@@ -8835,5 +8877,33 @@
 		"empty": "The list is empty.",
 		"unblock": "Unblock",
 		"unblocked": "The block ended"
+	},
+	"bwu": {
+		"notes": "Notes",
+		"note_what": "Web and FTP transfers of the accounts are counted. New traffic appears within 15 minutes.",
+		"note_parked": "The traffic of a parked domain belongs to the domain it is parked on.",
+		"note_lift": "opens the websites of accounts that used up their limit until the end of the month.",
+		"note_stats": "how often the traffic is read, and the statistics of single accounts.",
+		"last": "Last Month",
+		"next": "Next Month",
+		"megs": "Show Units in Megabytes",
+		"best": "Show Units in Best Fit",
+		"all": "Show All Accounts",
+		"xfer": "Transfer",
+		"limit": "Limit",
+		"usage": "Usage",
+		"best_fit": "best fit",
+		"in_megs": "in MB",
+		"unlimited": "unlimited",
+		"used": "{n}% used",
+		"legend": "Legend",
+		"lg_reseller": "Show only the accounts of this reseller.",
+		"lg_open": "Show the domains of the account.",
+		"lg_edit": "Change the bandwidth limit of the account.",
+		"lg_lock": "The limit is used up and the websites of the account are blocked.",
+		"lg_1": "Accounts below 70% of their limit.",
+		"lg_2": "Accounts that reached 70% of their limit.",
+		"lg_3": "Accounts that reached 85% of their limit.",
+		"total": "Total Bandwidth Usage"
 	}
 }

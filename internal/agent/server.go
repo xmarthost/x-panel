@@ -196,9 +196,11 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.appxRoutes())                                                                                       // v0.4 appx (applications, installer, WordPress)
 	mergeRoutes(a.routes, a.dnsxRoutes())                                                                                       // v0.4 dnsx (dnsx.go)
 	mergeRoutes(a.routes, a.obsxRoutes())                                                                                       // v0.4 obsx (obsx.go)
-	mergeRoutes(a.routes, a.relocateRoutes())                                                                                   // move/rename accounts (relocate.go)
-	mergeRoutes(a.routes, a.clusterxRoutes())                                                                                   // v0.4 clusterx (DNS cluster, plugins)
-	a.netsecRecover()                                                                                                           // roll back a change left pending by a previous process
+	mergeRoutes(a.routes, a.rootKeyRoutes())
+	mergeRoutes(a.routes, map[string]handler{rpc.MHardware: bind(a.hardware)})
+	mergeRoutes(a.routes, a.relocateRoutes()) // move/rename accounts (relocate.go)
+	mergeRoutes(a.routes, a.clusterxRoutes()) // v0.4 clusterx (DNS cluster, plugins)
+	a.netsecRecover()                         // roll back a change left pending by a previous process
 	return a
 }
 

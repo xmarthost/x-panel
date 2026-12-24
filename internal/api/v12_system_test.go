@@ -15,7 +15,7 @@ func TestRootFunctionsPermissions(t *testing.T) {
 	if _, err := e.srv.Store.DB.Exec(`UPDATE users SET sec_role='server_admin' WHERE username='rootadmin'`); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range [][2]string{{"POST", "/admin/root-password"}, {"POST", "/admin/terminal"}, {"PUT", "/admin/root-keys"}, {"GET", "/admin/root-keys"}, {"PUT", "/admin/wheel"}, {"POST", "/admin/distro-packages"}} {
+	for _, c := range [][2]string{{"POST", "/admin/root-password"}, {"POST", "/admin/terminal"}, {"POST", "/admin/root-keys/generate"}, {"POST", "/admin/root-keys/x/show"}, {"GET", "/admin/root-keys"}, {"PUT", "/admin/wheel"}, {"POST", "/admin/distro-packages"}} {
 		if code, _ := s.call(c[0], "/api/v1"+c[1], map[string]string{}); code != 403 {
 			t.Errorf("server_admin %s %s: %d, want 403", c[0], c[1], code)
 		}

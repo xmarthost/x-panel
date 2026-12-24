@@ -15,14 +15,13 @@ import (
 
 // V12Methods are the v1.2 server functions handled by mockV12.
 var V12Methods = []string{rpc.MRootVerify, rpc.MRootPassword, rpc.MTermRootOpen, rpc.MTimeGet, rpc.MTimeSet, rpc.MResolverGet, rpc.MResolverSet,
-	rpc.MReboot, rpc.MProcList, rpc.MProcKill, rpc.MProcTrace, rpc.MDiskInfo, rpc.MHostTweaksGet, rpc.MHostTweaksSet, rpc.MRootKeysGet, rpc.MRootKeysSet,
+	rpc.MReboot, rpc.MProcList, rpc.MProcFiles, rpc.MProcKill, rpc.MProcTrace, rpc.MDiskInfo, rpc.MHostTweaksGet, rpc.MHostTweaksSet, rpc.MHardware,
 	rpc.MUserdirSet, rpc.MModSecGet, rpc.MModSecSet, rpc.MModSecVendor, rpc.MModSecRules, rpc.MModSecHits, rpc.MHostAccessGet, rpc.MHostAccessSet, rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
 
 var v12 = struct {
 	zone     string
 	resolver rpc.ResolverConf
 	tweaks   map[string]bool
-	keys     []rpc.RootKey
 	wheel    []string
 	compile  []string
 	access   []netsec.HostRule
@@ -61,11 +60,11 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 			v12.resolver.Servers, v12.resolver.Search = p.Servers, p.Search
 		}
 		return v12.resolver, nil
-	case rpc.MProcList:
+	case rpc.MProcList, rpc.MProcFiles:
 		return rpc.ProcListResult{Processes: []rpc.Proc{
-			{PID: 812, User: "mysql", Nice: "0", CPU: 3.2, Mem: 11.4, Elapsed: 86400, Command: "/usr/libexec/mariadbd --basedir=/usr"},
-			{PID: 20311, User: "demo", Nice: "0", CPU: 1.1, Mem: 0.9, Elapsed: 42, Command: "php-fpm: pool demo"},
-			{PID: 1, User: "root", Nice: "0", CPU: 0, Mem: 0.1, Elapsed: 86500, Command: "/usr/lib/systemd/systemd --switched-root --system"}}}, nil
+			{PID: 812, User: "mysql", Nice: "0", CPU: 3.2, Mem: 11.4, Elapsed: 86400, Command: "/usr/libexec/mariadbd --basedir=/usr", Name: "mariadbd", File: "/usr/libexec/mariadbd", Cwd: "/var/lib/mysql"},
+			{PID: 20311, User: "demo", Nice: "0", CPU: 1.1, Mem: 0.9, Elapsed: 42, Command: "php-fpm: pool demo", Name: "php-fpm", File: "/usr/sbin/php-fpm", Cwd: "/"},
+			{PID: 1, User: "root", Nice: "0", CPU: 0, Mem: 0.1, Elapsed: 86500, Command: "/usr/lib/systemd/systemd --switched-root --system", Name: "systemd", File: "/usr/lib/systemd/systemd", Cwd: "/"}}}, nil
 	case rpc.MProcTrace:
 		return rpc.ProcTraceResult{Output: "mock agent: no process is traced\n"}, nil
 	case rpc.MProcKill:
@@ -105,16 +104,11 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 			r.Tweaks = append(r.Tweaks, x)
 		}
 		return r, nil
-	case rpc.MRootKeysGet, rpc.MRootKeysSet:
-		if method == rpc.MRootKeysSet {
-			var p rpc.RootKeysSetParams
-			conv(params, &p)
-			if p.Add != "" {
-				v12.keys = append(v12.keys, rpc.RootKey{Fingerprint: "SHA256:" + fakeFpr(p.Add), Type: "ssh-ed25519", Comment: "mock"})
-			}
-			v12.keys = slices.DeleteFunc(v12.keys, func(k rpc.RootKey) bool { return k.Fingerprint == p.Remove })
-		}
-		return rpc.RootKeysResult{Keys: append([]rpc.RootKey{}, v12.keys...)}, nil
+	case rpc.MHardware:
+		cpu := rpc.Processor{Vendor: "GenuineIntel", Name: "Demo Processor", MHz: "2400.000", Cache: "16384 KB"}
+		return rpc.HardwareResult{Processors: []rpc.Processor{cpu, cpu}, Uname: "Linux server.example.com 6.8.0-45-generic x86_64 GNU/Linux", Memory: []string{"Memory: 8045632K/8388608K available"},
+			Usage: rpc.MemoryUsage{Total: 8 << 30, Used: 3 << 30, Free: 2 << 30, Shared: 64 << 20, Cache: 3 << 30, Available: 5 << 30, SwapTotal: 2 << 30, SwapUsed: 128 << 20, SwapFree: 1920 << 20},
+			Disks: []rpc.PhysicalDisk{{Name: "vda", Model: "Demo Disk", Size: 200 << 30}}}, nil
 	case rpc.MModSecGet, rpc.MModSecSet, rpc.MModSecVendor:
 		switch method {
 		case rpc.MModSecSet:

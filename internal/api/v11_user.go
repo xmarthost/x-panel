@@ -257,9 +257,39 @@ func (s *Server) gpgDelete(w http.ResponseWriter, r *http.Request) (any, error) 
 
 // ---- SSH keys -------------------------------------------------------------------------------
 
+type rootKeysCtx struct{}
+
+// rootKeys makes the handlers below work on the keys of root (administrators).
+func rootKeys(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		h(w, r.WithContext(context.WithValue(r.Context(), rootKeysCtx{}, true)))
+	}
+}
+
+func keyMethod(r *http.Request, m string) string {
+	if r.Context().Value(rootKeysCtx{}) != nil {
+		return "system.root" + strings.Replace(m, "ssh.keys.", "keys.", 1) // ssh.keys.x -> system.rootkeys.x
+	}
+	return m
+}
+
+func keyOwner(r *http.Request) string {
+	if r.Context().Value(rootKeysCtx{}) != nil {
+		return "root"
+	}
+	return userOf(r).Username
+}
+
+func keyTarget(r *http.Request, name string) string {
+	if r.Context().Value(rootKeysCtx{}) != nil {
+		return "root: " + name
+	}
+	return name
+}
+
 func (s *Server) sshKeyList(w http.ResponseWriter, r *http.Request) (any, error) {
 	var res rpc.SSHKeyListResult
-	if err := s.agentCall(r, rpc.MSSHKeyList, rpc.SSHKeyListParams{User: userOf(r).Username}, &res); err != nil {
+	if err := s.agentCall(r, keyMethod(r, rpc.MSSHKeyList), rpc.SSHKeyListParams{User: keyOwner(r)}, &res); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -270,13 +300,13 @@ func (s *Server) sshKeyImport(w http.ResponseWriter, r *http.Request) (any, erro
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	in.User = userOf(r).Username
+	in.User = keyOwner(r)
 	var k rpc.SSHKey
-	if err := s.agentCall(r, rpc.MSSHKeyImport, in, &k); err != nil {
-		s.audit(r, "ssh_key.import", in.Name, nsAgentCode(err), false)
+	if err := s.agentCall(r, keyMethod(r, rpc.MSSHKeyImport), in, &k); err != nil {
+		s.audit(r, "ssh_key.import", keyTarget(r, in.Name), nsAgentCode(err), false)
 		return nil, err
 	}
-	s.audit(r, "ssh_key.import", in.Name, k.Fingerprint, true)
+	s.audit(r, "ssh_key.import", keyTarget(r, in.Name), k.Fingerprint, true)
 	return k, nil
 }
 
@@ -285,13 +315,13 @@ func (s *Server) sshKeyGenerate(w http.ResponseWriter, r *http.Request) (any, er
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	in.User = userOf(r).Username
+	in.User = keyOwner(r)
 	var res rpc.SSHKeyGenerateResult
-	if err := s.agentCall(r, rpc.MSSHKeyGenerate, in, &res); err != nil {
-		s.audit(r, "ssh_key.generate", in.Name, nsAgentCode(err), false)
+	if err := s.agentCall(r, keyMethod(r, rpc.MSSHKeyGenerate), in, &res); err != nil {
+		s.audit(r, "ssh_key.generate", keyTarget(r, in.Name), nsAgentCode(err), false)
 		return nil, err
 	}
-	s.audit(r, "ssh_key.generate", in.Name, res.Key.Fingerprint, true)
+	s.audit(r, "ssh_key.generate", keyTarget(r, in.Name), res.Key.Fingerprint, true)
 	w.Header().Set("Cache-Control", "no-store")
 	return res, nil
 }
@@ -301,14 +331,14 @@ func (s *Server) sshKeyShow(w http.ResponseWriter, r *http.Request) (any, error)
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	in.User, in.Name = userOf(r).Username, chi.URLParam(r, "name")
+	in.User, in.Name = keyOwner(r), chi.URLParam(r, "name")
 	var res rpc.SSHKeyShowResult
-	err := s.agentCall(r, rpc.MSSHKeyShow, in, &res)
+	err := s.agentCall(r, keyMethod(r, rpc.MSSHKeyShow), in, &res)
 	if err != nil {
 		return nil, err
 	}
 	if in.Private {
-		s.audit(r, "ssh_key.view", in.Name, "", true)
+		s.audit(r, "ssh_key.view", keyTarget(r, in.Name), "", true)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	return res, nil
@@ -320,19 +350,19 @@ func (s *Server) sshKeyAuthorize(w http.ResponseWriter, r *http.Request) (any, e
 		return nil, err
 	}
 	name := chi.URLParam(r, "name")
-	if err := s.agentCall(r, rpc.MSSHKeyAuthorize, rpc.SSHKeyRef{User: userOf(r).Username, Name: name, Authorize: in.Authorize}, nil); err != nil {
+	if err := s.agentCall(r, keyMethod(r, rpc.MSSHKeyAuthorize), rpc.SSHKeyRef{User: keyOwner(r), Name: name, Authorize: in.Authorize}, nil); err != nil {
 		return nil, err
 	}
-	s.audit(r, "ssh_key.authorize", name, map[bool]string{true: "on", false: "off"}[in.Authorize], true)
+	s.audit(r, "ssh_key.authorize", keyTarget(r, name), map[bool]string{true: "on", false: "off"}[in.Authorize], true)
 	return s.sshKeyList(w, r)
 }
 
 func (s *Server) sshKeyDelete(w http.ResponseWriter, r *http.Request) (any, error) {
 	name := chi.URLParam(r, "name")
-	if err := s.agentCall(r, rpc.MSSHKeyDelete, rpc.SSHKeyRef{User: userOf(r).Username, Name: name}, nil); err != nil {
-		s.audit(r, "ssh_key.delete", name, nsAgentCode(err), false)
+	if err := s.agentCall(r, keyMethod(r, rpc.MSSHKeyDelete), rpc.SSHKeyRef{User: keyOwner(r), Name: name}, nil); err != nil {
+		s.audit(r, "ssh_key.delete", keyTarget(r, name), nsAgentCode(err), false)
 		return nil, err
 	}
-	s.audit(r, "ssh_key.delete", name, "", true)
+	s.audit(r, "ssh_key.delete", keyTarget(r, name), "", true)
 	return s.sshKeyList(w, r)
 }

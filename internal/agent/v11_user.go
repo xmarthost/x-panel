@@ -753,8 +753,11 @@ func keyBits(k ssh.PublicKey) int {
 }
 
 // sshHome opens the account home and makes sure ~/.ssh exists (0700, owned).
-func (a *Agent) sshHome(user string) (passwdEntry, *os.Root, error) {
-	e, err := a.home(user)
+func (a *Agent) sshHome(ctx context.Context, user string) (passwdEntry, *os.Root, error) {
+	e, err := rootHome(ctx)
+	if e.name == "" {
+		e, err = a.home(user)
+	}
 	if err != nil {
 		return e, nil, err
 	}
@@ -814,7 +817,7 @@ func authorizedBlobs(root *os.Root) (map[string]bool, []string) {
 }
 
 func (a *Agent) sshKeyList(ctx context.Context, p rpc.SSHKeyListParams) (rpc.SSHKeyListResult, error) {
-	_, root, err := a.sshHome(p.User)
+	_, root, err := a.sshHome(ctx, p.User)
 	if err != nil {
 		return rpc.SSHKeyListResult{}, err
 	}
@@ -912,7 +915,7 @@ func publicOf(private string) string {
 
 func (a *Agent) sshKeyShow(ctx context.Context, p rpc.SSHKeyShowParams) (rpc.SSHKeyShowResult, error) {
 	var out rpc.SSHKeyShowResult
-	_, root, err := a.sshHome(p.User)
+	_, root, err := a.sshHome(ctx, p.User)
 	if err != nil {
 		return out, err
 	}
@@ -964,9 +967,38 @@ func (a *Agent) sshKeyShow(ctx context.Context, p rpc.SSHKeyShowParams) (rpc.SSH
 	return out, nil
 }
 
+// fromPPK turns a PuTTY key into the OpenSSH form, with the same passphrase.
+func fromPPK(text, pass string) (string, error) {
+	k, comment, err := ppk.Decode(text, pass)
+	switch {
+	case errors.Is(err, ppk.ErrNoPassphrase):
+		return "", errf("ssh_need_passphrase", "the key has a passphrase")
+	case errors.Is(err, ppk.ErrPassphrase):
+		return "", errf("ssh_bad_passphrase", "wrong passphrase")
+	case err != nil:
+		return "", errf("ssh_invalid_key", "%v", err)
+	}
+	var blk *pem.Block
+	if pass != "" && !strings.Contains(text, "Encryption: none") {
+		blk, err = ssh.MarshalPrivateKeyWithPassphrase(k, cleanComment(comment), []byte(pass))
+	} else {
+		blk, err = ssh.MarshalPrivateKey(k, cleanComment(comment))
+	}
+	if err != nil {
+		return "", errf("ssh_invalid_key", "%v", err)
+	}
+	return string(pem.EncodeToMemory(blk)), nil
+}
+
 func (a *Agent) sshKeyImport(ctx context.Context, p rpc.SSHKeyImportParams) (rpc.SSHKey, error) {
 	if !reKeyName.MatchString(p.Name) || p.Name == "authorized_keys" || p.Name == "known_hosts" || p.Name == "config" {
 		return rpc.SSHKey{}, errf("ssh_invalid_name", "invalid key name")
+	}
+	if ppk.Is(p.PrivateKey) {
+		var err error
+		if p.PrivateKey, err = fromPPK(p.PrivateKey, p.Passphrase); err != nil {
+			return rpc.SSHKey{}, err
+		}
 	}
 	if strings.TrimSpace(p.PublicKey) == "" && p.PrivateKey != "" {
 		p.PublicKey = publicOf(p.PrivateKey)
@@ -984,7 +1016,7 @@ func (a *Agent) sshKeyImport(ctx context.Context, p rpc.SSHKeyImportParams) (rpc
 			return rpc.SSHKey{}, errf("ssh_invalid_key", "the private key does not match the public key")
 		}
 	}
-	e, root, err := a.sshHome(p.User)
+	e, root, err := a.sshHome(ctx, p.User)
 	if err != nil {
 		return rpc.SSHKey{}, err
 	}
@@ -1093,7 +1125,7 @@ func sshNamed(root *os.Root, name string) (ssh.PublicKey, string, bool, error) {
 }
 
 func (a *Agent) sshKeyAuthorize(ctx context.Context, p rpc.SSHKeyRef) (rpc.Empty, error) {
-	e, root, err := a.sshHome(p.User)
+	e, root, err := a.sshHome(ctx, p.User)
 	if err != nil {
 		return rpc.Empty{}, err
 	}
@@ -1103,11 +1135,14 @@ func (a *Agent) sshKeyAuthorize(ctx context.Context, p rpc.SSHKeyRef) (rpc.Empty
 	if err != nil {
 		return rpc.Empty{}, err
 	}
+	if err := keepsRootLogin(ctx, root, k, p.Authorize); err != nil {
+		return rpc.Empty{}, err
+	}
 	return rpc.Empty{}, a.setAuthorized(root, e, k, cleanComment(c), p.Authorize)
 }
 
 func (a *Agent) sshKeyDelete(ctx context.Context, p rpc.SSHKeyRef) (rpc.Empty, error) {
-	e, root, err := a.sshHome(p.User)
+	e, root, err := a.sshHome(ctx, p.User)
 	if err != nil {
 		return rpc.Empty{}, err
 	}
@@ -1115,6 +1150,9 @@ func (a *Agent) sshKeyDelete(ctx context.Context, p rpc.SSHKeyRef) (rpc.Empty, e
 	defer a.lock("ssh-" + p.User)()
 	k, c, line, err := sshNamed(root, p.Name)
 	if err != nil {
+		return rpc.Empty{}, err
+	}
+	if err := keepsRootLogin(ctx, root, k, false); err != nil {
 		return rpc.Empty{}, err
 	}
 	if err := a.setAuthorized(root, e, k, c, false); err != nil {

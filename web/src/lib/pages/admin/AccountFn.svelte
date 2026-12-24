@@ -44,7 +44,7 @@
 	let results = $state([]);
 	let one = $derived(accounts.find((a) => String(a.id) === sel));
 	let chosen = $derived(many ? accounts.filter((a) => vals.includes(a.id)) : one ? [one] : []);
-	const load = () => allAccounts().then((a) => { accounts = a; const from = Number(page.url.searchParams.get('from')); if (from && multi && params.fn === 'owner' && !vals.length) vals = a.filter((x) => x.owner_id === from && x.id !== from).map((x) => x.id); }).catch(showErr);
+	const load = () => allAccounts().then((a) => { accounts = a; const id = page.url.searchParams.get('id'); if (id && !sel && !many) sel = id; const from = Number(page.url.searchParams.get('from')); if (from && multi && params.fn === 'owner' && !vals.length) vals = a.filter((x) => x.owner_id === from && x.id !== from).map((x) => x.id); }).catch(showErr);
 	load();
 	$effect(() => {
 		if (params.fn === 'package') api.get('/admin/packages').then((p) => { packages = p; f.pkg = String(p[0]?.id ?? ''); }).catch(showErr);

@@ -565,8 +565,30 @@ func (s *Server) adminBandwidth(w http.ResponseWriter, r *http.Request) (any, er
 	if err != nil {
 		return nil, err
 	}
+	accounts, err := store.Select[bwAccount](r.Context(), s.Store.R, `SELECT u.id, u.username, u.primary_domain AS domain, u.role='reseller' AS reseller, u.bw_exceeded AS blocked,
+		COALESCE(o.username,'') AS owner, COALESCE(ov.bandwidth_mb,p.bandwidth_mb,-1) AS limit_mb`+` FROM users u LEFT JOIN packages p ON p.id=u.package_id LEFT JOIN users o ON o.id=u.owner_id`+
+		accountJoins+` WHERE u.system_user=1 AND u.username<>'`+rootUser+`' `+where+` ORDER BY u.username`, args...)
+	if err != nil {
+		return nil, err
+	}
+	for i := range accounts {
+		if err := s.Store.R.QueryRowContext(r.Context(), ftpMonth, accounts[i].ID, month).Scan(&accounts[i].FTPBytes); err != nil {
+			return nil, err
+		}
+	}
 	b, h := bwTotal(rows)
-	return map[string]any{"month": month, "domains": rows, "days": days, "total_bytes": b, "total_hits": h}, nil
+	return map[string]any{"month": month, "domains": rows, "days": days, "accounts": accounts, "total_bytes": b, "total_hits": h}, nil
+}
+
+type bwAccount struct {
+	ID       int64  `db:"id" json:"id"`
+	Username string `db:"username" json:"username"`
+	Domain   string `db:"domain" json:"domain"`
+	Owner    string `db:"owner" json:"owner"`
+	Reseller bool   `db:"reseller" json:"reseller"`
+	Blocked  bool   `db:"blocked" json:"blocked"` // the monthly limit is enforced now
+	LimitMB  int64  `db:"limit_mb" json:"limit_mb"`
+	FTPBytes int64  `db:"-" json:"ftp_bytes"`
 }
 
 // rebody returns a copy of r whose body is v as JSON (to reuse a handler).

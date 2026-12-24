@@ -518,7 +518,8 @@
 		"locale_edit": "Dil Düzenle",
 		"locale_download": "Dil XML İndirme",
 		"locale_upload": "Dil XML Yükleme",
-		"locale_view": "Kullanılabilir Dilleri Görüntüle"
+		"locale_view": "Kullanılabilir Dilleri Görüntüle",
+		"view_bandwidth": "Bant Genişliği Kullanımını Görüntüle"
 	},
 	"tooldesc": {
 		"create_account": "Sitesi, veritabanı erişimi ve e-postasıyla bir barındırma hesabı oluşturun.",
@@ -1773,7 +1774,29 @@
 		"agent": "Aracı (xpanel-agent)",
 		"cpu_usage": "CPU kullanımı",
 		"processes": "İşlemler",
-		"swap": "Takas alanı"
+		"swap": "Takas alanı",
+		"processors": "İşlemci Bilgisi",
+		"total_processors": "Toplam işlemci: {n}",
+		"processor_n": "İşlemci #{n}",
+		"vendor": "Üretici",
+		"speed": "Hız",
+		"cache": "Önbellek",
+		"memory_info": "Bellek Bilgisi",
+		"system_info": "Sistem Bilgisi",
+		"physical_disks": "Fiziksel Diskler",
+		"rotating": "dönen disk",
+		"read_only": "salt okunur",
+		"no_disks": "Sistem fiziksel disk bildirmiyor.",
+		"memory_now": "Güncel Bellek Kullanımı",
+		"m_total": "Toplam",
+		"m_used": "Kullanılan",
+		"m_free": "Boş",
+		"m_shared": "Paylaşılan",
+		"m_buff": "Tampon/önbellek",
+		"m_available": "Kullanılabilir",
+		"m_mem": "Bellek",
+		"m_all": "Toplam",
+		"in_kb": "Değerler KB cinsindendir."
 	},
 	"audit": {
 		"desc": "Panel üzerinden yapılan her giriş ve değişiklik; kim, nereden ve sonucu.",
@@ -4591,10 +4614,10 @@
 		"inodes_used": "Kullanılan inode",
 		"mount_point": "Bağlama noktası",
 		"tps": "İşlem/sn",
-		"read_s": "Okuma/sn",
-		"write_s": "Yazma/sn",
-		"read_total": "Toplam okuma",
-		"write_total": "Toplam yazma",
+		"read_s": "Okunan Blok/sn",
+		"write_s": "Yazılan Blok/sn",
+		"read_total": "Toplam Okunan Blok",
+		"write_total": "Toplam Yazılan Blok",
 		"none": "Gösterilecek bir şey yok.",
 		"enabled": "Etkin",
 		"disabled": "Devre dışı",
@@ -4699,7 +4722,10 @@
 		"sshpw_enable": "Parola Girişini Aç",
 		"sshroot_on": "root, SSH ile giriş yapabilir.",
 		"sshroot_off": "root, SSH ile giriş yapamaz; wheel grubunun bir üyesini kullanın.",
-		"sshroot_sure": "root'un SSH girişi kapatılsın mı? wheel grubunun bir üyesinin giriş yapabildiğinden emin olun."
+		"sshroot_sure": "root'un SSH girişi kapatılsın mı? wheel grubunun bir üyesinin giriş yapabildiğinden emin olun.",
+		"file": "Dosya",
+		"cwd": "Geçerli Dizin",
+		"cmdline": "Komut Satırı"
 	},
 	"pick": {
 		"one": "Bir hesap seçin",
@@ -4742,7 +4768,20 @@
 		"subject": "Konu",
 		"message": "İleti",
 		"send": "Gönder",
-		"sent": "{n} gönderildi, {failed} başarısız."
+		"sent": "{n} gönderildi, {failed} başarısız.",
+		"date_suspended": "Askıya Alınma Tarihi",
+		"locked": "Kilitli",
+		"none_suspended": "Askıya alınmış hesap yok.",
+		"none_over": "Kotasını aşan hesap yok.",
+		"none_parked": "Park edilmiş alan adı yok.",
+		"parked_note": "Kendi web sitesi olan alan adları (ek alan adları) başka bir sayfadadır:",
+		"primary_domain": "Ana Alan Adı",
+		"parked_domains": "Park Edilmiş Alan Adları",
+		"addon_or_parked": "Ek veya Park Edilmiş Alan Adı",
+		"remove": "Kaldır",
+		"unpark": "Parkı Kaldır",
+		"remove_sub_q": "{user} hesabının {name} alt alan adı kaldırılsın mı? Dosyaları hesapta kalır.",
+		"unpark_q": "{name} alan adı {user} hesabından kaldırılsın mı? Dosyalar hesapta kalır."
 	},
 	"zones": {
 		"desc": "Bu sunucudaki her alan adının kayıtları.",
@@ -6267,7 +6306,10 @@
 		"size_help": "Büyük anahtarlar daha güvenli ama denetimi daha yavaştır.",
 		"status": "Yetki Durumu",
 		"type": "Anahtar Türü",
-		"view": "Görüntüle/İndir"
+		"view": "Görüntüle/İndir",
+		"root_text": "SSH anahtarları, sizin ve başka sunucuların bu sunucuya parola yazmadan root olarak giriş yapmasını sağlar. Burada bir anahtar çifti oluşturun veya elinizdeki bir anahtarı içe aktarın. Genel anahtar ancak yetkilendirildikten sonra giriş için geçerli olur.",
+		"new": "Yeni Anahtar Oluştur",
+		"import_pass": "Özel anahtarın parolası (yalnızca PuTTY .ppk dosyası için)"
 	},
 	"tok": {
 		"a_1": "Bir programın parolanız olmadan paneli sizin adınıza kullanabildiği uzun, gizli bir metindir.",
@@ -8835,5 +8877,33 @@
 		"empty": "Liste boş.",
 		"unblock": "Engeli kaldır",
 		"unblocked": "Engel kaldırıldı"
+	},
+	"bwu": {
+		"notes": "Notlar",
+		"note_what": "Hesapların web ve FTP aktarımları sayılır. Yeni trafik 15 dakika içinde görünür.",
+		"note_parked": "Park edilmiş bir alan adının trafiği, park edildiği alan adına yazılır.",
+		"note_lift": "sınırını dolduran hesapların web sitelerini ay sonuna kadar açar.",
+		"note_stats": "trafiğin ne sıklıkla okunduğu ve tek tek hesapların istatistikleri.",
+		"last": "Önceki Ay",
+		"next": "Sonraki Ay",
+		"megs": "Birimleri Megabayt Olarak Göster",
+		"best": "En Uygun Birimleri Göster",
+		"all": "Tüm Hesapları Göster",
+		"xfer": "Aktarım",
+		"limit": "Sınır",
+		"usage": "Kullanım",
+		"best_fit": "en uygun",
+		"in_megs": "MB",
+		"unlimited": "sınırsız",
+		"used": "%{n} kullanıldı",
+		"legend": "Açıklama",
+		"lg_reseller": "Yalnızca bu bayinin hesaplarını göster.",
+		"lg_open": "Hesabın alan adlarını göster.",
+		"lg_edit": "Hesabın bant genişliği sınırını değiştir.",
+		"lg_lock": "Sınır doldu ve hesabın web siteleri engellendi.",
+		"lg_1": "Sınırının %70'inin altındaki hesaplar.",
+		"lg_2": "Sınırının %70'ine ulaşan hesaplar.",
+		"lg_3": "Sınırının %85'ine ulaşan hesaplar.",
+		"total": "Toplam Bant Genişliği Kullanımı"
 	}
 }

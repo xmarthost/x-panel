@@ -142,17 +142,6 @@ func TestSSHPasswordNeedsRootKey(t *testing.T) {
 	_ = cmds
 }
 
-func TestRootKeyRejectsOptions(t *testing.T) {
-	swap(t, &rootAuthKeys, filepath.Join(t.TempDir(), "authorized_keys"))
-	const k = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl x@e2e.test"
-	a := &Agent{}
-	for _, bad := range []string{"nonsense", `command="id" ` + k, k + "\n" + k} {
-		if _, err := a.rootKeysSet(context.Background(), rpc.RootKeysSetParams{Add: bad}); err == nil {
-			t.Fatalf("accepted %q", bad)
-		}
-	}
-}
-
 func TestPkgNames(t *testing.T) {
 	a := &Agent{}
 	for _, n := range []string{"-y", "../x", "a b", "http://x/y.rpm", "x.rpm", ""} {

@@ -43,6 +43,9 @@ func (s *Server) mountBandwidth(r chi.Router) {
 
 var bwMu sync.Mutex
 
+// ftpMonth adds up the FTP traffic of account ?1 in month ?2.
+const ftpMonth = `SELECT COALESCE(SUM(h.bytes),0) FROM bw_hourly h JOIN domains hd ON hd.name=h.domain WHERE hd.user_id=?1 AND h.service='ftp' AND strftime('%Y-%m',h.hour,'unixepoch')=?2`
+
 // bandwidthEnforce blocks accounts that used up their monthly traffic and
 // opens them again in the next month or with a higher limit. id 0 = all.
 func (s *Server) bandwidthEnforce(ctx context.Context, id int64) {
@@ -88,8 +91,10 @@ func (s *Server) bandwidthEnforce(ctx context.Context, id int64) {
 	}
 }
 
+// monthTraffic is what the websites and the FTP logins of an account transferred.
 func (s *Server) monthTraffic(ctx context.Context, uid int64, month string) (n int64, err error) {
-	err = s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(b.bytes),0) FROM bw_daily b JOIN domains d ON d.name=b.domain WHERE d.user_id=? AND substr(b.day,1,7)=?`, uid, month).Scan(&n)
+	err = s.Store.DB.QueryRowContext(ctx, `SELECT (SELECT COALESCE(SUM(b.bytes),0) FROM bw_daily b JOIN domains d ON d.name=b.domain WHERE d.user_id=?1 AND substr(b.day,1,7)=?2`+
+		`) + (`+ftpMonth+`)`, uid, month).Scan(&n)
 	return n, err
 }
 

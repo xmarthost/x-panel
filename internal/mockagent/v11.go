@@ -33,7 +33,7 @@ var v11 = struct {
 // V11Methods are the v1.1 methods handled by MockV11.
 var V11Methods = []string{rpc.MLogStats, rpc.MWebxLeechScan, rpc.MMailRoutingSet, rpc.MMailQueueList, rpc.MMailQueueAction,
 	rpc.MMailQueueShow, rpc.MMailTrace, rpc.MDavSync, rpc.MDavStatus, rpc.MGPGList, rpc.MGPGGenerate, rpc.MGPGImport, rpc.MGPGDelete,
-	rpc.MGPGExport, rpc.MSSHKeyList, rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MSSHKeyAuthorize, rpc.MSSHKeyShow, rpc.MSSHKeyDelete, rpc.MSysHostname,
+	rpc.MGPGExport, rpc.MRootKeyList, rpc.MRootKeyImport, rpc.MRootKeyGenerate, rpc.MRootKeyAuthorize, rpc.MRootKeyShow, rpc.MRootKeyDelete, rpc.MSSHKeyList, rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MSSHKeyAuthorize, rpc.MSSHKeyShow, rpc.MSSHKeyDelete, rpc.MSysHostname,
 	rpc.MNetIPs, rpc.MNetIPAdd, rpc.MNetIPRemove, rpc.MNetIPRestore, rpc.MPHPExtList, rpc.MPHPExtSet}
 
 func fakeFpr(s string) string {
@@ -160,17 +160,17 @@ func (m *Mock) mockV11(method string, params any) (any, error) {
 			}
 		}
 		return nil, &rpc.Error{Code: "not_found", Message: p.Fingerprint}
-	case rpc.MSSHKeyList:
+	case rpc.MSSHKeyList, rpc.MRootKeyList:
 		var p rpc.SSHKeyListParams
 		conv(params, &p)
 		ks := append([]rpc.SSHKey{}, v11.ssh[p.User]...)
 		sort.Slice(ks, func(i, j int) bool { return ks[i].Name < ks[j].Name })
 		return rpc.SSHKeyListResult{Keys: ks}, nil
-	case rpc.MSSHKeyImport, rpc.MSSHKeyGenerate:
+	case rpc.MSSHKeyImport, rpc.MSSHKeyGenerate, rpc.MRootKeyImport, rpc.MRootKeyGenerate:
 		var p rpc.SSHKeyGenerateParams
 		conv(params, &p)
 		var pub string
-		if method == rpc.MSSHKeyImport {
+		if strings.HasSuffix(method, ".import") {
 			var ip rpc.SSHKeyImportParams
 			conv(params, &ip)
 			pub = ip.PublicKey
@@ -184,13 +184,13 @@ func (m *Mock) mockV11(method string, params any) (any, error) {
 			pub = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI" + fakeFpr(p.Name)[:43] + " " + p.User + "@xpanel"
 		}
 		k := rpc.SSHKey{Name: p.Name, Type: "ssh-ed25519", Fingerprint: "SHA256:" + fakeFpr(pub)[:43], Authorized: p.Authorize,
-			HasPrivate: method == rpc.MSSHKeyGenerate, PublicKey: pub}
+			HasPrivate: strings.HasSuffix(method, ".generate"), PublicKey: pub}
 		v11.ssh[p.User] = append(v11.ssh[p.User], k)
-		if method == rpc.MSSHKeyGenerate {
+		if strings.HasSuffix(method, ".generate") {
 			return rpc.SSHKeyGenerateResult{Key: k, PrivateKey: "-----BEGIN OPENSSH PRIVATE KEY-----\nmock\n-----END OPENSSH PRIVATE KEY-----\n"}, nil
 		}
 		return k, nil
-	case rpc.MSSHKeyShow:
+	case rpc.MSSHKeyShow, rpc.MRootKeyShow:
 		var p rpc.SSHKeyShowParams
 		conv(params, &p)
 		for _, k := range v11.ssh[p.User] {
@@ -201,12 +201,12 @@ func (m *Mock) mockV11(method string, params any) (any, error) {
 			}
 		}
 		return nil, &rpc.Error{Code: "not_found", Message: p.Name}
-	case rpc.MSSHKeyAuthorize, rpc.MSSHKeyDelete:
+	case rpc.MSSHKeyAuthorize, rpc.MSSHKeyDelete, rpc.MRootKeyAuthorize, rpc.MRootKeyDelete:
 		var p rpc.SSHKeyRef
 		conv(params, &p)
 		for i, k := range v11.ssh[p.User] {
 			if k.Name == p.Name {
-				if method == rpc.MSSHKeyDelete {
+				if strings.HasSuffix(method, ".delete") {
 					v11.ssh[p.User] = append(v11.ssh[p.User][:i], v11.ssh[p.User][i+1:]...)
 				} else {
 					v11.ssh[p.User][i].Authorized = p.Authorize

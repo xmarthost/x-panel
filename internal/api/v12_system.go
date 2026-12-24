@@ -46,11 +46,13 @@ func (s *Server) mountV12System(r chi.Router) {
 		agentDo[rpc.RebootParams, rpc.Empty](s, rpc.MReboot, "server.reboot", func(p rpc.RebootParams) string { return map[bool]string{true: "forceful", false: "graceful"}[p.Force] }))
 
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/processes", "server", "Process Manager: running processes", nil, agentGet[rpc.ProcListResult](s, rpc.MProcList))
+	s.opPerm(r, rbac.ServerRead, "GET", "/admin/processes/files", "server", "Running processes with their program file and current directory", nil, agentGet[rpc.ProcListResult](s, rpc.MProcFiles))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/processes/kill", "server", "Process Manager: end one process, or all of an account (pid 0)", rpc.ProcKillParams{},
 		agentDo[rpc.ProcKillParams, rpc.ProcKillResult](s, rpc.MProcKill, "server.process_kill", func(p rpc.ProcKillParams) string { return p.User + " " + strconv.Itoa(p.PID) }))
 	s.opPerm(r, rbac.RootAccess, "POST", "/admin/processes/trace", "server", "Process Manager: system calls of one process for a few seconds", rpc.ProcKillParams{},
 		agentDo[rpc.ProcKillParams, rpc.ProcTraceResult](s, rpc.MProcTrace, "server.process_trace", func(p rpc.ProcKillParams) string { return p.User + " " + strconv.Itoa(p.PID) }))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/disks", "server", "Current disk usage and disk activity", nil, agentGet[rpc.DiskInfoResult](s, rpc.MDiskInfo))
+	s.opPerm(r, rbac.ServerRead, "GET", "/admin/hardware", "server", "Server Information: processors, memory and physical disks", nil, agentGet[rpc.HardwareResult](s, rpc.MHardware))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/apache-status", "server", "Apache Status: workers and requests", nil, agentGet[rpc.ApacheStatusResult](s, rpc.MApacheStatus))
 
 	s.opPerm(r, rbac.SecurityRead, "GET", "/admin/host-tweaks", "security", "Host security switches (compilers, traceroute, shell limits, SMTP, SSH)", nil, agentGet[rpc.HostTweaksResult](s, rpc.MHostTweaksGet))
@@ -58,9 +60,12 @@ func (s *Server) mountV12System(r chi.Router) {
 		agentDo[rpc.HostTweakSetParams, rpc.HostTweaksResult](s, rpc.MHostTweaksSet, "server.host_tweak", func(p rpc.HostTweakSetParams) string {
 			return strings.TrimSpace(p.Key + "=" + strconv.FormatBool(p.On) + " " + p.User)
 		}))
-	s.opPerm(r, rbac.RootAccess, "GET", "/admin/root-keys", "security", "SSH keys that may log in as root", nil, agentGet[rpc.RootKeysResult](s, rpc.MRootKeysGet))
-	s.opPermReauth(r, rbac.RootAccess, "PUT", "/admin/root-keys", "security", "Add or remove an SSH key of root", rpc.RootKeysSetParams{},
-		agentDo[rpc.RootKeysSetParams, rpc.RootKeysResult](s, rpc.MRootKeysSet, "server.root_key", func(p rpc.RootKeysSetParams) string { return p.Remove }))
+	s.opPerm(r, rbac.RootAccess, "GET", "/admin/root-keys", "security", "SSH keys of root", nil, rootKeys(s.h(s.sshKeyList)))
+	s.opPermReauth(r, rbac.RootAccess, "POST", "/admin/root-keys/import", "security", "Import a public or private SSH key for root (OpenSSH or .ppk)", rpc.SSHKeyImportParams{}, rootKeys(s.h(s.sshKeyImport)))
+	s.opPermReauth(r, rbac.RootAccess, "POST", "/admin/root-keys/generate", "security", "Generate an SSH key pair for root", rpc.SSHKeyGenerateParams{}, rootKeys(s.h(s.sshKeyGenerate)))
+	s.opPermReauth(r, rbac.RootAccess, "POST", "/admin/root-keys/{name}/authorize", "security", "Let a key log in as root, or not", SSHAuthorizeReq{}, rootKeys(s.h(s.sshKeyAuthorize)))
+	s.opPermReauth(r, rbac.RootAccess, "POST", "/admin/root-keys/{name}/show", "security", "Read a public or private key of root", rpc.SSHKeyShowParams{}, rootKeys(s.h(s.sshKeyShow)))
+	s.opPermReauth(r, rbac.RootAccess, "DELETE", "/admin/root-keys/{name}", "security", "Delete an SSH key of root", nil, rootKeys(s.h(s.sshKeyDelete)))
 	s.opPerm(r, rbac.RootAccess, "GET", "/admin/wheel", "security", "Wheel group: users that may become root", nil, agentGet[rpc.WheelResult](s, rpc.MWheelGet))
 	s.opPermReauth(r, rbac.RootAccess, "PUT", "/admin/wheel", "security", "Add a user to the wheel group or remove it", rpc.WheelSetParams{},
 		agentDo[rpc.WheelSetParams, rpc.WheelResult](s, rpc.MWheelSet, "server.wheel", func(p rpc.WheelSetParams) string { return p.User + "=" + strconv.FormatBool(p.Member) }))
