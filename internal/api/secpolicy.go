@@ -69,6 +69,7 @@ type KnownIPReq struct {
 
 func (s *Server) mountSecPolicy(r chi.Router) {
 	s.mountExtAdmin(r)
+	s.mountMailAdmin(r)
 	const tg = "security"
 	s.opPerm(r, rbac.SecurityRead, "GET", "/admin/password-strength", tg, "Required password strength per service", nil, s.h(s.strengthGet))
 	s.opPerm(r, rbac.SecurityWrite, "PUT", "/admin/password-strength", tg, "Set the required password strength", StrengthReq{}, s.h(s.strengthPut))

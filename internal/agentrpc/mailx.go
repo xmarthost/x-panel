@@ -73,3 +73,55 @@ type WebmailLogin struct {
 type MailboxVerifyResult struct {
 	OK bool `json:"ok"`
 }
+
+// Server-wide mail tools and the hunt for unwanted programs (administrator only).
+const (
+	MMailStats = "mail.stats"       // MailStatsReq -> mailstat.Report
+	MMailPerms = "mail.perms"       // MailPermsReq -> MailPermsResult
+	MSpamdSet  = "mail.spamd.set"   // SpamdConf -> Empty
+	MProcHunt  = "system.proc.hunt" // ProcHuntReq -> ProcHuntResult
+)
+
+type MailStatsReq struct {
+	From int64 `json:"from"`
+	To   int64 `json:"to"`
+}
+
+type MailPermsReq struct {
+	Users []string `json:"users"`
+}
+
+type MailPermsAccount struct {
+	User    string `json:"user"`
+	Checked int    `json:"checked"`
+	Fixed   int    `json:"fixed"`
+	Error   string `json:"error,omitempty"`
+}
+
+type MailPermsResult struct {
+	Accounts []MailPermsAccount `json:"accounts"`
+}
+
+// SpamdConf are the limits of the scanning processes; 0 = default.
+type SpamdConf struct {
+	Children     int `json:"children"`
+	PerChild     int `json:"per_child"`
+	Timeout      int `json:"timeout"`
+	ChildTimeout int `json:"child_timeout"`
+}
+
+type ProcHuntReq struct {
+	Kinds   []string `json:"kinds"`
+	Trusted []string `json:"trusted"`
+}
+
+type ProcHit struct {
+	PID     int    `json:"pid"`
+	User    string `json:"user"`
+	Kind    string `json:"kind"`
+	Command string `json:"command"`
+}
+
+type ProcHuntResult struct {
+	Killed []ProcHit `json:"killed"`
+}

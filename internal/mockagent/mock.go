@@ -479,6 +479,18 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 	case rpc.MMailHeld:
 		conv(rpc.MailHeld{Total: 1, Messages: []rpc.HeldMail{{UID: 7, From: "new@example.org", Subject: "Hello", Date: "2026-01-05 10:00:00", Bytes: 2048}}}, result)
 		return nil
+	case rpc.MMailStats:
+		conv(mockMailStats(params), result)
+		return nil
+	case rpc.MMailPerms:
+		conv(rpc.MailPermsResult{Accounts: []rpc.MailPermsAccount{{User: params.(rpc.MailPermsReq).Users[0], Checked: 41, Fixed: 2}}}, result)
+		return nil
+	case rpc.MSpamdSet:
+		conv(rpc.Empty{}, result)
+		return nil
+	case rpc.MProcHunt:
+		conv(rpc.ProcHuntResult{Killed: []rpc.ProcHit{}}, result)
+		return nil
 	case rpc.MMailRelease:
 		conv(rpc.Empty{}, result)
 		return nil

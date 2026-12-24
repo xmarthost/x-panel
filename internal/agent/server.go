@@ -168,6 +168,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.msrvRoutes())      // v0.4 msrv (msrv_remote.go)
 	mergeRoutes(a.routes, a.shieldRoutes())    // v0.4 shield
 	mergeRoutes(a.routes, a.mailFolderRoutes())
+	mergeRoutes(a.routes, a.mailAdminRoutes())
 	mergeRoutes(a.routes, a.backupPartRoutes())
 	mergeRoutes(a.routes, a.metricsRoutes())
 	mergeRoutes(a.routes, a.sslInstallRoutes())

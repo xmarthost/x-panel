@@ -201,7 +201,7 @@ func agentStatus(code string) int {
 	case "not_found", "no_such_user", "invalid_token":
 		return http.StatusNotFound
 	case "already_exists", "user_exists", "home_exists", "zone_exists", "php_version_in_use", "not_empty", "mail_domain_disabled",
-		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account", "db_upgrade_running":
+		"ip_exists", "backup_running", "ssh_key_exists", "owned_by_another_account", "db_upgrade_running", "own_file_exists":
 		return http.StatusConflict
 	case "permission_denied", "unit_not_allowed", "not_managed", "symlink_in_path", "refused", "helper_must_not_run_as_root":
 		return http.StatusForbidden
@@ -888,6 +888,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 			s.mailTick(ctx)
 			s.updatesTick(ctx, time.Now())
 			s.modsecTick(ctx, time.Now())
+			s.killerTick(ctx)
 			if err := s.userdirSync(ctx); err != nil {
 				s.Log.Warn("user directories", "err", err)
 			}

@@ -39,7 +39,7 @@ func MethodTimeout(method string) time.Duration {
 		return 5 * time.Minute
 	case MAccountCreate, MAccountTerminate, MDiskUsage, MMailUsage, MFiles,
 		MDBCheck, MDBRename, MXferAnalyse, MBackupFind, MStatsRun,
-		MDBSAdopt, MDBSConfSet, MModList, MAppxInstall, MAppxAppDeps: // large downloads: Nextcloud, npm packages
+		MDBSAdopt, MDBSConfSet, MModList, MAppxInstall, MAppxAppDeps, MMailStats, MMailPerms: // large downloads: Nextcloud, npm packages
 		return 10 * time.Minute
 	default:
 		return 2 * time.Minute

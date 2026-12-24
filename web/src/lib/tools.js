@@ -1,7 +1,7 @@
 // Tool registry: drives the user tool grid, the admin menu, search and the
 // command palette. Names come from i18n keys tools.<id>. Every tool is a
 // working feature: there is no "coming soon" state.
-import { ListFilter,
+import { Wrench, ChartLine, ShieldBan, ListFilter,
 	Mail, Forward, AtSign, Reply, ShieldCheck, Inbox, Filter, ShieldAlert, Users, HardDrive, FolderOpen,
 	PieChart, Server, Archive, History, Lock, GitBranch, Database, Wand2, Table2, Globe, Link2, Waypoints,
 	Network, ArrowRightLeft, FileWarning, FileText, BarChart3, Gauge, KeyRound, Smartphone, Ban, Image,
@@ -306,9 +306,15 @@ export const adminGroups = [
 		{ id: 'greylisting', icon: Clock, to: '/greylisting', kw: 'greylist trusted hosts spam' },
 		{ id: 'mail_reports', icon: Truck, to: '/for/track', kw: 'track delivery log' },
 		{ id: 'mail_queue', icon: Inbox, to: '/mail-queue', kw: 'postfix queue deferred hold flush kuyruk' },
-		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' }
+		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' },
+		{ id: 'mail_permissions', icon: Wrench, to: '/mail-permissions', kw: 'owner chown maildir fix' },
+		{ id: 'spamd_config', icon: ShieldAlert, to: '/spamd', kw: 'rspamd spamassassin workers children' },
+		{ id: 'mail_stats', icon: ChartLine, to: '/mail-statistics', kw: 'eximstats postfix report volume' },
+		{ id: 'mail_relayers', icon: Mail, to: '/mail-report/relayers', kw: 'relay sent remote' },
+		{ id: 'mail_sent', icon: ListChecks, to: '/mail-report/sent', kw: 'failed deferred sent domain' }
 	] },
 	{ id: 'system_health', icon: Gauge, adminOnly: true, tools: [
+		{ id: 'process_killer', icon: ShieldBan, to: '/process-killer', kw: 'irc bouncer bot sniffer psybnc' },
 		{ id: 'process_manager', icon: Activity, to: '/processes', kw: 'kill top ps' },
 		{ id: 'current_disk_usage', icon: HardDrive, to: '/disks', kw: 'df iostat disk' },
 		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
