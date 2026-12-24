@@ -25,10 +25,11 @@
 	let form = $state({ q: qs('q') || '', by: BY.includes(qs('by')) ? qs('by') : 'user_domain', status: qs('status') === 'suspended' ? 'suspended' : '' });
 	let used = $state({ q: '', by: 'user_domain', status: '' }); // the search on screen
 	let sort = $state({ key: 'domain', dir: 'asc' });
-	let size = $state(30);
-	let sizeInput = $state(30);
+	const per = $session?.ui?.accounts_per_page ?? 30; // 0: all (Tweak Settings)
+	let size = $state(per || 30);
+	let sizeInput = $state(per || 30);
 	let page = $state(1);
-	let all = $state(false);
+	let all = $state(per === 0);
 	let rows = $state([]);
 	let total = $state(0);
 	let loading = $state(true);

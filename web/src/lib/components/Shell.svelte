@@ -127,8 +127,8 @@
 		location.reload();
 	}
 	async function doLogout() {
-		await logout();
-		toLogin();
+		const url = await logout();
+		if (url) location.href = url; else toLogin();
 	}
 	function closeAll() { userMenu = false; notifOpen = false; }
 	function onKey(e) {

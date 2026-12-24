@@ -20,11 +20,11 @@
 	let isAdmin = $derived(me?.role === 'admin');
 	let feat = $derived($session?.features ?? {});
 	const wantReseller = qs('role') === 'reseller' && $session?.user?.role === 'admin'; // only the administrator creates resellers (R2-UX-02)
-	const blank = () => ({ domain: '', username: '', password: '', again: '', email: '', package_id: 0, lang: '', web_mode: '', manual: false, save_pkg: false, pkg_name: '', dedicated_ip: false, shell: 'none', spam: true, spam_box: true, routing: 'local', dmarc: true, registrar_ns: false, replace_zone: false, reseller: wantReseller });
+	const blank = () => ({ domain: '', username: '', password: '', again: '', email: '', package_id: 0, lang: '', web_mode: '', manual: false, save_pkg: false, pkg_name: '', dedicated_ip: false, shell: 'none', spam: true, spam_box: true, routing: 'local', dmarc: $session?.ui?.new_dmarc ?? true, registrar_ns: false, replace_zone: false, reseller: wantReseller });
 	let form = $state(blank());
 	let resLim = $state({ max_accounts: { unl: false, n: 10 }, reseller_disk_mb: { unl: false, n: 10240 } });
 	let show = $state({ mail: false, reseller: wantReseller, dns: false, pkg: false });
-	let lim = $state(startLimits($session?.user?.role === 'admin'));
+	let lim = $state(startLimits($session?.user?.role === 'admin', $session?.ui?.package));
 	let pkgProblem = $derived(form.manual && form.save_pkg ? nameProblem(form.pkg_name) : null);
 	let dns = $state(null); // name servers and address for the DNS box
 	api.get('/admin/accounts/defaults').then((r) => (dns = r)).catch(() => {});

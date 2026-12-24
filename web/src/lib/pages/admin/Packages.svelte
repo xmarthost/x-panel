@@ -28,7 +28,7 @@
 	let problem = $derived(f && !f.id ? nameProblem(f.name) : null);
 	async function load() { try { all = await api.get('/admin/packages'); noteValues(all, KEYS); } catch (e) { showErr(e); } }
 	load();
-	const blank = () => ({ name: '', lim: startLimits(isAdmin), shell: 'none', dedicated_ip: false, lang: '', php_version: '' });
+	const blank = () => ({ name: '', lim: startLimits(isAdmin, $session?.ui?.package), shell: 'none', dedicated_ip: false, lang: '', php_version: '' });
 	$effect(() => { const m = mode; done = ''; sel = 0; f = m === 'add' ? blank() : null; });
 
 	function open() {

@@ -347,7 +347,7 @@ func (s *Server) installedStats(ctx context.Context) ([]string, error) {
 	if err := s.agentCallCtx(ctx, rpc.MStatsHave, rpc.Empty{}, &have); err != nil {
 		return nil, err
 	}
-	return have.Programs, nil
+	return slices.DeleteFunc(have.Programs, func(p string) bool { return tweakByKey["stats_"+p].Key != "" && !s.tweakOn("stats_"+p) }), nil
 }
 
 func (s *Server) statsOff(ctx context.Context, domain string) ([]string, error) {
@@ -536,7 +536,7 @@ func (s *Server) sendStatsFile(w http.ResponseWriter, r *http.Request, dir strin
 // ---- raw logs --------------------------------------------------------------------
 
 func (s *Server) logPrefs(ctx context.Context, uid int64) LogPrefs {
-	p := LogPrefs{Archive: true, DropPrevious: true}
+	p := LogPrefs{Archive: s.tweakOn("stats_archive"), DropPrevious: s.tweakOn("stats_drop_previous"), RetentionDays: s.tweakInt("stats_retention_days", 0)}
 	_ = s.Store.DB.QueryRowContext(ctx, `SELECT archive, drop_previous, retention_days FROM log_prefs WHERE user_id=?`, uid).Scan(&p.Archive, &p.DropPrevious, &p.RetentionDays)
 	return p
 }

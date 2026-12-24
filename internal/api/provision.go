@@ -412,12 +412,15 @@ func isSubdomainOf(name, parent string) bool {
 // (the store has a single connection: no s.Store.DB use inside a Tx).
 func (s *Server) checkDomainClaim(ctx context.Context, q store.Querier, reserved []string, ownerID int64, name string, isAdmin bool) error {
 	for _, r := range reserved {
-		if name == r || isSubdomainOf(name, r) {
+		if name == r || isSubdomainOf(name, r) && !s.tweakOn("hostname_subdomains") {
 			return &apiError{Status: 403, Code: "domain_reserved", Message: "this name belongs to the server itself"}
 		}
 		if isSubdomainOf(r, name) && !isAdmin {
 			return &apiError{Status: 403, Code: "domain_reserved", Message: "this domain contains the server's own hostnames"}
 		}
+	}
+	if s.tweakOn("domains_across_accounts") {
+		return nil
 	}
 	var parents []any
 	labels := strings.Split(name, ".")
@@ -853,17 +856,7 @@ func registrarNS(ctx context.Context, domain string) []string {
 // accountZone is the zone of a new account: the zone template with the DNS
 // choices of the form.
 func (s *Server) accountZone(in CreateAccountReq, ip, dkim string, ns []string) []rpc.DNSRecord {
-	recs := s.zoneTemplateNS(in.Domain, ip, dkim, ns)
-	if !in.NoDMARC {
-		return recs
-	}
-	out := []rpc.DNSRecord{}
-	for _, r := range recs {
-		if r.Name != "_dmarc."+in.Domain {
-			out = append(out, r)
-		}
-	}
-	return out
+	return s.newZoneRecords(in.Domain, s.zoneTemplateNS(in.Domain, ip, dkim, ns), !in.NoDMARC)
 }
 
 // ---- terminate ---------------------------------------------------------------

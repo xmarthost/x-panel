@@ -2,6 +2,7 @@
 	// Email Accounts: the list, "Create an Email Account" and "Manage an Email Account".
 	import { Mail, Plus, Trash2, Wrench, ExternalLink, Check, CircleSlash, ChevronRight, Pencil, HardDrive, Filter, Reply, Smartphone, CalendarDays, Globe, CircleHelp, Loader2, ArrowLeft, MailWarning } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
+	import { session } from '$lib/stores.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr, showWarnings, ok, ask, qs } from '$lib/util.js';
 	import { openTool } from '$lib/actions.js';
@@ -51,7 +52,8 @@
 
 	const size = (v) => (isUnlimited(v) ? { unl: true, n: cap || 1024, unit: 1 } : v >= 1024 && v % 1024 === 0 && v > 1024 ? { unl: false, n: v / 1024, unit: 1024 } : { unl: false, n: v, unit: 1 });
 	const mb = (q) => (q.unl ? UNLIMITED : Math.round(Number(q.n) * q.unit));
-	function create() { mode = 'create'; f = { local: '', domain: data.domains.includes(qs('domain')) ? qs('domain') : data.domains[0] ?? '', password: '', how: 'now', invite: '', extra: false, quota: size(cap || 1024), plus: true, welcome: true }; scrollTo(0, 0); }
+	const start = () => { const n = $session?.ui?.mailbox_quota_mb || cap || 1024; return cap ? Math.min(n, cap) : n; }; // Tweak Settings, within the package
+	function create() { mode = 'create'; f = { local: '', domain: data.domains.includes(qs('domain')) ? qs('domain') : data.domains[0] ?? '', password: '', how: 'now', invite: '', extra: false, quota: size(start()), plus: true, welcome: true }; scrollTo(0, 0); }
 	function manage(a) { cur = a; mode = 'manage'; f = { password: '', quota: size(a.quota_mb), stop_in: a.stop_in, stop_login: a.stop_login, out_mode: a.out_mode, plus: a.plus_folders }; scrollTo(0, 0); }
 	function back() { mode = 'list'; f = cur = null; }
 
@@ -129,7 +131,7 @@
 			<label class="rd"><input type="radio" name="how" value="link" bind:group={f.how} /> {$t('eml.pw_link')}</label>
 			<div class="pw">{#if f.how === 'now'}<PasswordBox id="mpw" bind:value={f.password} />{:else}<input type="email" bind:value={f.invite} required maxlength="254" placeholder={$t('eml.alt_ph')} aria-label={$t('eml.alt_ph')} /><small class="hint">{$t('eml.pw_link_help')}</small>{/if}</div>
 		</div>
-		<div class="oh"><b>{$t('eml.optional')}</b><button type="button" class="hb" onclick={() => { f.extra = !f.extra; if (!f.extra) { f.quota = size(cap || 1024); f.plus = f.welcome = true; } }}>{#if f.extra}<Trash2 size={13} /> {$t('eml.reset')}{:else}<Pencil size={13} /> {$t('eml.edit')}{/if}</button></div>
+		<div class="oh"><b>{$t('eml.optional')}</b><button type="button" class="hb" onclick={() => { f.extra = !f.extra; if (!f.extra) { f.quota = size(start()); f.plus = f.welcome = true; } }}>{#if f.extra}<Trash2 size={13} /> {$t('eml.reset')}{:else}<Pencil size={13} /> {$t('eml.edit')}{/if}</button></div>
 		<div class="ob">{#if f.extra}
 			{@render storage($t('eml.storage_space'))}
 			{@render plus(false)}

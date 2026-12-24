@@ -647,6 +647,9 @@ func (s *Server) loginAs(w http.ResponseWriter, r *http.Request) (any, error) {
 	if !u.SystemUser {
 		return nil, bad("no_hosting_account")
 	}
+	if !s.mayEnter(userOf(r), &u) {
+		return nil, &apiError{Status: 403, Code: "account_login_off"}
+	}
 	tok, err := CreateOnceToken(s.Store, u.ID, RealmUser, userOf(r).ID, 60*time.Second)
 	if err != nil {
 		return nil, err

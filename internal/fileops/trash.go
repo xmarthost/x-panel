@@ -12,6 +12,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/validate"
@@ -323,4 +325,44 @@ func untar(root *os.Root, src, dst, kind string) error {
 		}
 		budget -= w
 	}
+}
+
+// expireTrash deletes what was moved to the trash more than days ago. The
+// time of the move is the change time of the entry.
+func expireTrash(root *os.Root, days int64) error {
+	if days < 1 {
+		return fail("bad_params")
+	}
+	d, err := root.Open(TrashDir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	list, err := d.ReadDir(-1)
+	_ = d.Close()
+	if err != nil {
+		return err
+	}
+	idx := readOrigins(root)
+	limit := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
+	for _, e := range list {
+		p := path.Join(TrashDir, e.Name())
+		if p == trashIndex {
+			continue
+		}
+		st, err := root.Lstat(p)
+		if err != nil {
+			continue
+		}
+		if sys, ok := st.Sys().(*syscall.Stat_t); !ok || time.Unix(sys.Ctim.Unix()).After(limit) {
+			continue
+		}
+		if err := root.RemoveAll(p); err != nil {
+			return err
+		}
+		delete(idx, e.Name())
+	}
+	return writeOrigins(root, idx)
 }

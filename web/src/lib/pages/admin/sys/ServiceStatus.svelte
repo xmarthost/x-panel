@@ -3,6 +3,7 @@
 	import { onDestroy } from 'svelte';
 	import { Cpu, CircleCheck, CircleX, TriangleAlert } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
+	import { session } from '$lib/stores.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { showErr } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
@@ -11,7 +12,8 @@
 	load(); const timer = setInterval(() => { if (!document.hidden) load(); }, 60000); onDestroy(() => clearInterval(timer));
 	const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 	const level = (p, warn = 80, bad = 92) => (p >= bad ? 'bad' : p >= warn ? 'mid' : 'good');
-	const sys = $derived(s && [[$t('sst.load'), `${s.sys.load[0].toFixed(2)} (${$t('sst.cpus', { n: s.sys.cpus })})`, level((s.sys.load[0] / s.sys.cpus) * 100, 100, 200)], [$t('sst.memory'), `${pct(s.sys.mem_used, s.sys.mem_total)}% (${$fmt.bytes(s.sys.mem_used)} / ${$fmt.bytes(s.sys.mem_total)})`, level(pct(s.sys.mem_used, s.sys.mem_total))], [$t('sst.swap'), s.sys.swap_total ? `${pct(s.sys.swap_used, s.sys.swap_total)}% (${$fmt.bytes(s.sys.swap_used)} / ${$fmt.bytes(s.sys.swap_total)})` : $t('sst.no_swap'), level(pct(s.sys.swap_used, s.sys.swap_total))]]);
+	const most = $derived($session?.ui?.load_threshold || s?.sys.cpus || 1); // critical from here on (Tweak Settings)
+	const sys = $derived(s && [[$t('sst.load'), `${s.sys.load[0].toFixed(2)} (${$t('sst.cpus', { n: s.sys.cpus })})`, level((s.sys.load[0] / most) * 100, 50, 100)], [$t('sst.memory'), `${pct(s.sys.mem_used, s.sys.mem_total)}% (${$fmt.bytes(s.sys.mem_used)} / ${$fmt.bytes(s.sys.mem_total)})`, level(pct(s.sys.mem_used, s.sys.mem_total))], [$t('sst.swap'), s.sys.swap_total ? `${pct(s.sys.swap_used, s.sys.swap_total)}% (${$fmt.bytes(s.sys.swap_used)} / ${$fmt.bytes(s.sys.swap_total)})` : $t('sst.no_swap'), level(pct(s.sys.swap_used, s.sys.swap_total))]]);
 </script>
 
 {#snippet lamp(x)}<span class="lamp {x}" role="img" aria-label={$t('sst.l_' + x)} title={$t('sst.l_' + x)}>{#if x === 'good'}<CircleCheck size={18} />{:else if x === 'mid'}<TriangleAlert size={18} />{:else}<CircleX size={18} />{/if}</span>{/snippet}

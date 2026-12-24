@@ -65,6 +65,14 @@ func TestTrashSearchAndTar(t *testing.T) {
 		t.Error("trash not emptied")
 	}
 
+	// what was moved there today stays; a trash that is not there is fine
+	must(rpc.FileOp{Op: "write", Path: "fresh.txt", Content: "x"})
+	must(rpc.FileOp{Op: "trash", Path: "fresh.txt"})
+	must(rpc.FileOp{Op: "expire_trash", Path: ".trash", Length: 1})
+	refuse("bad_params", rpc.FileOp{Op: "expire_trash", Path: ".trash"})
+	must(rpc.FileOp{Op: "restore", Path: ".trash/fresh.txt"})
+	must(rpc.FileOp{Op: "delete", Path: "fresh.txt"})
+
 	os.Symlink("/etc/passwd", filepath.Join(dir, "public_html/link"))
 	for _, n := range []string{"x.tar", "x.tar.gz", "x.zip"} {
 		must(rpc.FileOp{Op: "zip", Paths: []string{"public_html"}, Dest: n})

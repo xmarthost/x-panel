@@ -465,6 +465,9 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 			return nil, fieldErr(err, "name", validate.MaxDomain)
 		}
 		in.Name = d
+		if err := s.checkNewDomain(ctx, d); err != nil {
+			return nil, err
+		}
 	}
 	switch in.Kind {
 	case "addon":
@@ -513,6 +516,9 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 	rel, err := validate.DocRoot(docroot)
 	if err != nil {
 		return nil, fieldErr(err, "docroot", 255)
+	}
+	if err := s.publicOnly(rel); err != nil {
+		return nil, err
 	}
 	if in.PHPVersion != "" && validate.PHPVersion(in.PHPVersion) != nil {
 		return nil, badField("invalid_php_version", "php_version")
@@ -580,7 +586,7 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 				warnings = append(warnings, warn(WarnMailSetupFailed, "mail", agentCode(err)))
 			}
 		}
-		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.zoneTemplateIP(in.Name, s.accountIP(ctx, u.ID), dkim)}, nil); err != nil {
+		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.newZoneRecords(in.Name, s.zoneTemplateIP(in.Name, s.accountIP(ctx, u.ID), dkim), s.tweakOn("new_dmarc"))}, nil); err != nil {
 			warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", agentCode(err)))
 		}
 		s.newDomainIP6(ctx, u, in.Name)
@@ -628,6 +634,9 @@ func (s *Server) updateDomain(w http.ResponseWriter, r *http.Request) (any, erro
 		rel, err := validate.DocRoot(*in.DocRoot)
 		if err != nil {
 			return nil, fieldErr(err, "docroot", 255)
+		}
+		if err := s.publicOnly(rel); err != nil && rel != d.DocRoot {
+			return nil, err
 		}
 		d.DocRoot = rel
 	}

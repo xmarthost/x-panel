@@ -307,6 +307,9 @@ func (s *Server) noticeLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			s.noticeSweep(ctx)
+			if s.Now().Hour() == 3 {
+				s.trashSweep(ctx)
+			}
 		}
 	}
 }
@@ -331,23 +334,29 @@ func (s *Server) noticeSweep(ctx context.Context) {
 		var disk, bw int64
 		_ = s.Store.DB.QueryRowContext(ctx, `SELECT disk_bytes FROM account_usage WHERE user_id=?`, u.ID).Scan(&disk)
 		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(b.bytes),0) FROM bw_daily b JOIN domains d ON d.name=b.domain WHERE d.user_id=? AND substr(b.day,1,7)=?`, u.ID, month).Scan(&bw)
-		s.limitNotice(ctx, u, "quota", "", "disk space", disk, pkg.DiskMB)
-		s.limitNotice(ctx, u, "bandwidth", month, "traffic of this month", bw, pkg.BandwidthMB)
-		s.certNotices(ctx, u, now)
+		if s.tweakOn("notify_quota") {
+			s.limitNotice(ctx, u, "quota", "", "disk space", disk, pkg.DiskMB, s.quotaLevels())
+		}
+		if s.tweakOn("notify_bandwidth") {
+			s.limitNotice(ctx, u, "bandwidth", month, "traffic of this month", bw, pkg.BandwidthMB, s.bandwidthLevels())
+		}
+		if s.tweakOn("notify_certificates") {
+			s.certNotices(ctx, u, now)
+		}
 	}
 }
 
-// limitNotice writes once per level (80, 90 and 98 percent) and again only
+// limitNotice writes once per level (Tweak Settings) and again only
 // after the usage went below that level.
-func (s *Server) limitNotice(ctx context.Context, u *store.User, kind, period, what string, used, limitMB int64) {
+func (s *Server) limitNotice(ctx context.Context, u *store.User, kind, period, what string, used, limitMB int64, levels []noticeLevel) {
 	pct := int64(0)
 	if limitMB > 0 {
 		pct = used / (limitMB << 20 / 100)
 	}
-	level := int64(0)
-	for _, l := range []int64{80, 90, 98} {
-		if pct >= l {
-			level = l
+	level, admin := int64(0), false
+	for _, l := range levels {
+		if pct >= l.percent {
+			level, admin = l.percent, l.admin
 		}
 	}
 	keep := []any{u.ID, kind, period + ":" + strconv.FormatInt(level, 10)}
@@ -370,7 +379,11 @@ func (s *Server) limitNotice(ctx context.Context, u *store.User, kind, period, w
 		}
 	}
 	if level > last {
-		s.notify(ctx, u, kind, fmt.Sprintf("%d%% of the %s is used", pct, what), fmt.Sprintf("The account uses %d MB of %d MB %s (%d%%).", used>>20, limitMB, what, pct))
+		subject, text := fmt.Sprintf("%d%% of the %s is used", pct, what), fmt.Sprintf("The account uses %d MB of %d MB %s (%d%%).", used>>20, limitMB, what, pct)
+		s.notify(ctx, u, kind, subject, text)
+		if admin {
+			s.noticeAdmin(ctx, u, subject, text)
+		}
 	}
 }
 

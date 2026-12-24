@@ -48,9 +48,11 @@ export async function loadSession() {
 }
 
 export async function logout() {
-	try { await api.post('/auth/logout'); } catch {}
+	let url = '';
+	try { url = (await api.post('/auth/logout'))?.url ?? ''; } catch {}
 	session.set(null);
 	setCSRF('');
+	return url; // where the administrator wants people to land, or ''
 }
 
 /** The mailbox of a webmail session (GET /webmail). */

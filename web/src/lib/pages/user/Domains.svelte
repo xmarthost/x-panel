@@ -23,7 +23,7 @@
 	let picked = $state([]);
 	let menu = $state(false);
 	let help = $state({});
-	const blank = () => ({ name: '', share: true, root: '', own: false, exact: false }); // own: the folder was typed; exact: "just use"
+	const blank = () => ({ name: '', share: $session?.ui?.share_docroot ?? true, root: '', own: false, exact: false }); // own: the folder was typed; exact: "just use"
 	let f = $state(blank());
 
 	async function load() {

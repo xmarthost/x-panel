@@ -9,6 +9,11 @@ export const PROCESS = [['cpu_percent', 'pkgf.cpu', 1, 100, true, 25600], ['memo
 export const KEYS = [...LIMITS, ...PROCESS].map((l) => l[0]);
 /** A reseller can leave only these unlimited. */
 export const mayBeUnlimited = (admin, key) => admin || key === 'bandwidth_mb' || key === 'mail_quota_mb' || key === 'max_lists';
-export const startLimits = (admin) => Object.fromEntries([...LIMITS, ...PROCESS].map(([k, , , n, unl]) => [k, { unl: unl && mayBeUnlimited(admin, k), n }]));
+/** What a new package starts with; preset: the sizes of Tweak Settings (-1 = unlimited). */
+export const startLimits = (admin, preset = {}) => Object.fromEntries([...LIMITS, ...PROCESS].map(([k, , , n, unl]) => {
+	const p = preset?.[k];
+	if (p > 0) return [k, { unl: false, n: p }];
+	return [k, { unl: (p === -1 || unl) && mayBeUnlimited(admin, k), n }];
+}));
 /** Letters, digits, space, dot, dash, underscore; starts with a letter or digit (as the server). */
 export const nameProblem = (n) => (n.trim() && (!/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/.test(n.trim()) || n.includes('..')) ? 'val.pkg_name' : null);

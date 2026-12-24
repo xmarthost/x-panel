@@ -80,15 +80,15 @@ func (s *Server) mountSSL(r chi.Router) {
 	const tg = "ssl"
 	s.op(r, "GET", "/user/ssl/store", tg, "Private keys, certificates and signing requests of the account", nil, s.h(s.sslStore))
 	s.op(r, "PUT", "/user/ssl/settings", tg, "Set the type of new keys", SSLPrefsReq{}, s.h(s.sslPrefsSet))
-	s.op(r, "POST", "/user/ssl/keys", tg, "Make or import a private key", SSLKeyReq{}, s.h(s.sslKeyAdd))
-	s.op(r, "POST", "/user/ssl/certs", tg, "Import a certificate or make a self-signed one", SSLCertReq{}, s.h(s.sslCertAdd))
-	s.op(r, "POST", "/user/ssl/csrs", tg, "Make a certificate signing request", SSLSubjectReq{}, s.h(s.sslCSRAdd))
+	s.op(r, "POST", "/user/ssl/keys", tg, "Make or import a private key", SSLKeyReq{}, s.h(s.mayInstallSSL(s.sslKeyAdd)))
+	s.op(r, "POST", "/user/ssl/certs", tg, "Import a certificate or make a self-signed one", SSLCertReq{}, s.h(s.mayInstallSSL(s.sslCertAdd)))
+	s.op(r, "POST", "/user/ssl/csrs", tg, "Make a certificate signing request", SSLSubjectReq{}, s.h(s.mayInstallSSL(s.sslCSRAdd)))
 	s.op(r, "GET", "/user/ssl/store/{kind}/{id}", tg, "One key, certificate or request as text", nil, s.h(s.sslItem))
 	s.op(r, "PUT", "/user/ssl/store/{kind}/{id}", tg, "Change the description of a key, certificate or request", SSLNoteReq{}, s.h(s.sslNote))
 	s.op(r, "DELETE", "/user/ssl/store/{kind}/{id}", tg, "Delete a key, certificate or request", nil, s.h(s.sslDelete))
-	s.op(r, "POST", "/user/ssl/install", tg, "Install an own certificate on a site", SSLInstallReq{}, s.h(s.sslInstallOwn))
+	s.op(r, "POST", "/user/ssl/install", tg, "Install an own certificate on a site", SSLInstallReq{}, s.h(s.mayInstallSSL(s.sslInstallOwn)))
 	s.op(r, "GET", "/user/ssl/install/{id}", tg, "The certificate a site uses now", nil, s.h(s.sslInstalled))
-	s.op(r, "DELETE", "/user/ssl/install/{id}", tg, "Take the certificate off a site", nil, s.h(s.sslUninstallOwn))
+	s.op(r, "DELETE", "/user/ssl/install/{id}", tg, "Take the certificate off a site", nil, s.h(s.mayInstallSSL(s.sslUninstallOwn)))
 }
 
 // ---- the files -------------------------------------------------------------------
@@ -227,9 +227,22 @@ func (s *Server) sslList(r *http.Request) (map[string][]sslItemInfo, error) {
 	return out, nil
 }
 
+// mayInstallSSL: Tweak Settings can keep own certificates to the administrator.
+func (s *Server) mayInstallSSL(next func(http.ResponseWriter, *http.Request) (any, error)) func(http.ResponseWriter, *http.Request) (any, error) {
+	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if ss := sessionOf(r); !s.tweakOn("allow_ssl_install") && realmOf(r) == RealmUser && (ss == nil || ss.ImpersonatorID == 0) {
+			return nil, &apiError{Status: 403, Code: "ssl_install_off"}
+		}
+		return next(w, r)
+	}
+}
+
 func (s *Server) sslKeyTypeOf(ctx context.Context, uid int64) string {
 	var k string
 	_ = s.Store.DB.QueryRowContext(ctx, `SELECT key_type FROM ssl_prefs WHERE user_id=?`, uid).Scan(&k)
+	if k == "" {
+		k = s.tweakStr("ssl_key_type")
+	}
 	return k
 }
 

@@ -86,7 +86,8 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request) (any, error) {
 	return map[string]any{
 		"product": "xPanel", "version": s.Version, "realm": realmOf(r), "hostname": host,
 		"default_lang": s.Store.Get("default_lang", "en"), "dev": s.Cfg.Dev,
-		"ports":  map[string]int{"user": s.Cfg.UserPort, "admin": s.Cfg.AdminPort, "webmail": s.Cfg.WebmailPort},
+		"ports":              map[string]int{"user": s.Cfg.UserPort, "admin": s.Cfg.AdminPort, "webmail": s.Cfg.WebmailPort},
+		"login_autocomplete": s.tweakOn("login_autocomplete"), "reset_password": s.tweakOn(map[bool]string{true: "reset_password_sub", false: "reset_password"}[realmOf(r) == RealmWebmail]),
 		"limits": validate.Limits(), // the UI mirrors these rules (CODE-24)
 	}, nil
 }
@@ -360,7 +361,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) (any, error) {
 		s.roundcubeSignOut(w)
 	}
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realmOf(r)), Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode})
-	return nil, nil
+	return map[string]string{"url": s.tweakStr("logout_url")}, nil
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -376,6 +377,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 		"favorites": favoritesOf(u),
 		// install profile features, so the UI hides what the server does not run (SYS-5 / H-2)
 		"features":         s.features(),
+		"ui":               s.uiDefaults(u.Role),
 		"web_mode_default": s.Store.Get("web_mode", "nginx-apache")}
 	out["toast"] = s.contactOf(r.Context(), u.ID).Toast
 	if u.Role != "admin" {

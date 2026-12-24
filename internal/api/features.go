@@ -31,6 +31,9 @@ func (s *Server) features() map[string]bool {
 	}
 	out["email_routing"] = out["email_routing"] && out["mail"]
 	out["boxtrapper"] = out["boxtrapper"] && out["mail"]
+	for _, f := range []string{"mailing_lists", "spam_filter", "greylisting"} {
+		out[f] = out[f] && out["mail"]
+	}
 	out["calendars"] = out["calendars"] && out["mail"]
 	return out
 }
@@ -46,6 +49,12 @@ func featureOf(method, path string) []string {
 		return []string{"mail", "email_routing"}
 	case strings.HasPrefix(path, "/user/email/boxtrapper"):
 		return []string{"mail", "boxtrapper"}
+	case strings.HasPrefix(path, "/user/lists"):
+		return []string{"mail", "mailing_lists"}
+	case strings.HasPrefix(path, "/user/email/spam"):
+		return []string{"mail", "spam_filter"}
+	case strings.HasPrefix(path, "/user/email/greylisting"):
+		return []string{"mail", "greylisting"}
 	case strings.HasPrefix(path, "/user/email/"):
 		return []string{"mail"}
 	case strings.HasPrefix(path, "/user/calendars"):

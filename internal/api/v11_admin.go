@@ -61,51 +61,8 @@ type TweakReq struct {
 }
 
 var (
-	reIface       = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:@-]{0,14}$`)
-	reTweakString = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$`)
+	reIface = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:@-]{0,14}$`)
 )
-
-// tweak is one Tweak Settings entry.
-type tweak struct {
-	Key     string   `json:"key"`
-	Kind    string   `json:"kind"` // bool | int | enum | string
-	Default string   `json:"default"`
-	Min     int      `json:"min,omitempty"`
-	Max     int      `json:"max,omitempty"`
-	Options []string `json:"options,omitempty"`
-	Group   string   `json:"group"`
-}
-
-// toolFeatures are optional v1.1 tools an administrator can switch off
-// server-wide (Tweak Settings). Unlike gatedFeatures they need no install
-// profile: switching one off hides and refuses the tool, nothing is removed.
-var toolFeatures = []string{"visitors", "email_routing", "boxtrapper", "encryption", "calendars", "ssh_keys",
-	"site_publisher", "images", "pg_browser", "cloudflare", "leech_protection"}
-
-var tweakCatalogue = func() []tweak {
-	t := []tweak{
-		{Key: "leech_sweep_minutes", Kind: "int", Default: "10", Min: 5, Max: 1440, Group: "security"},
-		{Key: "visitors_default_days", Kind: "int", Default: "7", Min: 1, Max: 31, Group: "stats"},
-		{Key: "boxtrapper_default_folder", Kind: "string", Default: "BoxTrapper", Group: "mail"},
-		{Key: "mail_queue_page_size", Kind: "int", Default: "500", Min: 50, Max: 5000, Group: "mail"},
-		{Key: "default_lang", Kind: "enum", Default: "en", Options: []string{"en", "tr"}, Group: "general"},
-	}
-	for _, f := range toolFeatures {
-		t = append(t, tweak{Key: "feature_" + f, Kind: "bool", Default: "1", Group: "tools"})
-	}
-	return t
-}()
-
-func (s *Server) tweakInt(key string, def int) int {
-	for _, t := range tweakCatalogue {
-		if t.Key == key {
-			if n, err := strconv.Atoi(s.Store.Get(key, t.Default)); err == nil && n >= t.Min && n <= t.Max {
-				return n
-			}
-		}
-	}
-	return def
-}
 
 func (s *Server) mountV11Admin(r chi.Router) {
 	s.opPerm(r, rbac.MailQueueRead, "GET", "/admin/mail-queue", "mail", "Mail Queue Manager: queued messages (?q= filters sender/recipient/id)", nil, s.h(s.mailQueueList))
@@ -431,36 +388,6 @@ func (s *Server) hostnameSet(w http.ResponseWriter, r *http.Request) (any, error
 
 // ---- tweak settings ---------------------------------------------------------------------
 
-func (s *Server) tweakGet(w http.ResponseWriter, r *http.Request) (any, error) {
-	type item struct {
-		tweak
-		Value string `json:"value"`
-	}
-	out := []item{}
-	for _, t := range tweakCatalogue {
-		out = append(out, item{tweak: t, Value: s.Store.Get(t.Key, t.Default)})
-	}
-	return map[string]any{"settings": out}, nil
-}
-
-func (t tweak) check(v string) bool {
-	switch t.Kind {
-	case "bool":
-		return v == "0" || v == "1"
-	case "int":
-		n, err := strconv.Atoi(v)
-		return err == nil && n >= t.Min && n <= t.Max
-	case "enum":
-		for _, o := range t.Options {
-			if o == v {
-				return true
-			}
-		}
-		return false
-	}
-	return reTweakString.MatchString(v)
-}
-
 func (s *Server) tweakPut(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in TweakReq
 	if err := decode(r, &in); err != nil {
@@ -469,13 +396,9 @@ func (s *Server) tweakPut(w http.ResponseWriter, r *http.Request) (any, error) {
 	if len(in.Values) == 0 {
 		return nil, bad("nothing_to_change")
 	}
-	byKey := map[string]tweak{}
-	for _, t := range tweakCatalogue {
-		byKey[t.Key] = t
-	}
 	keys := make([]string, 0, len(in.Values))
 	for k, v := range in.Values {
-		t, ok := byKey[k]
+		t, ok := tweakByKey[k]
 		if !ok {
 			return nil, badField("unknown_setting", k)
 		}

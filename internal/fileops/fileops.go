@@ -258,6 +258,10 @@ func Exec(root *os.Root, op rpc.FileOp) (rpc.FileResult, error) {
 		if err := root.MkdirAll(TrashDir, 0o700); err != nil {
 			return res, mapErr(err)
 		}
+	case "expire_trash":
+		if err := expireTrash(root, op.Length); err != nil {
+			return res, mapErr(err)
+		}
 	case "search":
 		if res.Entries, err = search(root, p, op.Content); err != nil {
 			return res, mapErr(err)

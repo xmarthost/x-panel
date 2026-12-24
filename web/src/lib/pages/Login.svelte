@@ -116,9 +116,9 @@
 				{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>{/if}
 			{#if !needTotp}
 				<label for="login-user">{$t(realm === 'webmail' ? 'aut.email' : 'login.username')}</label>
-				<div class="inp"><UserRound size={16} fill="currentColor" /><input id="login-user" bind:value={username} placeholder={$t(realm === 'webmail' ? 'wm.login_ph' : 'login.username_ph')} autocomplete="username" required autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} use:focusNow /></div>
+				<div class="inp"><UserRound size={16} fill="currentColor" /><input id="login-user" bind:value={username} placeholder={$t(realm === 'webmail' ? 'wm.login_ph' : 'login.username_ph')} autocomplete={$meta?.login_autocomplete === false ? 'off' : 'username'} required autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} use:focusNow /></div>
 				<label for="login-pw">{$t('login.password')}</label>
-				<div class="inp"><Lock size={16} /><input id="login-pw" type="password" bind:value={password} placeholder={$t('login.password_ph')} autocomplete="current-password" required /></div>
+				<div class="inp"><Lock size={16} /><input id="login-pw" type="password" bind:value={password} placeholder={$t('login.password_ph')} autocomplete={$meta?.login_autocomplete === false ? 'off' : 'current-password'} required /></div>
 			{:else}
 				<div class="msg"><ShieldCheck size={18} /><div>{$t('login.totp_prompt')}</div></div>
 				<label for="login-code">{$t('login.totp_code')}</label>
@@ -126,7 +126,7 @@
 			{/if}
 			<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.submit')}</button>
 		</form>
-		{#if realm !== 'admin' && !needTotp}<button type="button" class="rl" onclick={() => show('/login/reset')}>{$t('login.reset')}</button>{/if}
+		{#if realm !== 'admin' && !needTotp && $meta?.reset_password !== false}<button type="button" class="rl" onclick={() => show('/login/reset')}>{$t('login.reset')}</button>{/if}
 		{/if}
 	</main>
 	<ul class="langs" aria-label={$t('prefs.language')}>{#each languages as l}<li><button type="button" lang={l.code} aria-current={$locale === l.code ? 'true' : undefined} onclick={() => setLocale(l.code)}>{l.name}</button></li>{/each}</ul>

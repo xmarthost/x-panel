@@ -102,7 +102,13 @@ func (s *Server) requestReset(w http.ResponseWriter, r *http.Request) (any, erro
 	}
 	switch realmOf(r) {
 	case RealmUser:
+		if !s.tweakOn("reset_password") {
+			return nil, forbidden()
+		}
 	case RealmWebmail:
+		if !s.tweakOn("reset_password_sub") {
+			return nil, forbidden()
+		}
 		if strings.Contains(name, "@") {
 			go s.sendBoxReset(name, ip)
 			return nil, nil
