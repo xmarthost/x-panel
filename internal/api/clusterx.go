@@ -24,6 +24,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +35,7 @@ import (
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/clusterx"
 	"github.com/xmarthost/x-panel/internal/rbac"
+	"github.com/xmarthost/x-panel/internal/store"
 )
 
 // PluginRoot is where the agent installs plugins (read-only for the API).
@@ -76,6 +78,7 @@ func (s *Server) mountClusterx(r chi.Router) {
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/dns-cluster/secondaries", "dns", "Add a secondary nameserver IP (AXFR allowed + NOTIFY) and apply", ClusterSecondaryReq{}, s.h(s.clusterAddSecondary))
 	s.opPerm(r, rbac.ServerWrite, "DELETE", "/admin/dns-cluster/secondaries/{id}", "dns", "Remove a secondary nameserver and apply", nil, s.h(s.clusterDelSecondary))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/dns-cluster/apply", "dns", "Re-apply the PowerDNS cluster configuration and notify every zone", nil, s.h(s.clusterApplyH))
+	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/dns-cluster/sync", "dns", "Synchronize DNS Records: give one zone or all zones to every other DNS server", ClusterSyncReq{}, s.h(s.clusterSync))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/dns-cluster/status", "dns", "SOA serial of every zone on the primary and each secondary (in_sync / behind / unreachable)", nil, s.h(s.clusterStatus))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/dns-cluster/remotes", "dns", "Add a remote PowerDNS server driven through its HTTP API (key kept in the secret store)", ClusterRemoteReq{}, s.h(s.clusterAddRemote))
 	s.opPerm(r, rbac.ServerWrite, "DELETE", "/admin/dns-cluster/remotes/{id}", "dns", "Remove a remote PowerDNS server", nil, s.h(s.clusterDelRemote))
@@ -189,12 +192,16 @@ func (s *Server) clusterGet(w http.ResponseWriter, r *http.Request) (any, error)
 
 // clusterApply pushes the current secondary list to the agent.
 func (s *Server) clusterApply(r *http.Request) (rpc.ClusterApplyResult, error) {
+	zones, err := s.clusterZones(r.Context())
+	if err != nil {
+		return rpc.ClusterApplyResult{}, err
+	}
+	return s.clusterApplyZones(r, zones)
+}
+
+func (s *Server) clusterApplyZones(r *http.Request, zones []string) (rpc.ClusterApplyResult, error) {
 	var out rpc.ClusterApplyResult
 	sec, err := s.clusterSecondaries(r.Context())
-	if err != nil {
-		return out, err
-	}
-	zones, err := s.clusterZones(r.Context())
 	if err != nil {
 		return out, err
 	}
@@ -400,8 +407,83 @@ func (s *Server) clusterSyncRemote(w http.ResponseWriter, r *http.Request) (any,
 	if err := clusterAdminOnly(r); err != nil {
 		return nil, err
 	}
+	zones, err := s.clusterZones(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return s.syncRemote(r, idParam(r, "id"), zones)
+}
+
+// ClusterSyncReq names one zone, or none for all of them.
+type ClusterSyncReq struct {
+	Zone string `json:"zone"`
+}
+
+// clusterSync gives every other DNS server the present zones.
+func (s *Server) clusterSync(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if err := clusterAdminOnly(r); err != nil {
+		return nil, err
+	}
+	var in ClusterSyncReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	zones, err := s.clusterZones(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	if in.Zone = strings.ToLower(strings.TrimSpace(in.Zone)); in.Zone != "" {
+		if !slices.ContainsFunc(zones, func(z string) bool { return strings.TrimSuffix(z, ".") == in.Zone }) {
+			return nil, badField("not_found", "zone")
+		}
+		zones = []string{in.Zone}
+	}
+	sec, err := s.clusterSecondaries(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	rem, err := store.Select[struct {
+		ID   int64  `db:"id"`
+		Name string `db:"name"`
+	}](r.Context(), s.Store.DB, `SELECT id, name FROM dns_cluster_remotes ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	if len(sec)+len(rem) == 0 {
+		return nil, conflict("cluster_empty")
+	}
+	type row struct {
+		Server string `json:"server"`
+		Zones  int    `json:"zones"`
+		Error  string `json:"error,omitempty"`
+	}
+	out := []row{}
+	for _, x := range rem { // first: a new zone must exist there before it is announced
+		rw := row{Server: x.Name, Zones: len(zones)}
+		if v, err := s.syncRemote(r, x.ID, zones); err != nil {
+			rw.Zones, rw.Error = 0, errCode(err)
+		} else if n := len(v.(map[string]any)["failed"].(map[string]string)); n > 0 {
+			rw.Zones, rw.Error = rw.Zones-n, "cluster_remote_failed"
+		}
+		out = append(out, rw)
+	}
+	res, err := s.clusterApplyZones(r, zones)
+	for _, x := range sec {
+		rw := row{Server: strings.TrimSpace(x.Name + " " + x.IP), Zones: res.Notified}
+		if err != nil {
+			rw.Error = errCode(err)
+		} else if res.Status != "ok" {
+			rw.Error = res.Status
+		}
+		out = append(out, rw)
+	}
+	return map[string]any{"servers": out, "zones": len(zones)}, nil
+}
+
+// syncRemote creates the zones on a server of the cluster; existing ones stay.
+func (s *Server) syncRemote(r *http.Request, id int64, zones []string) (any, error) {
 	var x clusterRemote
-	if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT id, name, url, primary_ip FROM dns_cluster_remotes WHERE id=?`, idParam(r, "id")).
+	if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT id, name, url, primary_ip FROM dns_cluster_remotes WHERE id=?`, id).
 		Scan(&x.ID, &x.Name, &x.URL, &x.PrimaryIP); err != nil {
 		return nil, notFound()
 	}
@@ -411,10 +493,6 @@ func (s *Server) clusterSyncRemote(w http.ResponseWriter, r *http.Request) (any,
 	key, err := s.Secrets().Get(r.Context(), remoteSecret(x.ID))
 	if err != nil {
 		return nil, errSecretsUnavailable
-	}
-	zones, err := s.clusterZones(r.Context())
-	if err != nil {
-		return nil, err
 	}
 	cl := s.webhookClient() // SSRF guard: re-checks the dialled IP, no redirects
 	created, existing, failed := 0, 0, map[string]string{}

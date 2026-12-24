@@ -890,6 +890,9 @@ func (s *Server) housekeeping(ctx context.Context) {
 			s.updatesTick(ctx, time.Now())
 			s.modsecTick(ctx, time.Now())
 			s.killerTick(ctx)
+			if err := s.webCacheSync(ctx, false); err != nil {
+				s.Log.Warn("nginx cache", "err", err)
+			}
 			if err := s.userdirSync(ctx); err != nil {
 				s.Log.Warn("user directories", "err", err)
 			}

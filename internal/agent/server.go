@@ -177,6 +177,8 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.dbmRoutes())       // dbm.go
 	mergeRoutes(a.routes, a.ftpxRoutes())      // ftpx.go
 	mergeRoutes(a.routes, a.dbAdminRoutes())   // dbadmin.go
+	mergeRoutes(a.routes, a.webCacheRoutes())  // webcache.go
+	mergeRoutes(a.routes, a.srvModRoutes())    // srvmods.go
 	mergeRoutes(a.routes, a.prefRoutes())      // mods.go
 	mergeRoutes(a.routes, a.mailConfRoutes())  // mailconf.go
 	mergeRoutes(a.routes, a.svcRoutes())       // svcconf.go

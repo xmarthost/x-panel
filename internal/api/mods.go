@@ -39,6 +39,7 @@ const (
 // sources; variables for tests
 var (
 	pearBase = "https://pear.php.net/rest"
+	peclBase = "https://pecl.php.net/rest"
 	cpanList = "https://www.cpan.org/modules/02packages.details.txt.gz"
 )
 
@@ -146,6 +147,10 @@ func (s *Server) modsSearch(w http.ResponseWriter, r *http.Request) (any, error)
 	if err != nil {
 		return nil, err
 	}
+	return s.modSearch(r, k)
+}
+
+func (s *Server) modSearch(r *http.Request, k string) (any, error) {
 	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	if len(q) > 100 {
 		return nil, tooLong("q", 100)
@@ -217,7 +222,9 @@ func (s *Server) modCatalogue(ctx context.Context, kind string) (string, error) 
 	defer os.Remove(tmp.Name())
 	out := bufio.NewWriter(tmp)
 	if kind == rpc.ModPEAR {
-		terr = pearCatalogue(ctx, out)
+		terr = pearCatalogue(ctx, pearBase, out)
+	} else if kind == rpc.ModPECL {
+		terr = pearCatalogue(ctx, peclBase, out)
 	} else {
 		terr = cpanCatalogue(ctx, out)
 	}
@@ -284,13 +291,13 @@ func cpanCatalogue(ctx context.Context, out io.Writer) error {
 	return sc.Err()
 }
 
-func pearCatalogue(ctx context.Context, out io.Writer) error {
+func pearCatalogue(ctx context.Context, base string, out io.Writer) error {
 	var cats struct {
 		C []struct {
 			Href string `xml:"href,attr"`
 		} `xml:"c"`
 	}
-	b, err := modFetch(ctx, pearBase+"/c/categories.xml")
+	b, err := modFetch(ctx, base+"/c/categories.xml")
 	if err != nil {
 		return err
 	}
@@ -325,7 +332,7 @@ func pearCatalogue(ctx context.Context, out io.Writer) error {
 			var l struct {
 				P []pkg `xml:"pi"`
 			}
-			b, err := modFetch(ctx, pearBase+dir+"/packagesinfo.xml")
+			b, err := modFetch(ctx, base+dir+"/packagesinfo.xml")
 			if err == nil {
 				err = xml.NewDecoder(b).Decode(&l)
 				b.Close()

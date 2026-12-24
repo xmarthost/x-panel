@@ -15,6 +15,8 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -108,6 +110,16 @@ func parseDNFCheckUpdate(out string) []string {
 	return names
 }
 
+// serverPrograms are the packages behind the services of the panel.
+var serverPrograms = regexp.MustCompile(`^(httpd|apache2|libapache2-mod|mod_|nginx|mariadb|mysql|galera|postgresql|php|lsphp|postfix|dovecot|rspamd|redis|valkey|clam|libclam|pdns|pure-ftpd|openssl|openssh|fail2ban|restic|phpmyadmin|roundcube|certbot|awstats|webalizer|mlmmj|spamassassin|bind|unbound)`)
+
+// updPick keeps the names an update was asked for.
+func updPick(names []string, p rpc.UpdatesApply) []string {
+	return slices.DeleteFunc(names, func(n string) bool {
+		return !rePkgName.MatchString(n) || p.NoKernel && (strings.HasPrefix(n, "kernel") || strings.HasPrefix(n, "linux-")) || p.Services && !serverPrograms.MatchString(n)
+	})
+}
+
 func capList(n []string) []string {
 	sort.Strings(n)
 	if len(n) > 200 {
@@ -189,21 +201,57 @@ func (a *Agent) updatesApply(ctx context.Context, p rpc.UpdatesApply) (rpc.Updat
 			if _, code, err := updRun(ctx, updApplyTimeout, ua); err != nil || code != 0 {
 				return res, errf("updates_failed", "unattended-upgrade exited %d", code)
 			}
+			break
+		}
+		if _, code, err := updRun(ctx, updApplyTimeout, bin, "update"); err != nil || code != 0 {
+			return res, errf("updates_failed", "apt-get update exited %d", code)
+		}
+		argv := []string{bin, "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"}
+		if p.NoKernel || p.Services {
+			aptBin, err := updLookPath("apt")
+			if err != nil {
+				return res, errf("updates_failed", "apt not found")
+			}
+			list, code, err := updRun(ctx, updStatusTimeout, aptBin, "list", "--upgradable")
+			if err != nil || code != 0 {
+				return res, errf("updates_failed", "apt list exited %d", code)
+			}
+			names, _ := parseAptUpgradable(list)
+			if names = updPick(names, p); len(names) == 0 {
+				break
+			}
+			argv = append(append(argv, "install", "--only-upgrade", "--"), names...)
 		} else {
-			if _, code, err := updRun(ctx, updApplyTimeout, bin, "update"); err != nil || code != 0 {
-				return res, errf("updates_failed", "apt-get update exited %d", code)
-			}
-			if _, code, err := updRun(ctx, updApplyTimeout, bin, "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold", "upgrade"); err != nil || code != 0 {
-				return res, errf("updates_failed", "apt-get upgrade exited %d", code)
-			}
+			argv = append(argv, "upgrade")
+		}
+		out, code, err := updRun(ctx, updApplyTimeout, argv...)
+		res.Output = lastLines(out, 200)
+		if err != nil || code != 0 {
+			return res, errf("updates_failed", "apt-get upgrade exited %d", code)
 		}
 	case "dnf":
 		argv := []string{bin, "-y", "upgrade"}
 		if p.SecurityOnly {
 			argv = append(argv, "--security")
 		}
-		if _, code, err := updRun(ctx, updApplyTimeout, argv...); err != nil || code != 0 {
-			return res, errf("updates_failed", "dnf upgrade exited %d", code)
+		if p.NoKernel {
+			argv = append(argv, "--exclude=kernel*")
+		}
+		if p.Services {
+			list, code, err := updRun(ctx, updStatusTimeout, bin, "-q", "check-update")
+			if err != nil || (code != 0 && code != 100) {
+				return res, errf("updates_failed", "dnf check-update exited %d", code)
+			}
+			names := updPick(parseDNFCheckUpdate(list), p)
+			if len(names) == 0 {
+				break
+			}
+			argv = append(append(argv, "--"), names...)
+		}
+		out, code, err := updRun(ctx, updApplyTimeout, argv...)
+		res.Output = lastLines(out, 200)
+		if err != nil || code != 0 {
+			return res, errf("updates_failed", "dnf upgrade exited %d: %s", code, lastLines(out, 5))
 		}
 	}
 	res.Status = "applied"

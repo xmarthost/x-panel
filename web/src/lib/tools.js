@@ -3,7 +3,7 @@
 // working feature: there is no "coming soon" state.
 import { Wrench, ChartLine, ShieldBan, ListFilter,
 	Mail, Forward, AtSign, Reply, ShieldCheck, Inbox, Filter, ShieldAlert, Users, HardDrive, FolderOpen,
-	PieChart, Server, Archive, ArchiveRestore, Replace, History, Lock, GitBranch, Database, Wand2, Table2, Globe, Link2, Waypoints,
+	MailCheck, PieChart, Server, Archive, ArchiveRestore, Replace, History, Lock, GitBranch, Database, Wand2, Table2, Globe, Link2, Waypoints,
 	Network, ArrowRightLeft, FileWarning, FileText, BarChart3, Gauge, KeyRound, Smartphone, Ban, Image,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
@@ -95,6 +95,7 @@ export const userGroups = [
 	{ id: 'software', icon: Boxes, tools: [
 		{ id: 'pear', icon: Puzzle, to: '/modules/pear', kw: 'php pear packages extension paket' },
 		{ id: 'perl_modules', icon: Puzzle, to: '/modules/perl', kw: 'cpan perl module modül' },
+		{ id: 'nginx_caching', icon: Server, to: '/web-cache', kw: 'nginx cache önbellek hız' },
 		{ id: 'optimize', icon: Gauge, to: '/web/optimize', kw: 'compress gzip deflate speed sıkıştırma' },
 		{ id: 'multiphp', icon: Code2, to: '/php', kw: 'php version' },
 		{ id: 'php_ini', icon: Settings2, to: '/php-ini', kw: 'php.ini memory_limit upload timezone' },
@@ -270,6 +271,7 @@ export const adminGroups = [
 		{ id: 'delete_zone', icon: UserX, to: '/dns-zones?delete=1', kw: 'dns remove', adminOnly: true },
 		{ id: 'dns_zone_manager', icon: Network, to: '/dns-zones', kw: 'dns record mx cname txt dnssec zone editor' },
 		{ id: 'zone_templates', icon: FileText, to: '/dns-tasks/template', kw: 'dns default records', adminOnly: true },
+		{ id: 'email_dns', icon: MailCheck, to: '/email-dns', kw: 'dmarc bulk policy', adminOnly: true },
 		{ id: 'email_routing_config', icon: Route, to: '/for/routing', kw: 'mx local remote' },
 		{ id: 'dkim_spf_global', icon: ShieldCheck, to: '/dns-tasks/mail-auth', kw: 'dkim spf', adminOnly: true },
 		{ id: 'nameserver_report', icon: ListChecks, to: '/dns-tasks/nameservers', kw: 'ns', adminOnly: true },
@@ -277,6 +279,7 @@ export const adminGroups = [
 		{ id: 'dns_cleanup', icon: Filter, to: '/dns-tasks/cleanup', kw: 'dns stale zones', adminOnly: true },
 		{ id: 'zone_ttl', icon: Clock, to: '/dns-tasks/ttl', kw: 'dns ttl', adminOnly: true },
 		{ id: 'domain_forwarding', icon: ArrowRightLeft, to: '/for/redirects', kw: 'redirect 301' },
+		{ id: 'dns_sync', icon: RefreshCw, to: '/dns-sync', kw: 'cluster secondary zones notify eşitle', adminOnly: true },
 		{ id: 'nameservers', icon: Network, to: '/settings', kw: 'ns', adminOnly: true }
 	] },
 	{ id: 'database_services', icon: Database, adminOnly: true, tools: [
@@ -305,10 +308,15 @@ export const adminGroups = [
 		{ id: 'reserved_ips', icon: Lock, to: '/ips/reserved', kw: 'ip reserve' }
 	] },
 	{ id: 'software_group', icon: Boxes, adminOnly: true, tools: [
+		{ id: 'install_perl', icon: Puzzle, to: '/server-modules/perl', kw: 'cpan perl module modül' },
 		{ id: 'distro_packages', icon: Package, to: '/distro-packages', kw: 'dnf yum rpm install', adminOnly: true },
+		{ id: 'module_installers', icon: Puzzle, to: '/server-modules', kw: 'pear pecl perl ruby gem modül' },
 		{ id: 'php_ini_editor', icon: Settings2, to: '/php-ini-editor', kw: 'php.ini memory_limit' },
 		{ id: 'php_versions', icon: Code2, to: '/php', kw: 'multiphp fpm' },
+		{ id: 'nginx_manager', icon: Server, to: '/nginx-manager', kw: 'cache caching reverse proxy önbellek' },
 		{ id: 'rebuild_rpmdb', icon: Database, to: '/distro-packages?rebuild=1', kw: 'rpm rebuilddb', adminOnly: true },
+		{ id: 'system_update', icon: RefreshCw, to: '/update-packages/system', kw: 'dnf yum upgrade kernel güncelleme' },
+		{ id: 'server_software', icon: RefreshCw, to: '/update-packages/software', kw: 'dnf yum upgrade apache mysql php güncelleme' },
 		{ id: 'php_extensions', icon: Puzzle, to: '/php-extensions', kw: 'easyapache extension module pecl intl imagick eklenti' }
 	] },
 	{ id: 'mail_admin', icon: Mail, adminOnly: true, tools: [

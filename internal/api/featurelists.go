@@ -100,6 +100,7 @@ var panelFeatures = []panelFeature{
 
 	{ID: "pear"}, // modules/{kind}, see featureGate
 	{ID: "perl_modules"},
+	{ID: "nginx_caching", Paths: []string{"web-cache"}},
 	{ID: "optimize", Paths: []string{"web/account/compress"}},
 	{ID: "multiphp"}, // part of updateDomain
 	{ID: "php_ini", Paths: []string{"php-ini"}},

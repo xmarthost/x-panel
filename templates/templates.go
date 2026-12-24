@@ -21,7 +21,8 @@ import (
 //
 // Version 7: index files, protocols and time limits stand once for all sites
 // in conf.d/xpanel-tuning.conf (internal/svcconf).
-const Version = 8
+// Version 9: the cache of the NGINX Manager.
+const Version = 9
 
 //go:embed nginx apache php-fpm pages/*.html
 var FS embed.FS

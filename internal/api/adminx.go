@@ -63,6 +63,7 @@ const (
 func (s *Server) mountAdminx(r chi.Router) {
 	s.mountFeatureLists(r)
 	s.mountServerConf(r)
+	s.mountSoftware(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/defaults", "accounts", "What a new account gets: address, name servers and SPF record", nil, s.h(s.accountDefaults))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/{id}/modify", "accounts", "Modify Account: current package, owner, shell access, overrides, contact email", nil, s.h(s.getModifyAccount))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/modify", "accounts", "Modify Account (package, owner [admin], shell access, domain overrides, contact email)", ModifyAccountReq{}, s.h(s.putModifyAccount))
@@ -79,6 +80,7 @@ func (s *Server) mountAdminxUser(r chi.Router) {
 	s.contactRoutes(r)
 	s.virusRoutes(r)
 	s.modRoutes(r)
+	s.mountSoftwareUser(r)
 	s.subUserRoutes(r)
 }
 
@@ -870,6 +872,8 @@ func (s *Server) getUpdatesStatus(w http.ResponseWriter, r *http.Request) (any, 
 type updatesApplyPayload struct {
 	SecurityOnly bool  `json:"security_only"`
 	AutoReboot   bool  `json:"auto_reboot"`
+	NoKernel     bool  `json:"no_kernel"`
+	Services     bool  `json:"services"`
 	ActorID      int64 `json:"actor_id"`
 }
 
@@ -915,7 +919,7 @@ func (s *Server) runUpdatesApply(ctx context.Context, j *jobs.Job) (any, error) 
 	cctx, cancel := context.WithTimeout(ctx, updatesApplyTimeout)
 	defer cancel()
 	var res rpc.UpdatesApplyResult
-	err := s.Agent.Call(cctx, rpc.MUpdatesApply, rpc.UpdatesApply{SecurityOnly: pl.SecurityOnly, AutoReboot: pl.AutoReboot}, &res)
+	err := s.Agent.Call(cctx, rpc.MUpdatesApply, rpc.UpdatesApply{SecurityOnly: pl.SecurityOnly, AutoReboot: pl.AutoReboot, NoKernel: pl.NoKernel, Services: pl.Services}, &res)
 	ok := err == nil && res.Status == "applied"
 	detail := res.Status
 	if err != nil {

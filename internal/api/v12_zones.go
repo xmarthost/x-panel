@@ -59,6 +59,7 @@ func (s *Server) mountV12Zones(r chi.Router) {
 	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/hostname-record", "dns", "Create it", nil, s.h(s.postHostnameRecord))
 	s.opPerm(r, rbac.NetworkRead, "GET", "/admin/nameserver-report", "dns", "Nameservers, their addresses and the zones that use them", nil, s.h(s.nameserverReport))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/mail-deliverability", "email", "Mail DNS status of the domains of all accounts (?q=, limit, offset)", nil, s.h(s.adminDeliverability))
+	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/mail-dmarc", "dns", "Add a DMARC record to every domain that has none (background job)", MailDMARCReq{}, s.h(s.postMailDMARC))
 	s.opPerm(r, rbac.NetworkWrite, "POST", "/admin/mail-auth", "dns", "Add missing DKIM and SPF records of every domain (background job)", nil, s.h(s.postMailAuth))
 	s.Jobs().Register(jobMailAuth, s.runMailAuth)
 }
@@ -521,17 +522,43 @@ func (s *Server) postMailAuth(w http.ResponseWriter, r *http.Request) (any, erro
 	return map[string]string{"job": id}, nil
 }
 
+// MailDMARCReq is the policy new DMARC records get.
+type MailDMARCReq struct {
+	Policy string `json:"policy"` // none | quarantine | reject
+}
+
+func (s *Server) postMailDMARC(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var in MailDMARCReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	if in.Policy != "none" && in.Policy != "quarantine" && in.Policy != "reject" {
+		return nil, badField("bad_params", "policy")
+	}
+	id, err := s.Jobs().Enqueue(r.Context(), jobs.Spec{Kind: jobMailAuth, ActorID: userOf(r).ID, Payload: in})
+	if err != nil {
+		return nil, err
+	}
+	s.audit(r, "dns.mail_dmarc", "", in.Policy, true)
+	return map[string]string{"job": id}, nil
+}
+
 type mailAuthRow struct {
 	Domain string `json:"domain"`
+	DMARC  string `json:"dmarc,omitempty"`
 	DKIM   string `json:"dkim"` // present | added | error code
 	SPF    string `json:"spf"`
 }
 
 func (s *Server) runMailAuth(ctx context.Context, j *jobs.Job) (any, error) {
-	var ignored json.RawMessage
-	_ = json.Unmarshal(j.Payload, &ignored)
+	var in MailDMARCReq
+	_ = json.Unmarshal(j.Payload, &in)
+	kinds := "'main','addon'"
+	if in.Policy != "" {
+		kinds += ",'alias'"
+	}
 	doms, err := store.Select[adminDomain](ctx, s.Store.DB, `SELECT d.id, d.name, d.kind, '' AS parent, d.docroot, d.redirect, d.php_version, d.ssl_status, d.ssl_expires, d.user_id, u.username, u.status
-		FROM domains d JOIN users u ON u.id=d.user_id WHERE d.kind IN ('main','addon') AND u.status='active' ORDER BY d.name`)
+		FROM domains d JOIN users u ON u.id=d.user_id WHERE d.kind IN (`+kinds+`) AND u.status='active' ORDER BY d.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -541,6 +568,22 @@ func (s *Server) runMailAuth(ctx context.Context, j *jobs.Job) (any, error) {
 		var z rpc.DNSZone
 		if err := s.Agent.Call(ctx, rpc.MDNSZoneGet, rpc.ZoneRef{Owner: d.Username, Zone: d.Name}, &z); err != nil {
 			row.DKIM, row.SPF = agentCode(err), agentCode(err)
+			if in.Policy != "" {
+				row = mailAuthRow{Domain: d.Name, DMARC: row.DKIM}
+			}
+			out = append(out, row)
+			continue
+		}
+		if in.Policy != "" {
+			row = mailAuthRow{Domain: d.Name, DMARC: "present"}
+			name := "_dmarc." + d.Name
+			if !slices.ContainsFunc(z.Records, func(rc rpc.DNSRecord) bool { return strings.EqualFold(strings.TrimSuffix(rc.Name, "."), name) }) {
+				row.DMARC = "added"
+				rec := "v=DMARC1; p=" + in.Policy + "; rua=mailto:postmaster@" + d.Name
+				if err := s.Agent.Call(ctx, rpc.MDNSRRSetReplace, rpc.RRSet{Owner: d.Username, Zone: d.Name, Name: name, Type: "TXT", TTL: s.newTTL(), Records: []string{rec}}, nil); err != nil {
+					row.DMARC = agentCode(err)
+				}
+			}
 			out = append(out, row)
 			continue
 		}
@@ -571,7 +614,7 @@ func (s *Server) runMailAuth(ctx context.Context, j *jobs.Job) (any, error) {
 			}
 		}
 		if !spf { // the other TXT values of the domain stay
-			row.SPF = set(d.Name, append(apexTXT, "v=spf1 +a +mx +ip4:"+s.serverIP()+" ~all"))
+			row.SPF = set(d.Name, append(apexTXT, "v=spf1 +a +mx +ip4:"+s.accountIP(ctx, d.UserID)+" ~all"))
 		}
 		out = append(out, row)
 	}

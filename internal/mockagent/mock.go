@@ -143,6 +143,12 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		out = rpc.DBCheckResult{Tables: []rpc.DBTableState{{Table: "wp_options", Text: note, NoRepair: p.Repair}, {Table: "wp_posts", Text: note, NoRepair: p.Repair}}}
 	case rpc.MStatsHave:
 		out = rpc.StatsHave{Programs: []string{"awstats", "webalizer"}}
+	case rpc.MWebCacheApply, rpc.MWebCacheClear, rpc.MWebCacheInfo, rpc.MSrvModList, rpc.MSrvModChange:
+		r, err := m.mockSoftware(method, params)
+		if err != nil {
+			return err
+		}
+		out = r
 	case rpc.MWebPages:
 		var p rpc.WebPageReq
 		conv(params, &p)

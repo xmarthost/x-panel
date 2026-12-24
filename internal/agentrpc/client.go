@@ -34,13 +34,13 @@ func MethodTimeout(method string) time.Duration {
 		MBackupRun, MBackupRestore, MBackupCopy, // the API sets a shorter limit
 		MXferFetch, MXferExport, MXferRestoreHome, MXferRestoreDB, MBackupPart, MBackupDeliver, MDBLoadFile:
 		return 12 * time.Hour
-	case MModInstall, MModRemove:
+	case MModInstall, MModRemove, MSrvModChange:
 		return 30 * time.Minute
 	case MSSLIssue, MACMEAccount:
 		return 5 * time.Minute
 	case MAccountCreate, MAccountTerminate, MDiskUsage, MMailUsage, MFiles,
 		MDBCheck, MDBRename, MXferAnalyse, MBackupFind, MStatsRun,
-		MDBSAdopt, MDBSConfSet, MModList, MAppxInstall, MAppxAppDeps, MMailStats, MMailPerms, MBackupProbe: // large downloads: Nextcloud, npm packages
+		MDBSAdopt, MDBSConfSet, MModList, MSrvModList, MAppxInstall, MAppxAppDeps, MMailStats, MMailPerms, MBackupProbe: // large downloads: Nextcloud, npm packages
 		return 10 * time.Minute
 	default:
 		return 2 * time.Minute

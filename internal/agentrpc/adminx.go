@@ -26,7 +26,9 @@ type UpdatesStatus struct {
 
 type UpdatesApply struct {
 	SecurityOnly bool `json:"security_only"`
-	AutoReboot   bool `json:"auto_reboot"` // only honoured when a reboot is required afterwards
+	AutoReboot   bool `json:"auto_reboot"`         // only honoured when a reboot is required afterwards
+	NoKernel     bool `json:"no_kernel,omitempty"` // leave kernel packages alone
+	Services     bool `json:"services,omitempty"`  // only the server programs the panel uses
 }
 
 type UpdatesApplyResult struct {
@@ -34,5 +36,6 @@ type UpdatesApplyResult struct {
 	Manager        string `json:"manager,omitempty"`
 	RebootRequired bool   `json:"reboot_required"`
 	RebootStarted  bool   `json:"reboot_started"`
+	Output         string `json:"output,omitempty"` // the end of what the package manager wrote
 	Reason         string `json:"reason,omitempty"`
 }

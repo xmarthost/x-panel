@@ -15,7 +15,7 @@ func mockUpdates(method string, params any) any {
 		var p rpc.UpdatesApply
 		conv(params, &p)
 		return rpc.UpdatesApplyResult{Status: "applied", Manager: "apt (mock)", RebootRequired: true, RebootStarted: false,
-			Reason: "mock agent: nothing was installed"}
+			Reason: "mock agent: nothing was installed", Output: "Upgraded:\n  curl-7.76.1-31.el9.x86_64  openssl-1:3.2.2-6.el9.x86_64\n\nComplete!"}
 	}
 	return rpc.UpdatesStatus{Status: "ok", Manager: "apt (mock)", Upgradable: 3, Security: 1,
 		Packages: []string{"curl", "openssl", "vim"}, RebootRequired: true, RebootKnown: true, CheckedAt: time.Now().Unix()}

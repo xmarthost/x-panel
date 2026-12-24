@@ -58,6 +58,20 @@ func TestClusterxDNSAPI(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("rows: %d", n)
 	}
+	// Synchronize DNS Records: one zone, all zones, an unknown one
+	e.ag.reset()
+	if c, m := a.call("POST", "/api/v1/admin/dns-cluster/sync", map[string]any{"zone": "nothere.test"}); c == 200 || m["error"] != "not_found" {
+		t.Fatalf("unknown zone: %d %v", c, m)
+	}
+	for _, z := range []string{"Alice.test", ""} {
+		c, m := a.call("POST", "/api/v1/admin/dns-cluster/sync", map[string]any{"zone": z})
+		if c != 200 || m["zones"] != float64(1) || len(m["servers"].([]any)) != 1 {
+			t.Fatalf("sync %q: %d %v", z, c, m)
+		}
+	}
+	if n := len(e.ag.find(rpc.MClusterApply)); n != 2 {
+		t.Fatalf("cluster applied %d times", n)
+	}
 	// SOA status (stubbed resolver of serials)
 	old := clusterQuerySOA
 	defer func() { clusterQuerySOA = old }()
@@ -202,5 +216,31 @@ func TestClusterxPluginsAPI(t *testing.T) {
 	c, m = a.call("GET", "/api/v1/admin/plugins", nil)
 	if c != 200 || len(m["plugins"].([]any)) != 0 || len(m["keys"].([]any)) != 1 {
 		t.Fatalf("list: %d %v", c, m)
+	}
+}
+
+func TestBulkDMARC(t *testing.T) {
+	e := newEnv(t)
+	e.tenant("alice", "alice.test")
+	a, _ := e.login(e.admin, "rootadmin", "Admin-Pass-123", "", "")
+	if c, _ := a.call("POST", "/api/v1/admin/mail-dmarc", map[string]any{"policy": "all"}); c != 400 {
+		t.Fatalf("bad policy: %d", c)
+	}
+	e.ag.reset()
+	if c, m := a.call("POST", "/api/v1/admin/mail-dmarc", map[string]any{"policy": "quarantine"}); c != 200 {
+		t.Fatalf("start: %d %v", c, m)
+	}
+	e.runJobs()
+	calls := e.ag.find(rpc.MDNSRRSetReplace)
+	if len(calls) != 1 {
+		t.Fatalf("records written: %d", len(calls))
+	}
+	var p rpc.RRSet
+	_ = json.Unmarshal(calls[0].Params, &p)
+	if p.Name != "_dmarc.alice.test" || p.Records[0] != "v=DMARC1; p=quarantine; rua=mailto:postmaster@alice.test" {
+		t.Fatalf("record: %+v", p)
+	}
+	if n := len(e.ag.find(rpc.MMailDomainOn)); n != 0 {
+		t.Fatal("the DMARC job touched DKIM")
 	}
 }
