@@ -23,6 +23,7 @@ export function errText(e) {
 		return translate('errors.limit_reached_what', { what: what === 'limits.' + e.message ? e.message : what });
 	}
 	const field = e?.data?.field || (code === 'reseller_unlimited_not_allowed' ? e?.message : '');
+	if (code === 'password_strength') return translate('errors.password_strength', { n: e?.data?.max ?? '?' });
 	if (code === 'too_long') return translate('errors.too_long', { max: e?.data?.max ?? '?' }) + (field ? ' (' + fieldLabel(field) + ')' : '');
 	const msg = get(te)(code);
 	if (code === 'shield_blocked') { const d = e?.data?.details; const sig = (d?.detections ?? []).map((x) => x.signature).join(', '); return msg + (d?.file ? ' ' + d.file : '') + (sig ? ' (' + sig + ')' : ''); } // v0.4 shield

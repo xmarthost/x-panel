@@ -125,7 +125,7 @@ func (s *Server) webDiskCreate(w http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (s *Server) webDiskCheck(dir, pw string) (string, string, error) {
-	if err := passwordErr(pw, "password"); err != nil {
+	if err := s.passwordErr("virtual", pw, "password"); err != nil {
 		return "", "", err
 	}
 	d, err := webDiskDir(dir)
@@ -162,7 +162,7 @@ func (s *Server) webDiskUpdate(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	if in.Password != nil {
-		if err := passwordErr(*in.Password, "password"); err != nil {
+		if err := s.passwordErr("virtual", *in.Password, "password"); err != nil {
 			return nil, err
 		}
 		if x.Hash, err = auth.HashPassword(*in.Password); err != nil {

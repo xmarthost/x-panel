@@ -159,13 +159,16 @@ func fieldErr(err error, field string, max int) error {
 
 // passwordErr validates a new password and tags the error with its field.
 // Over-long passwords keep their code (password_too_long) and carry max.
-func passwordErr(pw, field string) error {
+func (s *Server) passwordErr(kind, pw, field string) error {
 	if err := validate.Password(pw); err != nil {
 		e := &apiError{Status: 400, Code: err.Error(), Field: field}
 		if e.Code == "password_too_long" {
 			e.Max = 256
 		}
 		return e
+	}
+	if want := s.minStrength(kind); validate.Strength(pw) < want {
+		return &apiError{Status: 400, Code: "password_strength", Field: field, Max: int64(want)}
 	}
 	return nil
 }

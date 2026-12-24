@@ -107,7 +107,7 @@ func (s *Server) rootPasswordSet(w http.ResponseWriter, r *http.Request) (any, e
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.New, "new"); err != nil {
+	if err := s.passwordErr("passwd", in.New, "new"); err != nil {
 		return nil, err
 	}
 	err := s.agentCall(r, rpc.MRootPassword, rpc.RootPasswordParams{Password: in.New}, nil)

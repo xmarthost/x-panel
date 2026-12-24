@@ -217,6 +217,44 @@ func Password(s string) error {
 	return nil
 }
 
+// Strength rates a password from 0 to 100: its length and the kinds of
+// characters in it. The bar next to the password fields shows the same number.
+func Strength(s string) int {
+	if s == "" {
+		return 0
+	}
+	kinds, seen, n := [4]bool{}, map[rune]bool{}, 0
+	for _, c := range s {
+		n++
+		seen[c] = true
+		switch {
+		case c >= 'a' && c <= 'z':
+			kinds[0] = true
+		case c >= 'A' && c <= 'Z':
+			kinds[1] = true
+		case c >= '0' && c <= '9':
+			kinds[2] = true
+		default:
+			kinds[3] = true
+		}
+	}
+	// 3.75 for a character up to 16 of them, rounded half up
+	score := (min(n, 16)*15 + 2) / 4
+	for _, k := range kinds {
+		if k {
+			score += 10
+		}
+	}
+	score = min(score, 100)
+	if len(seen)*2 < n {
+		score -= 30
+	}
+	if Password(s) != nil {
+		score = min(score, 30)
+	}
+	return max(score, 1)
+}
+
 // cronField describes the numeric range of one crontab time field.
 type cronField struct {
 	min, max int

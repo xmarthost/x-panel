@@ -37,6 +37,8 @@ type LoginReq struct {
 	TOTP     string `json:"totp,omitempty"`
 	// RecoveryCode replaces TOTP once (v0.4, sec_tokens.go).
 	RecoveryCode string `json:"recovery_code,omitempty"`
+	// Answers to the security questions, asked at an unknown address.
+	Answers []string `json:"answers,omitempty"`
 }
 
 type OnceReq struct {
@@ -76,6 +78,7 @@ func (s *Server) accountRoutes(r chi.Router) {
 	s.op(r, "POST", "/account/totp/enable", "account", "Confirm TOTP enrolment with a code", TOTPReq{}, s.h(s.totpEnable))
 	s.op(r, "POST", "/account/totp/disable", "account", "Disable TOTP (requires a current code)", TOTPReq{}, s.h(s.totpDisable))
 	s.op(r, "PUT", "/account/preferences", "account", "Set language, theme and dashboard favorites", PrefsReq{}, s.h(s.setPrefs))
+	s.mountQuestions(r)
 	s.op(r, "POST", "/account/reauth", "account", "Confirm identity again (password or TOTP) for sensitive actions", ReauthReq{}, s.h(s.reauth))
 	s.mountSecAccount(r) // v0.4 tokens, recovery codes, sessions (sec_tokens.go)
 	s.op(r, "GET", "/account/activity", "account", "Own activity feed for the notifications bell (?limit=&since_id=); resellers also see their accounts", nil, s.h(s.activity))
@@ -267,6 +270,10 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, &apiError{Status: 401, Code: "invalid_totp"}
 		}
 	}
+	if ask, err := s.checkAddress(r, &u, ip, in.Answers); err != nil || ask != nil {
+		return ask, err
+	}
+	s.loginPolicy(r.Context(), &u, in.Password)
 	if _, err := s.Store.DB.Exec(`DELETE FROM login_failures WHERE username=? AND ip=?`, in.Username, ip); err != nil {
 		s.Log.Warn("clear login failures", "err", err)
 	}
@@ -391,6 +398,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	if realmOf(r) == RealmAdmin && u.Role == "reseller" {
 		out["privs"] = s.privsOf(r.Context(), s.Store.R, u.ID)
 	}
+	out["must"] = s.mustDo(r, u)
 	out["toast"] = s.contactOf(r.Context(), u.ID).Toast
 	if u.Role != "admin" {
 		out["features"].(map[string]bool)["terminal"] = u.Shell != "none" // shown once the administrator allows a shell
@@ -421,7 +429,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 		s.audit(r, "account.password", u.Username, "wrong current password", false)
 		return nil, &apiError{Status: 400, Code: "wrong_current_password", Field: "current"}
 	}
-	if err := passwordErr(in.New, "new"); err != nil {
+	if err := s.passwordErr("passwd", in.New, "new"); err != nil {
 		return nil, err
 	}
 	if u.Username == rootUser { // changes the root password of the server
@@ -430,6 +438,9 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 		}
 		if _, err := s.Store.DB.Exec(`DELETE FROM sessions WHERE user_id=? AND id_hash<>?`, u.ID, sessionOf(r).IDHash); err != nil {
 			s.Log.Warn("end other sessions", "err", err)
+		}
+		if _, err := s.Store.DB.Exec(`UPDATE users SET must_change_password=0 WHERE id=?`, u.ID); err != nil {
+			return nil, err
 		}
 		s.audit(r, "account.password", u.Username, "system root password", true)
 		return nil, nil

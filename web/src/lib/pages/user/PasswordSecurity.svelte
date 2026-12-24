@@ -10,7 +10,7 @@
 	let cur = $state(''), pw = $state(''), busy = $state(false);
 	async function save(e) {
 		e.preventDefault(); busy = true;
-		try { await api.post('/account/password', { current: cur, new: pw }); ok('security.password_changed'); cur = pw = ''; if ($session.user.must_change_password) await loadSession(); }
+		try { await api.post('/account/password', { current: cur, new: pw }); ok('security.password_changed'); cur = pw = ''; if ($session.must) await loadSession(); }
 		catch (err) { showErr(err?.code === 'invalid_credentials' ? { code: 'wrong_current_password' } : err); }
 		busy = false;
 	}

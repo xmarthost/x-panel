@@ -264,7 +264,7 @@ func (s *Server) webmailPassword(w http.ResponseWriter, r *http.Request) (any, e
 	if !res.OK {
 		return nil, &apiError{Status: 400, Code: "wrong_current_password", Field: "current"}
 	}
-	if err := passwordErr(in.New, "new"); err != nil {
+	if err := s.passwordErr("virtual", in.New, "new"); err != nil {
 		return nil, err
 	}
 	if err := s.agentCall(r, rpc.MMailboxPassword, rpc.Mailbox{User: u.Username, Email: m.Email, Password: in.New}, nil); err != nil {

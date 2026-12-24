@@ -9,6 +9,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -27,6 +28,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/netsec"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
 
@@ -43,6 +45,8 @@ func init() {
 		rpc.MHostTweaksSet: "server (one switch from a fixed list)",
 		rpc.MRootKeysGet:   "server (read-only list of root's keys)",
 		rpc.MRootKeysSet:   "server (one parsed public key of root)",
+		rpc.MHostAccessGet: "server (read-only list of access rules)",
+		rpc.MHostAccessSet: "server (validated ports, addresses and actions)",
 		rpc.MWheelGet:      "server (read-only group members)",
 		rpc.MWheelSet:      "server (one existing system user in the wheel group)",
 		rpc.MApacheStatus:  "server (read-only status from loopback)",
@@ -62,6 +66,7 @@ func (a *Agent) v12SystemRoutes() map[string]handler {
 		rpc.MReboot: bind(a.reboot), rpc.MProcList: bind(a.procList), rpc.MProcKill: bind(a.procKill), rpc.MProcTrace: bind(a.procTrace),
 		rpc.MDiskInfo: bind(a.diskInfo), rpc.MHostTweaksGet: bind(a.hostTweaksGet), rpc.MHostTweaksSet: bind(a.hostTweaksSet),
 		rpc.MRootKeysGet: bind(a.rootKeysGet), rpc.MRootKeysSet: bind(a.rootKeysSet),
+		rpc.MHostAccessGet: bind(a.hostAccessGet), rpc.MHostAccessSet: bind(a.hostAccessSet),
 		rpc.MWheelGet: bind(a.wheelGet), rpc.MWheelSet: bind(a.wheelSet), rpc.MApacheStatus: bind(a.apacheStatus),
 		rpc.MPkgInstall: bind(a.pkgInstall), rpc.MPkgRebuildDB: bind(a.pkgRebuildDB),
 	}
@@ -645,26 +650,19 @@ func smtpRules(uids []string) string {
 		"\t\toifname \"lo\" accept\n\t\tmeta skuid { " + strings.Join(uids, ", ") + " } accept\n\t\ttcp dport { 25, 465, 587 } reject with tcp reset\n\t}\n}\n"
 }
 
-const smtpUnit = `[Unit]
-Description=xPanel: only the mail server may send mail to other servers
-After=network-pre.target nftables.service
-Before=network-online.target
+// nftUnit loads one table of the panel at every start of the server.
+func nftUnit(what, conf, table string) string {
+	return "[Unit]\nDescription=xPanel: " + what + "\nAfter=network-pre.target nftables.service\nBefore=network-online.target\n\n" +
+		"[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/usr/sbin/nft -f " + conf + "\nExecStop=-/usr/sbin/nft delete table inet " + table + "\n\n" +
+		"[Install]\nWantedBy=multi-user.target\n"
+}
 
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/sbin/nft -f /etc/xpanel/smtp-restrict.nft
-ExecStop=-/usr/sbin/nft delete table inet xpanel_smtp
-
-[Install]
-WantedBy=multi-user.target
-`
-
-func (a *Agent) smtpRestrict(ctx context.Context, on bool) error {
-	unit := filepath.Base(smtpNftUnit)
-	if !on {
+// nftLoad checks, stores and loads a table; empty rules take it away.
+func (a *Agent) nftLoad(ctx context.Context, conf, unitFile, what, table, rules string) error {
+	unit := filepath.Base(unitFile)
+	if rules == "" {
 		_, _ = v11Cmd(ctx, nil, "systemctl", "disable", "--now", unit)
-		for _, f := range []string{smtpNftConf, smtpNftUnit} {
+		for _, f := range []string{conf, unitFile} {
 			if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
 				return err
 			}
@@ -672,27 +670,96 @@ func (a *Agent) smtpRestrict(ctx context.Context, on bool) error {
 		_, err := v11Cmd(ctx, nil, "systemctl", "daemon-reload")
 		return err
 	}
-	uids := []string{"0"}
-	for _, u := range []string{"postfix", "exim", "mlmmj", "mailman", "rspamd"} {
-		if e, err := lookupUser(u); err == nil {
-			uids = append(uids, strconv.Itoa(e.uid))
+	old, rerr := os.ReadFile(conf)
+	if err := writeAtomic(conf, []byte(rules), 0o644, 0, 0); err != nil {
+		return err
+	}
+	if _, err := v11Cmd(ctx, nil, "nft", "-c", "-f", conf); err != nil {
+		if rerr == nil {
+			_ = writeAtomic(conf, old, 0o644, 0, 0)
+		} else {
+			_ = os.Remove(conf)
 		}
-	}
-	if err := writeAtomic(smtpNftConf, []byte(smtpRules(uids)), 0o644, 0, 0); err != nil {
 		return err
 	}
-	if _, err := v11Cmd(ctx, nil, "nft", "-c", "-f", smtpNftConf); err != nil {
-		_ = os.Remove(smtpNftConf)
-		return err
-	}
-	if err := writeAtomic(smtpNftUnit, []byte(smtpUnit), 0o644, 0, 0); err != nil {
+	if err := writeAtomic(unitFile, []byte(nftUnit(what, conf, table)), 0o644, 0, 0); err != nil {
 		return err
 	}
 	if _, err := v11Cmd(ctx, nil, "systemctl", "daemon-reload"); err != nil {
 		return err
 	}
-	_, err := v11Cmd(ctx, nil, "systemctl", "enable", "--now", unit)
+	if _, err := v11Cmd(ctx, nil, "systemctl", "enable", "--now", unit); err != nil {
+		return err
+	}
+	// a unit that ran before does not run again; the file replaces the table at once
+	_, err := v11Cmd(ctx, nil, "nft", "-f", conf)
 	return err
+}
+
+func (a *Agent) smtpRestrict(ctx context.Context, on bool) error {
+	rules := ""
+	if on {
+		uids := []string{"0"}
+		for _, u := range []string{"postfix", "exim", "mlmmj", "mailman", "rspamd"} {
+			if e, err := lookupUser(u); err == nil {
+				uids = append(uids, strconv.Itoa(e.uid))
+			}
+		}
+		rules = smtpRules(uids)
+	}
+	return a.nftLoad(ctx, smtpNftConf, smtpNftUnit, "only the mail server may send mail to other servers", "xpanel_smtp", rules)
+}
+
+// ---- Host Access Control ----------------------------------------------------------
+
+var (
+	accessList = "/etc/xpanel/host-access.json"
+	accessConf = "/etc/xpanel/host-access.nft"
+	accessUnit = "/etc/systemd/system/xpanel-host-access.service"
+)
+
+func (a *Agent) hostAccessGet(context.Context, rpc.Empty) (rpc.HostAccess, error) {
+	r := rpc.HostAccess{Available: v11Have("nft"), Rules: []netsec.HostRule{}}
+	b, err := os.ReadFile(accessList)
+	if err == nil {
+		err = json.Unmarshal(b, &r.Rules)
+	}
+	if err != nil && !os.IsNotExist(err) {
+		return r, errf("action_failed", "the access rules cannot be read")
+	}
+	return r, nil
+}
+
+func (a *Agent) hostAccessSet(ctx context.Context, p rpc.HostAccessSetParams) (rpc.HostAccess, error) {
+	defer a.lock("host-access")()
+	if !v11Have("nft") {
+		return rpc.HostAccess{}, errf("not_installed", "nftables is not installed")
+	}
+	if len(p.Rules) > netsec.MaxHostRules {
+		return rpc.HostAccess{}, errf("bad_params", "too many rules")
+	}
+	list, rules := []netsec.HostRule{}, ""
+	for _, r := range p.Rules {
+		c, err := netsec.CleanHostRule(r)
+		if err != nil {
+			return rpc.HostAccess{}, errf("bad_params", "%v", err)
+		}
+		list = append(list, c)
+	}
+	if len(list) > 0 {
+		var err error
+		if rules, err = netsec.RenderHost(list); err != nil {
+			return rpc.HostAccess{}, errf("bad_params", "%v", err)
+		}
+	}
+	if err := a.nftLoad(ctx, accessConf, accessUnit, "Host Access Control", netsec.HostTable, rules); err != nil {
+		return rpc.HostAccess{}, errf("action_failed", "%s", lastLines(err.Error(), 2))
+	}
+	b, _ := json.MarshalIndent(list, "", " ")
+	if err := writeAtomic(accessList, b, 0o600, 0, 0); err != nil {
+		return rpc.HostAccess{}, err
+	}
+	return a.hostAccessGet(ctx, rpc.Empty{})
 }
 
 // sshdSet writes the panel's sshd snippet. It sorts first, and sshd uses the

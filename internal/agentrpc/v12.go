@@ -2,6 +2,8 @@
 
 package agentrpc
 
+import "github.com/xmarthost/x-panel/internal/netsec"
+
 // v1.2: the administrator signs in as root with the server's root password,
 // and the server functions an administrator expects in the panel.
 const (
@@ -21,6 +23,8 @@ const (
 	MHostTweaksSet = "system.tweaks.set"    // server: change one of them
 	MRootKeysGet   = "system.rootkeys.get"  // server: keys that may log in as root
 	MRootKeysSet   = "system.rootkeys.set"  // server: add or remove one
+	MHostAccessGet = "system.access.get"    // server: Host Access Control rules
+	MHostAccessSet = "system.access.set"    // server: replace them
 	MWheelGet      = "system.wheel.get"     // server: users that may become root
 	MWheelSet      = "system.wheel.set"     // server: add or remove one
 	MApacheStatus  = "system.apache.status" // server: Apache workers and requests
@@ -188,6 +192,16 @@ type RootKeysResult struct {
 type RootKeysSetParams struct {
 	Add    string `json:"add"`
 	Remove string `json:"remove"`
+}
+
+// HostAccess is the ordered list of Host Access Control.
+type HostAccess struct {
+	Available bool              `json:"available"`
+	Rules     []netsec.HostRule `json:"rules"`
+}
+
+type HostAccessSetParams struct {
+	Rules []netsec.HostRule `json:"rules"`
 }
 
 type WheelResult struct {

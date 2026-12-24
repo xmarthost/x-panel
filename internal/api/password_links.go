@@ -194,7 +194,7 @@ func (s *Server) setByPasswordLink(w http.ResponseWriter, r *http.Request) (any,
 	if err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("passwd", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	u, err := s.userByID(ctx, l.UserID)
@@ -273,7 +273,7 @@ func (s *Server) mailboxSettings(w http.ResponseWriter, r *http.Request) (any, e
 	ctx, u := r.Context(), userOf(r)
 	// check everything first: a refused form changes nothing
 	if in.Password != "" {
-		if err := passwordErr(in.Password, "password"); err != nil {
+		if err := s.passwordErr("virtual", in.Password, "password"); err != nil {
 			return nil, err
 		}
 	}

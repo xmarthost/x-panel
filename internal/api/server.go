@@ -525,7 +525,7 @@ func (s *Server) requireAuth(next http.Handler) http.Handler {
 			writeJSON(w, 429, apiError{Code: "rate_limited"})
 			return
 		}
-		if code := accountFlag(r, u); code != "" { // v12_accounts.go
+		if code := s.accountFlag(r, u); code != "" { // v12_accounts.go
 			writeJSON(w, 403, apiError{Code: code})
 			return
 		}

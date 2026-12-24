@@ -20,7 +20,7 @@
 	async function changePw(e) {
 		e.preventDefault();
 		busy = true;
-		try { await api.post('/account/password', { current, new: next }); ok('security.password_changed'); current = next = ''; if ($session.user.must_change_password) await loadSession(); }
+		try { await api.post('/account/password', { current, new: next }); ok('security.password_changed'); current = next = ''; if ($session.must) await loadSession(); }
 		// R2-UX-22: no username on this form — older servers answer invalid_credentials here
 		catch (err) { showErr(err?.code === 'invalid_credentials' ? { code: 'wrong_current_password' } : err); }
 		busy = false;
@@ -44,6 +44,7 @@
 </script>
 
 <PageHead title={$t('security.title')} desc={$t('security.desc')} icon={KeyRound} />
+{#if $session?.must === 'password'}<div class="callout">{$t('spol.must_password')}</div>{:else if $session?.must === 'two_factor'}<div class="callout">{$t('spol.must_two_factor')}</div>{/if}
 <div class="grid2">
 	<form class="card" onsubmit={changePw}>
 		<div class="card-head"><KeyRound size={18} /><h2>{$t('security.change_password')}</h2></div>

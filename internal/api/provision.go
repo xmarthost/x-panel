@@ -544,7 +544,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 		return nil, nil, fieldErr(err, "domain", validate.MaxDomain)
 	}
 	in.Domain = dom
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("createacct", in.Password, "password"); err != nil {
 		return nil, nil, err
 	}
 	if err := maxLen("email", in.Email, 254); err != nil {

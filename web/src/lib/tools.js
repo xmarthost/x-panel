@@ -8,8 +8,7 @@ import { ListFilter,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
 	Truck, LayoutGrid, Layers, Shield, Webhook, MonitorCog, PlugZap,
-	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye
-} from '@lucide/svelte';
+	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp } from '@lucide/svelte';
 
 import { get } from 'svelte/store';
 import { session } from './stores.js';
@@ -90,7 +89,8 @@ export const userGroups = [
 		{ id: 'hotlink', icon: Image, to: '/web/hotlink', kw: 'referer referrer bandwidth images' },
 		{ id: 'leech_protection', icon: ShieldAlert, to: '/web/leech', kw: 'password sharing leech sızma paylaşım', feature: 'leech_protection' },
 		{ id: 'modsecurity', icon: ShieldAlert, to: '/modsecurity', kw: 'waf crs owasp güvenlik duvarı' },
-		{ id: 'two_factor', icon: Smartphone, to: '/two-factor', kw: '2fa totp' }
+		{ id: 'two_factor', icon: Smartphone, to: '/two-factor', kw: '2fa totp' },
+		{ id: 'security_questions', icon: CircleHelp, to: '/security-questions', kw: 'verify ip answer login policy' }
 	] },
 	{ id: 'software', icon: Boxes, tools: [
 		{ id: 'pear', icon: Puzzle, to: '/modules/pear', kw: 'php pear packages extension paket' },
@@ -140,17 +140,22 @@ export const adminGroups = [
 	{ id: 'security_center', icon: Shield, tools: [
 		{ id: 'smtp_restrictions', icon: Mail, to: '/host/smtp_restrict', kw: 'port 25 spam', adminOnly: true },
 		{ id: 'compiler_access', icon: Code2, to: '/host/compilers', kw: 'gcc cc', adminOnly: true },
+		{ id: 'security_policies', icon: ListChecks, to: '/security-policies', kw: 'login policy password age 2fa verified ip', adminOnly: true },
 		{ id: 'brute_force', icon: ShieldAlert, to: '/brute-force', adminOnly: true, kw: 'fail2ban cphulk ban unban allowlist kaba kuvvet' },
-		{ id: 'firewall', icon: Ban, to: '/firewall', adminOnly: true, kw: 'nftables block ip waf modsecurity crs güvenlik duvarı' },
+		{ id: 'host_access', icon: HousePlug, to: '/host-access', kw: 'port allow deny tcp wrappers iptables nftables', adminOnly: true },
 		{ id: 'root_ssh_keys', icon: KeySquare, to: '/root-keys', kw: 'authorized_keys ssh', adminOnly: true },
 		{ id: 'wheel_users', icon: Users, to: '/wheel', kw: 'sudo su', adminOnly: true },
-		{ id: 'xpanel_shield', icon: ShieldCheck, to: '/shield', kw: 'malware virus clamav yara quarantine antivirus zararlı karantina' },
-		{ id: 'sec_events', icon: Activity, to: '/events', kw: 'events security olay' },
-		{ id: 'audit_log', icon: ScrollText, to: '/audit', kw: 'history log', adminOnly: true },
+		{ id: 'password_strength', icon: KeyRound, to: '/password-strength', kw: 'minimum password weak', adminOnly: true },
+		{ id: 'security_advisor', icon: ShieldCheck, to: '/security-advisor', kw: 'scan check risk audit', adminOnly: true },
+		{ id: 'security_questions', icon: CircleHelp, to: '/security-questions', kw: 'verify ip answer login' },
 		{ id: 'fork_bomb', icon: Layers, to: '/host/forkbomb', kw: 'ulimit nproc limits', adminOnly: true },
 		{ id: 'ssh_password_auth', icon: KeyRound, to: '/host/ssh_password', kw: 'sshd password root login', adminOnly: true },
 		{ id: 'traceroute_tweak', icon: Route, to: '/host/traceroute', kw: 'mtr tracepath', adminOnly: true },
-		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp password' }
+		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp password' },
+		{ id: 'firewall', icon: Ban, to: '/firewall', adminOnly: true, kw: 'nftables block ip waf modsecurity crs güvenlik duvarı' },
+		{ id: 'xpanel_shield', icon: ShieldCheck, to: '/shield', kw: 'malware virus clamav yara quarantine antivirus zararlı karantina' },
+		{ id: 'sec_events', icon: Activity, to: '/events', kw: 'events security olay' },
+		{ id: 'audit_log', icon: ScrollText, to: '/audit', kw: 'history log', adminOnly: true }
 	] },
 	{ id: 'server_contacts', icon: Contact, adminOnly: true, tools: [
 		{ id: 'contact_manager', icon: Contact, to: '/contact-manager', kw: 'notify email pushbullet slack importance alert bildirim', adminOnly: true },

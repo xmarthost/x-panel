@@ -9,12 +9,13 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/netsec"
 )
 
 // V12Methods are the v1.2 server functions handled by mockV12.
 var V12Methods = []string{rpc.MRootVerify, rpc.MRootPassword, rpc.MTermRootOpen, rpc.MTimeGet, rpc.MTimeSet, rpc.MResolverGet, rpc.MResolverSet,
 	rpc.MReboot, rpc.MProcList, rpc.MProcKill, rpc.MProcTrace, rpc.MDiskInfo, rpc.MHostTweaksGet, rpc.MHostTweaksSet, rpc.MRootKeysGet, rpc.MRootKeysSet,
-	rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
+	rpc.MHostAccessGet, rpc.MHostAccessSet, rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
 
 var v12 = struct {
 	zone     string
@@ -23,6 +24,7 @@ var v12 = struct {
 	keys     []rpc.RootKey
 	wheel    []string
 	compile  []string
+	access   []netsec.HostRule
 }{zone: "UTC", resolver: rpc.ResolverConf{Servers: []string{"192.0.2.53", "192.0.2.54"}, Search: []string{}, Manager: "file"},
 	tweaks: map[string]bool{rpc.TweakTraceroute: true, rpc.TweakSSHPassword: true, rpc.TweakSSHRootPass: true}, wheel: []string{}}
 
@@ -110,6 +112,13 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 			v12.keys = slices.DeleteFunc(v12.keys, func(k rpc.RootKey) bool { return k.Fingerprint == p.Remove })
 		}
 		return rpc.RootKeysResult{Keys: append([]rpc.RootKey{}, v12.keys...)}, nil
+	case rpc.MHostAccessGet, rpc.MHostAccessSet:
+		if method == rpc.MHostAccessSet {
+			var p rpc.HostAccessSetParams
+			conv(params, &p)
+			v12.access = p.Rules
+		}
+		return rpc.HostAccess{Available: true, Rules: append([]netsec.HostRule{}, v12.access...)}, nil
 	case rpc.MWheelGet, rpc.MWheelSet:
 		if method == rpc.MWheelSet {
 			var p rpc.WheelSetParams

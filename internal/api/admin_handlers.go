@@ -602,7 +602,7 @@ func (s *Server) setAccountPassword(w http.ResponseWriter, r *http.Request) (any
 	if err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("passwd", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	h, err := s.hashPassword(r.Context(), in.Password)

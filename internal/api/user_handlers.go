@@ -1066,7 +1066,7 @@ func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, err
 		}
 		in.Password = "Aa1" + auth.RandomToken(24) // nobody knows it: the link sets the real one
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("virtual", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	quota, err := s.mailQuota(pkg, in.QuotaMB.or(pkg.MailQuotaMB))
@@ -1158,7 +1158,7 @@ func (s *Server) mailboxPassword(w http.ResponseWriter, r *http.Request) (any, e
 	if err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("virtual", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	if err := s.agentCall(r, rpc.MMailboxPassword, rpc.Mailbox{User: userOf(r).Username, Email: m.Email, Password: in.Password}, nil); err != nil {
@@ -1436,7 +1436,7 @@ func (s *Server) dbWizard(w http.ResponseWriter, r *http.Request) (any, error) {
 	if panelDBUser(u.Username, uname) {
 		return nil, wizardStep(bad("reserved_db_user"), "user")
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("mysql", in.Password, "password"); err != nil {
 		return nil, wizardStep(err, "user")
 	}
 	privs, err := grantList(in.Privileges, in.All)
@@ -1576,7 +1576,7 @@ func (s *Server) newDBUser(r *http.Request, short, password string) (int64, stri
 	if panelDBUser(u.Username, name) {
 		return 0, "", bad("reserved_db_user") // used by phpMyAdmin single sign-on
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("mysql", in.Password, "password"); err != nil {
 		return 0, "", err
 	}
 	id, err := s.insertLimited(r.Context(), Unlimited, "", "", nil,
@@ -1610,7 +1610,7 @@ func (s *Server) dbUserPassword(w http.ResponseWriter, r *http.Request) (any, er
 	if err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("mysql", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	return nil, s.agentCall(r, rpc.MDBUserPassword, rpc.DBUser{Owner: userOf(r).Username, User: d.Name, Password: in.Password}, nil)
@@ -1970,7 +1970,7 @@ func (s *Server) createFTP(w http.ResponseWriter, r *http.Request) (any, error) 
 	if err := validate.FTPLocal(local); err != nil {
 		return nil, badField("invalid_ftp_login", "login")
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("ftp", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	// strict grammar: the directory goes into Pure-FTPd's colon-separated
@@ -2015,7 +2015,7 @@ func (s *Server) ftpPassword(w http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("ftp", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	if err := s.agentCall(r, rpc.MFTPPassword, rpc.FTPAccount{User: userOf(r).Username, Login: f.Login, Password: in.Password}, nil); err != nil {

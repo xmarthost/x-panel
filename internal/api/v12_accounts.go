@@ -53,6 +53,7 @@ func (s *Server) mountV12Accounts(r chi.Router) {
 	s.mountResellers(r)
 	s.mountBasic(r)
 	s.mountNotices(r)
+	s.mountSecPolicy(r)
 }
 
 // ---- account flags --------------------------------------------------------------
@@ -60,12 +61,25 @@ func (s *Server) mountV12Accounts(r chi.Router) {
 // accountFlag refuses what a demo account, or an account that must set a new
 // password first, may not do. An administrator working in the account is not
 // limited.
-func accountFlag(r *http.Request, u *store.User) string {
+func (s *Server) accountFlag(r *http.Request, u *store.User) string {
 	ss := sessionOf(r)
-	if (!u.Demo && !u.MustChange) || ss == nil || ss.ImpersonatorID != 0 {
+	if ss == nil || ss.ImpersonatorID != 0 {
 		return ""
 	}
 	p := strings.TrimPrefix(r.URL.Path, "/api/v1")
+	switch s.mustDo(r, u) {
+	case "two_factor":
+		if !strings.HasPrefix(p, "/account/totp/") && !strings.HasPrefix(p, "/account/preferences") && p != "/account/reauth" {
+			return "two_factor_required"
+		}
+	case "questions":
+		if !strings.HasPrefix(p, "/account/questions") && !strings.HasPrefix(p, "/account/preferences") && p != "/account/reauth" {
+			return "questions_required"
+		}
+	}
+	if !u.Demo && !u.MustChange {
+		return ""
+	}
 	switch p {
 	case "/account/password", "/account/preferences", "/account/reauth":
 		if p == "/account/password" && u.Demo {

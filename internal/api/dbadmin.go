@@ -165,7 +165,7 @@ func (s *Server) putDBRootPassword(w http.ResponseWriter, r *http.Request) (any,
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("mysql", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	if err := s.agentCall(r, rpc.MDBSRootPassword, rpc.DBSPassword{Password: in.Password}, nil); err != nil {

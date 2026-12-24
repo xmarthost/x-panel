@@ -7,6 +7,7 @@
 	import { api, setCSRF } from '$lib/api.js';
 	import { loadSession, meta, loadWebbox, openInbox } from '$lib/stores.js';
 	import { t, te, languages, locale, setLocale } from '$lib/i18n/index.js';
+	import { errText } from '$lib/util.js';
 	import Logo from '$lib/components/Logo.svelte';
 	import { digitsOnly } from '$lib/a11y.js';
 	import { goto as kitGoto } from '$app/navigation';
@@ -18,6 +19,7 @@
 	let password = $state('');
 	let totp = $state('');
 	let needTotp = $state(false);
+	let questions = $state([]), answers = $state([]); // asked at an address that is not known yet
 	let busy = $state(false);
 	let error = $state(null); // ApiError; rendered through $te so it follows the language switch
 	// R2-UX-06: link to the other panel (2083 <-> 2087), built from /meta.ports
@@ -74,8 +76,9 @@
 		error = null;
 		busy = true;
 		try {
-			const res = await api.post('/auth/login', { username, password, totp: needTotp ? totp : undefined }, { noRedirect: true });
+			const res = await api.post('/auth/login', { username, password, totp: needTotp ? totp : undefined, answers: questions.length ? answers : undefined }, { noRedirect: true });
 			if (res.totp_required) { needTotp = true; busy = false; return; }
+			if (res.questions) { questions = res.questions; answers = questions.map(() => ''); busy = false; return; }
 			await finish(res);
 		} catch (err) {
 			error = err;
@@ -89,7 +92,7 @@
 		<div class="logo">{#if realm === 'webmail'}<b class="wmn">Webmail</b>{:else}<Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={44} light={realm === 'admin'} />{/if}</div>
 		{#if view === 'reset'}
 			<form onsubmit={reset} aria-label={$t('login.reset')}>
-				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}</div></div>{/if}
+				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{errText(error)}</div></div>{/if}
 				{#if done}<div class="msg" role="status"><CircleAlert size={18} /><div>{$t('login.reset_sent')}</div></div>
 				{:else}
 					<p class="say">{$t('login.reset_text')}</p>
@@ -101,7 +104,7 @@
 			<button type="button" class="rl" onclick={() => show('/login')}>{$t('login.back')}</button>
 		{:else if view === 'set'}
 			<form onsubmit={choose} aria-label={$t('login.set_title')}>
-				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}</div></div>{/if}
+				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{errText(error)}</div></div>{/if}
 				{#if done}<div class="msg" role="status"><ShieldCheck size={18} /><div>{$t(link?.mailbox ? 'login.set_done_mail' : 'login.set_done', { name: link?.name })}</div></div>
 				{:else if link}
 					<p class="say">{$t('login.set_text', { name: link.name })}</p>
@@ -114,7 +117,11 @@
 		<form onsubmit={submit} aria-label={$t('login.submit')}>
 			{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}
 				{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>{/if}
-			{#if !needTotp}
+			{#if questions.length}
+				<div class="msg"><ShieldCheck size={18} /><div>{$t('sq.login')}</div></div>
+				{#each questions as q, i}<label for="login-q{i}">{q}</label>
+					<div class="inp"><ShieldCheck size={16} /><input id="login-q{i}" bind:value={answers[i]} autocomplete="off" required maxlength="200" /></div>{/each}
+			{:else if !needTotp}
 				<label for="login-user">{$t(realm === 'webmail' ? 'aut.email' : 'login.username')}</label>
 				<div class="inp"><UserRound size={16} fill="currentColor" /><input id="login-user" bind:value={username} placeholder={$t(realm === 'webmail' ? 'wm.login_ph' : 'login.username_ph')} autocomplete={$meta?.login_autocomplete === false ? 'off' : 'username'} required autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} use:focusNow /></div>
 				<label for="login-pw">{$t('login.password')}</label>
@@ -126,7 +133,7 @@
 			{/if}
 			<button class="go" disabled={busy}>{#if busy}<Loader2 size={16} class="spin" />{/if} {$t('login.submit')}</button>
 		</form>
-		{#if realm !== 'admin' && !needTotp && $meta?.reset_password !== false}<button type="button" class="rl" onclick={() => show('/login/reset')}>{$t('login.reset')}</button>{/if}
+		{#if realm !== 'admin' && !needTotp && !questions.length && $meta?.reset_password !== false}<button type="button" class="rl" onclick={() => show('/login/reset')}>{$t('login.reset')}</button>{/if}
 		{/if}
 	</main>
 	<ul class="langs" aria-label={$t('prefs.language')}>{#each languages as l}<li><button type="button" lang={l.code} aria-current={$locale === l.code ? 'true' : undefined} onclick={() => setLocale(l.code)}>{l.name}</button></li>{/each}</ul>

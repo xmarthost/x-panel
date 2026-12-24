@@ -356,7 +356,7 @@ func (s *Server) createPG(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := validate.DBName(u.Username, name); err != nil {
 		return nil, badField(err.Error(), "name")
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("postgres", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	if err := s.requirePG(r); err != nil {
@@ -400,7 +400,7 @@ func (s *Server) passwordPG(w http.ResponseWriter, r *http.Request) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("postgres", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	if err := s.requirePG(r); err != nil {

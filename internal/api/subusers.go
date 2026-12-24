@@ -195,7 +195,7 @@ func (s *Server) subCreate(w http.ResponseWriter, r *http.Request) (any, error) 
 	if in.Invite {
 		in.Password = "Aa1" + auth.RandomToken(24) // nobody knows it: the link sets the real one
 	}
-	if err := passwordErr(in.Password, "password"); err != nil {
+	if err := s.passwordErr("virtual", in.Password, "password"); err != nil {
 		return nil, err
 	}
 	m, err := s.subViews(ctx, u)
@@ -366,7 +366,7 @@ func (s *Server) subUpdate(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, err
 	}
 	if in.Password != "" {
-		if err := passwordErr(in.Password, "password"); err != nil {
+		if err := s.passwordErr("virtual", in.Password, "password"); err != nil {
 			return nil, err
 		}
 	}
