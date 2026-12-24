@@ -5,6 +5,8 @@ package api
 import (
 	"net/http"
 	"strings"
+
+	"github.com/go-chi/chi/v5"
 )
 
 // Install-profile feature gates (R2-SYS-16 handoff, docs/capabilities.md).
@@ -91,11 +93,22 @@ func featureOf(method, path string) []string {
 }
 
 func (s *Server) featureGate(method, path string, h http.HandlerFunc) http.HandlerFunc {
-	need := featureOf(method, path)
-	if len(need) == 0 {
+	need, own := featureOf(method, path), featureFor(method, path)
+	modules := strings.HasPrefix(path, "/user/modules/{kind}")
+	if len(need) == 0 && own == "" && !modules {
 		return h
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
+		id := own
+		if modules {
+			id = map[string]string{"pear": "pear", "perl": "perl_modules"}[chi.URLParam(r, "kind")]
+		}
+		if id != "" {
+			if err := s.mayUse(r, id); err != nil { // Feature Manager
+				s.fail(w, r, err)
+				return
+			}
+		}
 		for _, f := range need {
 			if !s.featureOn(f) {
 				writeJSON(w, http.StatusConflict, apiError{Code: "feature_disabled", Field: f,

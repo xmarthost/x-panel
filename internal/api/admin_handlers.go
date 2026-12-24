@@ -43,6 +43,7 @@ type PackageReq struct {
 	Shell       string `json:"shell,omitempty"` // none (default) | jailed | normal
 	DedicatedIP bool   `json:"dedicated_ip,omitempty"`
 	Lang        string `json:"lang,omitempty"`
+	FeatureList string `json:"feature_list,omitempty"` // "" = default
 	Version     *int64 `json:"version,omitempty"`
 }
 
@@ -189,7 +190,7 @@ func (in *PackageReq) asPackage() store.Package {
 	return store.Package{Name: in.Name, DiskMB: in.DiskMB.or(u), BandwidthMB: in.BandwidthMB.or(u), MaxDomains: in.MaxDomains.or(u),
 		MaxSubdomains: in.MaxSubdomains.or(u), MaxAliases: in.MaxAliases.or(u), MaxEmail: in.MaxEmail.or(u), MaxDB: in.MaxDB.or(u),
 		MaxFTP: in.MaxFTP.or(u), MailQuotaMB: in.MailQuotaMB.or(u), HourlyMail: in.HourlyMail.or(u), CPUPercent: in.CPUPercent.or(u), MemoryMB: in.MemoryMB.or(u),
-		MaxTasks: in.MaxTasks.or(u), PHPVersion: in.PHPVersion, MaxLists: in.MaxLists.or(u), Shell: in.Shell, DedicatedIP: in.DedicatedIP, Lang: in.Lang}
+		MaxTasks: in.MaxTasks.or(u), PHPVersion: in.PHPVersion, MaxLists: in.MaxLists.or(u), Shell: in.Shell, DedicatedIP: in.DedicatedIP, Lang: in.Lang, FeatureList: in.FeatureList}
 }
 
 // validate checks the name (UX-40: a real pattern, trimmed, never cut) and
@@ -304,9 +305,12 @@ func (s *Server) createPackage(w http.ResponseWriter, r *http.Request) (any, err
 			return nil, err
 		}
 	}
-	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,max_lists,shell,dedicated_ip,lang,hourly_mail,created_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
-		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, p.MaxLists, p.Shell, p.DedicatedIP, p.Lang, p.HourlyMail, time.Now().Unix())
+	if err := s.checkFeatureList(r, &p); err != nil {
+		return nil, err
+	}
+	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,max_lists,shell,dedicated_ip,lang,hourly_mail,feature_list,created_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
+		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, p.MaxLists, p.Shell, p.DedicatedIP, p.Lang, p.HourlyMail, p.FeatureList, time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -346,6 +350,14 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	np := in.asPackage()
+	if np.FeatureList == "" {
+		np.FeatureList = p.FeatureList
+	}
+	if np.FeatureList != p.FeatureList {
+		if err := s.checkFeatureList(r, &np); err != nil {
+			return nil, err
+		}
+	}
 	me := userOf(r)
 	if me.Role == "reseller" {
 		if err := s.resellerPackageOK(r.Context(), np, me); err != nil {
@@ -365,8 +377,8 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		}
 	}
 	guard, gargs := versionGuard(r, in.Version)
-	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,max_lists=?,shell=?,dedicated_ip=?,lang=?,hourly_mail=?,version=version+1 WHERE id=?`+guard,
-		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, np.MaxLists, np.Shell, np.DedicatedIP, np.Lang, np.HourlyMail, p.ID}, gargs...)...)
+	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,max_lists=?,shell=?,dedicated_ip=?,lang=?,hourly_mail=?,feature_list=?,version=version+1 WHERE id=?`+guard,
+		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, np.MaxLists, np.Shell, np.DedicatedIP, np.Lang, np.HourlyMail, np.FeatureList, p.ID}, gargs...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -378,6 +390,7 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	warnings := s.applyQuotas(r, users, np)
+	s.bandwidthEnforce(r.Context(), 0)
 	s.mailSoon(r.Context())
 	s.audit(r, "package.update", p.Name, "", true)
 	w.Header().Set("ETag", fmt.Sprintf(`"%d"`, p.Version+1))

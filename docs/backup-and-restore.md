@@ -30,9 +30,11 @@ that start with `-`, endpoints carrying `user:pass@`, queries or paths, and
 invalid bucket names. Errors from restic are scrubbed of all known credential
 values before they are returned or logged (unit-tested).
 
-The agent currently uses the `local` target (`Cfg.BackupRepo`). SFTP and S3
-adapters are implemented and unit-tested (URL/env forms) but **not
-exercised against a real SFTP/S3 server** in this environment.
+The repository of every account is local (`/var/backups/xpanel`). Additional
+destinations (admin page *Backup Configuration*) receive a copy of it after each
+scheduled run (`restic copy`); a restore can read from any of them. A second local
+directory is tested on AlmaLinux 9, SFTP and S3 are **not yet exercised against a
+real server**.
 
 ## Retention
 
@@ -40,12 +42,13 @@ exercised against a real SFTP/S3 server** in this environment.
 --group-by host,paths --keep-*`. Default 7 daily / 4 weekly / 6 monthly. A
 policy that keeps nothing is refused (it would delete every snapshot).
 
-**Scheduled backups + automatic retention (v0.4 part B).** Settings (admin page
-*Backups* → "Schedule & retention", `GET/PUT /api/v1/admin/backups/policy`,
-PUT needs `backups.delete` + recent auth because retention deletes snapshots):
-`backup_auto` (default off), `backup_interval_hours` (24), `backup_auto_databases`
-(on), `backup_keep_last/daily/weekly/monthly/yearly` (0/7/4/6/0). Housekeeping
-(10 min tick) runs at most ONE due account per tick (oldest first). After a
+**Scheduled backups + automatic retention.** Settings: admin page *Backup
+Configuration*, `GET/PUT /api/v1/admin/backups/policy`; PUT needs `backups.delete`
+and a recent login because retention deletes snapshots. `backup_auto` is off by
+default. Daily backups on chosen weekdays, weekly on one weekday, monthly on the 1st
+and/or 15th, each with the number to keep. The start time is an hour, or a full cron
+time from *Configure Cron Jobs* (`backup_cron`). Accounts can be left out (*Backup
+User Selection*). Housekeeping looks every 10 minutes and runs what is due. After a
 **successful** scheduled backup the API calls agent action `backup.forget`
 (`restic forget --prune --group-by host,paths --keep-* --json`, per-account
 lock, 30 min timeout on both sides). A failed backup never prunes. Every run is

@@ -223,7 +223,7 @@ func appxProxyFor(domain, user string) []appx.Proxy {
 
 // appxVhostFields sets the template fields (include path, "/" port).
 func (a *Agent) appxVhostFields(d *vhostData) {
-	if d.Suspended || d.Redirect != "" {
+	if d.Suspended || d.Exceeded || d.Redirect != "" {
 		return
 	}
 	ents := appxProxyFor(d.Domain, d.User)

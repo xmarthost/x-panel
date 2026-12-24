@@ -8,6 +8,7 @@
 	import { openTool } from '$lib/actions.js';
 	import { ok } from '$lib/util.js';
 	const copy = (x) => navigator.clipboard?.writeText(x).then(() => ok('common.copied')).catch(() => {});
+	import NewsBox from '$lib/components/NewsBox.svelte';
 	import ToolIcon from '$lib/components/ToolIcon.svelte';
 
 	let sum = $state(null);
@@ -57,6 +58,7 @@
 
 <h1 class="sr-only">{$t('adash.title')}</h1>
 
+<NewsBox />
 {#if isAdmin && !hideSteps}
 	<section class="steps">
 		<div class="hd"><h2>{$t('adash.next_steps')}</h2><button class="dis" onclick={() => { hideSteps = true; localStorage.setItem('xp_hide_steps', '1'); }}><X size={16} strokeWidth={3} aria-hidden="true" /><span>{$t('adash.dismiss')}</span></button></div>

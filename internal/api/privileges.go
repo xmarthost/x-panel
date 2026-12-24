@@ -38,7 +38,7 @@ func acct(open ...string) []string { return append(slices.Clone(anyAccount), ope
 var privileges = []privilege{
 	{Code: "acct-summary", Group: "initial", Level: "basic", Std: true, old: rbac.AccountsRead, open: acct("GET /admin/accounts/{id}/usage", "GET /admin/accounts/{id}/limits", "GET /admin/accounts/{id}/db-limits", "GET /admin/accounts/{id}/php-fpm/{version}")},
 	{Code: "create-user-session", Group: "initial", Level: "basic", Std: true, old: rbac.AccountsLoginAs, open: acct("POST /admin/accounts/{id}/login", "as:*")},
-	{Code: "list-pkgs", Group: "initial", Level: "basic", Std: true, old: rbac.PackagesRead, open: []string{"GET /admin/packages"}},
+	{Code: "list-pkgs", Group: "initial", Level: "basic", Std: true, old: rbac.PackagesRead, open: []string{"GET /admin/packages", "GET /admin/news", "PUT /admin/news"}},
 	{Code: "manage-api-tokens", Group: "initial", Level: "basic", Std: true, old: rbac.TokensSelf},
 	{Code: "manage-dns-records", Group: "initial", Level: "basic", Std: true, old: rbac.AccountsLoginAs, open: acct("GET /admin/domains", "as:dns", "as:dnsx", "as:ddns", "as:GET domains")},
 	{Code: "ns-config", Group: "initial", Level: "basic", Std: true, old: rbac.AccountsWrite, open: []string{"GET /admin/my-nameservers", "PUT /admin/my-nameservers"}},
@@ -59,8 +59,9 @@ var privileges = []privilege{
 	{Code: "park-dns", Group: "dns", Level: "standard", Std: true, old: rbac.AccountsLoginAs, open: acct("GET /admin/domains", "as:domains", "as:redirects")},
 	{Code: "edit-dns", Group: "dns", Level: "standard", Std: true, old: rbac.AccountsLoginAs, open: acct("GET /admin/domains", "as:dns", "as:dnsx", "as:GET domains")},
 
-	{Code: "add-pkg", Group: "packages", Level: "standard", Std: true, old: rbac.PackagesWrite, open: []string{"GET /admin/packages", "POST /admin/packages"}},
-	{Code: "edit-pkg", Group: "packages", Level: "standard", Std: true, old: rbac.PackagesWrite, open: []string{"GET /admin/packages", "PUT /admin/packages/{id}", "DELETE /admin/packages/{id}"}},
+	{Code: "add-pkg", Group: "packages", Level: "standard", Std: true, old: rbac.PackagesWrite, open: []string{"GET /admin/packages", "POST /admin/packages", "GET /admin/feature-lists"}},
+	{Code: "edit-pkg", Group: "packages", Level: "standard", Std: true, old: rbac.PackagesWrite, open: []string{"GET /admin/packages", "PUT /admin/packages/{id}", "DELETE /admin/packages/{id}",
+		"GET /admin/feature-lists", "POST /admin/feature-lists", "PUT /admin/feature-lists/{name}", "DELETE /admin/feature-lists/{name}"}},
 
 	{Code: "allow-shell", Group: "accounts", Level: "standard", old: rbac.AccountsWrite, open: acct("PUT /admin/accounts/{id}/modify")},
 

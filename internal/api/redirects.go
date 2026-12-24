@@ -73,7 +73,7 @@ func (s *Server) vhostOf(u *store.User, d store.Domain, doms []store.Domain, rul
 		}
 	}
 	v := rpc.Vhost{User: u.Username, Domain: d.Name, Aliases: al, DocRoot: d.DocRoot, PHPVersion: s.phpFor(u, d),
-		Mode: u.WebMode, SSL: d.SSLStatus == "active", PlainHTTP: !d.ForceHTTPS, Suspended: u.Status == "suspended", Redirect: d.Redirect}
+		Mode: u.WebMode, SSL: d.SSLStatus == "active", PlainHTTP: !d.ForceHTTPS, Suspended: u.Status == "suspended", Exceeded: u.BWExceeded, Redirect: d.Redirect}
 	for _, r := range rules {
 		if names[r.DomainID] {
 			v.Redirects = append(v.Redirects, rpc.VhostRedirect{Host: r.Domain, Path: r.Path, Target: r.Target, Temp: r.Code == 302, Www: r.Www, Wildcard: r.Wildcard})

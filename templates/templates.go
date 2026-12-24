@@ -21,9 +21,9 @@ import (
 //
 // Version 7: index files, protocols and time limits stand once for all sites
 // in conf.d/xpanel-tuning.conf (internal/svcconf).
-const Version = 7
+const Version = 8
 
-//go:embed nginx apache php-fpm suspended
+//go:embed nginx apache php-fpm pages/*.html
 var FS embed.FS
 
 // safe refuses any value that could break out of a configuration token

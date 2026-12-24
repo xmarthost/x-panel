@@ -28,7 +28,7 @@
 		disk: [() => import('../user/Disk.svelte'), 'tools.disk_usage'],
 		ini: [() => import('../user/PHPIni.svelte'), 'tools.php_ini_editor'],
 		track: [() => import('../user/TrackDelivery.svelte'), 'tools.mail_reports'],
-		filerestore: [() => import('../user/Backups.svelte'), 'tools.file_restoration']
+		filerestore: [() => import('../user/FileRestore.svelte'), 'tools.file_restoration']
 	};
 	const LINKS = [['/dns/:domain', 'zone'], ['/dns', null, '/dns-zones'], ['/dnsx', 'dnsx'], ['/ssl', 'ssl'], ['/files', 'files'], ['/disk', 'disk'], ['/domains', 'domains'], ['/redirects', 'redirects']];
 	let tool = $derived(TOOLS[params.tool]);

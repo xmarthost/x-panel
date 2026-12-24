@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -114,14 +113,8 @@ func (in *Installer) panel(ctx context.Context) error {
 	if err := in.keepInstaller(ctx, src); err != nil {
 		return err
 	}
-	// suspended page
-	if err := os.MkdirAll("/usr/share/xpanel/suspended", 0o755); err != nil {
+	if err := templates.WritePages(); err != nil {
 		return err
-	}
-	if b, err := fs.ReadFile(templates.FS, "suspended/index.html"); err == nil {
-		if err := os.WriteFile("/usr/share/xpanel/suspended/index.html", b, 0o644); err != nil {
-			return err
-		}
 	}
 	// configuration
 	pdnsKey, err := secret("pdns-api-key")

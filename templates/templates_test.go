@@ -17,7 +17,7 @@ type vh struct {
 	AppXInclude                                         string
 	AppXRootPort                                        int
 	Names, Aliases                                      []string
-	SSL, Suspended, HTTP2On                             bool
+	SSL, Suspended, Exceeded, HTTP2On                   bool
 }
 
 // SEC-1 defence in depth: the templates themselves refuse unsafe values.
@@ -189,7 +189,11 @@ func TestAppXProxyConditional(t *testing.T) {
 	if strings.Contains(string(n), "127.0.0.1:30001") {
 		t.Fatal("suspended site still proxies the app")
 	}
-	v.Suspended = false
+	v.Suspended, v.Exceeded = false, true
+	if n, _ = Render("nginx-vhost.conf.tmpl", v); !strings.Contains(string(n), "return 509;") || strings.Contains(string(n), "127.0.0.1:30001") {
+		t.Fatalf("over the limit: %s", n)
+	}
+	v.Exceeded = false
 	for _, bad := range []string{"/etc/x;\nevil", "/etc/x}", "/etc/x y"} {
 		v.AppXInclude = bad
 		if _, err := Render("nginx-vhost.conf.tmpl", v); err == nil {

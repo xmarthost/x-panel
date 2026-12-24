@@ -631,6 +631,16 @@ func (s *Server) updateDomain(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	if in.PHPVersion != nil {
+		if err := s.mayUse(r, "multiphp"); err != nil {
+			return nil, err
+		}
+	}
+	if in.PHPVersion == nil || in.DocRoot != nil || in.Redirect != nil {
+		if err := s.mayUse(r, "domains"); err != nil {
+			return nil, err
+		}
+	}
 	if in.DocRoot != nil {
 		rel, err := validate.DocRoot(*in.DocRoot)
 		if err != nil {
@@ -2301,7 +2311,7 @@ func (s *Server) diskUsage(w http.ResponseWriter, r *http.Request) (any, error) 
 
 func (s *Server) listBackups(w http.ResponseWriter, r *http.Request) (any, error) {
 	var out rpc.BackupList
-	if err := s.agentCall(r, rpc.MBackupList, rpc.AccountRef{User: userOf(r).Username}, &out); err != nil {
+	if err := s.agentCall(r, rpc.MBackupList, rpc.BackupListReq{User: userOf(r).Username}, &out); err != nil {
 		return nil, err
 	}
 	if out.Snapshots == nil {
@@ -2332,6 +2342,8 @@ func (s *Server) runBackup(w http.ResponseWriter, r *http.Request) (any, error) 
 		return nil, err
 	}
 	s.audit(r, "backup.run", u.Username, strings.Join(out.SnapshotIDs, ","), true)
+	now := s.Now().Unix()
+	_, _ = s.Store.DB.ExecContext(context.WithoutCancel(r.Context()), `INSERT INTO backup_runs(account_id, username, trigger, started_at, finished_at, status, snapshot_ids) VALUES(?,?,'manual',?,?,'ok',?)`, u.ID, u.Username, now, now, strings.Join(out.SnapshotIDs, ","))
 	return out, nil
 }
 

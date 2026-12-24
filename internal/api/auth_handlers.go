@@ -418,10 +418,17 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	if realmOf(r) == RealmAdmin && u.Role == "reseller" {
 		out["privs"] = s.privsOf(r.Context(), s.Store.R, u.ID)
 	}
+	out["news"] = s.newsFor(r.Context(), u, realmOf(r))
 	out["must"] = s.mustDo(r, u)
 	out["toast"] = s.contactOf(r.Context(), u.ID).Toast
 	if u.Role != "admin" {
-		out["features"].(map[string]bool)["terminal"] = u.Shell != "none" // shown once the administrator allows a shell
+		f := out["features"].(map[string]bool)
+		f["terminal"] = u.Shell != "none" // shown once the administrator allows a shell
+		if realmOf(r) == RealmUser {
+			for _, x := range s.toolsOff(r.Context(), u) {
+				f["tool:"+x] = false
+			}
+		}
 	}
 	if ss.ImpersonatorID != 0 {
 		if imp, err := s.userByID(r.Context(), ss.ImpersonatorID); err == nil {

@@ -79,7 +79,11 @@ server {
     server_name %[1]s _;
     include /etc/nginx/xpanel-default.d/*.conf;
     location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
-    location / { return 302 https://%[1]s:2083/; }
+    location / {
+        if ($host = "%[1]s") { return 302 https://%[1]s:2083/; }
+        root /var/lib/xpanel/webtemplates;
+        try_files /default.html =404;
+    }
 }
 
 include %[2]s/*.conf;

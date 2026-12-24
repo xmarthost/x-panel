@@ -170,6 +170,8 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.mailFolderRoutes())
 	mergeRoutes(a.routes, a.mailAdminRoutes())
 	mergeRoutes(a.routes, a.backupPartRoutes())
+	mergeRoutes(a.routes, a.backupDestRoutes())
+	mergeRoutes(a.routes, a.webPageRoutes())
 	mergeRoutes(a.routes, a.metricsRoutes())
 	mergeRoutes(a.routes, a.sslInstallRoutes())
 	mergeRoutes(a.routes, a.dbmRoutes())       // dbm.go

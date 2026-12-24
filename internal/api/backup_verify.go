@@ -105,7 +105,7 @@ func idQuery(r *http.Request, k string) int64 {
 
 func (s *Server) accountName(ctx context.Context, id int64) (string, error) {
 	var name string
-	err := s.Store.DB.QueryRowContext(ctx, `SELECT username FROM users WHERE id=? AND role='user'`, id).Scan(&name)
+	err := s.Store.DB.QueryRowContext(ctx, `SELECT username FROM users WHERE id=? AND system_user=1`, id).Scan(&name)
 	if err == sql.ErrNoRows {
 		return "", notFound()
 	}
@@ -205,7 +205,7 @@ func (s *Server) backupVerifyTick(ctx context.Context) {
 	var id int64
 	var user string
 	err := s.Store.DB.QueryRowContext(ctx, `SELECT u.id, u.username FROM users u
-		WHERE u.role='user' AND u.status='active' AND COALESCE((SELECT MAX(started_at) FROM backup_verifications v WHERE v.account_id=u.id),0) < ?
+		WHERE u.system_user=1 AND u.status='active' AND COALESCE((SELECT MAX(started_at) FROM backup_verifications v WHERE v.account_id=u.id),0) < ?
 		ORDER BY COALESCE((SELECT MAX(started_at) FROM backup_verifications v WHERE v.account_id=u.id),0), u.id LIMIT 1`,
 		time.Now().Add(-BackupVerifyInterval).Unix()).Scan(&id, &user)
 	if err != nil {

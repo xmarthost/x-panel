@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"io"
 	"mime"
@@ -30,7 +31,6 @@ import (
 // logs and their archives, AWStats, Webalizer.
 
 // Logs rotate daily, so every one is read more often than that.
-const statsEvery = 20 * time.Hour
 
 var (
 	statsPrograms  = []string{"awstats", "webalizer"}
@@ -216,7 +216,7 @@ func (s *Server) saveStatsState(ctx context.Context, source string, ino uint64, 
 
 // ftpLogins maps the FTP logins of the server to their accounts.
 func (s *Server) ftpLogins(ctx context.Context) (map[string]store.User, error) {
-	users, err := store.Select[store.User](ctx, s.Store.DB, `SELECT * FROM users WHERE role='user'`)
+	users, err := store.Select[store.User](ctx, s.Store.DB, `SELECT * FROM users WHERE system_user=1`)
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +364,21 @@ func (s *Server) statsOff(ctx context.Context, domain string) ([]string, error) 
 		}
 		out = append(out, p)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, p := range statsPrograms { // off unless somebody switched it on
+		if !s.tweakOn("stats_def_"+p) && !slices.Contains(out, p) {
+			var n int
+			if err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM stats_on WHERE domain=? AND program=?`, domain, p).Scan(&n); err != nil {
+				return nil, err
+			}
+			if n == 0 {
+				out = append(out, p)
+			}
+		}
+	}
+	return out, nil
 }
 
 func (s *Server) statsProgramList(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -399,7 +413,7 @@ func (s *Server) statsProgramList(w http.ResponseWriter, r *http.Request) (any, 
 		out = append(out, x)
 	}
 	_, _, ftp := s.statsState(r.Context(), "ftp:"+strconv.FormatInt(userOf(r).ID, 10))
-	return map[string]any{"installed": have, "domains": out, "ftp_updated": ftp}, nil
+	return map[string]any{"installed": have, "domains": out, "ftp_updated": ftp, "fixed": !s.mayChooseStats(userOf(r).ID)}, nil
 }
 
 func (s *Server) statsProgramSet(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -414,11 +428,20 @@ func (s *Server) statsProgramSet(w http.ResponseWriter, r *http.Request) (any, e
 	if !slices.Contains(statsPrograms, in.Program) {
 		return nil, badField("bad_params", "program")
 	}
-	q := `INSERT OR IGNORE INTO stats_off(domain,program) VALUES(?,?)`
-	if in.On {
-		q = `DELETE FROM stats_off WHERE domain=? AND program=?`
+	if !s.mayChooseStats(userOf(r).ID) && realmOf(r) == RealmUser {
+		return nil, forbiddenCode("stats_fixed")
 	}
-	if _, err := s.Store.DB.ExecContext(r.Context(), q, d.Name, in.Program); err != nil {
+	add, del := "stats_off", "stats_on"
+	if in.On {
+		add, del = del, add
+	}
+	if err := s.Store.Tx(r.Context(), func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(r.Context(), `INSERT OR IGNORE INTO `+add+`(domain,program) VALUES(?,?)`, d.Name, in.Program); err != nil { // #nosec G202 -- fixed names
+			return err
+		}
+		_, err := tx.ExecContext(r.Context(), `DELETE FROM `+del+` WHERE domain=? AND program=?`, d.Name, in.Program) // #nosec G202 -- the same
+		return err
+	}); err != nil {
 		return nil, err
 	}
 	s.audit(r, "stats.program", d.Name, in.Program+"="+strconv.FormatBool(in.On), true)
@@ -537,7 +560,8 @@ func (s *Server) sendStatsFile(w http.ResponseWriter, r *http.Request, dir strin
 
 func (s *Server) logPrefs(ctx context.Context, uid int64) LogPrefs {
 	p := LogPrefs{Archive: s.tweakOn("stats_archive"), DropPrevious: s.tweakOn("stats_drop_previous"), RetentionDays: s.tweakInt("stats_retention_days", 0)}
-	_ = s.Store.DB.QueryRowContext(ctx, `SELECT archive, drop_previous, retention_days FROM log_prefs WHERE user_id=?`, uid).Scan(&p.Archive, &p.DropPrevious, &p.RetentionDays)
+	_ = s.Store.DB.QueryRowContext(ctx, `SELECT archive, drop_previous, CASE WHEN retention_set=1 THEN retention_days ELSE ? END FROM log_prefs WHERE user_id=?`, p.RetentionDays, uid).
+		Scan(&p.Archive, &p.DropPrevious, &p.RetentionDays)
 	return p
 }
 
@@ -581,7 +605,7 @@ func (s *Server) rawLogSettings(w http.ResponseWriter, r *http.Request) (any, er
 		return nil, badField("bad_params", "retention_days")
 	}
 	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO log_prefs(user_id,archive,drop_previous,retention_days) VALUES(?,?,?,?)
-		ON CONFLICT(user_id) DO UPDATE SET archive=excluded.archive, drop_previous=excluded.drop_previous, retention_days=excluded.retention_days`,
+		ON CONFLICT(user_id) DO UPDATE SET archive=excluded.archive, drop_previous=excluded.drop_previous, retention_days=excluded.retention_days, retention_set=1`,
 		userOf(r).ID, in.Archive, in.DropPrevious, in.RetentionDays); err != nil {
 		return nil, err
 	}
@@ -650,6 +674,10 @@ func (s *Server) statsLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			if s.statsQuiet(s.Now()) {
+				t.Reset(10 * time.Minute)
+				continue
+			}
 			if err := s.statsAll(ctx, time.Now()); err != nil && ctx.Err() == nil {
 				s.Log.Warn("statistics", "err", err)
 			}
@@ -664,7 +692,7 @@ func (s *Server) statsAll(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	users, err := store.Select[store.User](ctx, s.Store.DB, `SELECT * FROM users WHERE role='user' ORDER BY id`)
+	users, err := store.Select[store.User](ctx, s.Store.DB, `SELECT * FROM users WHERE system_user=1 ORDER BY id`)
 	if err != nil {
 		return err
 	}
@@ -675,6 +703,9 @@ func (s *Server) statsAll(ctx context.Context, now time.Time) error {
 	for _, u := range users {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if s.statsQuiet(s.Now()) {
+			return nil // goes on after the quiet hours
 		}
 		mine := []string{}
 		for l, o := range logins {
@@ -697,7 +728,7 @@ func (s *Server) statsAccount(ctx context.Context, u store.User, have, ftp []str
 	prefs, due := s.logPrefs(ctx, u.ID), false
 	run := func(source string, p rpc.StatsRun) error {
 		ino, off, at := s.statsState(ctx, source)
-		if now.Sub(time.Unix(at, 0)) < statsEvery {
+		if now.Sub(time.Unix(at, 0)) < s.statsEvery(ctx) {
 			return nil
 		}
 		due = true

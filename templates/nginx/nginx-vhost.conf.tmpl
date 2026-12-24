@@ -7,7 +7,7 @@
     access_log "/var/log/xpanel/domlogs/{{safe .Domain}}.access.log" combined;
     error_log  "/var/log/xpanel/domlogs/{{safe .Domain}}.error.log" warn;
     client_max_body_size 256m;
-{{- if not .Suspended}}{{redirects .RedirectRules}}{{end}}
+{{- if not (or .Suspended .Exceeded)}}{{redirects .RedirectRules}}{{end}}
 {{- if .WAFInclude}}
     # per-domain WAF (ModSecurity v3); rendered only when the module is installed and WAF mode != off
     include "{{safe .WAFInclude}}";
@@ -36,7 +36,12 @@
 {{- end}}
     location ~ /\.(ht|git|svn|env|user\.ini) { deny all; }
 {{- if .Suspended}}
-    location / { root /usr/share/xpanel/suspended; try_files /index.html =503; }
+    location / { root /var/lib/xpanel/webtemplates; try_files /suspended.html =503; }
+{{- else if .Exceeded}}
+    # the monthly traffic is used up
+    location / { return 509; }
+    error_page 509 /bandwidth.html;
+    location = /bandwidth.html { internal; root /var/lib/xpanel/webtemplates; }
 {{- else if .Redirect}}
     location / { return 301 "{{safe .Redirect}}$request_uri"; }
 {{- else if .AppXRootPort}}

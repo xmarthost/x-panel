@@ -19,8 +19,8 @@
 <div class="cl">
 	<p>{$t('met.editor_intro')}</p>
 	{#if d && !d.installed.length}<div class="note"><span><Info size={18} /></span><div>{$t('met.not_installed')}</div></div>
-	{:else}<div class="note"><span><Info size={18} /></span><div>{$t('met.editor_note')}</div></div>
+	{:else}<div class="note"><span><Info size={18} /></span><div>{$t(d?.fixed ? 'errors.stats_fixed' : 'met.editor_note')}</div></div>
 		<table class="ct"><thead><tr><SortTh {tbl} key="domain" label={$t('domains.domain')} />{#each d?.installed ?? [] as p}<th>{NAMES[p]}</th>{/each}</tr></thead>
-			<tbody>{#each tbl.page as r (r.domain)}<tr><td>{r.domain}</td>{#each d.installed as p}<td><Switch on={r.programs[p]} label={r.domain + ' ' + NAMES[p]} disabled={busy === r.domain + p} onchange={() => set(r, p)} /></td>{/each}</tr>
+			<tbody>{#each tbl.page as r (r.domain)}<tr><td>{r.domain}</td>{#each d.installed as p}<td><Switch on={r.programs[p]} label={r.domain + ' ' + NAMES[p]} disabled={d.fixed || busy === r.domain + p} onchange={() => set(r, p)} /></td>{/each}</tr>
 			{:else}<tr><td colspan="3" class="none">{$t(d ? 'zed.no_domains' : 'common.loading')}</td></tr>{/each}</tbody></table>{/if}
 </div>

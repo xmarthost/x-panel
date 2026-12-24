@@ -139,7 +139,7 @@ func (s *Server) backupVersions(w http.ResponseWriter, r *http.Request) (any, er
 		return nil, badField("invalid_path", "path")
 	}
 	var snaps rpc.BackupList
-	if err := s.agentCall(r, rpc.MBackupList, rpc.AccountRef{User: u}, &snaps); err != nil {
+	if err := s.agentCall(r, rpc.MBackupList, rpc.BackupListReq{User: u}, &snaps); err != nil {
 		return nil, err
 	}
 	type version struct {

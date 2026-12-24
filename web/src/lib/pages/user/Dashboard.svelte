@@ -1,4 +1,5 @@
 <script>
+	import NewsBox from '$lib/components/NewsBox.svelte';
 	import { u } from '$lib/nav.js';
 	import { ChevronUp, ChevronDown, ChevronRight, ExternalLink, AlertTriangle, ShieldCheck } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
@@ -36,6 +37,7 @@
 {/snippet}
 
 <h1 class="title">{$t('dash.tools')}</h1>
+<NewsBox />
 <div class="layout">
 	<div class="groups">
 		{#each userGroups as g}

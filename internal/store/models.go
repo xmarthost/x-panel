@@ -28,6 +28,7 @@ type Package struct {
 	Shell       string `db:"shell" json:"shell"` // none | jailed | normal
 	DedicatedIP bool   `db:"dedicated_ip" json:"dedicated_ip"`
 	Lang        string `db:"lang" json:"lang"`
+	FeatureList string `db:"feature_list" json:"feature_list"`
 	CreatedAt   int64  `db:"created_at" json:"created_at"`
 	Version     int64  `db:"version" json:"version"` // optimistic locking (If-Match / "version")
 	Accounts    int64  `db:"accounts" json:"accounts"`
@@ -51,6 +52,8 @@ type User struct {
 	SuspendReason  string   `db:"suspend_reason" json:"suspend_reason"`
 	SuspendedAt    int64    `db:"suspended_at" json:"suspended_at"`
 	SuspendLocked  bool     `db:"suspend_locked" json:"suspend_locked"` // only an administrator may unsuspend
+	BWLifted       string   `db:"bw_lifted" json:"-"`                   // month without that block
+	BWExceeded     bool     `db:"bw_exceeded" json:"bw_exceeded"`       // over the monthly traffic: the sites answer 509
 	SystemUser     bool     `db:"system_user" json:"system_user"`
 	UID            int64    `db:"uid" json:"uid"`
 	Home           string   `db:"home" json:"home"`

@@ -43,6 +43,7 @@ func (s *Server) mountUsagexUser(r chi.Router) {
 func (s *Server) mountUsagexAdmin(r chi.Router) {
 	const tg = "usage"
 	s.mountV12PHPAdmin(r)
+	s.mountBandwidth(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/bandwidth", tg, "Bandwidth per account and domain for a month (?month=YYYY-MM; resellers see own accounts)", nil, s.h(s.adminBandwidth))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/bandwidth/collect", tg, "Parse new domain-log lines now", nil, s.h(s.bandwidthCollectNow))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/waf/{domain}", tg, "Set (and optionally lock) the WAF mode of a managed account's domain", AdminWAFReq{}, s.h(s.adminAccountWAFPut))
@@ -435,7 +436,7 @@ func (s *Server) bandwidthHousekeep(ctx context.Context, now time.Time) {
 	cut := now.UTC().AddDate(0, 0, -bwRetainDays).Format("2006-01-02")
 	_, _ = s.Store.DB.ExecContext(ctx, `DELETE FROM bw_daily WHERE day<?`, cut)
 	_, _ = s.Store.DB.ExecContext(ctx, `DELETE FROM bw_hourly WHERE (service='http' AND hour<?) OR hour<?`, now.AddDate(0, 0, -9).Unix(), now.AddDate(0, 0, -bwRetainDays).Unix())
-	for _, q := range []string{`DELETE FROM bw_hourly WHERE domain NOT IN (SELECT name FROM domains)`, `DELETE FROM stats_off WHERE domain NOT IN (SELECT name FROM domains)`,
+	for _, q := range []string{`DELETE FROM bw_hourly WHERE domain NOT IN (SELECT name FROM domains)`, `DELETE FROM stats_off WHERE domain NOT IN (SELECT name FROM domains)`, `DELETE FROM stats_on WHERE domain NOT IN (SELECT name FROM domains)`,
 		`DELETE FROM stats_state WHERE source LIKE 'web:%' AND substr(source,5) NOT IN (SELECT name FROM domains)`,
 		`DELETE FROM stats_state WHERE source LIKE 'ftp:%' AND source<>'ftp:' AND CAST(substr(source,5) AS INTEGER) NOT IN (SELECT id FROM users)`} {
 		_, _ = s.Store.DB.ExecContext(ctx, q)
@@ -445,7 +446,8 @@ func (s *Server) bandwidthHousekeep(ctx context.Context, now time.Time) {
 
 // usagexLoop runs the bandwidth collector every 15 minutes (started in Run).
 func (s *Server) usagexLoop(ctx context.Context) {
-	t := time.NewTicker(15 * time.Minute)
+	every := func() time.Duration { return time.Duration(s.tweakInt("bandwidth_minutes", 15)) * time.Minute }
+	t := time.NewTimer(every())
 	defer t.Stop()
 	for {
 		select {
@@ -456,8 +458,10 @@ func (s *Server) usagexLoop(ctx context.Context) {
 			if _, err := s.bandwidthCollect(cctx); err != nil && s.Log != nil {
 				s.Log.Warn("bandwidth collect", "err", err)
 			}
+			s.bandwidthEnforce(cctx, 0)
 			s.bandwidthHousekeep(cctx, time.Now())
 			cancel()
+			t.Reset(every())
 		}
 	}
 }
@@ -467,6 +471,7 @@ func (s *Server) bandwidthCollectNow(w http.ResponseWriter, r *http.Request) (an
 	if err != nil {
 		return nil, err
 	}
+	s.bandwidthEnforce(r.Context(), 0)
 	s.bandwidthHousekeep(r.Context(), time.Now())
 	s.audit(r, "bandwidth.collect", "", strconv.Itoa(n), true)
 	return map[string]any{"hits": n}, nil

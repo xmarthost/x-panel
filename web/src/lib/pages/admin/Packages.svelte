@@ -28,7 +28,9 @@
 	let problem = $derived(f && !f.id ? nameProblem(f.name) : null);
 	async function load() { try { all = await api.get('/admin/packages'); noteValues(all, KEYS); } catch (e) { showErr(e); } }
 	load();
-	const blank = () => ({ name: '', lim: startLimits(isAdmin, $session?.ui?.package), shell: 'none', dedicated_ip: false, lang: '', php_version: '' });
+	const blank = () => ({ name: '', lim: startLimits(isAdmin, $session?.ui?.package), shell: 'none', dedicated_ip: false, lang: '', php_version: '', feature_list: 'default' });
+	let lists = $state([]);
+	api.get('/admin/feature-lists').then((r) => (lists = r.lists.filter((x) => x.name !== 'disabled'))).catch(showErr);
 	$effect(() => { const m = mode; done = ''; sel = 0; f = m === 'add' ? blank() : null; });
 
 	function open() {
@@ -36,7 +38,7 @@
 		if (!p) return;
 		const start = startLimits(true);
 		done = '';
-		f = { id: p.id, name: p.name, version: p.version, php_version: p.php_version ?? '', shell: p.shell ?? 'none', dedicated_ip: !!p.dedicated_ip, lang: p.lang ?? '',
+		f = { id: p.id, name: p.name, version: p.version, php_version: p.php_version ?? '', shell: p.shell ?? 'none', dedicated_ip: !!p.dedicated_ip, lang: p.lang ?? '', feature_list: p.feature_list || 'default',
 			lim: Object.fromEntries(KEYS.map((k) => [k, isUnlimited(p[k]) ? { unl: true, n: start[k].n } : { unl: false, n: p[k] }])) };
 	}
 	async function say(text) { done = text; await tick(); doneEl?.focus(); scrollTo(0, 0); }
@@ -44,7 +46,7 @@
 		e.preventDefault();
 		if (problem) return;
 		busy = true;
-		const body = { name: f.name.trim(), php_version: f.php_version, shell: f.shell, dedicated_ip: f.dedicated_ip, lang: f.lang };
+		const body = { name: f.name.trim(), php_version: f.php_version, shell: f.shell, dedicated_ip: f.dedicated_ip, lang: f.lang, feature_list: f.feature_list };
 		for (const k of KEYS) body[k] = toApi(f.lim[k]);
 		if (f.id) body.version = f.version;
 		try {
@@ -89,6 +91,7 @@
 				<label><input type="checkbox" checked={f.shell !== 'none'} onchange={(e) => (f.shell = e.currentTarget.checked ? 'normal' : 'none')} /> {$t('pkgf.shell')}</label>
 				{#if f.shell !== 'none'}<label class="sub"><input type="checkbox" checked={f.shell === 'jailed'} onchange={(e) => (f.shell = e.currentTarget.checked ? 'jailed' : 'normal')} /> {$t('pkgf.jailed')}</label>{/if}
 			</div></div>
+			<div class="wrow"><label class="l" for="pkg-fl">{$t('ftm.list')}</label><div><select id="pkg-fl" bind:value={f.feature_list}>{#each lists as l (l.name)}<option value={l.name}>{l.name}</option>{:else}<option value={f.feature_list}>{f.feature_list}</option>{/each}</select></div></div>
 			<div class="wrow"><label class="l" for="pkg-lang">{$t('newacc.locale')}</label><div><select id="pkg-lang" bind:value={f.lang}><option value="">{$t('newacc.server_default')}</option>{#each languages as l}<option value={l.code}>{l.name}</option>{/each}</select></div></div>
 		</div></section>
 		<section class="wbox"><div><h2 class="b">{$t('pkgf.process')}</h2>

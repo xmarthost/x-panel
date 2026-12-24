@@ -49,7 +49,7 @@ var accountField = map[string]struct {
 	rpc.MLogTail: {"user", false}, rpc.MDiskUsage: {"user", false}, rpc.MFiles: {"user", false},
 	rpc.MBackupRun: {"user", false}, rpc.MBackupList: {"user", false}, rpc.MBackupRestore: {"user", false},
 	rpc.MBackupVerify: {"user", false}, rpc.MBackupDelete: {"user", false}, // v0.4 backup_verify.go
-	rpc.MBackupCredsExport: {"user", false}, rpc.MBackupCredsLoad: {"user", false}, rpc.MBackupForget: {"user", false}, // v0.4 backup_creds.go
+	rpc.MBackupCredsExport: {"user", false}, rpc.MBackupCredsLoad: {"user", false}, rpc.MBackupForget: {"user", false}, rpc.MBackupCopy: {"user", false}, // v0.4 backup_creds.go
 	rpc.MDBXRemoteSync: {"owner", false}, rpc.MDBXProcessList: {"owner", false}, rpc.MDBXKill: {"owner", false}, // v0.4 dbx.go
 	rpc.MPGCreate: {"owner", false}, rpc.MPGDrop: {"owner", false}, rpc.MPGPassword: {"owner", false}, rpc.MPGLimit: {"owner", false}, rpc.MPGSizes: {"owner", false}, // v0.4 pg.go
 	rpc.MXferRestoreHome: {"user", false}, rpc.MXferRestoreDB: {"owner", false}, rpc.MXferExport: {"user", false}, // v0.4 xfer.go
@@ -58,7 +58,8 @@ var accountField = map[string]struct {
 // gateExempt are the methods that name no tenant account (server-level) or
 // do their own, stricter account handling.
 var gateExempt = map[string]string{
-	rpc.MPing: "server", rpc.MSysInfo: "server", rpc.MServiceStatus: "server", rpc.MServiceAction: "server (allowlist)",
+	rpc.MBackupProbe: "server (repository of its own at a backup destination)",
+	rpc.MPing:        "server", rpc.MSysInfo: "server", rpc.MServiceStatus: "server", rpc.MServiceAction: "server (allowlist)",
 	rpc.MPHPVersions: "server", rpc.MPHPInstall: "server", rpc.MMailRootAlias: "server",
 	rpc.MAccountCreate:     "creates the account (refuses existing non-managed users)",
 	rpc.MAccountExists:     "read-only existence probe",

@@ -290,6 +290,9 @@ func (a *Agent) backupRun(ctx context.Context, p rpc.BackupRun) (rpc.BackupRunRe
 		return res, err
 	}
 	defer a.lock("backup-" + p.User)()
+	if err := a.backupSpace(p.MinFreeMB, p.MinFreePct); err != nil {
+		return res, err
+	}
 	if err := a.ensureRepo(ctx, env, p.User); err != nil {
 		return res, err
 	}
@@ -313,23 +316,14 @@ func (a *Agent) backupRun(ctx context.Context, p rpc.BackupRun) (rpc.BackupRunRe
 		dump.Env = []string{"PATH=/usr/bin:/bin", "HOME=/root"}
 		bk := exec.CommandContext(ctx, a.Cfg.ResticBin, "backup", "--json", "--tag", "db,"+db, "--stdin", "--stdin-filename", db+".sql")
 		bk.Env = env
-		pipe, err := dump.StdoutPipe()
-		if err != nil {
-			return res, err
-		}
-		bk.Stdin = pipe
 		var bout, berr, derr bytes.Buffer
 		bk.Stdout, bk.Stderr, dump.Stderr = &bout, &berr, &derr
-		if err := bk.Start(); err != nil {
-			return res, err
+		serr, bkerr := pipeCmds(dump, bk, nil)
+		if serr != nil {
+			return res, errf("dump_failed", "%s: %v %s", db, serr, lastLines(derr.String(), 5))
 		}
-		if err := dump.Run(); err != nil {
-			_ = bk.Process.Kill()
-			_ = bk.Wait()
-			return res, errf("dump_failed", "%s: %v %s", db, err, lastLines(derr.String(), 5))
-		}
-		if err := bk.Wait(); err != nil {
-			return res, errf("backup_failed", "%s: %v %s", db, err, berr.String())
+		if bkerr != nil {
+			return res, errf("backup_failed", "%s: %v %s", db, bkerr, berr.String())
 		}
 		res.SnapshotIDs = append(res.SnapshotIDs, snapshotFromJSON(bout.String()))
 	}
@@ -353,16 +347,16 @@ func snapshotFromJSON(out string) string {
 	return ""
 }
 
-func (a *Agent) backupList(ctx context.Context, p rpc.AccountRef) (rpc.BackupList, error) {
+func (a *Agent) backupList(ctx context.Context, p rpc.BackupListReq) (rpc.BackupList, error) {
 	var res rpc.BackupList
 	if _, err := a.home(p.User); err != nil {
 		return res, err
 	}
-	env, err := a.resticEnv(p.User)
+	env, err := a.sourceEnv(p.User, p.From)
 	if err != nil {
 		return res, err
 	}
-	if _, err := os.Stat(filepath.Join(a.Cfg.BackupRepo, p.User, "config")); err != nil {
+	if _, err := os.Stat(filepath.Join(a.Cfg.BackupRepo, p.User, "config")); err != nil && p.From == nil {
 		return res, nil
 	}
 	out, err := a.restic(ctx, env, "snapshots", "--json")
@@ -402,7 +396,7 @@ func (a *Agent) backupRestore(ctx context.Context, p rpc.BackupRestore) (rpc.Bac
 	if err != nil {
 		return res, err
 	}
-	env, err := a.resticEnv(p.User)
+	env, err := a.sourceEnv(p.User, p.From)
 	if err != nil {
 		return res, err
 	}
@@ -443,6 +437,12 @@ func (a *Agent) backupRestore(ctx context.Context, p rpc.BackupRestore) (rpc.Bac
 	if relp != "" {
 		src, inPlace = filepath.Join(src, relp), filepath.Join(e.home, relp)
 		args = append(args, "--include", src)
+	}
+	for _, d := range p.Skip {
+		if d, err := validate.FilePath(d); err != nil || d == "" || relp != "" || strings.ContainsAny(d, "*?[]\\") {
+			return res, errf("invalid_path", "%q", d)
+		}
+		args = append(args, "--exclude", filepath.Join(src, d))
 	}
 	if _, err := a.restic(ctx, env, args...); err != nil {
 		return res, err
@@ -626,23 +626,14 @@ func (a *Agent) restoreDB(ctx context.Context, env []string, p rpc.BackupRestore
 			imp.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(nb.uid), Gid: uint32(nb.gid), Groups: []uint32{}}}
 		}
 	}
-	pipe, err := dump.StdoutPipe()
-	if err != nil {
-		return res, err
-	}
-	imp.Stdin = withoutDefiner(pipe)
 	var ierr, derr bytes.Buffer
 	imp.Stderr = &ierr
 	dump.Stderr = &derr
-	if err := imp.Start(); err != nil {
-		return res, err
+	serr, err := pipeCmds(dump, imp, withoutDefiner)
+	if serr != nil {
+		return res, errf("restore_failed", "%v %s", serr, lastLines(derr.String(), 3))
 	}
-	if err := dump.Run(); err != nil {
-		_ = imp.Process.Kill()
-		_ = imp.Wait()
-		return res, errf("restore_failed", "%v %s", err, lastLines(derr.String(), 3))
-	}
-	if err := imp.Wait(); err != nil {
+	if err != nil {
 		return res, errf("restore_failed", "%v %s", err, lastLines(ierr.String(), 3))
 	}
 	res.RestoredTo = "database " + db

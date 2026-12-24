@@ -96,10 +96,10 @@ func TestBackupRetentionAfterScheduledBackup(t *testing.T) {
 	}
 	// policy API: keeps-nothing refused; overview lists the account
 	admin := mustLoginAdmin(t, e)
-	if code, m := admin.call("PUT", "/api/v1/admin/backups/policy", map[string]any{"auto": true, "interval_hours": 24}); code != 400 || m["error"] != "invalid_retention" {
+	if code, m := admin.call("PUT", "/api/v1/admin/backups/policy", map[string]any{"auto": true, "min_free_unit": "pct", "run_timeout": 7200, "restore_timeout": 7200}); code != 400 || m["error"] != "invalid_retention" {
 		t.Fatalf("keep-nothing policy: %d %v", code, m)
 	}
-	if code, m := admin.call("PUT", "/api/v1/admin/backups/policy", map[string]any{"auto": true, "interval_hours": 12, "keep_daily": 5}); code != 200 || m["keep_daily"].(float64) != 5 {
+	if code, m := admin.call("PUT", "/api/v1/admin/backups/policy", map[string]any{"auto": true, "daily": true, "daily_days": []int{1, 3}, "keep_daily": 5, "min_free_unit": "pct", "run_timeout": 7200, "restore_timeout": 7200}); code != 200 || m["keep_daily"].(float64) != 5 {
 		t.Fatalf("policy put: %d %v", code, m)
 	}
 	code, m := admin.call("GET", "/api/v1/admin/backups/overview", nil)

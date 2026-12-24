@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var (
@@ -685,4 +686,52 @@ func Limits() map[string]any {
 		"db_privileges":      map[string]any{"all": "ALL", "allowed": privs, "empty_allowed": false},
 		"favorites_max":      MaxFavorites,
 	}
+}
+
+// CronPrev is the last minute at or before now at which a schedule (checked
+// with CronSchedule) was due, looking back at most two days; day (may be nil)
+// can rule out days. Zero = none.
+func CronPrev(fields []string, now time.Time, day func(time.Time) bool) time.Time {
+	hit := func(i, v int) bool {
+		for _, item := range strings.Split(fields[i], ",") {
+			rng, step, hasStep := strings.Cut(item, "/")
+			f, n := cronFields[i], 1
+			if hasStep {
+				n, _ = strconv.Atoi(step)
+			}
+			a, b := f.min, f.max
+			if rng != "*" {
+				lo, hi, isRange := strings.Cut(rng, "-")
+				a, _ = cronValue(f, lo)
+				if isRange {
+					b, _ = cronValue(f, hi)
+				} else if !hasStep {
+					b = a
+				}
+			}
+			for _, x := range []int{v, v + 7} { // Sunday is 0 and 7
+				if x == v || i == 4 && v == 0 {
+					if x >= a && x <= b && (x-a)%max(n, 1) == 0 {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	t := now.Truncate(time.Minute)
+	for range 2 * 24 * 60 {
+		if hit(0, t.Minute()) && hit(1, t.Hour()) && hit(3, int(t.Month())) {
+			dom, dow := hit(2, t.Day()), hit(4, int(t.Weekday()))
+			ok := dom && dow
+			if !strings.HasPrefix(fields[2], "*") && !strings.HasPrefix(fields[4], "*") { // cron: one of both is enough
+				ok = dom || dow
+			}
+			if ok && (day == nil || day(t)) {
+				return t
+			}
+		}
+		t = t.Add(-time.Minute)
+	}
+	return time.Time{}
 }

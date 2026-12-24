@@ -61,6 +61,8 @@ const (
 // ---- routes -----------------------------------------------------------------
 
 func (s *Server) mountAdminx(r chi.Router) {
+	s.mountFeatureLists(r)
+	s.mountServerConf(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/defaults", "accounts", "What a new account gets: address, name servers and SPF record", nil, s.h(s.accountDefaults))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/{id}/modify", "accounts", "Modify Account: current package, owner, shell access, overrides, contact email", nil, s.h(s.getModifyAccount))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/modify", "accounts", "Modify Account (package, owner [admin], shell access, domain overrides, contact email)", ModifyAccountReq{}, s.h(s.putModifyAccount))
@@ -422,6 +424,9 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 		if err := s.agentCall(r, rpc.MAccountQuota, rpc.AccountQuota{User: u.Username, QuotaMB: agentLimit(pkg.DiskMB), CPUQuota: int(agentLimit(pkg.CPUPercent)), MemoryMB: agentLimit(pkg.MemoryMB), MaxTasks: int(agentLimit(pkg.MaxTasks))}, nil); err != nil {
 			warnings = append(warnings, warn(WarnQuotaUpdateFailed, "quota", ""))
 		}
+	}
+	if pkgChanged || bwChanged || in.ResetOverrides {
+		s.bandwidthEnforce(ctx, u.ID)
 	}
 	shellStatus := ""
 	if shellChanged {
@@ -829,6 +834,11 @@ func (s *Server) putUpdatePrefs(w http.ResponseWriter, r *http.Request) (any, er
 	if err := s.Store.Set("update_auto_reboot", in.AutoReboot); err != nil {
 		return nil, err
 	}
+	if in.Hour != s.settingInt("update_hour", 3) {
+		if err := s.Store.Set("update_cron", ""); err != nil {
+			return nil, err
+		}
+	}
 	if err := s.Store.Set("update_hour", strconv.Itoa(in.Hour)); err != nil {
 		return nil, err
 	}
@@ -880,8 +890,13 @@ func (s *Server) postUpdatesApply(w http.ResponseWriter, r *http.Request) (any, 
 
 // updatesTick installs the updates once a day, unless the policy is manual.
 func (s *Server) updatesTick(ctx context.Context, now time.Time) {
-	p, day := s.updatePrefs(), now.Format("2006-01-02")
-	if p.Policy == "manual" || now.Hour() != p.Hour || s.Store.Get("update_auto_day", "") == day {
+	p := s.updatePrefs()
+	if p.Policy == "manual" {
+		return
+	}
+	slot := validate.CronPrev(strings.Fields(s.updateTimes()), now, nil)
+	done, _ := strconv.ParseInt(s.Store.Get("update_auto_slot", "0"), 10, 64)
+	if slot.IsZero() || now.Sub(slot) >= time.Hour || slot.Unix() <= done {
 		return
 	}
 	id, err := s.Jobs().Enqueue(ctx, jobs.Spec{Kind: jobUpdatesApply, Payload: updatesApplyPayload{SecurityOnly: p.Policy == "security", AutoReboot: p.AutoReboot == "when_required"}})
@@ -889,7 +904,7 @@ func (s *Server) updatesTick(ctx context.Context, now time.Time) {
 		s.Log.Warn("automatic updates", "err", err)
 		return
 	}
-	_ = s.setAll([]string{"update_auto_day", "update_last_job"}, map[string]string{"update_auto_day": day, "update_last_job": id})
+	_ = s.setAll([]string{"update_auto_slot", "update_last_job"}, map[string]string{"update_auto_slot": strconv.FormatInt(slot.Unix(), 10), "update_last_job": id})
 }
 
 func (s *Server) runUpdatesApply(ctx context.Context, j *jobs.Job) (any, error) {

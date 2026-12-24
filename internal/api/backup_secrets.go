@@ -122,7 +122,7 @@ func (s *Server) loadBackupCreds(ctx context.Context, user string) error {
 // on an account's repository.
 func (s *Server) preBackupCall(ctx context.Context, method string, params any) error {
 	switch method {
-	case rpc.MBackupRun, rpc.MBackupList, rpc.MBackupFind, rpc.MBackupRestore, rpc.MBackupVerify, rpc.MBackupDelete, rpc.MBackupForget:
+	case rpc.MBackupRun, rpc.MBackupList, rpc.MBackupFind, rpc.MBackupRestore, rpc.MBackupVerify, rpc.MBackupDelete, rpc.MBackupForget, rpc.MBackupCopy:
 	default:
 		return nil
 	}
@@ -146,7 +146,7 @@ func (s *Server) migrateBackupSecrets(ctx context.Context) (moved int) {
 		}
 		return 0
 	}
-	rows, err := s.Store.DB.QueryContext(ctx, `SELECT username FROM users WHERE role='user' AND status<>'deleted' ORDER BY id`)
+	rows, err := s.Store.DB.QueryContext(ctx, `SELECT username FROM users WHERE system_user=1 AND status<>'deleted' ORDER BY id`)
 	if err != nil {
 		return 0
 	}

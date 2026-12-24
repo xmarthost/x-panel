@@ -208,6 +208,7 @@ type Vhost struct {
 	Mode       string   `json:"mode"` // "nginx" or "nginx-apache"
 	SSL        bool     `json:"ssl"`
 	Suspended  bool     `json:"suspended"`
+	Exceeded   bool     `json:"exceeded,omitempty"` // the monthly traffic is used up
 	Redirect   string   `json:"redirect,omitempty"` // full URL; whole-site redirect
 	// PlainHTTP: http is served too instead of sent to https
 	PlainHTTP bool            `json:"plain_http,omitempty"`
@@ -603,10 +604,12 @@ type FileResult struct {
 }
 
 type BackupRun struct {
-	User      string   `json:"user"`
-	Databases []string `json:"databases"`
-	Repo      string   `json:"repo,omitempty"` // empty = local default
-	Tag       string   `json:"tag,omitempty"`
+	User       string   `json:"user"`
+	Databases  []string `json:"databases"`
+	Repo       string   `json:"repo,omitempty"` // empty = local default
+	Tag        string   `json:"tag,omitempty"`
+	MinFreeMB  int64    `json:"min_free_mb,omitempty"` // refuse when less is free on the disk of the backups
+	MinFreePct int      `json:"min_free_pct,omitempty"`
 }
 
 type BackupSnapshot struct {
@@ -630,6 +633,14 @@ type BackupRestore struct {
 	Snapshot string `json:"snapshot"`
 	Path     string `json:"path"` // relative to home, "" = everything
 	InPlace  bool   `json:"in_place"`
+	// Skip leaves out these folders of the home when everything is restored.
+	Skip []string      `json:"skip,omitempty"`
+	From *BackupTarget `json:"from,omitempty"` // nil = the backups on this server
+}
+
+type BackupListReq struct {
+	User string        `json:"user"`
+	From *BackupTarget `json:"from,omitempty"`
 }
 
 type BackupRestoreResult struct {

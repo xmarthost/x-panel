@@ -54,7 +54,7 @@ func webxDomainDir(domain string) string { return filepath.Join(webxStateDir, do
 // webxFor renders the includes for a validated vhost; nil when the domain
 // has no extras (or is suspended / a redirect, which serve nothing else).
 func (a *Agent) webxFor(d vhostData) (ng, ap []byte, err error) {
-	if d.Suspended || d.Redirect != "" || !webx.ValidDomain(d.Domain) {
+	if d.Suspended || d.Exceeded || d.Redirect != "" || !webx.ValidDomain(d.Domain) {
 		return nil, nil, nil
 	}
 	b, rerr := os.ReadFile(filepath.Join(webxDomainDir(d.Domain), "config.json"))

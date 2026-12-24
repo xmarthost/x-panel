@@ -8,7 +8,7 @@ import { Wrench, ChartLine, ShieldBan, ListFilter,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
 	Truck, LayoutGrid, Layers, Shield, Webhook, MonitorCog, PlugZap,
-	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp } from '@lucide/svelte';
+	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp, Megaphone } from '@lucide/svelte';
 
 import { get } from 'svelte/store';
 import { session } from './stores.js';
@@ -128,7 +128,9 @@ export const adminGroups = [
 		{ id: 'change_root_password', icon: KeyRound, to: '/root-password', kw: 'passwd root parola', adminOnly: true },
 		{ id: 'servers', icon: Server, to: '/servers', kw: 'multi server node cluster mtls agent sunucu düğüm', adminOnly: true },
 		{ id: 'integrations', icon: Cpu, to: '/integrations', kw: 'providers license imunify monarx detect' },
+		{ id: 'cron_times', icon: CalendarCog, to: '/cron-times', kw: 'cron update backup time schedule', adminOnly: true },
 		{ id: 'server_time', icon: Clock, to: '/time', kw: 'timezone ntp clock saat', adminOnly: true },
+		{ id: 'stats_config', icon: ChartLine, to: '/stats-config', kw: 'awstats webalizer statistics bandwidth', adminOnly: true },
 		{ id: 'root_terminal', icon: Terminal, to: '/terminal', kw: 'ssh shell console root', adminOnly: true },
 		{ id: 'tweak_settings', icon: SlidersHorizontal, to: '/tweak-settings', kw: 'tweak settings feature toggle ince ayar', adminOnly: true },
 		{ id: 'update_prefs', icon: RefreshCw, to: '/update-prefs', kw: 'apt dnf upgrade security reboot güncelleme', adminOnly: true }
@@ -194,7 +196,9 @@ export const adminGroups = [
 		{ id: 'service_manager', icon: Cpu, to: '/services', kw: 'nginx apache mariadb' }
 	] },
 	{ id: 'backup', icon: Archive, adminOnly: true, tools: [
-		{ id: 'backup_config', icon: Archive, to: '/backups', kw: 'restic retention verify yedek saklama' },
+		{ id: 'backup_config', icon: Archive, to: '/backups', kw: 'restic retention verify destination s3 sftp yedek saklama' },
+		{ id: 'backup_restore', icon: History, to: '/backup-restoration', kw: 'restore queue account geri yükle' },
+		{ id: 'backup_users', icon: Users, to: '/backup-users', kw: 'enable disable accounts yedek' },
 		{ id: 'file_restoration', icon: History, to: '/for/filerestore', kw: 'restore snapshot' }
 	] },
 	{ id: 'clusters', icon: Waypoints, adminOnly: true, tools: [
@@ -234,10 +238,14 @@ export const adminGroups = [
 		{ id: 'change_password', icon: KeyRound, to: '/account-fn/password', kw: 'password' },
 		{ id: 'quota_modification', icon: PieChart, to: '/account-fn/quota', kw: 'disk quota kota' },
 		{ id: 'raw_apache_log', icon: FileText, to: '/for/access', kw: 'access log' },
+		{ id: 'raw_ftp_log', icon: FileText, to: '/ftp-log', kw: 'ftp log download günlük', adminOnly: true },
 		{ id: 'rearrange_account', icon: HardDrive, to: '/account-fn/rearrange', kw: 'move partition home', adminOnly: true },
 		{ id: 'reset_bandwidth', icon: RefreshCw, to: '/account-fn/reset-bandwidth', kw: 'traffic' },
 		{ id: 'terminate_account', icon: UserX, to: '/terminate', kw: 'delete remove' },
-		{ id: 'upgrade_account', icon: Package, to: '/account-fn/package', kw: 'package plan change' }
+		{ id: 'unsuspend_bandwidth', icon: PauseCircle, to: '/bandwidth-exceeders', kw: 'traffic limit 509 unsuspend trafik', adminOnly: true },
+		{ id: 'upgrade_account', icon: Package, to: '/account-fn/package', kw: 'package plan change' },
+		{ id: 'log_retention', icon: Clock, to: '/log-retention', kw: 'archive raw access logs days günlük', adminOnly: true },
+		{ id: 'web_templates', icon: FileText, to: '/web-templates', kw: 'default page suspended 509 html şablon', adminOnly: true }
 	] },
 	{ id: 'multi_account', icon: Users, adminOnly: true, tools: [
 		{ id: 'multi_ip', icon: Network, to: '/multi-fn/ip', kw: 'ip address bulk' },
@@ -250,6 +258,7 @@ export const adminGroups = [
 		{ id: 'add_package', icon: Package, to: '/packages/add', kw: 'new plan' },
 		{ id: 'delete_package', icon: Package, to: '/packages/delete', kw: 'remove plan' },
 		{ id: 'packages', icon: Package, to: '/packages', kw: 'edit plan limits' },
+		{ id: 'feature_manager', icon: ListChecks, to: '/feature-manager', kw: 'feature list features disable enable özellik' },
 		{ id: 'resource_limits', icon: Gauge, to: '/limits', kw: 'cpu memory io cgroup isolation limit profile kaynak' }
 	] },
 	{ id: 'dns_functions', icon: Globe, tools: [
@@ -319,6 +328,9 @@ export const adminGroups = [
 		{ id: 'current_disk_usage', icon: HardDrive, to: '/disks', kw: 'df iostat disk' },
 		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
 	] },
+	{ id: 'panel_group', icon: LayoutGrid, tools: [
+		{ id: 'news', icon: Megaphone, to: '/news', kw: 'message announcement start page' }
+	] },
 	{ id: 'ssl_group', icon: ShieldCheck, tools: [
 		{ id: 'account_ssl', icon: ShieldCheck, to: '/for/ssl', resellerOnly: true, kw: 'certificate https' },
 		{ id: 'ssl_generate', icon: ShieldCheck, to: '/ssl/generate', adminOnly: true, kw: 'csr crt private key self signed' },
@@ -362,7 +374,7 @@ list_accounts list-accts acct-summary|list_parked list-accts|list_subdomains lis
 change_contact_email edit-account|create_account create-acct|force_password passwd|limit_bandwidth limit-bandwidth edit-account|manage_suspension suspend-acct|manage_demo demo-setup
 manage_shell allow-shell|modify_account edit-account|change_password passwd|quota_modification quota edit-account|raw_apache_log create-user-session|rearrange_account rearrange-accts
 reset_bandwidth limit-bandwidth edit-account|terminate_account kill-acct|upgrade_account upgrade-account
-add_package add-pkg|delete_package edit-pkg|packages edit-pkg|resource_limits edit-account
+add_package add-pkg|delete_package edit-pkg|packages edit-pkg|feature_manager edit-pkg|news list-pkgs|resource_limits edit-account
 add_zone create-dns|delete_zone kill-dns|dns_zone_manager edit-dns manage-dns-records|email_routing_config edit-mx|park_domain park-dns|domain_forwarding park-dns
 email_deliverability track-email|mail_reports track-email|mail_troubleshooter mailcheck
 restart_db restart|restart_dns restart|restart_ftp restart|restart_http restart|restart_imap restart|restart_mail restart|restart_nginx restart|restart_php restart|restart_ssh restart|restart_spam restart|restart_virus restart|restart_cron restart|admin_tokens manage-api-tokens
@@ -376,7 +388,8 @@ function canSee(g, x, role) {
 }
 // Install-profile filter (R2-SYS-16): a tool tagged feature: 'mail' | 'dns' | 'ftp' | 'webmail' is hidden when
 // /auth/me reports that feature as not installed (features[name] === false); unknown = shown.
-const installed = (x, features) => !x.feature || !features || features[x.feature] !== false;
+// "tool:<id>" is false for a tool the feature list of the account's package switches off.
+const installed = (x, features) => !features || ((!x.feature || features[x.feature] !== false) && features['tool:' + x.id] !== false);
 
 /** Groups (with their tools) the given role may see on this server; empty groups are dropped. */
 export function visibleGroups(realm, role, features) {

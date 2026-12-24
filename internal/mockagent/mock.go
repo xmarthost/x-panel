@@ -143,6 +143,12 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		out = rpc.DBCheckResult{Tables: []rpc.DBTableState{{Table: "wp_options", Text: note, NoRepair: p.Repair}, {Table: "wp_posts", Text: note, NoRepair: p.Repair}}}
 	case rpc.MStatsHave:
 		out = rpc.StatsHave{Programs: []string{"awstats", "webalizer"}}
+	case rpc.MWebPages:
+		var p rpc.WebPageReq
+		conv(params, &p)
+		out = mockWebPages(p)
+	case rpc.MFTPLogRead:
+		out = rpc.FTPLogData{Content: gzB64("198.51.100.20 - demo [24/Dec/2026:10:00:00 -0000] \"GET /home/demo/public_html/index.html\" 200 1234\n"), Lines: 1}
 	case rpc.MStatsRun, rpc.MFTPScan:
 		conv(rpc.StatsRunResult{Failed: []string{}}, result)
 		return nil
@@ -401,8 +407,10 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 				Paths: []string{"/" + db + ".sql"}, Tags: []string{"db", db}}}, m.snaps[p.User]...)
 		}
 		out = rpc.BackupRunResult{SnapshotIDs: []string{id}}
+	case rpc.MBackupCopy, rpc.MBackupProbe:
+		return nil
 	case rpc.MBackupList:
-		var p rpc.AccountRef
+		var p rpc.BackupListReq
 		conv(params, &p)
 		out = rpc.BackupList{Snapshots: m.snaps[p.User]}
 	case rpc.MBackupRestore:
