@@ -266,6 +266,8 @@ s_terminal() {
   api admin PUT '/api/v1/admin/accounts/{id}/modify' "/api/v1/admin/accounts/$WID/modify" '{"shell_access":true}'; check term "enable shell access" code_2xx
   api user2 GET /api/v1/user/terminal /api/v1/user/terminal; check term "terminal status" code_is 200; echo "$BODY" | ev terminal-status.json
   ureauth; check term "WebSocket shell session runs as the account (id -un, arithmetic echo)" bash -c "set -o pipefail; python3 ./wsterm.py $XP_OUT/jars/user2.jar $USER_URL$(base_of user2) $W | tee $XP_OUT/ev/terminal-session.txt"
+  api admin POST /api/v1/admin/terminal /api/v1/admin/terminal '{"password":"","cols":100,"rows":30}'; check term "root shell opens with the login" code_is 200; local tid; tid=$(jqb .id)
+  check term "WebSocket root shell" bash -c "python3 ./wsterm.py $XP_OUT/jars/admin.jar $ADMIN_URL$(base_of admin) root '/api/v1/admin/terminal/ws?id=$tid'"
   sleep 1; api admin GET /api/v1/admin/audit "/api/v1/admin/audit?q=terminal.open&limit=20"; check term "session audited (terminal.open)" bash -c "echo '$BODY' | grep -q 'terminal.open'"
 }
 

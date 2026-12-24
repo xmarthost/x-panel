@@ -2,6 +2,20 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.3.1
+
+Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation.
+
+| Check | Result | Notes |
+|---|---|---|
+| Upgrade 1.3.0 → 1.3.1 with live output | PASS | The first try failed: the file monitoring had used up all inotify watches, so Pure-FTPd did not restart. Fixed, then repeated |
+| Terminal in both panels, requests like those of a browser | PASS | Suite `v10.sh`, section `terminal` |
+| Softaculous page opens | PASS | It was refused before by SELinux |
+| Softaculous licence | NOT RUN | No licence for the address of this machine |
+| New EasyApache 4 page and the box for PHP extensions | PASS | Development mode; the installation of a chosen set on a server: NOT RUN |
+| One-command installation from the release | NOT RUN | Checked after the release |
+| LiteSpeed, CloudLinux | NOT RUN | |
+
 ## 1.3.0
 
 Test machine: AlmaLinux 9.9 in a systemd container on Docker (SELinux off, overlay file system), EasyApache 4 packages,

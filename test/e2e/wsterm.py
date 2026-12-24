@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Minimal stdlib WebSocket client for the xPanel terminal (E2E only).
-usage: wsterm.py <cookie-jar> <https://host:port> <expected-user>
+usage: wsterm.py <cookie-jar> <https://host:port> <expected-user> [path of the socket]
 Opens /api/v1/user/terminal/ws with the session cookie, runs `id -un` and an
 arithmetic echo in the account's shell and checks both answers."""
 import base64, json, os, socket, ssl, struct, sys, time
 
 jar, base, want = sys.argv[1], sys.argv[2].rstrip('/'), sys.argv[3]
+path = sys.argv[4] if len(sys.argv) > 4 else '/api/v1/user/terminal/ws?cols=100&rows=30'
 # base may carry the session path: https://host:2083/xpsess0123456789
 scheme, rest_ = base.split('://', 1)
 hostport, _, sess = rest_.partition('/')
@@ -24,7 +25,8 @@ for line in open(jar):
 ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
 s = ctx.wrap_socket(socket.create_connection((host, int(port)), timeout=20), server_hostname=host)
 key = base64.b64encode(os.urandom(16)).decode()
-s.sendall(('GET ' + sess + ('/api/v1/user/terminal/ws?cols=100&rows=30 HTTP/1.1\r\nHost: %s:%s\r\nUpgrade: websocket\r\n'
+s.sendall(('GET ' + sess + (path + ' HTTP/1.1\r\nHost: %s:%s\r\nUpgrade: websocket\r\n'
+           'Accept-Encoding: gzip, deflate, br\r\n'  # as every browser sends
            'Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nOrigin: %s\r\nCookie: %s\r\n\r\n')
            % (host, port, key, base, '; '.join(cookies))).encode())
 resp = b''
