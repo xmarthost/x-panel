@@ -9,6 +9,7 @@ package installer
 import (
 	"fmt"
 	"github.com/xmarthost/x-panel/internal/agent"
+	"github.com/xmarthost/x-panel/internal/mailconf"
 	"regexp"
 	"sort"
 	"strconv"
@@ -313,7 +314,7 @@ func PostfixSettings(hostname, mapType, mapDir, cert, key string) []string {
 		// ":fail:" forwarders are rejected at RCPT time, before any permit
 		// (handoff-backend I-2): the agent writes <mapDir>/vreject. vnorecv and
 		// vnosend: mailboxes that may not receive or send
-		"smtpd_recipient_restrictions=check_recipient_access " + mapType + ":" + mapDir + "/vreject,check_recipient_access " + mapType + ":" + mapDir + "/vnorecv,check_sasl_access " + mapType + ":" + mapDir + "/vnosend,check_recipient_access " + mapType + ":" + mapDir + "/vdefault,permit_mynetworks,permit_sasl_authenticated,reject_unauth_destination",
+		"smtpd_recipient_restrictions=" + mailconf.RecipientBase(mapType, mapDir),
 		// vdefault lists whole domains; without this it would also match their subdomains
 		"parent_domain_matches_subdomains=debug_peer_list,fast_flush_domains,mynetworks,permit_mx_backup_networks,qmqpd_authorized_clients,relay_domains",
 		// the accounts' system mailboxes and the programs mail is piped to

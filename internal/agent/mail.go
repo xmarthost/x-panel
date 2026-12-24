@@ -119,6 +119,9 @@ func (a *Agent) postmap(ctx context.Context, name string) error {
 			return err
 		}
 	}
+	if name == "vdomains" {
+		return a.writeHeloLocal(ctx)
+	}
 	if name == "valias" || name == "vreject" {
 		return a.renderDefaults(ctx)
 	}

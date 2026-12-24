@@ -95,7 +95,7 @@ change_hostname server+pencil|resolver lens+globe
 smtp_restrictions letter+stop|compiler_access chip+lock|brute_force shield+stop|firewall shield+globe|root_ssh_keys key+person|wheel_users people+key|xpanel_shield shield+check|sec_events shield+pulse|audit_log page+eye|fork_bomb branch+stop|ssh_password_auth screen+lock|traceroute_tweak branch+globe
 alerts bell|webhooks link+code
 change_owner person+cycle|multi_owner people+cycle|edit_reseller person+pencil|email_all_resellers people+letter|create_reseller person+plus|list_resellers people+eye
-service_manager cog+check|backup_config clock+gear|file_restoration clock+folder|dns_cluster net+globe|reboot_force power+warn|reboot_graceful power+cycle
+service_manager cog+check|mail_config letter+gear|mail_countries globe+lock|mail_domains funnel+lock|greylisting clock+shield|backup_config clock+gear|file_restoration clock+folder|dns_cluster net+globe|reboot_force power+warn|reboot_graceful power+cycle
 apache_status gauge+globe|process_log chart+person|service_status server+check|task_queue list+gear|server_info server+eye|monitoring chart+pulse
 list_accounts list+person|list_parked link+globe|list_subdomains list+globe|list_suspended pause+person|over_quota disk+warn
 change_ip net+pencil|change_contact_email card+letter|create_account person+plus|email_all_users people+letter|force_password key+cycle|limit_bandwidth gauge+down|manage_suspension pause+gear|manage_demo person+eye|manage_shell screen+person|modify_account person+pencil|change_password key+pencil|quota_modification disk+pencil|raw_apache_log page+down|rearrange_account disk+right|reset_bandwidth gauge+cycle|terminate_account person+cross|upgrade_account box+up

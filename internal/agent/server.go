@@ -175,6 +175,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.ftpxRoutes())      // ftpx.go
 	mergeRoutes(a.routes, a.dbAdminRoutes())   // dbadmin.go
 	mergeRoutes(a.routes, a.prefRoutes())      // mods.go
+	mergeRoutes(a.routes, a.mailConfRoutes())  // mailconf.go
 	mergeRoutes(a.routes, a.mailxRoutes())     // v0.4 mailx (mailx.go)
 	mergeRoutes(a.routes, a.updatesRoutes())   // v0.4 adminx update preferences
 	mergeRoutes(a.routes, a.usagexRoutes())    // v0.4 usagex (bandwidth, fail2ban)
@@ -369,6 +370,7 @@ func (a *Agent) Serve(ctx context.Context) error {
 	a.RecoverRelocations(ctx) // before any request: an interrupted move is finished or undone
 	go a.MigrateHomes()       // R2-E2E-10
 	go a.UnlockRepos(ctx)     // R2-PERF-14
+	go a.serveSRS(ctx)        // srs.go
 	go a.StartShield(ctx)     // v0.4 shield real-time watcher (shield.go)
 	a.Log.Info("agent listening", "socket", sock, "distro", a.L.Pretty)
 	backoff := 5 * time.Millisecond

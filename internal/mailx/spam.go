@@ -132,7 +132,6 @@ func RenderRspamd(account string, domains []string, p Spam) (string, error) {
 		fmt.Fprintf(&b, "xpanel_%s {\n  priority = low;\n  rcpt = %s;\n  want_spam = yes;\n}\n", id, uclList(rcpt))
 	} else {
 		sc := strconv.FormatFloat(p.RequiredScore, 'f', 1, 64)
-		rj := strconv.FormatFloat(max(p.RequiredScore+9, 15), 'f', 1, 64)
 		off := map[string]bool{}
 		for _, d := range p.GreyOff {
 			off["@"+strings.ToLower(strings.TrimSpace(d))] = true
@@ -153,8 +152,8 @@ func RenderRspamd(account string, domains []string, p Spam) (string, error) {
 				list = without
 			}
 			if len(list) > 0 {
-				fmt.Fprintf(&b, "xpanel_%s%s {\n  priority = low;\n  rcpt = %s;\n  apply {\n    actions {\n      \"add header\" = %s;\n      \"rewrite subject\" = null;\n      greylist = %s;\n      reject = %s;\n    }\n  }\n}\n",
-					id, g.name, uclList(list), sc, g.level, rj)
+				fmt.Fprintf(&b, "xpanel_%s%s {\n  priority = low;\n  rcpt = %s;\n  apply {\n    actions {\n      \"add header\" = %s;\n      \"rewrite subject\" = null;\n      greylist = %s;\n    }\n  }\n}\n",
+					id, g.name, uclList(list), sc, g.level)
 			}
 		}
 	}

@@ -19,6 +19,7 @@ type Package struct {
 	MaxFTP        int64  `db:"max_ftp" json:"max_ftp"`
 	MaxLists      int64  `db:"max_lists" json:"max_lists"`
 	MailQuotaMB   int64  `db:"mail_quota_mb" json:"mail_quota_mb"`
+	HourlyMail    int64  `db:"hourly_mail" json:"hourly_mail"` // -1 = the server's setting
 	CPUPercent    int64  `db:"cpu_percent" json:"cpu_percent"`
 	MemoryMB      int64  `db:"memory_mb" json:"memory_mb"`
 	MaxTasks      int64  `db:"max_tasks" json:"max_tasks"`

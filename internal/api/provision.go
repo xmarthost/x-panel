@@ -989,6 +989,7 @@ func (s *Server) SetSuspended(ctx context.Context, u *store.User, suspend bool, 
 		return err
 	}
 	u.Status = status
+	s.mailSoon(ctx)
 	if suspend {
 		if _, err := s.Store.DB.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, u.ID); err != nil {
 			return err

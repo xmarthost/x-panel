@@ -15,7 +15,7 @@
 	const emailOnly = qs('focus') === 'email';
 	// [API key, package field, label, unit, smallest value]
 	const LIMITS = [['disk_mb', 'disk_mb', 'pkg.disk', 'MB', 1], ['bandwidth_mb', 'bandwidth_mb', 'pkg.bandwidth', 'MB', 1], ['max_ftp', 'max_ftp', 'pkg.ftp', '', 0], ['max_email', 'max_email', 'pkg.email', '', 0],
-		['mail_quota_mb', 'mail_quota_mb', 'pkg.mail_quota', 'MB', 1], ['max_db', 'max_db', 'pkg.db', '', 0], ['max_subdomains', 'max_subdomains', 'pkg.subdomains', '', 0],
+		['mail_quota_mb', 'mail_quota_mb', 'pkg.mail_quota', 'MB', 1], ['hourly_mail', 'hourly_mail', 'pkgf.hourly', '', 1], ['max_db', 'max_db', 'pkg.db', '', 0], ['max_subdomains', 'max_subdomains', 'pkg.subdomains', '', 0],
 		['max_aliases', 'max_aliases', 'pkg.aliases', '', 0], ['max_addon_domains', 'max_domains', 'pkg.domains', '', 0]];
 	let accounts = $state([]);
 	let packages = $state([]);

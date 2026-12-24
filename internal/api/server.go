@@ -81,7 +81,8 @@ func DefaultConfig() Config {
 }
 
 type Server struct {
-	ssl      autoSSLState // autossl.go
+	mail     mailConfState // mailconf.go
+	ssl      autoSSLState  // autossl.go
 	Cfg      Config
 	Store    *store.Store
 	Agent    rpc.Caller
@@ -208,7 +209,8 @@ func agentStatus(code string) int {
 	case "is_directory", "not_a_directory", "binary_file", "not_regular_file", "bad_upload", "bad_upload_offset", "bad_offset",
 		"pipe_program_missing", "pipe_program_not_executable", "filter_test_failed", "mailbox_login_off", "bad_zip", "bad_zip_entry", "copy_into_self", "unknown_op", "bad_params", "reserved_username", "db_prefix_required",
 		"php_not_installed", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch",
-		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed", "db_setting_refused", "db_setting_memory", "db_root_socket_only":
+		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed", "db_setting_refused", "db_setting_memory", "db_root_socket_only",
+		"clamd_missing", "mail_config_invalid", "rspamd_config_invalid", "mail_value":
 		return http.StatusUnprocessableEntity
 	case "private_dir", "bad_request", "too_long":
 		return http.StatusBadRequest
@@ -853,6 +855,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 	defer t.Stop()
 	s.migrateBackupSecrets(ctx) // v0.4 backup_secrets.go: one-time, idempotent
 	s.refreshVhosts(ctx)
+	s.mailTick(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -861,6 +864,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 			s.prune(ctx)
 			s.reconcileProvisioning(ctx, 30*time.Minute)
 			s.autoSSLTick(ctx)
+			s.mailTick(ctx)
 			s.backupVerifyTick(ctx)   // v0.4: at most one weekly restore verification per tick
 			s.backupScheduleTick(ctx) // v0.4: at most one scheduled backup (+ retention) per tick
 		}

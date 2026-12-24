@@ -5,7 +5,7 @@ import { toast } from './stores.js';
 // API field names -> label keys, for errors that name the offending field (round 2: {error, field, max})
 const FIELD_LABELS = {
 	disk_mb: 'pkg.disk', bandwidth_mb: 'pkg.bandwidth', max_domains: 'pkg.domains', max_subdomains: 'pkg.subdomains', max_aliases: 'pkg.aliases',
-	max_email: 'pkg.email', mail_quota_mb: 'pkg.mail_quota', max_db: 'pkg.db', max_ftp: 'pkg.ftp', cpu_percent: 'pkg.cpu', memory_mb: 'pkg.memory',
+	max_email: 'pkg.email', mail_quota_mb: 'pkg.mail_quota', hourly_mail: 'pkgf.hourly', max_db: 'pkg.db', max_ftp: 'pkg.ftp', cpu_percent: 'pkg.cpu', memory_mb: 'pkg.memory',
 	max_tasks: 'pkg.tasks', quota_mb: 'email.quota', max_accounts: 'newacc.max_accounts', reseller_disk_mb: 'newacc.reseller_disk', name: 'pkg.name',
 	username: 'acc.username', domain: 'acc.domain', docroot: 'domains.docroot', dir: 'ftp.directory', login: 'ftp.login', local: 'email.address',
 	source: 'fwd.address', command: 'cron.command', reason: 'acc.reason', password: 'common.password', email: 'newacc.email'

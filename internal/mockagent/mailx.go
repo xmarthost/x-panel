@@ -8,6 +8,7 @@ import (
 	"errors"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/mailconf"
 	"github.com/xmarthost/x-panel/internal/mailx"
 )
 
@@ -40,6 +41,17 @@ func mockMailx(method string, params any) (any, error) {
 		return nil, &rpc.Error{Code: "not_installed", Message: why}
 	case rpc.MMailSieveTest:
 		return nil, &rpc.Error{Code: "not_installed", Message: why}
+	case rpc.MMailConfApply:
+		var c mailconf.Conf
+		conv(params, &c)
+		if err := c.Check(); err != nil && !c.SRS {
+			return nil, &rpc.Error{Code: "bad_params", Message: err.Error()}
+		}
+		return rpc.MailxStatus{Status: "active"}, nil
+	case rpc.MMailRefused:
+		return rpc.MailRefusedResult{Entries: []mailx.Refused{{Time: "2026-12-24T10:00:01+00:00", Host: "mail.example.net", IP: "192.0.2.44", From: "news@example.net", To: "info@example.com", Reason: "4.7.1 Try again later", Delayed: true}}}, nil
+	case rpc.MMailConfStatus:
+		return rpc.MailConfStatus{Postfix: "3.8.6", Rspamd: true, Params: []mailconf.Param{{Name: "myhostname", Value: "server.example.com"}, {Name: "smtpd_helo_required", Value: "yes"}, {Name: "message_size_limit", Value: "52428800"}}}, nil
 	case rpc.MMailSpamApply:
 		var p rpc.MailSpamReq
 		conv(params, &p)

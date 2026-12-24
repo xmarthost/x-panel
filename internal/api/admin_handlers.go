@@ -33,6 +33,7 @@ type PackageReq struct {
 	MaxFTP        Limit  `json:"max_ftp"`
 	MaxLists      Limit  `json:"max_lists"`
 	MailQuotaMB   Limit  `json:"mail_quota_mb"`
+	HourlyMail    Limit  `json:"hourly_mail"` // messages per domain and hour; -1 = the server's setting
 	CPUPercent    Limit  `json:"cpu_percent"`
 	MemoryMB      Limit  `json:"memory_mb"`
 	MaxTasks      Limit  `json:"max_tasks"`
@@ -98,6 +99,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.ipxRoutes(r)
 		s.mountAutoSSL(r)
 		s.mountServerSSL(r)
+		s.mountMailConf(r)
 	})
 }
 
@@ -202,7 +204,7 @@ func (in *PackageReq) asPackage() store.Package {
 	u := Unlimited
 	return store.Package{Name: in.Name, DiskMB: in.DiskMB.or(u), BandwidthMB: in.BandwidthMB.or(u), MaxDomains: in.MaxDomains.or(u),
 		MaxSubdomains: in.MaxSubdomains.or(u), MaxAliases: in.MaxAliases.or(u), MaxEmail: in.MaxEmail.or(u), MaxDB: in.MaxDB.or(u),
-		MaxFTP: in.MaxFTP.or(u), MailQuotaMB: in.MailQuotaMB.or(u), CPUPercent: in.CPUPercent.or(u), MemoryMB: in.MemoryMB.or(u),
+		MaxFTP: in.MaxFTP.or(u), MailQuotaMB: in.MailQuotaMB.or(u), HourlyMail: in.HourlyMail.or(u), CPUPercent: in.CPUPercent.or(u), MemoryMB: in.MemoryMB.or(u),
 		MaxTasks: in.MaxTasks.or(u), PHPVersion: in.PHPVersion, MaxLists: in.MaxLists.or(u), Shell: in.Shell, DedicatedIP: in.DedicatedIP, Lang: in.Lang}
 }
 
@@ -230,7 +232,7 @@ func (in *PackageReq) validate() error {
 		k   string
 		v   int64
 		max int64
-	}{{"disk_mb", p.DiskMB, maxSizeMB}, {"bandwidth_mb", p.BandwidthMB, maxSizeMB}, {"mail_quota_mb", p.MailQuotaMB, maxSizeMB},
+	}{{"disk_mb", p.DiskMB, maxSizeMB}, {"bandwidth_mb", p.BandwidthMB, maxSizeMB}, {"mail_quota_mb", p.MailQuotaMB, maxSizeMB}, {"hourly_mail", p.HourlyMail, 1000000},
 		{"cpu_percent", p.CPUPercent, maxCPUPercent}, {"memory_mb", p.MemoryMB, maxSizeMB}, {"max_tasks", p.MaxTasks, maxTasksLimit}} {
 		if err := checkSize(c.k, c.v, c.max); err != nil {
 			return err
@@ -318,9 +320,9 @@ func (s *Server) createPackage(w http.ResponseWriter, r *http.Request) (any, err
 			return nil, err
 		}
 	}
-	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,max_lists,shell,dedicated_ip,lang,created_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
-		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, p.MaxLists, p.Shell, p.DedicatedIP, p.Lang, time.Now().Unix())
+	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,max_lists,shell,dedicated_ip,lang,hourly_mail,created_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
+		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, p.MaxLists, p.Shell, p.DedicatedIP, p.Lang, p.HourlyMail, time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -379,8 +381,8 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		}
 	}
 	guard, gargs := versionGuard(r, in.Version)
-	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,max_lists=?,shell=?,dedicated_ip=?,lang=?,version=version+1 WHERE id=?`+guard,
-		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, np.MaxLists, np.Shell, np.DedicatedIP, np.Lang, p.ID}, gargs...)...)
+	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,max_lists=?,shell=?,dedicated_ip=?,lang=?,hourly_mail=?,version=version+1 WHERE id=?`+guard,
+		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, np.MaxLists, np.Shell, np.DedicatedIP, np.Lang, np.HourlyMail, p.ID}, gargs...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -392,6 +394,7 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	warnings := s.applyQuotas(r, users, np)
+	s.mailSoon(r.Context())
 	s.audit(r, "package.update", p.Name, "", true)
 	w.Header().Set("ETag", fmt.Sprintf(`"%d"`, p.Version+1))
 	return map[string]any{"ok": true, "warnings": warnings, "version": p.Version + 1}, nil

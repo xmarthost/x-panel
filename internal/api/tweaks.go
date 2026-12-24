@@ -26,7 +26,9 @@ import (
 // tweak is one entry. With Off the value may be empty: no limit, or switched off.
 type tweak struct {
 	Key     string   `json:"key"`
-	Kind    string   `json:"kind"` // bool | int | enum | string
+	Kind    string   `json:"kind"`         // bool | int | enum | string | list | secret
+	Of      string   `json:"of,omitempty"` // what a text or an entry of a list is (mailconf.go checkOne)
+	Page    string   `json:"-"`            // "" = Tweak Settings, mail, grey
 	Default string   `json:"default"`
 	Min     int      `json:"min,omitempty"`
 	Max     int      `json:"max,omitempty"`
@@ -74,6 +76,11 @@ var tweakCatalogue = func() []tweak {
 
 		num("mail", "mailbox_quota_default", "", "mb", "package", 1, 1<<30),
 		num("mail", "mail_queue_page_size", "500", "", "", 50, 5000),
+		num("mail", "mail_hourly_domain", "", "", "unlimited", 1, 1000000),
+		num("mail", "mail_hourly_percent", "125", "percent", "", 100, 10000),
+		num("mail", "mail_message_mb", "50", "mb", "", 1, 2000),
+		num("mail", "mail_queue_days", "5", "days", "", 1, 100),
+		num("mail", "mail_retry_minutes", "5", "minutes", "", 1, 1440),
 
 		on("notifications", "notify_quota"),
 		num("notifications", "quota_warn_percent", "80", "percent", "disabled", 1, 100),
@@ -140,7 +147,7 @@ var tweakCatalogue = func() []tweak {
 
 var tweakByKey = func() map[string]tweak {
 	m := map[string]tweak{}
-	for _, t := range tweakCatalogue {
+	for _, t := range slices.Concat(tweakCatalogue, mailCatalogue) {
 		m[t.Key] = t
 	}
 	return m
@@ -158,6 +165,14 @@ func (t tweak) check(v string) bool {
 		return err == nil && n >= t.Min && n <= t.Max
 	case "enum":
 		return slices.Contains(t.Options, v)
+	case "secret":
+		return len(v) <= t.Max && !strings.ContainsAny(v, "\r\n\x00")
+	case "list":
+		l := lines(v)
+		return len(l) <= t.Max && !slices.ContainsFunc(l, func(x string) bool { return !checkOne(t.Of, x) })
+	}
+	if t.Of != "" {
+		return len(v) <= t.Max && checkOne(t.Of, v)
 	}
 	if t.Key == "logout_url" {
 		x, err := url.Parse(v)
@@ -188,16 +203,23 @@ func (s *Server) tweakInt(key string, def int) int {
 	return def
 }
 
+type tweakItem struct {
+	tweak
+	Value string `json:"value"`
+}
+
+func (s *Server) tweakItems(page string) []tweakItem {
+	out := []tweakItem{}
+	for _, t := range slices.Concat(tweakCatalogue, mailCatalogue) {
+		if t.Page == page {
+			out = append(out, tweakItem{tweak: t, Value: s.tweakStr(t.Key)})
+		}
+	}
+	return out
+}
+
 func (s *Server) tweakGet(http.ResponseWriter, *http.Request) (any, error) {
-	type item struct {
-		tweak
-		Value string `json:"value"`
-	}
-	out := []item{}
-	for _, t := range tweakCatalogue {
-		out = append(out, item{tweak: t, Value: s.tweakStr(t.Key)})
-	}
-	return map[string]any{"settings": out}, nil
+	return map[string]any{"settings": s.tweakItems("")}, nil
 }
 
 // uiDefaults are the values forms start with (/auth/me).
@@ -283,6 +305,13 @@ func (s *Server) publicOnly(docroot string) error {
 // newZoneRecords leaves out the mail records the settings switch off.
 func (s *Server) newZoneRecords(zone string, recs []rpc.DNSRecord, dmarc bool) []rpc.DNSRecord {
 	spf, dkim := s.tweakOn("new_spf"), s.tweakOn("new_dkim")
+	if inc := lines(s.Store.Get(setMailSPF, "")); len(inc) > 0 {
+		for i, r := range recs {
+			if r.Type == "TXT" && strings.Contains(r.Content, "v=spf1") {
+				recs[i].Content = withIncludes(r.Content, nil, inc)
+			}
+		}
+	}
 	return slices.DeleteFunc(recs, func(r rpc.DNSRecord) bool {
 		return r.Type == "TXT" && (!dmarc && r.Name == "_dmarc."+zone || !spf && strings.Contains(r.Content, "v=spf1") || !dkim && strings.HasSuffix(r.Name, "._domainkey."+zone))
 	})

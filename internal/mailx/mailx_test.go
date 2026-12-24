@@ -61,6 +61,9 @@ func TestGenerateVacationAndFilters(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, s)
 		}
 	}
+	if strings.Contains(s, "reject = 1") {
+		t.Error("the score that refuses mail is a server setting")
+	}
 	if s2, _ := gen("info@example.com", nil, nil); s2 != "" {
 		t.Fatalf("empty config should give empty script, got %q", s2)
 	}
@@ -145,7 +148,7 @@ func TestRenderRspamd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`rcpt = ["@b.org", "@example.com"];`, `from = ["@trusted.net", "friend@x.com"];`, `from = ["@spam.biz"];`, `"add header" = 5.0;`, "reject = 15.0;", "want_spam = yes;", "priority = high;"} {
+	for _, want := range []string{`rcpt = ["@b.org", "@example.com"];`, `from = ["@trusted.net", "friend@x.com"];`, `from = ["@spam.biz"];`, `"add header" = 5.0;`, "want_spam = yes;", "priority = high;"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in\n%s", want, s)
 		}

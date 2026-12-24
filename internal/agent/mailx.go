@@ -346,6 +346,28 @@ func tailLines(p string, maxBytes int64, maxLines int) ([]string, error) {
 	return ls, nil
 }
 
+// mailLines is the end of the mail log; source "" = there is none, with the reason.
+func (a *Agent) mailLines(ctx context.Context) (lines []string, source, why string) {
+	for _, f := range MailLogFiles {
+		if ls, err := tailLines(f, mailLogMaxBytes, mailLogMaxLines); err == nil {
+			return ls, "file:" + f, ""
+		}
+	}
+	if !lookPathFn("journalctl") {
+		return nil, "", "no mail log (/var/log/mail.log) and no journald"
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	out, err := run(ctx, nil, "journalctl", "-u", "postfix*", "--no-pager", "-q", "-o", "short-iso", "-n", "50000")
+	if err != nil {
+		return nil, "", "the postfix journal could not be read"
+	}
+	if int64(len(out)) > mailLogMaxBytes {
+		out = out[int64(len(out))-mailLogMaxBytes:]
+	}
+	return strings.Split(out, "\n"), "journal", ""
+}
+
 func (a *Agent) mailLogSearch(ctx context.Context, p rpc.MailLogReq) (rpc.MailLogResult, error) {
 	res := rpc.MailLogResult{Entries: []mailx.Delivery{}}
 	owned := map[string]bool{}
@@ -363,28 +385,11 @@ func (a *Agent) mailLogSearch(ctx context.Context, p rpc.MailLogReq) (rpc.MailLo
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	var lines []string
-	for _, f := range MailLogFiles {
-		if ls, err := tailLines(f, mailLogMaxBytes, mailLogMaxLines); err == nil {
-			lines, res.Source = ls, "file:"+f
-			break
-		}
+	lines, src, why := a.mailLines(ctx)
+	if src == "" {
+		return rpc.MailLogResult{Status: "not_installed", Reason: why, Entries: []mailx.Delivery{}}, nil
 	}
-	if res.Source == "" {
-		if !lookPathFn("journalctl") {
-			return rpc.MailLogResult{Status: "not_installed", Reason: "no mail log (/var/log/mail.log) and no journald", Entries: []mailx.Delivery{}}, nil
-		}
-		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-		out, err := run(cctx, nil, "journalctl", "-u", "postfix*", "--no-pager", "-q", "-o", "short-iso", "-n", "50000")
-		cancel()
-		if err != nil {
-			return rpc.MailLogResult{Status: "not_installed", Reason: "the postfix journal could not be read", Entries: []mailx.Delivery{}}, nil
-		}
-		if int64(len(out)) > mailLogMaxBytes {
-			out = out[int64(len(out))-mailLogMaxBytes:]
-		}
-		lines, res.Source = strings.Split(out, "\n"), "journal"
-	}
+	res.Source = src
 	res.Status, res.Scanned = "ok", len(lines)
 	res.Entries = mailx.ParseLog(lines, owned, p.Query, limit)
 	if ls, err := tailLines(rspamdLog, mailLogMaxBytes, mailLogMaxLines); err == nil && len(res.Entries) > 0 {

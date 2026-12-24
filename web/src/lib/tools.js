@@ -160,6 +160,7 @@ export const adminGroups = [
 		{ id: 'list_resellers', icon: Users, to: '/accounts?role=reseller', kw: 'reseller' }
 	] },
 	{ id: 'service_config', icon: Cpu, adminOnly: true, tools: [
+		{ id: 'mail_config', icon: Mail, to: '/mail-config', kw: 'exim postfix smtp acl rbl smarthost srs spamassassin' },
 		{ id: 'service_manager', icon: Cpu, to: '/services', kw: 'nginx apache mariadb' }
 	] },
 	{ id: 'backup', icon: Archive, adminOnly: true, tools: [
@@ -270,6 +271,9 @@ export const adminGroups = [
 	] },
 	{ id: 'mail_admin', icon: Mail, adminOnly: true, tools: [
 		{ id: 'email_deliverability', icon: ShieldCheck, to: '/email-deliverability', kw: 'spf dkim dmarc ptr' },
+		{ id: 'mail_countries', icon: Globe, to: '/mail-block/countries', kw: 'block country filter incoming' },
+		{ id: 'mail_domains', icon: Filter, to: '/mail-block/domains', kw: 'block domain filter incoming' },
+		{ id: 'greylisting', icon: Clock, to: '/greylisting', kw: 'greylist trusted hosts spam' },
 		{ id: 'mail_reports', icon: Truck, to: '/for/track', kw: 'track delivery log' },
 		{ id: 'mail_queue', icon: Inbox, to: '/mail-queue', kw: 'postfix queue deferred hold flush kuyruk' },
 		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' }

@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/netip"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -355,6 +354,7 @@ func (s *Server) accountIPSet(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	target := s.accountIP(r.Context(), u.ID)
+	s.mailSoon(r.Context())
 	warnings := []Warning{}
 	if target != prev { // every record of the old address follows: mail., ftp. and subdomains too
 		warnings = s.eachZone(r.Context(), &u, swapIPs(map[string]string{prev: target}, false))
@@ -393,27 +393,10 @@ func (s *Server) tweakPut(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	if len(in.Values) == 0 {
-		return nil, bad("nothing_to_change")
+	if err := s.saveValues(r, "", in.Values); err != nil {
+		return nil, err
 	}
-	keys := make([]string, 0, len(in.Values))
-	for k, v := range in.Values {
-		t, ok := tweakByKey[k]
-		if !ok {
-			return nil, badField("unknown_setting", k)
-		}
-		if !t.check(strings.TrimSpace(v)) {
-			return nil, badField("invalid_setting", k)
-		}
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		if err := s.Store.Set(k, strings.TrimSpace(in.Values[k])); err != nil {
-			return nil, err
-		}
-	}
-	s.audit(r, "settings.tweak", "", strings.Join(keys, ","), true)
+	s.audit(r, "settings.tweak", "", strings.Join(sortedKeys(in.Values), ","), true)
 	return s.tweakGet(w, r)
 }
 

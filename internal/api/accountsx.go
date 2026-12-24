@@ -277,6 +277,7 @@ var limitFields = []struct {
 	{"max_ftp", false, func(p *store.Package) *int64 { return &p.MaxFTP }},
 	{"max_lists", false, func(p *store.Package) *int64 { return &p.MaxLists }},
 	{"mail_quota_mb", true, func(p *store.Package) *int64 { return &p.MailQuotaMB }},
+	{"hourly_mail", true, func(p *store.Package) *int64 { return &p.HourlyMail }},
 }
 
 func limitOverrides(ctx context.Context, q rowQuerier, uid int64) map[string]int64 {

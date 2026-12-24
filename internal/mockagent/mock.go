@@ -476,7 +476,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 	case rpc.MMailRelease:
 		conv(rpc.Empty{}, result)
 		return nil
-	case rpc.MMailSieveApply, rpc.MMailSieveTest, rpc.MMailSpamApply, rpc.MMailLogSearch, rpc.MWebmailLogin, rpc.MMailboxVerify: // v0.4 mailx.go
+	case rpc.MMailConfApply, rpc.MMailConfStatus, rpc.MMailRefused, rpc.MMailSieveApply, rpc.MMailSieveTest, rpc.MMailSpamApply, rpc.MMailLogSearch, rpc.MWebmailLogin, rpc.MMailboxVerify: // v0.4 mailx.go
 		r, err := mockMailx(method, params)
 		if err != nil {
 			return err

@@ -313,16 +313,23 @@ func (s *Server) spamPolicy(ctx context.Context, uid int64) (mailx.Spam, string,
 	return p, status, reason, err
 }
 
+// inForce is the policy with what the server demands.
+func (s *Server) inForce(p mailx.Spam) mailx.Spam {
+	p.Enabled = p.Enabled || s.tweakOn("mc_spam_forced")
+	return p
+}
+
 // resyncSpam applies the saved spam settings to the domains the account has
 // now (a domain was added or removed).
 func (s *Server) resyncSpam(ctx context.Context, u *store.User) {
+	s.mailSoon(ctx)
 	mailxMu.Lock()
 	defer mailxMu.Unlock()
 	p, _, _, err := s.spamPolicy(ctx, u.ID)
 	if err != nil {
 		return // never changed: nothing is stored per domain
 	}
-	if err := s.Agent.Call(ctx, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: s.mailDomainNames(ctx, u.ID), Policy: p}, nil); err != nil {
+	if err := s.Agent.Call(ctx, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: s.mailDomainNames(ctx, u.ID), Policy: s.inForce(p)}, nil); err != nil {
 		s.Log.Warn("spam settings after a domain change", "user", u.Username, "err", err)
 	}
 }
@@ -364,7 +371,7 @@ func (s *Server) saveSpam(r *http.Request, u *store.User, p mailx.Spam) (rpc.Mai
 	mailxMu.Lock()
 	defer mailxMu.Unlock()
 	var st rpc.MailxStatus
-	if err := s.agentCall(r, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: s.mailDomainNames(r.Context(), u.ID), Policy: p}, &st); err != nil {
+	if err := s.agentCall(r, rpc.MMailSpamApply, rpc.MailSpamReq{User: u.Username, Domains: s.mailDomainNames(r.Context(), u.ID), Policy: s.inForce(p)}, &st); err != nil {
 		return st, err
 	}
 	_, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO mail_spam(user_id,enabled,required_score,allow_list,deny_list,status,reason,updated_at,box,delete_score,grey_off) VALUES(?,?,?,?,?,?,?,?,?,?,?)
