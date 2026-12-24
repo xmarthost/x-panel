@@ -430,7 +430,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 				Paths: []string{"/" + db + ".sql"}, Tags: []string{"db", db}}}, m.snaps[p.User]...)
 		}
 		out = rpc.BackupRunResult{SnapshotIDs: []string{id}}
-	case rpc.MBackupCopy, rpc.MBackupProbe:
+	case rpc.MBackupCopy, rpc.MBackupProbe, rpc.MCompatSync, rpc.MCompatHook:
 		return nil
 	case rpc.MBackupList:
 		var p rpc.BackupListReq

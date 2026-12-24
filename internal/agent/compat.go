@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package agent
+
+// Plugins of the compatibility layer. A page for administrators runs as root
+// and therefore only when root has registered it; a page for accounts always
+// runs as the account.
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/textproto"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/compat"
+)
+
+const compatMaxPage = 20 << 20
+
+func init() {
+	gateExempt[rpc.MCompatSync] = "server (fixed files, written from the panel's database)"
+	gateExempt[rpc.MCompatHook] = "server (commands root has registered; the caller only names the event)"
+	gateExempt[rpc.MCompatRun] = "root plugins: only registered by root; account plugins: run as the account"
+}
+
+func (a *Agent) compatRoutes() map[string]handler {
+	return map[string]handler{rpc.MCompatSync: bind(a.compatSync), rpc.MCompatRun: bind(a.compatRun), rpc.MCompatHook: bind(a.compatHook)}
+}
+
+func (a *Agent) compatSync(_ context.Context, in rpc.CompatSync) (any, error) {
+	defer a.lock("compat")()
+	if !compat.Active() {
+		return rpc.Empty{}, nil
+	}
+	if err := compat.Write(in.Accounts); err != nil {
+		return nil, errf("action_failed", "%v", err)
+	}
+	if err := compat.WriteServer(in.Server); err != nil {
+		return nil, errf("action_failed", "%v", err)
+	}
+	return rpc.Empty{}, nil
+}
+
+var (
+	reCompatHeader = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,60}$`)
+	reCompatToken  = regexp.MustCompile(`^(/cpsess[0-9]{10})?$`)
+)
+
+// compatScript finds the file of an address; the rest is the path info.
+func compatScript(path, prefix, dir string) (file, info string, err error) {
+	if filepath.Clean(path) != strings.TrimSuffix(path, "/") || !strings.HasPrefix(path, prefix+"/") || strings.ContainsAny(path, "\x00\n\r") {
+		return "", "", errf("invalid_params", "path")
+	}
+	base, err := filepath.EvalSymlinks(compat.Root + dir)
+	if err != nil {
+		return "", "", errf("not_found", "plugin")
+	}
+	cur, parts := base, strings.Split(strings.Trim(strings.TrimPrefix(path, prefix), "/"), "/")
+	for i, s := range parts {
+		cur = filepath.Join(cur, s)
+		fi, err := os.Stat(cur)
+		if err != nil {
+			return "", "", errf("not_found", "plugin")
+		}
+		if fi.IsDir() {
+			continue
+		}
+		real, err := filepath.EvalSymlinks(cur)
+		if err != nil || !fi.Mode().IsRegular() {
+			return "", "", errf("not_found", "plugin")
+		}
+		if rest := parts[i+1:]; len(rest) > 0 {
+			info = "/" + strings.Join(rest, "/")
+		}
+		return real, info, compatTrusted(real)
+	}
+	return "", "", errf("not_found", "plugin")
+}
+
+// compatTrusted: only root may have been able to change the file or a folder above it.
+func compatTrusted(file string) error {
+	for f := file; ; f = filepath.Dir(f) {
+		fi, err := os.Stat(f)
+		if err != nil {
+			return errf("not_found", "plugin")
+		}
+		st, ok := fi.Sys().(*syscall.Stat_t)
+		if !ok || compatOwner(st.Uid) || fi.Mode().Perm()&0o022 != 0 && fi.Mode()&os.ModeSticky == 0 {
+			return errf("forbidden", "%s can be changed by somebody else than root", f)
+		}
+		if f == "/" || f == compat.Root {
+			return nil
+		}
+	}
+}
+
+var compatOwner = func(uid uint32) bool { return uid != 0 } // tests
+
+func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
+	if !compat.Active() {
+		return nil, errf("not_found", "plugin")
+	}
+	if !slices.Contains([]string{"GET", "POST", "HEAD"}, in.Method) || !reCompatToken.MatchString(in.Token) {
+		return nil, errf("invalid_params", "request")
+	}
+	prefix, dir := compat.CGIPath, compat.CGI
+	var e passwdEntry
+	if in.User != "" {
+		prefix, dir = compat.ThemePath, compat.Theme
+		var err error
+		if e, err = a.managedHome(in.User); err != nil {
+			return nil, err
+		}
+	} else if _, ok := compat.AppFor("whostmgr", in.Path); !ok {
+		return nil, errf("forbidden", "not registered")
+	}
+	file, info, err := compatScript(in.Path, prefix, dir)
+	if err != nil {
+		return nil, err
+	}
+	argv := []string{compat.Base + "/3rdparty/bin/php-cgi"}
+	switch filepath.Ext(file) {
+	case ".php":
+	case ".cgi", ".pl":
+		argv = []string{file}
+	default:
+		return nil, errf("invalid_params", "not a script")
+	}
+	home := "/root"
+	if in.User != "" {
+		home = e.home
+	}
+	env := map[string]string{"PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "HOME": home, "GATEWAY_INTERFACE": "CGI/1.1", "SERVER_PROTOCOL": "HTTP/1.1", "SERVER_SOFTWARE": "xPanel", "REDIRECT_STATUS": "200", "HTTPS": "on",
+		"REQUEST_METHOD": in.Method, "QUERY_STRING": in.Query, "SCRIPT_FILENAME": file, "SCRIPT_NAME": in.Token + strings.TrimSuffix(in.Path, info), "PATH_INFO": info, "DOCUMENT_ROOT": filepath.Dir(dir), "REQUEST_URI": in.Token + in.Path,
+		"REMOTE_ADDR": in.IP, "REMOTE_USER": in.Remote, "cp_security_token": in.Token, "CONTENT_LENGTH": strconv.Itoa(len(in.Body)), "WHM50": "1"}
+	if in.User != "" {
+		delete(env, "WHM50")
+		env["USER"], env["CPANEL"] = in.User, "active"
+	}
+	if in.Query != "" {
+		env["REQUEST_URI"] += "?" + in.Query
+	}
+	host, port, _ := strings.Cut(in.Host, ":")
+	env["SERVER_NAME"], env["HTTP_HOST"], env["SERVER_PORT"] = host, in.Host, port
+	for k, v := range in.Header {
+		k = strings.ToUpper(strings.ReplaceAll(k, "-", "_"))
+		if !reCompatHeader.MatchString(k) || k == "PROXY" {
+			continue
+		}
+		if k != "CONTENT_TYPE" {
+			k = "HTTP_" + k
+		}
+		env[k] = v
+	}
+	list := []string{}
+	for k, v := range env {
+		if strings.ContainsAny(v, "\x00\n\r") {
+			return nil, errf("invalid_params", "header")
+		}
+		list = append(list, k+"="+v)
+	}
+	var cmd *exec.Cmd
+	if in.User != "" {
+		cmd = userCmd(ctx, e, argv...)
+		cmd.Env, cmd.Dir = list, "/"
+		if os.Geteuid() == 0 { // the folder is readable by everybody
+			cmd.Dir = filepath.Dir(file)
+		}
+	} else if cmd, err = compatRoot(ctx, argv, list, filepath.Dir(file)); err != nil {
+		return nil, err
+	}
+	cmd.Stdin = bytes.NewReader(in.Body)
+	return compatAnswer(cmd)
+}
+
+// compatRoot starts a plugin outside the restrictions of the agent. The
+// values go through a file only root can read, not through the command line.
+var compatRoot = func(ctx context.Context, argv, env []string, dir string) (*exec.Cmd, error) {
+	f, err := os.CreateTemp("/run/xpanel", "plugin-*.env")
+	if err != nil {
+		return nil, err
+	}
+	q := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "`", "\\`", "$", `\$`)
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		if _, err := fmt.Fprintf(f, "%s=\"%s\"\n", k, q.Replace(v)); err != nil {
+			f.Close()
+			return nil, err
+		}
+	}
+	name := f.Name()
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	context.AfterFunc(ctx, func() { _ = os.Remove(name) }) // the call is over
+	return exec.CommandContext(ctx, "systemd-run", append([]string{"--quiet", "--pipe", "--wait", "--collect", "-p", "EnvironmentFile=" + name, "-p", "WorkingDirectory=" + dir, "-p", "RuntimeMaxSec=600"}, argv...)...), nil
+}
+
+func compatAnswer(cmd *exec.Cmd) (rpc.CompatPage, error) {
+	out, errb := &compatBuf{max: compatMaxPage}, &compatBuf{max: 8 << 10}
+	cmd.Stdout, cmd.Stderr = out, errb
+	runErr := cmd.Run()
+	if out.full {
+		return rpc.CompatPage{}, errf("action_failed", "the page of the plugin is larger than 20 MB")
+	}
+	page := rpc.CompatPage{Status: 200}
+	r := bufio.NewReader(bytes.NewReader(out.b.Bytes()))
+	h, err := textproto.NewReader(r).ReadMIMEHeader()
+	if err != nil && !errors.Is(err, io.EOF) || len(h) == 0 {
+		why := strings.TrimSpace(errb.b.String())
+		if runErr != nil {
+			why = runErr.Error() + ": " + why
+		}
+		return page, errf("action_failed", "the plugin gave no page: %s", why)
+	}
+	for k, v := range h {
+		if k == "Status" {
+			if n, err := strconv.Atoi(strings.Fields(v[0] + " ")[0]); err == nil && n >= 200 && n < 600 {
+				page.Status = n
+			}
+			continue
+		}
+		if k == "Location" && page.Status == 200 {
+			page.Status = 302
+		}
+		for _, x := range v {
+			page.Header = append(page.Header, [2]string{k, x})
+		}
+	}
+	page.Body, _ = io.ReadAll(r)
+	return page, nil
+}
+
+type compatBuf struct {
+	b    bytes.Buffer
+	max  int
+	full bool
+}
+
+func (w *compatBuf) Write(p []byte) (int, error) {
+	if n := w.max - w.b.Len(); n < len(p) {
+		w.full = true
+		w.b.Write(p[:n])
+	} else {
+		w.b.Write(p)
+	}
+	return len(p), nil
+}
+
+var compatHookRun = func(ctx context.Context, cmd string, in []byte) error {
+	_, err := v11Cmd(ctx, in, "systemd-run", "--quiet", "--pipe", "--wait", "--collect", "-p", "RuntimeMaxSec=600", "/bin/sh", "-c", cmd)
+	return err
+}
+
+// compatHook runs the registered commands of an event one after the other. A
+// failing one does not stop the others.
+func (a *Agent) compatHook(ctx context.Context, in rpc.CompatHook) (any, error) {
+	if !compat.Active() || !slices.Contains(compat.HookEvents, in.Category+" "+in.Event+" "+in.Stage) {
+		return rpc.Empty{}, nil
+	}
+	body, err := json.Marshal(map[string]any{"context": map[string]string{"category": in.Category, "event": in.Event, "stage": in.Stage, "point": "main"}, "data": in.Data, "hook": map[string]string{"stage": in.Stage}})
+	if err != nil {
+		return nil, err
+	}
+	failed := []string{}
+	for _, cmd := range compat.HooksFor(in.Category, in.Event, in.Stage) {
+		if err := compatHookRun(ctx, cmd, body); err != nil {
+			failed = append(failed, cmd+": "+err.Error())
+		}
+	}
+	if len(failed) > 0 {
+		return nil, errf("action_failed", "%s", strings.Join(failed, "; "))
+	}
+	return rpc.Empty{}, nil
+}

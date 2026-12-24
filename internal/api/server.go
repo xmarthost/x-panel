@@ -82,25 +82,28 @@ func DefaultConfig() Config {
 }
 
 type Server struct {
-	mail     mailConfState // mailconf.go
-	svc      svcState      // svcconf.go
-	tickets  rootTicketMem // v12_session.go
-	ext      extState      // logins on their way to an external provider
-	ssl      autoSSLState  // autossl.go
-	geo      geoDB         // bruteforce.go
-	Cfg      Config
-	Store    *store.Store
-	Agent    rpc.Caller
-	Log      *slog.Logger
-	Static   fs.FS
-	Version  string
-	loginIP  *auth.Limiter
-	apiLim   *auth.Limiter
-	ops      []opInfo
-	cspOnce  sync.Once
-	cspCache string
-	trusted  []*net.IPNet
-	reqSeq   atomic.Uint64
+	compatMu  sync.Mutex // compat_apps.go
+	compatSum [32]byte
+	routers   map[string]http.Handler // compat.go: the routers, for requests of the compatibility functions
+	mail      mailConfState           // mailconf.go
+	svc       svcState                // svcconf.go
+	tickets   rootTicketMem           // v12_session.go
+	ext       extState                // logins on their way to an external provider
+	ssl       autoSSLState            // autossl.go
+	geo       geoDB                   // bruteforce.go
+	Cfg       Config
+	Store     *store.Store
+	Agent     rpc.Caller
+	Log       *slog.Logger
+	Static    fs.FS
+	Version   string
+	loginIP   *auth.Limiter
+	apiLim    *auth.Limiter
+	ops       []opInfo
+	cspOnce   sync.Once
+	cspCache  string
+	trusted   []*net.IPNet
+	reqSeq    atomic.Uint64
 	// Now is the clock (tests replace it).
 	Now func() time.Time
 
@@ -398,6 +401,9 @@ func (s *Server) clientIP(r *http.Request) string {
 // ---- audit ----------------------------------------------------------------------
 
 func (s *Server) audit(r *http.Request, action, target, detail string, ok bool) {
+	if ok && strings.HasPrefix(action, "account.") {
+		defer s.compatEvent(action, target) // compat_apps.go: plugins
+	}
 	if ok && strings.HasPrefix(action, "db.") {
 		defer s.dbxAfterDBChange(r, action) // v0.4 dbx.go: keep remote mirrors / limits in step
 	}
@@ -439,7 +445,10 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		if !strings.HasPrefix(r.URL.Path, "/3rdparty/") {
+		if pluginPath(r.URL.Path) { // plugins, shown inside the panel
+			h.Set("X-Frame-Options", "SAMEORIGIN")
+			h.Set("Content-Security-Policy", "frame-ancestors 'self'")
+		} else if !strings.HasPrefix(r.URL.Path, "/3rdparty/") {
 			h.Set("X-Frame-Options", "DENY")
 			h.Set("Content-Security-Policy", s.csp())
 		}
@@ -566,6 +575,10 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			writeJSON(w, 403, apiError{Code: "bad_origin"})
 			return
 		}
+		if ss := sessionOf(r); ss != nil && ss.URLToken != "" && pluginPath(r.URL.Path) {
+			next.ServeHTTP(w, r) // forms of plugins: the secret is the token in the address, checked by loadSession
+			return
+		}
 		if ss := sessionOf(r); ss != nil {
 			if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-CSRF-Token")), []byte(ss.CSRF)) != 1 {
 				writeJSON(w, 403, apiError{Code: "csrf_failed"})
@@ -603,7 +616,7 @@ func (s *Server) requireRole(roles ...string) func(http.Handler) http.Handler {
 // Handler builds the router for one realm.
 func (s *Server) Handler(realm string) http.Handler {
 	r := chi.NewRouter()
-	r.Use(s.requestIDs, s.obsxHTTP, s.compress, s.withRealm(realm), s.securityHeaders, s.loadSession, s.loadBearer, s.csrf) // obsxHTTP: v0.4 obsx.go metrics
+	r.Use(s.requestIDs, s.obsxHTTP, s.compress, s.withRealm(realm), s.securityHeaders, s.loadSession, s.compatAuth, s.loadBearer, s.csrf) // obsxHTTP: v0.4 obsx.go metrics
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 405, apiError{Code: "method_not_allowed"})
 	})
@@ -665,6 +678,14 @@ func (s *Server) Handler(realm string) http.Handler {
 		r.Handle("/3rdparty/phpMyAdmin/*", s.pmaProxy())
 		r.Get("/metrics", s.obsxMetrics) // v0.4 obsx.go (admin token or loopback)
 	}
+	if realm != RealmWebmail {
+		s.mountCompat(r, realm)  // compat.go: functions for installers and plugins
+		s.mountPlugins(r, realm) // compat_apps.go: their pages
+	}
+	if s.routers == nil {
+		s.routers = map[string]http.Handler{}
+	}
+	s.routers[realm] = r
 	r.Get("/openapi.json", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.OpenAPI()) })
 	r.Get("/brand/{kind}", s.brandServe)
 	r.Handle("/*", s.spa())
@@ -838,14 +859,16 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.boxSweepLoop(ctx)  // boxtrapper.go
 	go s.probeAgent(ctx)
 	go s.runShieldPoller(ctx)
-	go s.netsecLoop(ctx)  // v0.4 netsec.go: block expiry
-	go s.usagexLoop(ctx)  // v0.4 usagex.go: bandwidth collector
-	go s.statsLoop(ctx)   // metrics.go: AWStats, Webalizer, log archives
-	go s.leechLoop(ctx)   // v1.1 webx.go: leech protection sweep
-	s.virusRecover(ctx)   // virusscan.go
-	go s.procLogLoop(ctx) // proclog.go
-	go s.noticeLoop(ctx)  // contact.go: limits and certificates
-	go s.bruteLoop(ctx)   // bruteforce.go
+	go s.netsecLoop(ctx)   // v0.4 netsec.go: block expiry
+	go s.usagexLoop(ctx)   // v0.4 usagex.go: bandwidth collector
+	go s.statsLoop(ctx)    // metrics.go: AWStats, Webalizer, log archives
+	go s.leechLoop(ctx)    // v1.1 webx.go: leech protection sweep
+	s.virusRecover(ctx)    // virusscan.go
+	go s.procLogLoop(ctx)  // proclog.go
+	go s.noticeLoop(ctx)   // contact.go: limits and certificates
+	go s.compatLoop(ctx)   // compat_apps.go: files about accounts
+	go s.compatListen(ctx) // compat.go: whmapi1, uapi and cpapi2 on this server
+	go s.bruteLoop(ctx)    // bruteforce.go
 	select {
 	case <-ctx.Done():
 	case err := <-errc:

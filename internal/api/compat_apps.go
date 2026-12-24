@@ -1,0 +1,305 @@
+package api
+
+import (
+	"context"
+	"crypto/sha256"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/compat"
+	"github.com/xmarthost/x-panel/internal/store"
+)
+
+// ---- files about accounts --------------------------------------------------------------
+
+func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
+	out := rpc.CompatSync{Accounts: []compat.Account{}}
+	l, err := store.Select[store.User](ctx, s.Store.R, `SELECT u.*, COALESCE(o.username,'root') AS owner_name, COALESCE(p.name,'') AS package_name FROM users u LEFT JOIN users o ON o.id=u.owner_id LEFT JOIN packages p ON p.id=u.package_id WHERE u.system_user=1 ORDER BY u.username`)
+	if err != nil {
+		return out, err
+	}
+	doms, err := store.Select[store.Domain](ctx, s.Store.R, `SELECT * FROM domains ORDER BY name`)
+	if err != nil {
+		return out, err
+	}
+	pk, err := store.Select[store.Package](ctx, s.Store.R, `SELECT * FROM packages`)
+	if err != nil {
+		return out, err
+	}
+	for i := range l {
+		u := &l[i]
+		a := compat.Account{User: u.Username, Owner: u.OwnerName, Domain: u.PrimaryDomain, IP: s.accountIP(ctx, u.ID), Home: u.Home, Email: u.Email, Plan: u.PackageName, Lang: u.Lang, Created: u.CreatedAt, Status: u.Status, Limits: map[string]string{}}
+		for _, p := range pk {
+			if u.PackageID != nil && p.ID == *u.PackageID {
+				a.Limits = map[string]string{"MAXPOP": lim(p.MaxEmail, ""), "MAXSQL": lim(p.MaxDB, ""), "MAXFTP": lim(p.MaxFTP, ""), "MAXSUB": lim(p.MaxSubdomains, ""), "MAXPARK": lim(p.MaxAliases, ""), "MAXADDON": lim(p.MaxDomains, ""), "MAXLST": lim(p.MaxLists, ""), "BWLIMIT": lim(p.BandwidthMB, "")}
+			}
+		}
+		c := compatCall{s: s, user: u}
+		for _, d := range doms {
+			if d.UserID != u.ID {
+				continue
+			}
+			x := compat.Domain{Name: d.Name, Kind: d.Kind, DocRoot: c.docroot(d)}
+			if v := s.phpFor(u, d); v != "" {
+				x.PHP = eaPHP(v)
+			}
+			a.Domains = append(a.Domains, x)
+		}
+		out.Accounts = append(out.Accounts, a)
+	}
+	out.Server = compat.Server{Hostname: s.Cfg.Hostname, IP: s.serverIP(), Email: s.Store.Get("contact_email", ""), Nameservers: s.nameservers()}
+	return out, nil
+}
+
+// compatFiles writes the files when something in them has changed.
+func (s *Server) compatFiles(ctx context.Context, force bool) error {
+	if !compat.Active() {
+		return nil
+	}
+	s.compatMu.Lock()
+	defer s.compatMu.Unlock()
+	d, err := s.compatData(ctx)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256([]byte(mustJSON(d)))
+	if !force && sum == s.compatSum {
+		return nil
+	}
+	if err := s.Agent.Call(ctx, rpc.MCompatSync, d, nil); err != nil {
+		return err
+	}
+	s.compatSum = sum
+	return nil
+}
+
+func (s *Server) compatLoop(ctx context.Context) {
+	force := true
+	for {
+		s.compatDaily(ctx)
+		if err := s.compatFiles(ctx, force); err != nil && ctx.Err() == nil {
+			s.Log.Warn("compatibility files", "err", err)
+		} else {
+			force = false
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Second):
+		}
+	}
+}
+
+// ---- plugins ---------------------------------------------------------------------------
+
+func (s *Server) compatAppList(r *http.Request) []compat.App {
+	out := []compat.App{}
+	if !compat.Active() {
+		return out
+	}
+	if realmOf(r) == RealmUser {
+		off, _ := s.offOf(r.Context(), userOf(r))
+		for _, a := range compat.ThemeItems() {
+			if a.Feature == "" || !slices.Contains(off, a.Feature) {
+				out = append(out, a)
+			}
+		}
+		return out
+	}
+	for _, a := range compat.Registered("whostmgr") {
+		if s.compatAllowed(r, a) {
+			a.User, a.URLs = "", nil
+			if strings.HasPrefix(a.Icon, "/") && !strings.HasPrefix(a.Icon, compat.CGIPath+"/") {
+				a.Icon = ""
+			}
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// compatAllowed: root opens every plugin, a reseller those that are for all.
+func (s *Server) compatAllowed(r *http.Request, a compat.App) bool {
+	u := userOf(r)
+	return u.Role == "admin" && u.Username == rootUser || u.Role == "reseller" && slices.Contains(a.ACLs, "any")
+}
+
+func pluginPath(p string) bool {
+	return strings.HasPrefix(p, compat.CGIPath+"/") || strings.HasPrefix(p, compat.ThemePath+"/")
+}
+
+// mountPlugins serves the pages of plugins at the addresses they expect.
+func (s *Server) mountPlugins(r chi.Router, realm string) {
+	h := func(w http.ResponseWriter, r *http.Request) { s.compatPage(w, r, realm) }
+	at := map[string]string{RealmAdmin: compat.CGIPath, RealmUser: compat.ThemePath}[realm]
+	for _, m := range []string{"GET", "HEAD", "POST"} {
+		r.MethodFunc(m, at+"/*", h)
+	}
+}
+
+var compatPass = []string{"Accept", "Accept-Language", "Content-Type", "User-Agent", "Referer", "X-Requested-With", "Origin"}
+
+func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string) {
+	u, ss := userOf(r), sessionOf(r)
+	if u == nil || ss == nil || r.Context().Value(kToken) != nil { // people only, with the token in the address
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	p := r.URL.Path
+	if !compat.Active() || filepath.Clean(p) != strings.TrimSuffix(p, "/") {
+		http.NotFound(w, r)
+		return
+	}
+	in := rpc.CompatRun{Remote: u.Username, Path: p}
+	dir, at := compat.Root+compat.CGI, compat.CGIPath
+	if realm == RealmUser {
+		if !u.SystemUser {
+			http.NotFound(w, r)
+			return
+		}
+		in.User, dir, at = u.Username, compat.Root+compat.Theme, compat.ThemePath
+	} else if a, ok := compat.AppFor("whostmgr", p); !ok || !s.compatAllowed(r, a) {
+		http.Error(w, "This plugin is not registered or not for you.", http.StatusForbidden)
+		return
+	}
+	file := dir + strings.TrimPrefix(p, at)
+	if fi, err := os.Stat(file); err == nil && fi.IsDir() {
+		if !strings.HasSuffix(p, "/") {
+			http.Redirect(w, r, compatTokenPath(ss)+p+"/", http.StatusSeeOther)
+			return
+		}
+		for _, n := range []string{"index.live.php", "index.php", "index.cgi", "index.html"} {
+			if _, err := os.Stat(file + "/" + n); err == nil {
+				in.Path, file = p+n, file+"/"+n
+				break
+			}
+		}
+	}
+	script := false
+	for _, part := range strings.Split(in.Path, "/") {
+		if e := filepath.Ext(part); e == ".php" || e == ".cgi" || e == ".pl" {
+			script = true
+		}
+	}
+	if !script {
+		if fi, err := os.Stat(file); err != nil || !fi.Mode().IsRegular() || strings.HasPrefix(filepath.Base(file), ".") || strings.HasSuffix(file, ".conf") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		http.ServeFile(w, r, file)
+		return
+	}
+	if r.Method == "POST" {
+		if o := r.Header.Get("Origin"); o != "" && o != "null" && strings.TrimPrefix(strings.TrimPrefix(o, "https://"), "http://") != r.Host {
+			http.Error(w, "The request comes from another site.", http.StatusForbidden)
+			return
+		}
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<20))
+		if err != nil {
+			http.Error(w, "The request is larger than 16 MB.", http.StatusRequestEntityTooLarge)
+			return
+		}
+		in.Body = b
+	}
+	in.Method, in.Query, in.Host, in.IP, in.Token = r.Method, r.URL.RawQuery, r.Host, s.clientIP(r), compatTokenPath(ss)
+	in.Header = map[string]string{}
+	for _, k := range compatPass {
+		if v := r.Header.Get(k); v != "" {
+			in.Header[k] = v
+		}
+	}
+	cookies := []string{}
+	for _, c := range r.Cookies() {
+		if !strings.HasPrefix(c.Name, "xp_") { // never the login of the panel
+			cookies = append(cookies, c.Name+"="+c.Value)
+		}
+	}
+	if len(cookies) > 0 {
+		in.Header["Cookie"] = strings.Join(cookies, "; ")
+	}
+	var page rpc.CompatPage
+	if err := s.Agent.Call(r.Context(), rpc.MCompatRun, in, &page); err != nil {
+		s.Log.Warn("plugin", "path", in.Path, "user", u.Username, "err", err)
+		code := map[string]int{"not_found": 404, "forbidden": 403}[agentCode(err)]
+		if code == 0 {
+			code = 502
+		}
+		http.Error(w, "The plugin did not answer. The panel's log says why.", code)
+		return
+	}
+	for _, h := range page.Header {
+		switch k := http.CanonicalHeaderKey(h[0]); k {
+		case "Content-Length", "Connection", "Transfer-Encoding", "Strict-Transport-Security", "X-Powered-By":
+		case "Set-Cookie":
+			if !strings.HasPrefix(strings.TrimSpace(h[1]), "xp_") {
+				w.Header().Add(k, h[1])
+			}
+		default:
+			w.Header().Set(k, h[1])
+		}
+	}
+	w.WriteHeader(page.Status)
+	if r.Method != "HEAD" {
+		_, _ = w.Write(page.Body)
+	}
+}
+
+// compatTokenPath is the first part of the address in the form plugins look for.
+func compatTokenPath(ss *store.Session) string {
+	if ss.URLToken == "" {
+		return ""
+	}
+	return compatPrefix + ss.URLToken
+}
+
+var compatEvents = map[string]string{"account.create": "Create", "account.terminate": "Remove", "account.modify": "Modify", "account.suspend": "suspendacct", "account.unsuspend": "unsuspendacct", "account.package": "change_package"}
+
+// compatEvent tells plugins about a finished change of an account.
+func (s *Server) compatEvent(action, account string) {
+	ev := compatEvents[action]
+	if ev == "" || !compat.Active() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		if err := s.compatFiles(ctx, false); err != nil { // they read the files
+			s.Log.Warn("compatibility files", "err", err)
+		}
+		data := map[string]string{"user": account}
+		if u, err := s.userByName(ctx, account); err == nil {
+			data["domain"], data["homedir"], data["contactemail"] = u.PrimaryDomain, u.Home, u.Email
+		}
+		if err := s.Agent.Call(ctx, rpc.MCompatHook, rpc.CompatHook{Category: "Whostmgr", Event: "Accounts::" + ev, Stage: "post", Data: data}, nil); err != nil {
+			s.Log.Warn("hooks of plugins", "event", ev, "err", err)
+		}
+	}()
+}
+
+// compatDaily is the nightly maintenance other software waits for.
+func (s *Server) compatDaily(ctx context.Context) {
+	if !compat.Active() || s.Now().Hour() != 4 {
+		return
+	}
+	day := s.Now().Format("2006-01-02")
+	if s.Store.Get("compat_daily", "") == day {
+		return
+	}
+	if err := s.Store.Set("compat_daily", day); err != nil {
+		return
+	}
+	for _, stage := range []string{"pre", "post"} {
+		if err := s.Agent.Call(ctx, rpc.MCompatHook, rpc.CompatHook{Category: "System", Event: "upcp", Stage: stage}, nil); err != nil {
+			s.Log.Warn("hooks of plugins", "event", "upcp", "err", err)
+		}
+	}
+}

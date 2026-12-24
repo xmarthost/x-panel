@@ -18,7 +18,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"strings"
 	"sync"
 	"time"
 
@@ -27,7 +26,8 @@ import (
 )
 
 const (
-	sessPrefix = "/xpsess"
+	sessPrefix   = "/xpsess"
+	compatPrefix = "/cpsess" // the same token in the form plugins look for
 	// rootUser signs in with the root password of the server itself.
 	rootUser = "root"
 	// noPassword never matches in auth.CheckPassword.
@@ -36,7 +36,7 @@ const (
 
 type urlTokenKey struct{}
 
-var reSessPath = regexp.MustCompile(`^/xpsess(\d{10})(/.*)?$`)
+var reSessPath = regexp.MustCompile(`^/(?:xp|cp)sess(\d{10})(/.*)?$`)
 
 func newURLToken() (string, error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(10_000_000_000))
@@ -62,7 +62,7 @@ func (h sessionPath) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r2.URL.Path = "/"
 	}
 	if r.URL.RawPath != "" {
-		if r2.URL.RawPath = strings.TrimPrefix(r.URL.RawPath, sessPrefix+m[1]); r2.URL.RawPath == "" {
+		if r2.URL.RawPath = r.URL.RawPath[min(len(r.URL.RawPath), len(sessPrefix+m[1])):]; r2.URL.RawPath == "" {
 			r2.URL.RawPath = "/"
 		}
 	}

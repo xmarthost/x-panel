@@ -17,6 +17,7 @@ Start with the repository [README](../README.md) and the [CHANGELOG](../CHANGELO
 - [Upgrade v0.4 → v1.0.0 (and v0.3 → v0.4)](upgrade.md)
 - [Operations runbook](operations-runbook.md)
 - [Backup and restore](backup-and-restore.md)
+- [Compatibility layer](compat.md): paths, commands, API and hooks other hosting software expects
 - [Migration / Transfer Tool](migration.md): cPanel `cpmove`, xPanel and remote transfers
 - [Multi-server](multi-server.md): mTLS remote agents, `xpanel-agent join`
 - [Monitoring and alerts](monitoring.md): health, `/metrics`, alerts, FIM

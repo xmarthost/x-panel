@@ -17,6 +17,8 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
   new configuration does not work. Used on new AlmaLinux installations (docs/easyapache.md).
 - DNS: zones an account may edit without hosting the domain, three zone templates, a chosen address for the hostname.
   Mail queue: reports by sender, recipient, message and time.
+- Compatibility layer (`xpanel compat on`): paths, commands and API functions other hosting software expects, plugins in both
+  panels and hooks. Softaculous installs and runs with it (docs/compat.md).
 - Hosting panel: file manager, mail, databases, domains, metrics and security tools in the same places as people know them.
 
 ### Changed

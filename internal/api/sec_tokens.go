@@ -197,7 +197,7 @@ func (s *Server) loadBearer(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, kToken, &tokenCtx{ID: t.ID, Perms: perms, Privs: privs})
 		r = r.WithContext(ctx)
 		// Non-admin API paths: hosting.read for safe methods, hosting.write otherwise.
-		if p := strings.TrimPrefix(r.URL.Path, "/api/v1"); !strings.HasPrefix(p, "/admin") && p != "/auth/me" {
+		if p := strings.TrimPrefix(r.URL.Path, "/api/v1"); !strings.HasPrefix(p, "/admin") && p != "/auth/me" && !compatPath(p) { // those ask again inside
 			need := rbac.HostingRead
 			switch r.Method {
 			case http.MethodGet, http.MethodHead, http.MethodOptions:

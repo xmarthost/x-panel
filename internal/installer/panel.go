@@ -16,6 +16,7 @@ import (
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/api"
 	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/templates"
 )
@@ -112,6 +113,11 @@ func (in *Installer) panel(ctx context.Context) error {
 	}
 	if err := in.keepInstaller(ctx, src); err != nil {
 		return err
+	}
+	if compat.Active() { // newer files of the compatibility layer
+		if err := compat.On(); err != nil {
+			in.warn("compatibility files: " + err.Error())
+		}
 	}
 	if err := templates.WritePages(); err != nil {
 		return err

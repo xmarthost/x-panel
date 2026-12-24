@@ -79,6 +79,7 @@ func Dirs(l *distro.Layout, profile string) []Dir {
 		{"/var/lib/xpanel/restore", 0o711, "root:root"},
 		{"/var/log/xpanel", 0o750, "root:xpanel"},
 		{"/var/log/xpanel/domlogs", 0o750, "root:xpanel"},
+		{"/var/log/xpanel/api", 0o750, "xpanel:xpanel"},
 		{"/var/backups/xpanel", 0o700, "root:root"},
 		{CacheDir, 0o700, "root:root"},
 		{"/usr/share/xpanel", 0o755, "root:root"},

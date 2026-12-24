@@ -1,0 +1,179 @@
+package compat
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func at(t *testing.T) string {
+	t.Helper()
+	old := Root
+	Root = t.TempDir()
+	t.Cleanup(func() { Root = old })
+	for _, d := range []string{"/usr/local/bin", "/etc"} {
+		if err := os.MkdirAll(p(d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return Root
+}
+
+func have(f string) bool { _, err := os.Lstat(p(f)); return err == nil }
+
+func TestOnOff(t *testing.T) {
+	at(t)
+	if err := On(); err != nil || !Active() {
+		t.Fatal(err)
+	}
+	if err := On(); err != nil { // again, e.g. after an upgrade
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p(Base + "/version")); string(b) != Version+"\n" {
+		t.Errorf("version %q", b)
+	}
+	if l, _ := os.Readlink(p("/scripts")); l != Base+"/scripts" {
+		t.Errorf("/scripts -> %q", l)
+	}
+	own := CGI + "/other/index.php"
+	_ = os.MkdirAll(filepath.Dir(p(own)), 0o755)
+	_ = os.WriteFile(p(own), []byte("x"), 0o644)
+	if err := Write([]Account{{User: "alice", Domain: "alice.e2e.test"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Off(); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{Marker, Base + "/bin", "/scripts", "/usr/local/bin/whmapi1", "/etc/userdomains", Var} {
+		if have(f) {
+			t.Error("left behind:", f)
+		}
+	}
+	if !have(own) {
+		t.Error("the file of a plugin was removed")
+	}
+}
+
+func TestOnRefuses(t *testing.T) {
+	at(t)
+	_ = os.WriteFile(p("/usr/local/bin/uapi"), []byte("mine"), 0o755)
+	if On() == nil {
+		t.Error("a program of somebody else was replaced")
+	}
+	at(t)
+	_ = os.MkdirAll(p(Base), 0o755)
+	_ = os.WriteFile(p(Base+"/cpsrvd"), nil, 0o755)
+	if On() == nil {
+		t.Error("switched on beside another panel")
+	}
+}
+
+func TestApps(t *testing.T) {
+	at(t)
+	f := filepath.Join(t.TempDir(), "x.conf")
+	_ = os.WriteFile(f, []byte("name=hello\nservice=whostmgr\nurl=/cgi/hello/\nuser=root\nacls=any\ndisplayname=Hello World\nentryurl=hello/index.php\n"), 0o644)
+	run := func(want int, args ...string) string {
+		t.Helper()
+		b := &strings.Builder{}
+		if c, ok := Tool(args[0], args[1:], b); !ok || c != want {
+			t.Errorf("%v: %d %v %s", args, c, ok, b)
+		}
+		return b.String()
+	}
+	run(1, "is_registered_with_appconfig", "whostmgr", "hello")
+	run(0, "register_appconfig", f)
+	run(0, "is_registered_with_appconfig", "whostmgr", "hello")
+	if s := run(0, "show_appconfig"); !strings.Contains(s, "Hello World") {
+		t.Error(s)
+	}
+	a, ok := AppFor("whostmgr", "/cgi/hello/index.php")
+	if !ok || a.Entry != "/cgi/hello/index.php" || a.Title != "Hello World" {
+		t.Errorf("%+v", a)
+	}
+	for _, bad := range []string{"/cgi/hello2/index.php", "/cgi/index.php", "/cgi"} {
+		if _, ok := AppFor("whostmgr", bad); ok {
+			t.Error("covered:", bad)
+		}
+	}
+	_ = os.WriteFile(f, []byte("name=../x\nservice=whostmgr\nurl=/cgi/x\n"), 0o644)
+	run(1, "register_appconfig", f)
+	run(0, "unregister_appconfig", "hello")
+	run(1, "unregister_appconfig", "hello")
+}
+
+func TestPlugin(t *testing.T) {
+	at(t)
+	d := t.TempDir()
+	_ = os.WriteFile(d+"/hi.svg", []byte("<svg/>"), 0o644)
+	_ = os.WriteFile(d+"/install.json", []byte(`[{"type":"link","id":"hi","name":"Hi, there","group_id":"software","uri":"hi/index.live.php","icon":"hi.svg","order":1,"featuremanager":true}]`), 0o644)
+	if l, err := InstallPlugin(d); err != nil || len(l) != 1 {
+		t.Fatal(l, err)
+	}
+	l := ThemeItems()
+	if len(l) != 1 || l[0].Entry != "/frontend/jupiter/hi/index.live.php" || l[0].Icon != "/frontend/jupiter/branding/hi.svg" || l[0].Title != "Hi  there" || l[0].Feature != "hi" {
+		t.Errorf("%+v", l)
+	}
+	if _, err := UninstallPlugin(d); err != nil || len(ThemeItems()) != 0 {
+		t.Error("not removed", err)
+	}
+}
+
+func TestWrite(t *testing.T) {
+	at(t)
+	a := Account{User: "alice", Domain: "alice.e2e.test", IP: "192.0.2.1", Home: "/home/alice", Email: "a@x.e2e.test\nUSER=root", Limits: map[string]string{"MAXSQL": "5"},
+		Domains: []Domain{{Name: "alice.e2e.test", Kind: "main", DocRoot: "/home/alice/public_html", PHP: "ea-php83"}, {Name: "shop.e2e.test", Kind: "addon", DocRoot: "/home/alice/shop's"}, {Name: "old.e2e.test", Kind: "alias", DocRoot: "/home/alice/public_html"}}}
+	if err := Write([]Account{a, {User: "bob", Domain: "bob.e2e.test"}}); err != nil {
+		t.Fatal(err)
+	}
+	read := func(f string) string { b, _ := os.ReadFile(p(f)); return string(b) }
+	if s := read("/etc/userdomains"); !strings.Contains(s, "\nshop.e2e.test: alice\n") {
+		t.Error(s)
+	}
+	if s := read("/etc/trueuserdomains"); !strings.Contains(s, "\nalice.e2e.test: alice\n") || strings.Contains(s, "shop") {
+		t.Error(s)
+	}
+	if s := read(Var + "/users/alice"); !strings.Contains(s, "\nMAXSQL=5\n") || strings.Contains(s, "\nUSER=root") || !strings.Contains(s, "\nDNS=alice.e2e.test\n") {
+		t.Error(s)
+	}
+	if s := read(Var + "/userdata/alice/shop.e2e.test"); !strings.Contains(s, "documentroot: '/home/alice/shop''s'\n") {
+		t.Error(s)
+	}
+	a.Domains = a.Domains[:1]
+	if err := Write([]Account{a}); err != nil {
+		t.Fatal(err)
+	}
+	if have(Var+"/users/bob") || have(Var+"/userdata/bob") || have(Var+"/userdata/alice/shop.e2e.test") || !have(Var+"/userdata/alice/main") {
+		t.Error("old files stay or needed ones are gone")
+	}
+	if Write([]Account{{User: "../x"}}) == nil {
+		t.Error("a path as a user name")
+	}
+}
+
+func TestHooks(t *testing.T) {
+	at(t)
+	run := func(want int, args ...string) string {
+		t.Helper()
+		b := &strings.Builder{}
+		if c, _ := Tool("manage_hooks", args, b); c != want {
+			t.Errorf("%v: %d %s", args, c, b)
+		}
+		return b.String()
+	}
+	run(0, "add", "script", "/bin/true --x", "--manual", "--category", "System", "--event", "upcp", "--stage=post")
+	run(0, "add", "script", "/bin/true --x", "--manual", "--category", "System", "--event", "upcp", "--stage=post")
+	if s := run(0, "add", "script", "/bin/y", "--category", "PkgAcct", "--event", "Create", "--stage", "pre"); !strings.Contains(s, "never sends") {
+		t.Error(s)
+	}
+	if l := HooksFor("System", "upcp", "post"); len(l) != 1 || l[0] != "/bin/true --x" {
+		t.Error(l)
+	}
+	run(1, "add", "module", "X::Y")
+	run(1, "add", "script", "/bin/true")
+	run(0, "delete", "script", "/bin/true --x")
+	run(1, "delete", "script", "/bin/true --x")
+	if len(Hooks()) != 1 {
+		t.Error(Hooks())
+	}
+}

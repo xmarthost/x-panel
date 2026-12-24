@@ -32,6 +32,7 @@ Usage:
   xpanel selftest                                                   check agent, database and listeners
   xpanel doctor                                                     check the services v0.4 modules need (ok/missing)
   xpanel db-upgrade --to mariadb-11.4 [--dump]                      upgrade the database server
+  xpanel compat on|off|status                                       folders and commands for plugins
   xpanel openapi                                                    print the OpenAPI document
   xpanel secrets status|migrate --to openbao|local                  secret provider status / copy+verify+switch
 `
@@ -59,6 +60,9 @@ func main() {
 		os.Exit(2)
 	}
 	cmd, args := os.Args[1], os.Args[2:]
+	if cmd == "compat-tool" { // also run by ordinary accounts, without the configuration
+		os.Exit(compatTool(args))
+	}
 	cfg := loadCfg()
 	switch cmd {
 	case "version":
@@ -122,6 +126,8 @@ func main() {
 		os.Exit(ea4Rebuild())
 	case "ea4-apply": // started by the agent in a unit of its own
 		os.Exit(ea4Apply())
+	case "compat": // folders and commands other hosting software expects
+		os.Exit(compatCmd(args))
 	case "openapi":
 		st, _ := store.Open(":memory:")
 		srv := api.New(cfg, st, nil, nil, slog.Default(), version.Version)

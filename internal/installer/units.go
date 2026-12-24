@@ -104,6 +104,8 @@ SystemCallFilter=~@privileged @resources
 SystemCallErrorNumber=EPERM
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 ReadWritePaths=/var/lib/xpanel /var/log/xpanel
+RuntimeDirectory=xpanel-compat
+RuntimeDirectoryMode=0755
 CapabilityBoundingSet=
 AmbientCapabilities=
 

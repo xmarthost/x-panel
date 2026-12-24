@@ -116,13 +116,16 @@ export function pluralCategory(n, lang = get(locale)) {
  * key_<category> (key_one, key_other, …), that form is used; otherwise the plain key. Every plural
  * family keeps its plain key as the fallback, so callers never change.
  */
+/** Names that come from the server: the titles of plugins, "tools.x:<name>". */
+export const names = {};
+
 export function translate(key, params, lang = get(locale)) {
 	let s;
 	if (params && typeof params.n === 'number') {
 		s = phrase(lang, key + '_' + pluralCategory(params.n, lang)) ?? phrase(lang, key + '_other');
 		if (s === undefined && lang !== FALLBACK) s = phrase(FALLBACK, key + '_' + pluralCategory(params.n, FALLBACK));
 	}
-	s ??= phrase(lang, key) ?? phrase(FALLBACK, key) ?? key;
+	s ??= phrase(lang, key) ?? phrase(FALLBACK, key) ?? names[key] ?? key;
 	return format(s, params);
 }
 

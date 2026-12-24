@@ -395,7 +395,7 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 		if profile != "minimal" {
 			p = append(p, "pdns", "pdns-backend-sqlite", "pure-ftpd", "awstats", "webalizer", "perl-App-cpanminus", "gcc", "make", "perl-devel")
 			if l.EA4 {
-				p = append(p, ea4.Packages()...)
+				p = append(append(p, ea4.Packages()...), "libbrotli") // gd needs it and its package does not say so
 			} else {
 				p = append(p, "httpd", "php-pdo", "php-pear")
 			}

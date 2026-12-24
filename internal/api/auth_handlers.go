@@ -13,6 +13,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
@@ -315,6 +316,10 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 	// the path keeps the logins of several tabs apart: a second login does not end the first
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: sessPrefix + urlTok, HttpOnly: true,
 		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
+	if realm != RealmWebmail && compat.Active() { // plugins are opened at /cpsess...
+		http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: compatPrefix + urlTok, HttpOnly: true,
+			Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
+	}
 	ctx := context.WithValue(r.Context(), kUser, u)
 	who := u.Username
 	if box != "" {
@@ -372,6 +377,9 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) (any, error) {
 	path := "/"
 	if ss := sessionOf(r); ss != nil {
 		path = sessPrefix + ss.URLToken
+		if compat.Active() {
+			http.SetCookie(w, &http.Cookie{Name: s.cookieName(realmOf(r)), Value: "", Path: compatPrefix + ss.URLToken, MaxAge: -1, HttpOnly: true, Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode})
+		}
 		if _, err := s.Store.DB.Exec(`DELETE FROM sessions WHERE id_hash=?`, ss.IDHash); err != nil {
 			return nil, err
 		}
@@ -402,6 +410,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	if realmOf(r) == RealmAdmin && u.Role == "reseller" {
 		out["privs"] = s.privsOf(r.Context(), s.Store.R, u.ID)
 	}
+	out["plugins"] = s.compatAppList(r) // compat_apps.go
 	out["news"] = s.newsFor(r.Context(), u, realmOf(r))
 	out["must"] = s.mustDo(r, u)
 	out["toast"] = s.contactOf(r.Context(), u.ID).Toast

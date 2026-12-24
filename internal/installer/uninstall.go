@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/xmarthost/x-panel/internal/compat"
 )
 
 // Uninstall removes the panel (API, agent, binaries, panel-only files) and
@@ -49,6 +51,9 @@ func (in *Installer) Uninstall(ctx context.Context, purgeData bool) error {
 	in.uninstallSFTP(ctx, note)
 	in.uninstallPMA(ctx)
 
+	if err := compat.Off(); err != nil {
+		in.warn("compatibility files: " + err.Error())
+	}
 	_ = in.systemctl(ctx, "daemon-reload")
 	for _, b := range []string{"xpanel-api", "xpanel-agent", "xpanel"} {
 		_ = os.Remove("/usr/local/bin/" + b)

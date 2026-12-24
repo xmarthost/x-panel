@@ -1,0 +1,1 @@
+import"./2_zXSikm.js";import{b as c,r as o}from"./EJ6gLwbl.js";import{I as p}from"./CEnszajZ.js";var a=new Set(["$$slots","$$events","$$legacy"]);function m(e,r){let s=o(r,a);const t={name:"circle-plus",size:24,node:[["circle",{cx:"12",cy:"12",r:"10"}],["path",{d:"M8 12h8"}],["path",{d:"M12 8v8"}]],aliases:["plus-circle"]};p(e,c(()=>s,{get icon(){return t}}))}export{m as C};

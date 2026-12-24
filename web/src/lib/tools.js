@@ -12,6 +12,7 @@ import { Wrench, ChartLine, ShieldBan, ListFilter,
 
 import { get } from 'svelte/store';
 import { session } from './stores.js';
+import { names } from './i18n/index.js';
 
 export const userGroups = [
 	{ id: 'email', icon: Mail, tools: [
@@ -418,11 +419,23 @@ function canSee(g, x, role) {
 // "tool:<id>" is false for a tool the feature list of the account's package switches off.
 const installed = (x, features) => !features || ((!x.feature || features[x.feature] !== false) && features['tool:' + x.id] !== false);
 
+/** Pages that plugins have registered; the server sends the ones this user may open. */
+const pluginTools = (realm) => (get(session)?.plugins ?? []).map((x) => {
+	const id = 'x:' + x.name;
+	names['tools.' + id] = x.title;
+	return { id, icon: PlugZap, img: x.icon, to: '/plugin/' + encodeURIComponent(x.name), in: realm === 'admin' ? 'plugins_group' : userGroups.some((g) => g.id === x.group) || x.group_title ? x.group : 'software', gt: x.group_title, kw: x.name };
+});
+
 /** Groups (with their tools) the given role may see on this server; empty groups are dropped. */
 export function visibleGroups(realm, role, features) {
 	const groups = realm === 'admin' ? adminGroups : userGroups;
-	return groups
-		.map((g) => ({ ...g, tools: g.tools.filter((x) => (realm !== 'admin' || canSee(g, x, role)) && installed(x, features)) }))
+	const extra = pluginTools(realm);
+	const own = [...new Map(extra.filter((x) => x.gt && !groups.some((g) => g.id === x.in)).map((x) => [x.in, x.gt]))].map(([id, title]) => {
+		names['groups.' + id] = title;
+		return { id, icon: PlugZap, tools: [] };
+	});
+	return [...groups, ...own]
+		.map((g) => ({ ...g, tools: [...g.tools.filter((x) => (realm !== 'admin' || canSee(g, x, role)) && installed(x, features)), ...extra.filter((x) => x.in === g.id)] }))
 		.filter((g) => g.tools.length);
 }
 
