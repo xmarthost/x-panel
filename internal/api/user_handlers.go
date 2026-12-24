@@ -600,6 +600,7 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 		s.resyncSpam(ctx, u)
 	}
 	s.audit(r, "domain.create", in.Name, in.Kind, true)
+	s.autoSSLSoon(ctx, u.ID)
 	return map[string]any{"id": id, "name": in.Name, "docroot": rel, "warnings": warnings}, nil
 }
 
@@ -2219,6 +2220,9 @@ func (s *Server) runAutoSSL(w http.ResponseWriter, r *http.Request) (any, error)
 		return nil, notFound()
 	}
 	u := userOf(r)
+	if !s.autoSSLOn(r.Context(), u.ID) {
+		return nil, conflict("autossl_off")
+	}
 	if len(in.Names) > 0 {
 		doms, err := s.domainsOf(r.Context(), u.ID)
 		if err != nil {

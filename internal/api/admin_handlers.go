@@ -96,6 +96,8 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.procLogRoutes(r)
 		s.dbAdminRoutes(r)
 		s.ipxRoutes(r)
+		s.mountAutoSSL(r)
+		s.mountServerSSL(r)
 	})
 }
 

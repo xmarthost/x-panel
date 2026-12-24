@@ -35,7 +35,7 @@ func MethodTimeout(method string) time.Duration {
 		return 12 * time.Hour
 	case MModInstall, MModRemove:
 		return 30 * time.Minute
-	case MSSLIssue:
+	case MSSLIssue, MACMEAccount:
 		return 5 * time.Minute
 	case MAccountCreate, MAccountTerminate, MDiskUsage, MMailUsage, MFiles,
 		MDBCheck, MDBRename, MXferAnalyse, MBackupFind, MStatsRun,

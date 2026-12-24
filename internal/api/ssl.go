@@ -337,8 +337,8 @@ func (s *Server) sslKeyAdd(w http.ResponseWriter, r *http.Request) (any, error) 
 	return map[string]any{"id": id}, nil
 }
 
-// sslSubject checks a form and finds or makes its key.
-func (s *Server) sslSubject(r *http.Request, in *SSLSubjectReq) (crypto.Signer, []string, certs.Subject, error) {
+// sslForm checks the names and the subject of a form.
+func sslForm(in *SSLSubjectReq) ([]string, certs.Subject, error) {
 	var none certs.Subject
 	names := []string{}
 	for _, n := range in.Names {
@@ -347,28 +347,37 @@ func (s *Server) sslSubject(r *http.Request, in *SSLSubjectReq) (crypto.Signer, 
 			continue
 		}
 		if validate.Domain(strings.TrimPrefix(n, "*.")) != nil {
-			return nil, nil, none, badField("invalid_domain", "names")
+			return nil, none, badField("invalid_domain", "names")
 		}
 		names = append(names, n)
 	}
 	if len(names) == 0 {
-		return nil, nil, none, badField("invalid_domain", "names")
+		return nil, none, badField("invalid_domain", "names")
 	}
 	if len(names) > 100 {
-		return nil, nil, none, limitReached("ssl_names")
+		return nil, none, limitReached("ssl_names")
 	}
 	sub := certs.Subject{City: strings.TrimSpace(in.City), State: strings.TrimSpace(in.State), Country: strings.ToUpper(strings.TrimSpace(in.Country)),
 		Company: strings.TrimSpace(in.Company), Division: strings.TrimSpace(in.Division), Email: strings.TrimSpace(in.Email)}
 	if sub.Country != "" && !reNation.MatchString(sub.Country) {
-		return nil, nil, none, badField("bad_params", "country")
+		return nil, none, badField("bad_params", "country")
 	}
 	if sub.Email != "" && validate.Email(sub.Email) != nil {
-		return nil, nil, none, badField("invalid_email", "email")
+		return nil, none, badField("invalid_email", "email")
 	}
 	for f, v := range map[string]string{"city": sub.City, "state": sub.State, "company": sub.Company, "division": sub.Division} {
 		if err := maxLen(f, v, 64); err != nil {
-			return nil, nil, none, err
+			return nil, none, err
 		}
+	}
+	return names, sub, nil
+}
+
+// sslSubject checks a form and finds or makes its key.
+func (s *Server) sslSubject(r *http.Request, in *SSLSubjectReq) (crypto.Signer, []string, certs.Subject, error) {
+	names, sub, err := sslForm(in)
+	if err != nil {
+		return nil, nil, sub, err
 	}
 	if in.Key == "" {
 		k, _, err := s.sslNewKey(r, "", names[0])
@@ -376,7 +385,7 @@ func (s *Server) sslSubject(r *http.Request, in *SSLSubjectReq) (crypto.Signer, 
 	}
 	b, err := s.sslRead(r, "keys", in.Key)
 	if err != nil {
-		return nil, nil, none, err
+		return nil, nil, sub, err
 	}
 	k, err := certs.ParseKey(b)
 	return k, names, sub, sslErr(err, "key")

@@ -271,6 +271,10 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		var p rpc.MailUsageReq
 		conv(params, &p)
 		out = rpc.MailUsage{Bytes: map[string]int64{p.User: 0}}
+	case rpc.MACMEProbe:
+		out = rpc.ACMEProbe{Token: strings.Repeat("0", 64)}
+	case rpc.MACMEAccount:
+		out = rpc.ACMEAccount{URI: "https://acme.example.test/acct/1001", Terms: "https://acme.example.test/terms.pdf"}
 	case rpc.MSSLIssue, rpc.MSSLSelfSigned, rpc.MSSLInfo:
 		var p rpc.SSLIssue
 		conv(params, &p)

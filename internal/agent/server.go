@@ -272,6 +272,8 @@ func (a *Agent) register() map[string]handler {
 		rpc.MFTPPassword:       bind(a.ftpPassword),
 		rpc.MCronSet:           bind(a.cronSet),
 		rpc.MSSLIssue:          bind(a.sslIssue),
+		rpc.MACMEProbe:         bind(a.acmeProbe),
+		rpc.MACMEAccount:       bind(a.acmeAccountInfo),
 		rpc.MSSLSelfSigned:     bind(a.sslSelfSigned),
 		rpc.MSSLInfo:           bind(a.sslInfo),
 		rpc.MServiceStatus:     bind(a.serviceStatus),

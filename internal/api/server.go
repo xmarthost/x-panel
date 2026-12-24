@@ -81,6 +81,7 @@ func DefaultConfig() Config {
 }
 
 type Server struct {
+	ssl      autoSSLState // autossl.go
 	Cfg      Config
 	Store    *store.Store
 	Agent    rpc.Caller
@@ -850,7 +851,6 @@ func (s *Server) housekeeping(ctx context.Context) {
 	s.reconcileStartup(ctx)
 	t := time.NewTicker(10 * time.Minute)
 	defer t.Stop()
-	lastSSL := time.Time{}
 	s.migrateBackupSecrets(ctx) // v0.4 backup_secrets.go: one-time, idempotent
 	s.refreshVhosts(ctx)
 	for {
@@ -860,10 +860,7 @@ func (s *Server) housekeeping(ctx context.Context) {
 		case <-t.C:
 			s.prune(ctx)
 			s.reconcileProvisioning(ctx, 30*time.Minute)
-			if time.Since(lastSSL) >= 6*time.Hour {
-				lastSSL = time.Now()
-				s.autoSSLRun(ctx)
-			}
+			s.autoSSLTick(ctx)
 			s.backupVerifyTick(ctx)   // v0.4: at most one weekly restore verification per tick
 			s.backupScheduleTick(ctx) // v0.4: at most one scheduled backup (+ retention) per tick
 		}
@@ -918,6 +915,7 @@ func (s *Server) prune(ctx context.Context) {
 		{`DELETE FROM pma_tokens WHERE expires_at<?`, []any{now}},
 		{`DELETE FROM login_failures WHERE at<?`, []any{now - 86400}},
 		{`DELETE FROM audit_log WHERE at<?`, []any{now - s.obsxAuditDays()*86400}}, // v0.4 obsx retention (default 180)
+		{`DELETE FROM autossl_runs WHERE started<?`, []any{now - autoSSLLogDays*86400}},
 	} {
 		if _, err := s.Store.DB.ExecContext(ctx, q.sql, q.arg...); err != nil {
 			s.Log.Warn("housekeeping", "sql", q.sql, "err", err)

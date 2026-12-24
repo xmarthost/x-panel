@@ -780,6 +780,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 		}
 	}
 	u.Status, u.Steps, u.NS, u.Shell = "active", steps, ns, in.Shell
+	s.autoSSLSoon(ctx, uid)
 	return &u, warnings, nil
 }
 

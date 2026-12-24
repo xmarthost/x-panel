@@ -275,7 +275,12 @@ export const adminGroups = [
 		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' }
 	] },
 	{ id: 'ssl_group', icon: ShieldCheck, tools: [
-		{ id: 'ssl_hosts', icon: ShieldCheck, to: '/for/ssl', kw: 'certificate autossl https' }
+		{ id: 'ssl_generate', icon: ShieldCheck, to: '/ssl/generate', adminOnly: true, kw: 'csr crt private key self signed' },
+		{ id: 'ssl_install', icon: ShieldCheck, to: '/ssl/install', adminOnly: true, kw: 'crt bundle' },
+		{ id: 'manage_autossl', icon: ShieldCheck, to: '/autossl', adminOnly: true, kw: 'lets encrypt free certificate' },
+		{ id: 'ssl_hosts', icon: ShieldCheck, to: '/ssl/hosts', adminOnly: true, kw: 'certificate https' },
+		{ id: 'ssl_storage', icon: ShieldCheck, to: '/ssl/storage', adminOnly: true, kw: 'key crt csr' },
+		{ id: 'ssl_config', icon: ShieldCheck, to: '/ssl/config', adminOnly: true, kw: 'key type rsa ecdsa' }
 	] },
 	{ id: 'restart_group', icon: RefreshCw, adminOnly: true, tools: [
 		{ id: 'restart_db', icon: RefreshCw, to: '/restart/db', kw: 'mysql mariadb' },

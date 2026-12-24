@@ -65,21 +65,45 @@ func (s *Server) prunePMAUsers(ctx context.Context, ttl time.Duration) {
 // sslRenewBefore: certificates expiring sooner than this are renewed.
 const sslRenewBefore = 30 * 24 * time.Hour
 
+// sslOwnEnds: when AutoSSL may replace an account's own certificate (Options).
+const sslOwnEnds = 3 * 24 * time.Hour
+
 // sslRetryFailed: a failed domain is retried at most this often.
 const sslRetryFailed = 24 * time.Hour
 
 // issueSSL obtains a certificate for one site (domain + www + aliases),
 // records the outcome and re-applies the account's vhosts so nginx serves it.
+//
+// Names that do not reach this server are left out, because the authority
+// refuses the whole certificate for one of them. Nothing is asked for when
+// the main name is among them.
 func (s *Server) issueSSL(ctx context.Context, u *store.User, d store.Domain) (rpc.SSLInfo, error) {
-	aliases, err := store.Select[store.Domain](ctx, s.Store.DB, `SELECT *, '' AS parent_name FROM domains WHERE parent_id=? AND kind='alias'`, d.ID)
+	names, err := s.sslNames(ctx, d)
 	if err != nil {
 		return rpc.SSLInfo{}, err
 	}
-	sans := siteNames(d, aliases)[1:]
+	bad := s.unreachable(ctx, names)
+	if why := bad[d.Name]; why != "" {
+		return rpc.SSLInfo{}, &apiError{Status: 409, Code: "ssl_not_here", Message: why, Field: "domain_id"}
+	}
+	return s.orderSSL(ctx, u, d, slices.DeleteFunc(names[1:], func(n string) bool { return bad[n] != "" }))
+}
+
+// sslNames are the names the certificate of a site should have, the domain first.
+func (s *Server) sslNames(ctx context.Context, d store.Domain) ([]string, error) {
+	aliases, err := store.Select[store.Domain](ctx, s.Store.DB, `SELECT *, '' AS parent_name FROM domains WHERE parent_id=? AND kind='alias'`, d.ID)
+	if err != nil {
+		return nil, err
+	}
+	names := siteNames(d, aliases)
 	if d.SSLNames != "" { // names chosen in the wizard; one that left the site is dropped
 		want := strings.Split(d.SSLNames, ",")
-		sans = slices.DeleteFunc(sans, func(n string) bool { return !slices.Contains(want, n) })
+		names = slices.DeleteFunc(names, func(n string) bool { return n != d.Name && !slices.Contains(want, n) })
 	}
+	return names, nil
+}
+
+func (s *Server) orderSSL(ctx context.Context, u *store.User, d store.Domain, sans []string) (rpc.SSLInfo, error) {
 	email := s.Store.Get("acme_email", u.Email)
 	now := s.Now().Unix()
 	var info rpc.SSLInfo
@@ -143,54 +167,6 @@ func (s *Server) renewHostnameCert(ctx context.Context) {
 		return
 	}
 	s.auditSystem("ssl.renew_hostname", host, out.NotAfter, true)
-}
-
-// autoSSLRun renews certificates that expire within sslRenewBefore and
-// retries failed domains once a day. Runs from the housekeeping loop.
-func (s *Server) autoSSLRun(ctx context.Context) {
-	if s.Store.Get("feature_autossl", "1") != "1" {
-		return
-	}
-	s.renewHostnameCert(ctx)
-	doms, err := store.Select[store.Domain](ctx, s.Store.DB, `SELECT d.*, '' AS parent_name FROM domains d JOIN users u ON u.id=d.user_id
-		WHERE d.kind<>'alias' AND u.status='active' AND d.ssl_status IN ('active','failed')`)
-	if err != nil {
-		s.Log.Warn("autossl", "err", err)
-		return
-	}
-	now := s.Now()
-	for _, d := range doms {
-		if ctx.Err() != nil {
-			return
-		}
-		due := false
-		switch d.SSLStatus {
-		case "active":
-			exp, err := time.Parse(time.RFC3339, d.SSLExpires)
-			due = err != nil || exp.Sub(now) < sslRenewBefore
-			if d.SSLOwn && err == nil && exp.After(now) {
-				due = false // the account's own certificate stays until it ends
-			}
-		case "failed":
-			due = now.Sub(time.Unix(d.SSLAttemptAt, 0)) >= sslRetryFailed
-		}
-		if !due || (d.SSLAttemptAt > 0 && now.Sub(time.Unix(d.SSLAttemptAt, 0)) < 6*time.Hour) {
-			continue
-		}
-		u, err := s.userByID(ctx, d.UserID)
-		if err != nil {
-			continue
-		}
-		cctx, cancel := context.WithTimeout(ctx, rpc.MethodTimeout(rpc.MSSLIssue)+time.Minute)
-		info, err := s.issueSSL(cctx, &u, d)
-		cancel()
-		if err != nil {
-			s.Log.Warn("autossl renewal failed", "domain", d.Name, "err", err)
-			s.auditSystem("ssl.renew", d.Name, err.Error(), false)
-			continue
-		}
-		s.auditSystem("ssl.renew", d.Name, info.NotAfter, true)
-	}
 }
 
 // auditSystem writes an audit row for background jobs.
