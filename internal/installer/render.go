@@ -387,12 +387,13 @@ type SELinuxPlan struct {
 }
 
 // SELinuxModule lets systemd and the message bus take the pipes of the root
-// agent. Without it systemd-run cannot start pages and hooks of plugins, gems
-// and the quota setup, and the refusal does not show up in the audit log.
+// agent, and systemd open its terminals. Without it systemd-run cannot start
+// pages and hooks of plugins, gems, the quota setup and the Terminal, and the refusal does not show up in the audit log.
 const SELinuxModule = `(allow system_dbusd_t unconfined_service_t (fifo_file (getattr read write append)))
 (allow system_dbusd_t unconfined_service_t (fd (use)))
 (allow init_t unconfined_service_t (fifo_file (getattr ioctl lock read write append)))
 (allow init_t unconfined_service_t (fd (use)))
+(allow init_t devpts_t (chr_file (getattr ioctl open read write append setattr watch watch_reads)))
 `
 
 // SELinux returns the policy changes for a profile.

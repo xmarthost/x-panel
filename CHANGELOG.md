@@ -15,7 +15,7 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 
 ### Fixed
 - Terminal of the server administration: browsers could not connect to it, and each try left a shell open until
-  "too many terminals" appeared. A shell that no browser picks up now ends after 30 seconds.
+  "too many terminals" appeared; with SELinux on, the shell ended at once, also in the hosting panel. A shell that no browser picks up now ends after 30 seconds.
 - With SELinux on, pages and hooks of plugins (Softaculous), the installation of gems and the quota setup did not start.
 - The file monitoring could use up all file watches of a server with many website folders; services then failed to start
   or restart ("No space left on device"). It leaves a quarter free now, and the installer raises the limit.

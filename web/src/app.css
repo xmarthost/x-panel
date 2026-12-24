@@ -100,6 +100,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .btn.outline { background: var(--blue-soft); border-color: color-mix(in srgb, var(--primary) 45%, transparent); color: var(--blue-text); } /* R2-UX-26: #1d4ed8 on #e0ecff = 5.6:1 */
 .btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; }
 .btn.ghost { border-color: transparent; background: transparent; }
+button { font-family: inherit; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--link); font: inherit; cursor: pointer; }
 .linkbtn:hover { text-decoration: underline; }
 .linkbtn.danger { color: var(--red); }
