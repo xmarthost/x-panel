@@ -73,6 +73,8 @@ pm = ondemand
 pm.max_children = 10
 pm.process_idle_timeout = 30s
 env[TMPDIR] = %[2]s/pma-tmp
+; the sign-on script of phpMyAdmin asks the panel; EasyApache PHP has this off
+php_admin_flag[allow_url_fopen] = on
 php_admin_value[upload_max_filesize] = 64M
 php_admin_value[post_max_size] = 64M
 php_admin_value[session.save_path] = %[2]s/sessions

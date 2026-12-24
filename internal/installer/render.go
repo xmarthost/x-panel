@@ -422,6 +422,18 @@ func SELinux(full, web bool) SELinuxPlan {
 	return p
 }
 
+// SELinuxEA4 labels the PHP of EasyApache like the PHP of the distribution: the
+// policy knows nothing of /opt/cpanel, and nginx may not talk to a program or a
+// socket without a web server label. Packages installed later get the labels too.
+func SELinuxEA4(p SELinuxPlan) SELinuxPlan {
+	const php = "/opt/cpanel/ea-php[0-9]+/root/usr/"
+	p.FContexts = append(p.FContexts, FContext{"httpd_exec_t", php + "sbin/php-fpm"},
+		FContext{"httpd_var_run_t", php + "var/run(/.*)?"}, FContext{"httpd_log_t", php + "var/log(/.*)?"},
+		FContext{"httpd_sys_rw_content_t", php + "var/(cache|tmp)(/.*)?"})
+	p.Relabel = append(p.Relabel, "/opt/cpanel")
+	return p
+}
+
 // ------------------------------------------------------------- firewall ----
 
 // FirewallPorts lists the TCP ports the ruleset opens for a profile.

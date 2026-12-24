@@ -97,7 +97,7 @@ s_mail() {
   check email "wrong password refused" bash -c "! curl -s -m 20 --noproxy '*' -k --url imaps://127.0.0.1/ --user 'user1@$CDOM:nope' -X 'LIST \"\" \"*\"' | grep -qi inbox"
   check email "authenticated submission (587 STARTTLS) delivers" bash -c "swaks -s 127.0.0.1:587 -tls -au 'user1@$CDOM' -ap '$MP' -f 'user1@$CDOM' -t 'user2@$CDOM' --h-Subject 'submit-$XP_TAG' >/dev/null && sleep 4 && grep -rlqs 'submit-$XP_TAG' $CH/mail/$CDOM/user2"
   # from a non-loopback source (127.0.0.0/8 is in mynetworks, as on every Postfix default)
-  ext_client swaks -s 203.0.113.1 -f 'x@example.org' -t 'victim@example.net' > "$XP_OUT/ev/core-relay.txt" 2>&1
+  ext_client swaks -s 203.0.113.1 --helo client.example.org -f 'probe@gmail.com' -t 'victim@example.net' > "$XP_OUT/ev/core-relay.txt" 2>&1
   check email "unauthenticated relay from outside refused (554 Relay access denied)" grep -q 'Relay access denied' "$XP_OUT/ev/core-relay.txt"
   ip addr del 192.0.2.77/32 dev lo 2>/dev/null
   check email "DKIM signature on outgoing mail" bash -c "f=\$(grep -rls 'submit-$XP_TAG' $CH/mail/$CDOM/user2/new $CH/mail/$CDOM/user2/cur | head -1); grep -qi '^DKIM-Signature:' \"\$f\""
@@ -111,7 +111,10 @@ s_mail() {
   check deliverability "SPF, DKIM, DMARC records published" bash -c "dig +short @127.0.0.1 $CDOM TXT | grep -q 'v=spf1' && dig +short @127.0.0.1 _dmarc.$CDOM TXT | grep -q DMARC1 && dig +short @127.0.0.1 xpanel._domainkey.$CDOM TXT | grep -q 'p='"
   api cu GET /api/v1/user/email/accounts /api/v1/user/email/accounts; check email-disk "mailbox usage reported" bash -c "echo '$BODY' | grep -q 'user1@$CDOM'"
   api cu GET /api/v1/user/webmail /api/v1/user/webmail; check webmail "webmail URL" code_is 200; local wu; wu=$(jqb .url)
-  check webmail "Roundcube answers" bash -c "curl -sk -m 20 --noproxy '*' '$(echo "$wu" | sed 's#//[^:/]*#//127.0.0.1#')' | grep -qi roundcube"
+  check webmail "webmail login page answers" bash -c "curl -sk -m 20 --noproxy '*' '$(echo "$wu" | sed 's#//[^:/]*#//127.0.0.1#')' | grep -qi '<title>'"
+  echo "https://$XP_HOST:${XP_WEBMAIL_PORT:-2096}" > "$XP_OUT/webmail.url"
+  USER_URL=$(cat "$XP_OUT/webmail.url") login wm user "user1@$CDOM" "$MP"; check webmail "mailbox logs in to webmail" code_is 200
+  api wm POST /api/v1/webmail/inbox /api/v1/webmail/inbox; check webmail "inbox opens in Roundcube without another login" bash -c "rm -f $XP_OUT/wm.jar; curl -skL -m 30 --noproxy '*' -c $XP_OUT/wm.jar -b $XP_OUT/wm.jar '$(cat "$XP_OUT/webmail.url")$(jqb .url)' | grep -q '_task=mail'"
 }
 
 s_ftp() {

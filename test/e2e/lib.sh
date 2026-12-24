@@ -74,7 +74,7 @@ if [ -d /etc/php ]; then
   PHPV=$(ls /etc/php | sort -V | tail -1); PHPBIN=php$PHPV; php_ext_pkg() { dpkg -s "php$PHPV-$1"; }
 else
   PHPV=$(ls -d /etc/opt/remi/php* /opt/cpanel/ea-php* 2>/dev/null | sed -E 's/.*php([0-9])([0-9]+)$/\1.\2/' | sort -V | tail -1); PHPBIN=php${PHPV/./}
-  php_ext_pkg() { rpm -q "$PHPBIN-php-$1"; }
+  if [ -d /opt/cpanel ]; then PHPBIN=/opt/cpanel/ea-$PHPBIN/root/usr/bin/php; php_ext_pkg() { rpm -q "ea-php${PHPV/./}-php-$1"; }; else php_ext_pkg() { rpm -q "$PHPBIN-php-$1"; }; fi
 fi
 export PHPV PHPBIN; export -f php_ext_pkg
 # ext_client <cmd...>: run a command as a client that is really outside this server (network

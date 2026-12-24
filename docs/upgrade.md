@@ -1,5 +1,16 @@
 # Upgrading
 
+## 1.2.1 → 1.3.0
+
+Existing servers keep the Apache and PHP packages of the distribution. EasyApache 4, its paths and full support for
+plugins of other hosting software need a new installation on an empty AlmaLinux 9 server. The database is migrated
+once and cannot go back: take a snapshot first. The release is not signed yet, so check the SHA-256:
+
+```sh
+tar -xzf xpanel-1.3.0-linux-amd64.tar.gz && cd xpanel-1.3.0-linux-amd64
+XPANEL_ALLOW_UNSIGNED=1 ./install.sh upgrade --yes
+```
+
 ## v1.2.0 → v1.2.1
 
 v1.2.1 changes no code path on the server: same binaries as v1.2.0 apart from the version string, no

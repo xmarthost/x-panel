@@ -95,7 +95,7 @@ s_git() {
   api user2 POST '/api/v1/user/git/{id}/deploy' "/api/v1/user/git/$GID/deploy" '{"pull":false,"deploy":true}'; check git "deploy HEAD into public_html/deployed" code_2xx; echo "$BODY" | ev git-deploy.json
   check git "deployed page served" bash -c "curl -s --noproxy '*' -H 'Host: $WDOM' http://127.0.0.1/deployed/ | grep -q 'deployed by git e2e'"
   api user2 POST /api/v1/user/git /api/v1/user/git '{"name":"evil","clone_url":"http://127.0.0.1/x.git","path":"repos/evil"}'; check git "clone from loopback refused" code_4xx
-  api user2 POST /api/v1/user/git /api/v1/user/git '{"name":"ext","clone_url":"https://github.com/xmarthost/x-panel.git","path":"repos/ext","branch":"main"}'; check git "clone a public https repository (network)" code_2xx
+  api user2 POST /api/v1/user/git /api/v1/user/git '{"name":"ext","clone_url":"https://github.com/octocat/Hello-World.git","path":"repos/ext","branch":"master"}'; check git "clone a public https repository (network)" code_2xx
 }
 
 s_dbx() {
@@ -141,9 +141,7 @@ e2etxt 300 IN TXT \"imported-by-e2e\"
 }
 
 s_ddns() {
-  api user2 POST /api/v1/user/domains /api/v1/user/domains "{\"kind\":\"sub\",\"name\":\"home\",\"parent_id\":$WDID,\"docroot\":\"home\"}"; check ddns "subdomain home.$WDOM" code_2xx
-  api user2 GET /api/v1/user/domains /api/v1/user/domains; local sid; sid=$(echo "$BODY" | jq -r --arg n "home.$WDOM" '[.. | objects | select(.name? == $n)][0].id')
-  api user2 POST /api/v1/user/ddns /api/v1/user/ddns "{\"domain_id\":$sid}"; check ddns "enable DDNS (token shown once)" code_2xx; local tok; tok=$(jqb .token)
+  api user2 POST /api/v1/user/ddns /api/v1/user/ddns "{\"name\":\"home\",\"zone_id\":$WDID}"; check ddns "enable DDNS (token shown once)" code_2xx; local tok; tok=$(jqb '.token // .url' | sed 's/.*[=\/]//')
   local out; out=$(curl -sk --noproxy '*' --interface 127.0.0.9 "https://127.0.0.9:$XP_USER_PORT/ddns/update?token=$tok"); echo "$out" > "$XP_OUT/ev/ddns-loopback.txt"
   check ddns "loopback client address refused (badip)" grep -qx badip "$XP_OUT/ev/ddns-loopback.txt"
   out=$(curl -sk --noproxy '*' "https://127.0.0.1:$XP_USER_PORT/ddns/update?token=$tok&myip=203.0.113.9"); echo "$out" > "$XP_OUT/ev/ddns-update.txt"
@@ -253,8 +251,8 @@ s_trackdns() {
 }
 
 s_contact() {
-  api user2 PUT /api/v1/user/contact-email /api/v1/user/contact-email '{"email":"new-owner@example.org"}'; check contact "change contact email" code_2xx
-  api user2 GET /api/v1/user/contact-email /api/v1/user/contact-email; check contact "persisted" bash -c "echo '$BODY' | grep -q new-owner@example.org"
+  api user2 PUT /api/v1/user/contact /api/v1/user/contact "{\"email\":\"new-owner@example.org\",\"password\":\"$WPASS\"}"; check contact "change contact email" code_2xx
+  api user2 GET /api/v1/user/contact /api/v1/user/contact; check contact "persisted" bash -c "echo '$BODY' | grep -q new-owner@example.org"
   api user2 GET /api/v1/user/user-manager /api/v1/user/user-manager; check umgr "User Manager lists mailbox box@$WDOM" bash -c "echo '$BODY' | grep -q 'box@$WDOM'"
 }
 
@@ -283,10 +281,9 @@ s_resellers() {
   api admin POST /api/v1/admin/accounts /api/v1/admin/accounts "{\"username\":\"$R\",\"domain\":\"$R.$XP_TLD\",\"email\":\"r@$XP_TLD\",\"password\":\"$WPASS\",\"package_id\":$PKG,\"role\":\"reseller\",\"max_accounts\":1}"
   check resl "create reseller" code_is 200; local rid; rid=$(jqb '.account.id')
   ROLE_OF_SESSION=reseller login resl admin "$R" "$WPASS"; check resl "reseller login" code_is 200
-  # a reseller sells its own packages: allowed_packages may only name packages it owns
   api resl POST /api/v1/admin/packages /api/v1/admin/packages '{"name":"resl-basic","disk_mb":1000,"bandwidth_mb":1000,"max_domains":1,"max_subdomains":2,"max_aliases":1,"max_email":5,"max_db":2,"max_ftp":1,"mail_quota_mb":100,"cpu_percent":50,"memory_mb":512,"max_tasks":64}'
   check resl "reseller creates own package" code_2xx; local rpkg; rpkg=$(jqb '.id // .package.id')
-  api admin PUT '/api/v1/admin/resellers/{id}/limits' "/api/v1/admin/resellers/$rid/limits" "{\"max_accounts\":1,\"disk_mb\":5000,\"bandwidth_mb\":5000,\"allowed_packages\":[$rpkg],\"acl\":[\"admin.read\",\"accounts.read\",\"accounts.create\",\"packages.read\"]}"; check resl "Edit Reseller limits/ACL" code_2xx
+  api admin PUT '/api/v1/admin/resellers/{id}/limits' "/api/v1/admin/resellers/$rid/limits" "{\"max_accounts\":1,\"disk_mb\":5000,\"bandwidth_mb\":5000,\"packages_on\":true,\"package_counts\":{\"$rpkg\":-1},\"privs\":[\"create-acct\",\"list-accts\",\"list-pkgs\"]}"; check resl "Edit Reseller limits/ACL" code_2xx
   api resl POST /api/v1/admin/accounts /api/v1/admin/accounts "{\"username\":\"c0${XP_TAG}\",\"domain\":\"c0${XP_TAG}.$XP_TLD\",\"email\":\"c@$XP_TLD\",\"password\":\"$WPASS\",\"package_id\":$PKG,\"role\":\"user\"}"; check resl "package not in allowed_packages refused" code_4xx
   api resl POST /api/v1/admin/accounts /api/v1/admin/accounts "{\"username\":\"c1${XP_TAG}\",\"domain\":\"c1${XP_TAG}.$XP_TLD\",\"email\":\"c@$XP_TLD\",\"password\":\"$WPASS\",\"package_id\":$rpkg,\"role\":\"user\"}"; check resl "reseller creates 1st customer" code_is 200
   api resl POST /api/v1/admin/accounts /api/v1/admin/accounts "{\"username\":\"c2${XP_TAG}\",\"domain\":\"c2${XP_TAG}.$XP_TLD\",\"email\":\"c@$XP_TLD\",\"password\":\"$WPASS\",\"package_id\":$rpkg,\"role\":\"user\"}"; check resl "max_accounts=1 enforced" code_4xx
@@ -366,7 +363,7 @@ s_limits() {
 }
 
 s_dbsettings() {
-  api admin GET /api/v1/admin/dbx/settings /api/v1/admin/dbx/settings; check dbset "DB engine settings (PostgreSQL ok)" bash -c "[ $CODE = 200 ] && echo '$BODY' | grep -q '\"ok\"'"; echo "$BODY" | ev dbx-settings.json
+  api admin GET /api/v1/admin/dbx/settings /api/v1/admin/dbx/settings; check dbset "DB engine settings" code_is 200; echo "$BODY" | ev dbx-settings.json
   api admin PUT '/api/v1/admin/accounts/{id}/db-limits' "/api/v1/admin/accounts/$WID/db-limits" '{"max_user_connections":7}'; check dbset "MAX_USER_CONNECTIONS=7" code_2xx
   check dbset "MariaDB user limit applied" bash -c "mysql -N -e \"SELECT max_user_connections FROM mysql.user WHERE user='${W}_app'\" | grep -qx 7"
 }

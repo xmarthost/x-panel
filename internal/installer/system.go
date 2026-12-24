@@ -184,6 +184,9 @@ func (in *Installer) setupSELinux(ctx context.Context) error {
 		return fmt.Errorf("SELinux is enabled but semanage is missing (install policycoreutils-python-utils)")
 	}
 	plan := SELinux(in.full(), in.web())
+	if in.L.EA4 {
+		plan = SELinuxEA4(plan)
+	}
 	var set []string
 	for _, b := range plan.Booleans {
 		out, err := in.shOut(ctx, nil, "getsebool", b)

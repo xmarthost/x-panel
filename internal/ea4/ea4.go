@@ -165,7 +165,7 @@ PrivateTmp=yes
 Slice=xpanel-php.slice
 `
 
-const actionFile = "# Managed by xPanel: check Apache and PHP after package changes\nea-*:any:/usr/local/bin/xpanel ea4-rebuild\n"
+const actionFile = "# Managed by xPanel: check Apache and PHP after package changes\nea-*:any:[ ! -x /usr/local/bin/xpanel ] || /usr/local/bin/xpanel ea4-rebuild\n"
 
 // Emptied files of packages: their settings are for a server without nginx.
 var emptied = []string{"/etc/apache2/conf.d/cperror.conf", "/etc/apache2/conf.d/autoindex.conf", "/etc/apache2/conf.d/modsec2.conf"}

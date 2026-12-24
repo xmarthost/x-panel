@@ -2,6 +2,27 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.3.0
+
+Test machine: AlmaLinux 9.9 in a systemd container on Docker (SELinux off, overlay file system), EasyApache 4 packages,
+PHP 8.3 and 8.4, MariaDB 10.11.
+
+| Check | Result | Notes |
+| --- | --- | --- |
+| Unit tests, vet, translations | PASS | |
+| New installation, full profile, self-test | PASS | Let's Encrypt for the host name cannot work there |
+| Upgrade of an installed server | PASS | |
+| End-to-end: `core.sh` | PASS | 131 checks; certificates issued by a local ACME server (Pebble) |
+| End-to-end: `v10.sh`, `v11.sh`, `extra.sh` | PASS | After the scripts were brought up to date; PostgreSQL section NOT RUN (not installed) |
+| phpMyAdmin and webmail with one click | PASS | Failed before: PHP of EasyApache does not open addresses |
+| Softaculous: install, WordPress, backup, update, remove | PASS | With the compatibility layer |
+| SELinux enforcing with EasyApache 4 packages | NOT RUN | Needs a VM or VPS |
+| Disk quotas on the root partition | NOT RUN | Needs a real XFS or ext4 root |
+| Archive made by a real server of another panel | NOT RUN | |
+| LiteSpeed, CloudLinux | NOT RUN | Licence and a VPS with a snapshot |
+| Mail to and from the internet, public DNS, Let's Encrypt | NOT RUN | Needs a public server |
+| SFTP and S3 backup destinations | NOT RUN | |
+
 ## Phase 0: unmodified BPanel 1.2.1
 
 Test machine: AlmaLinux 9.9 cloud image in a QEMU VM (software emulation, 4 vCPU, 8 GB RAM),

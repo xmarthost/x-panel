@@ -2,7 +2,7 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
-## xPanel — not released yet
+## 1.3.0 — 2026-12-24 (first xPanel release, unsigned test release)
 
 ### Added
 - Server administration: account functions, transfers from other servers, backup destinations and restoration, bandwidth
@@ -22,6 +22,9 @@ xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as th
 - Support: a request by e-mail, a server report without secrets, and root access by SSH key that ends by itself.
   Development: API documentation, registered plugins, hooks and a plugin file generator. Server profiles and disk quota setup.
 - Hosting panel: file manager, mail, databases, domains, metrics and security tools in the same places as people know them.
+
+### Fixed
+- phpMyAdmin and one-click webmail did not open on servers with EasyApache 4 packages.
 
 ### Changed
 - The administrator is root and logs in with the root password of the server.
