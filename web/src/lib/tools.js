@@ -138,6 +138,7 @@ export const adminGroups = [
 		{ id: 'resolver', icon: Search, to: '/resolver', kw: 'dns resolv.conf nameserver', adminOnly: true }
 	] },
 	{ id: 'security_center', icon: Shield, tools: [
+		{ id: 'userdir_tweak', icon: FolderTree, to: '/mod-userdir', kw: 'apache tilde temporary url', adminOnly: true },
 		{ id: 'smtp_restrictions', icon: Mail, to: '/host/smtp_restrict', kw: 'port 25 spam', adminOnly: true },
 		{ id: 'compiler_access', icon: Code2, to: '/host/compilers', kw: 'gcc cc', adminOnly: true },
 		{ id: 'security_policies', icon: ListChecks, to: '/security-policies', kw: 'login policy password age 2fa verified ip', adminOnly: true },

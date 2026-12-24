@@ -26,6 +26,7 @@ const (
 	MHostTweaksSet = "system.tweaks.set"    // server: change one of them
 	MRootKeysGet   = "system.rootkeys.get"  // server: keys that may log in as root
 	MRootKeysSet   = "system.rootkeys.set"  // server: add or remove one
+	MUserdirSet    = "web.userdir.set"      // server: addresses of the form /~user
 	MModSecGet     = "modsec.get"           // server: ModSecurity settings, own rules and vendors
 	MModSecSet     = "modsec.set"           // server: replace the settings (tested, taken back on failure)
 	MModSecVendor  = "modsec.vendor"        // server: install, replace or remove the files of a vendor
@@ -200,6 +201,27 @@ type RootKeysResult struct {
 type RootKeysSetParams struct {
 	Add    string `json:"add"`
 	Remove string `json:"remove"`
+}
+
+// UserdirDefault among the hosts stands for the addresses of the server.
+const UserdirDefault = "_default"
+
+// UserdirSite is an account that can be reached as /~user.
+type UserdirSite struct {
+	User       string   `json:"user"`
+	DocRoot    string   `json:"docroot"` // relative to home
+	PHPVersion string   `json:"php_version"`
+	Any        bool     `json:"any"`   // on every host name
+	Hosts      []string `json:"hosts"` // host names and addresses it works on
+}
+
+type UserdirSetParams struct {
+	Sites []UserdirSite `json:"sites"`
+}
+
+// UserdirSetResult: Changed is false when the files were right already.
+type UserdirSetResult struct {
+	Changed bool `json:"changed"`
 }
 
 // ModSec is the server-wide part of the web application firewall.

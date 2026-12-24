@@ -471,7 +471,8 @@
 		"security_advisor": "Security Advisor",
 		"modsec_config": "ModSecurity Configuration",
 		"modsec_tools": "ModSecurity Tools",
-		"modsec_vendors": "ModSecurity Vendors"
+		"modsec_vendors": "ModSecurity Vendors",
+		"userdir_tweak": "Apache mod_userdir Tweak"
 	},
 	"tooldesc": {
 		"create_account": "Create a hosting account with its site, database access and mail.",
@@ -2103,7 +2104,8 @@
 		"account_questions": "Security questions changed",
 		"account_known_ip": "Known addresses changed",
 		"modsec_change": "ModSecurity changed",
-		"modsec_vendor": "Rule set changed"
+		"modsec_vendor": "Rule set changed",
+		"security_userdir": "User directories changed"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -7910,5 +7912,16 @@
 		"set": "Rule Set",
 		"needed": "Always needed",
 		"update_now": "Update"
+	},
+	"udir": {
+		"intro": "With user directories, an address such as http://example.com/~fred shows the main website of the user \"fred\". This helps to look at a site before its domain points to this server.",
+		"traffic": "The traffic of such a request counts for the owner of example.com, not for fred.",
+		"protect_text": "The protection limits this: a user is only reachable at the user's own domains. Exceptions can be made per host.",
+		"on": "Allow addresses with /~user",
+		"protect": "Enable mod_userdir Protection",
+		"host": "Host",
+		"default": "DefaultHost",
+		"exclude": "Exclude Protection",
+		"users": "Additional Users"
 	}
 }

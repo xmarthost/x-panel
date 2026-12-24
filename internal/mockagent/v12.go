@@ -16,7 +16,7 @@ import (
 // V12Methods are the v1.2 server functions handled by mockV12.
 var V12Methods = []string{rpc.MRootVerify, rpc.MRootPassword, rpc.MTermRootOpen, rpc.MTimeGet, rpc.MTimeSet, rpc.MResolverGet, rpc.MResolverSet,
 	rpc.MReboot, rpc.MProcList, rpc.MProcKill, rpc.MProcTrace, rpc.MDiskInfo, rpc.MHostTweaksGet, rpc.MHostTweaksSet, rpc.MRootKeysGet, rpc.MRootKeysSet,
-	rpc.MModSecGet, rpc.MModSecSet, rpc.MModSecVendor, rpc.MModSecRules, rpc.MModSecHits, rpc.MHostAccessGet, rpc.MHostAccessSet, rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
+	rpc.MUserdirSet, rpc.MModSecGet, rpc.MModSecSet, rpc.MModSecVendor, rpc.MModSecRules, rpc.MModSecHits, rpc.MHostAccessGet, rpc.MHostAccessSet, rpc.MWheelGet, rpc.MWheelSet, rpc.MApacheStatus, rpc.MPkgInstall, rpc.MPkgRebuildDB}
 
 var v12 = struct {
 	zone     string
@@ -137,6 +137,8 @@ func (m *Mock) mockV12(method string, params any) (any, error) {
 			}
 		}
 		return rpc.ModSec{Available: true, Version: "2.9.6", CRS: "3.3.5", State: v12.modsec, Files: v12.msFiles}, nil
+	case rpc.MUserdirSet:
+		return rpc.UserdirSetResult{Changed: true}, nil
 	case rpc.MModSecRules:
 		return rpc.ModSecRulesResult{Rules: []modsec.Listed{
 			{ID: 920350, Msg: "Host header is a numeric IP address", Vendor: modsec.CRS, File: "REQUEST-920-PROTOCOL-ENFORCEMENT.conf"},

@@ -1019,5 +1019,11 @@ func (s *Server) SetSuspended(ctx context.Context, u *store.User, suspend bool, 
 	if !u.SystemUser {
 		return nil
 	}
-	return s.applyWeb(ctx, u)
+	if err := s.applyWeb(ctx, u); err != nil {
+		return err
+	}
+	if err := s.userdirSync(ctx); err != nil { // a suspended account is not reachable as /~user either
+		s.Log.Warn("user directories", "err", err) // tried again every ten minutes
+	}
+	return nil
 }

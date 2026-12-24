@@ -77,6 +77,7 @@ server {
     listen 80 default_server;
     listen [::]:80 default_server;
     server_name %[1]s _;
+    include /etc/nginx/xpanel-default.d/*.conf;
     location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
     location / { return 302 https://%[1]s:2083/; }
 }

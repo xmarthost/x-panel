@@ -887,6 +887,9 @@ func (s *Server) housekeeping(ctx context.Context) {
 			s.mailTick(ctx)
 			s.updatesTick(ctx, time.Now())
 			s.modsecTick(ctx, time.Now())
+			if err := s.userdirSync(ctx); err != nil {
+				s.Log.Warn("user directories", "err", err)
+			}
 			s.backupVerifyTick(ctx)   // v0.4: at most one weekly restore verification per tick
 			s.backupScheduleTick(ctx) // v0.4: at most one scheduled backup (+ retention) per tick
 		}

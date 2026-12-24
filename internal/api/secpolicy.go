@@ -75,6 +75,8 @@ func (s *Server) mountSecPolicy(r chi.Router) {
 	s.opPermReauth(r, rbac.SecurityWrite, "PUT", "/admin/security-policy", tg, "Change the security policies of the logins", SecPolicy{}, s.h(s.secPolicyPut))
 	s.opPerm(r, rbac.SecurityRead, "GET", "/admin/host-access", tg, "Host Access Control: rules in their order", nil, agentGet[rpc.HostAccess](s, rpc.MHostAccessGet))
 	s.opPermReauth(r, rbac.FirewallWrite, "PUT", "/admin/host-access", tg, "Host Access Control: replace the rules", rpc.HostAccessSetParams{}, s.h(s.hostAccessPut))
+	s.opPerm(r, rbac.SecurityRead, "GET", "/admin/userdir", tg, "Addresses of the form /~user: settings per host name", nil, s.h(s.userdirGet))
+	s.opPerm(r, rbac.SecurityWrite, "PUT", "/admin/userdir", tg, "Set where accounts can be reached as /~user", Userdir{}, s.h(s.userdirPut))
 	s.opPerm(r, rbac.SecurityRead, "GET", "/admin/security-advisor", tg, "Check the settings of the server for security problems", nil, s.h(s.securityAdvisor))
 }
 

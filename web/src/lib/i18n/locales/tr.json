@@ -471,7 +471,8 @@
 		"security_advisor": "Güvenlik Danışmanı",
 		"modsec_config": "ModSecurity Yapılandırması",
 		"modsec_tools": "ModSecurity Araçları",
-		"modsec_vendors": "ModSecurity Sağlayıcıları"
+		"modsec_vendors": "ModSecurity Sağlayıcıları",
+		"userdir_tweak": "Apache mod_userdir Ayarı"
 	},
 	"tooldesc": {
 		"create_account": "Sitesi, veritabanı erişimi ve e-postasıyla bir barındırma hesabı oluşturun.",
@@ -2103,7 +2104,8 @@
 		"account_questions": "Güvenlik soruları değiştirildi",
 		"account_known_ip": "Bilinen adresler değiştirildi",
 		"modsec_change": "ModSecurity değiştirildi",
-		"modsec_vendor": "Kural kümesi değiştirildi"
+		"modsec_vendor": "Kural kümesi değiştirildi",
+		"security_userdir": "Kullanıcı dizinleri değiştirildi"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -7910,5 +7912,16 @@
 		"set": "Kural Kümesi",
 		"needed": "Her zaman gerekli",
 		"update_now": "Güncelle"
+	},
+	"udir": {
+		"intro": "Kullanıcı dizinleriyle http://example.com/~fred gibi bir adres \"fred\" kullanıcısının ana sitesini gösterir. Alan adı bu sunucuya yönlenmeden siteye bakmaya yarar.",
+		"traffic": "Böyle bir isteğin trafiği fred'e değil, example.com sahibine sayılır.",
+		"protect_text": "Koruma bunu sınırlar: bir kullanıcıya yalnızca kendi alan adlarından ulaşılır. Ana makine başına istisna yapılabilir.",
+		"on": "/~kullanıcı adreslerine izin ver",
+		"protect": "mod_userdir Korumasını Etkinleştir",
+		"host": "Ana makine",
+		"default": "Varsayılan ana makine",
+		"exclude": "Korumayı Kaldır",
+		"users": "Ek Kullanıcılar"
 	}
 }

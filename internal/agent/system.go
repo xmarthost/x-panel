@@ -83,9 +83,8 @@ func softwareVersions(ctx context.Context) map[string]string {
 const defaultIndex = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>%[1]s</title><style>body{font-family:system-ui,sans-serif;background:#f7f8fa;color:#1b2333;display:grid;place-items:center;min-height:100vh;margin:0}
-main{text-align:center}small{color:#64748b}</style></head>
-<body><main><h1>%[1]s</h1><p>This site is hosted with xPanel. Upload your files to <code>public_html</code>.</p>
-<p><small>Bu site xPanel ile barındırılıyor. Dosyalarınızı <code>public_html</code> klasörüne yükleyin.</small></p></main></body></html>
+main{text-align:center}</style></head>
+<body><main><h1>%[1]s</h1><p>This site is hosted with xPanel. Upload your files to <code>public_html</code>.</p></main></body></html>
 `
 
 // accountExists tells the API whether a name is already used on the host.
