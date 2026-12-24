@@ -77,7 +77,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 	s.op(r, "PUT", "/admin/accounts/{id}/package", "accounts", "Change an account's package", ChangePackageReq{}, s.h(s.changeAccountPackage))
 	s.op(r, "POST", "/admin/accounts/{id}/password", "accounts", "Set an account's password", PasswordReq{}, s.h(s.setAccountPassword))
 	s.op(r, "POST", "/admin/accounts/{id}/login", "accounts", "One-time link to the user panel as this account", nil, s.h(s.loginAs))
-	s.op(r, "DELETE", "/admin/accounts/{id}", "accounts", "Terminate an account (removes all data)", nil, s.h(s.terminateAccount))
+	s.op(r, "DELETE", "/admin/accounts/{id}", "accounts", "Terminate an account (removes all data; ?keep_dns=1 keeps its DNS zones)", nil, s.h(s.terminateAccount))
 	s.mountAccountsX(r) // accountsx.go: partitions, move, rename
 	s.mountIsolation(r)
 	s.mountShield(r)   // v0.4 shield.go
@@ -93,6 +93,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.op(r, "GET", "/admin/settings", "server", "Server settings", nil, s.h(s.getSettings))
 		s.op(r, "PUT", "/admin/settings", "server", "Update server settings", SettingsReq{}, s.h(s.putSettings))
 		s.mountProviders(r)
+		s.procLogRoutes(r)
 	})
 }
 
@@ -670,6 +671,17 @@ func (s *Server) terminateAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	keep := r.URL.Query().Get("keep_dns") == "1"
+	if keep {
+		if userOf(r).Role != "admin" { // a kept zone belongs to the server
+			return nil, forbidden()
+		}
+		if err := s.rememberZones(ctx, &u); err != nil {
+			return nil, err
+		}
+	} else if err := s.forgetZones(ctx, u.ID); err != nil { // an earlier attempt may have asked for it
+		return nil, err
+	}
 	if err := s.TerminateAccount(ctx, &u); err != nil {
 		s.audit(r, "account.terminate", u.Username, err.Error(), false)
 		return nil, err
@@ -682,6 +694,9 @@ func (s *Server) terminateAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	s.audit(r, "account.terminate", u.Username, u.PrimaryDomain, true)
 	s.billingEvent(r, "account.terminated", u.ID, u.Username, map[string]any{"domain": u.PrimaryDomain})
+	if keep && s.Store.Get(keepDNSKey(u.ID), "") != "" {
+		return map[string]any{"warnings": []any{warn(WarnDNSSetupFailed, "zone", "")}}, nil
+	}
 	return nil, nil
 }
 

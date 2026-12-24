@@ -805,13 +805,14 @@ func (s *Server) Run(ctx context.Context) error {
 	go s.boxSweepLoop(ctx)  // boxtrapper.go
 	go s.probeAgent(ctx)
 	go s.runShieldPoller(ctx)
-	go s.netsecLoop(ctx) // v0.4 netsec.go: block expiry
-	go s.usagexLoop(ctx) // v0.4 usagex.go: bandwidth collector
-	go s.statsLoop(ctx)  // metrics.go: AWStats, Webalizer, log archives
-	go s.leechLoop(ctx)  // v1.1 webx.go: leech protection sweep
-	s.virusRecover(ctx)  // virusscan.go
-	go s.noticeLoop(ctx) // contact.go: limits and certificates
-	go s.bfLoop(ctx)     // v1.1 usagex.go: re-push the fail2ban allowlist
+	go s.netsecLoop(ctx)  // v0.4 netsec.go: block expiry
+	go s.usagexLoop(ctx)  // v0.4 usagex.go: bandwidth collector
+	go s.statsLoop(ctx)   // metrics.go: AWStats, Webalizer, log archives
+	go s.leechLoop(ctx)   // v1.1 webx.go: leech protection sweep
+	s.virusRecover(ctx)   // virusscan.go
+	go s.procLogLoop(ctx) // proclog.go
+	go s.noticeLoop(ctx)  // contact.go: limits and certificates
+	go s.bfLoop(ctx)      // v1.1 usagex.go: re-push the fail2ban allowlist
 	select {
 	case <-ctx.Done():
 	case err := <-errc:

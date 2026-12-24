@@ -175,7 +175,10 @@ export const adminGroups = [
 	] },
 	{ id: 'server_status', icon: Activity, adminOnly: true, tools: [
 		{ id: 'apache_status', icon: Activity, to: '/apache-status', kw: 'httpd workers scoreboard', adminOnly: true },
+		{ id: 'process_log', icon: ListChecks, to: '/process-log', kw: 'daily cpu memory user average günlük' },
 		{ id: 'server_info', icon: Info, to: '/server', kw: 'cpu memory kernel', adminOnly: true },
+		{ id: 'service_status', icon: Cpu, to: '/service-status', kw: 'up down load memory swap disk durum' },
+		{ id: 'task_queue', icon: ListChecks, to: '/task-queue', kw: 'jobs background queue iş kuyruğu' },
 		{ id: 'monitoring', icon: Activity, to: '/monitoring', kw: 'health smart raid ntp prometheus grafana fim integrity retention izleme sağlık', adminOnly: true }
 	] },
 	{ id: 'account_info', icon: ListChecks, tools: [
@@ -202,7 +205,7 @@ export const adminGroups = [
 		{ id: 'raw_apache_log', icon: FileText, to: '/for/access', kw: 'access log' },
 		{ id: 'rearrange_account', icon: HardDrive, to: '/account-fn/rearrange', kw: 'move partition home', adminOnly: true },
 		{ id: 'reset_bandwidth', icon: RefreshCw, to: '/account-fn/reset-bandwidth', kw: 'traffic' },
-		{ id: 'terminate_account', icon: UserX, to: '/accounts?action=terminate', kw: 'delete remove' },
+		{ id: 'terminate_account', icon: UserX, to: '/terminate', kw: 'delete remove' },
 		{ id: 'upgrade_account', icon: Package, to: '/account-fn/package', kw: 'package plan change' }
 	] },
 	{ id: 'multi_account', icon: Users, adminOnly: true, tools: [
@@ -257,7 +260,14 @@ export const adminGroups = [
 		{ id: 'ssl_hosts', icon: ShieldCheck, to: '/for/ssl', kw: 'certificate autossl https' }
 	] },
 	{ id: 'restart_group', icon: RefreshCw, adminOnly: true, tools: [
-		{ id: 'restart_services', icon: RefreshCw, to: '/services', kw: 'restart' }
+		{ id: 'restart_db', icon: RefreshCw, to: '/restart/db', kw: 'mysql mariadb' },
+		{ id: 'restart_dns', icon: RefreshCw, to: '/restart/dns', kw: 'powerdns named bind' },
+		{ id: 'restart_ftp', icon: RefreshCw, to: '/restart/ftp', kw: 'pure-ftpd' },
+		{ id: 'restart_http', icon: RefreshCw, to: '/restart/http', kw: 'apache nginx httpd web' },
+		{ id: 'restart_imap', icon: RefreshCw, to: '/restart/imap', kw: 'dovecot pop3' },
+		{ id: 'restart_mail', icon: RefreshCw, to: '/restart/mail', kw: 'postfix smtp exim' },
+		{ id: 'restart_php', icon: RefreshCw, to: '/restart/php', kw: 'php-fpm' },
+		{ id: 'restart_ssh', icon: RefreshCw, to: '/restart/ssh', kw: 'sshd' }
 	] },
 	{ id: 'development', icon: Code2, tools: [
 		{ id: 'api_docs', icon: BookOpen, href: '/openapi.json', kw: 'openapi rest' },

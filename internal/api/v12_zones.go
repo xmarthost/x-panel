@@ -189,6 +189,10 @@ func (s *Server) putZoneTemplate(w http.ResponseWriter, r *http.Request) (any, e
 // A zone of the server itself is a row of domains owned by root, so that a
 // name can never be used twice. root has no websites: no other code acts on it.
 func (s *Server) createServerZone(ctx context.Context, name, ip string) error {
+	return s.newServerZone(ctx, name, s.zoneTemplateIP(name, ip, ""))
+}
+
+func (s *Server) newServerZone(ctx context.Context, name string, recs []rpc.DNSRecord) error {
 	root, err := s.userByName(ctx, rootUser)
 	if err != nil {
 		return bad("root_account_missing")
@@ -211,7 +215,7 @@ func (s *Server) createServerZone(ctx context.Context, name, ip string) error {
 	}); err != nil {
 		return err
 	}
-	if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: rootUser, Zone: name, Records: s.zoneTemplateIP(name, ip, "")}, nil); err != nil {
+	if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: rootUser, Zone: name, Records: recs}, nil); err != nil {
 		s.deleteRow(ctx, "domains", id)
 		return err
 	}

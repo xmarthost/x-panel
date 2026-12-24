@@ -948,7 +948,7 @@ func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
 			return err
 		}
 	}
-	return s.Store.Tx(ctx, func(tx *sql.Tx) error {
+	if err := s.Store.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM pma_users WHERE owner_id=?`, u.ID); err != nil {
 			return err
 		}
@@ -957,7 +957,11 @@ func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
 		}
 		_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id=?`, u.ID)
 		return err
-	})
+	}); err != nil {
+		return err
+	}
+	s.restoreZones(ctx, u.ID) // keepdns.go: only when it was asked for
+	return nil
 }
 
 // SetSuspended suspends or unsuspends an account (system login + all vhosts).
