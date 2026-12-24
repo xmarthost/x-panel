@@ -469,7 +469,20 @@ func (s *Server) loadSession(next http.Handler) http.Handler {
 		if err == nil && c.Value != "" {
 			ss, err := store.One[store.Session](r.Context(), s.Store.R, `SELECT * FROM sessions WHERE id_hash=?`, auth.SHA256Hex(c.Value))
 			now := time.Now().Unix()
-			if err == nil && ss.Realm == realm && ss.ExpiresAt > now && now-ss.LastSeen < 2*3600 && tokenMatches(r, &ss) && sameNetwork(s.tweakStr("session_ip_check"), ss.IP, s.clientIP(r)) && (ss.Mailbox != "") == (realm == RealmWebmail) {
+			valid := err == nil && ss.Realm == realm && ss.ExpiresAt > now && now-ss.LastSeen < s.sessionIdle() && tokenMatches(r, &ss) && (ss.Mailbox != "") == (realm == RealmWebmail)
+			if valid && !sameNetwork(s.tweakStr("session_ip_check"), ss.IP, s.clientIP(r)) {
+				// another address: the session ends for everybody who has it
+				valid = false
+				if _, err := s.Store.DB.Exec(`DELETE FROM sessions WHERE id_hash=?`, ss.IDHash); err != nil {
+					s.Log.Warn("session end", "err", err)
+				}
+				who := ss.Mailbox
+				if u, err := s.userByID(r.Context(), ss.UserID); err == nil && who == "" {
+					who = u.Username
+				}
+				s.audit(r, "auth.address_changed", who, "from "+ss.IP, false)
+			}
+			if valid {
 				u, uerr := s.userByID(r.Context(), ss.UserID)
 				if uerr == nil && (u.Status == "active" || ss.ImpersonatorID != 0 && realm != RealmWebmail) {
 					if now-ss.LastSeen > 60 {
@@ -899,7 +912,7 @@ func (s *Server) prune(ctx context.Context) {
 		sql string
 		arg []any
 	}{
-		{`DELETE FROM sessions WHERE expires_at<? OR last_seen<?`, []any{now, now - 2*3600}},
+		{`DELETE FROM sessions WHERE expires_at<? OR last_seen<?`, []any{now, now - s.sessionIdle()}},
 		{`DELETE FROM once_tokens WHERE expires_at<?`, []any{now}},
 		{`DELETE FROM password_links WHERE expires_at<?`, []any{now}},
 		{`DELETE FROM pma_tokens WHERE expires_at<?`, []any{now}},

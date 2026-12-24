@@ -2019,7 +2019,8 @@
 		"ip_range_add": "IPv6 aralığı eklendi",
 		"ip_range_delete": "IPv6 aralığı silindi",
 		"ip_migrate": "Yeni IP adreslerine taşıma başlatıldı",
-		"account_ip6": "Hesabın IPv6 adresi değiştirildi"
+		"account_ip6": "Hesabın IPv6 adresi değiştirildi",
+		"auth_address_changed": "Oturum sona erdi: adres değişti"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -6500,7 +6501,7 @@
 		"n_login_autocomplete": "Tarayıcıların girişi hatırlamasına izin ver",
 		"h_login_autocomplete": "Kapalıyken giriş sayfaları tarayıcıdan ad ve parolayı doldurmamasını ister. Bazı tarayıcılar bu isteği dikkate almaz.",
 		"n_session_ip_check": "Girişi IP adresine bağla",
-		"h_session_ip_check": "Çalınan oturum başka adresten çalışmaz. \"Sıkı\" seçiliyken adresi değişenler, örneğin telefonda, yeniden giriş yapmalıdır.",
+		"h_session_ip_check": "Adres değişince oturum sona erer ve kişi yeniden giriş yapar. \"Gevşek\" aynı ağdaki (/24) adreslere izin verir. IPv6 için her iki durumda da ağ (/64) sayılır, çünkü cihazlar adresin geri kalanını kendiliğinden değiştirir.",
 		"n_ssl_key_type": "SSL anahtarlarının varsayılan türü",
 		"h_ssl_key_type": "Tür seçmemiş hesapların yeni sertifikaları için. RSA 2048 her yerde çalışır; ECDSA daha hızlıdır ve güncel tüm tarayıcılarla çalışır.",
 		"n_leech_sweep_minutes": "Korunan klasörlerde paylaşılan parolaları denetleme aralığı",
@@ -6558,6 +6559,11 @@
 		"n_feature_cloudflare": "Cloudflare",
 		"h_feature_cloudflare": "Hesapların Cloudflare bölgelerini bağlamasını sağlar.",
 		"n_feature_leech_protection": "Leech Protection",
-		"h_feature_leech_protection": "Korunan bir klasörün parolasının ne sıklıkta kullanılabileceğini sınırlar."
+		"h_feature_leech_protection": "Korunan bir klasörün parolasının ne sıklıkta kullanılabileceğini sınırlar.",
+		"u_hours": "saat",
+		"n_session_idle_hours": "Şu süre işlem yapılmazsa çıkış yap",
+		"h_session_idle_hours": "Aynı adresteki oturum, bu süre içinde en az bir kez kullanıldıkça açık kalır.",
+		"n_session_max_days": "Bir girişin en uzun süresi",
+		"h_session_max_days": "Bu süreden sonra herkes, çalışırken bile, yeniden giriş yapmalıdır."
 	}
 }

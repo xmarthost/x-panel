@@ -101,7 +101,9 @@ var tweakCatalogue = func() []tweak {
 		tweak{Key: "logout_url", Kind: "string", Default: "", Off: "none", Max: 500, Group: "redirection"},
 
 		on("security", "login_autocomplete"),
-		tweak{Key: "session_ip_check", Kind: "enum", Default: "disabled", Options: []string{"disabled", "loose", "strict"}, Group: "security"},
+		tweak{Key: "session_ip_check", Kind: "enum", Default: "strict", Options: []string{"disabled", "loose", "strict"}, Group: "security"},
+		num("security", "session_idle_hours", "24", "hours", "", 1, 720),
+		num("security", "session_max_days", "30", "days", "", 1, 365),
 		tweak{Key: "ssl_key_type", Kind: "enum", Default: certs.KeyTypes[0], Options: certs.KeyTypes, Group: "security"},
 		num("security", "leech_sweep_minutes", "10", "minutes", "", 5, 1440),
 
@@ -288,7 +290,12 @@ func (s *Server) newZoneRecords(zone string, recs []rpc.DNSRecord, dmarc bool) [
 
 // ---- sessions -----------------------------------------------------------------------
 
+// sessionIdle is how long a session may be unused, in seconds.
+func (s *Server) sessionIdle() int64 { return int64(s.tweakInt("session_idle_hours", 24)) * 3600 }
+
 // sameNetwork compares the address of a session with the one of a request.
+// IPv6 devices change the last half of their address every day by themselves,
+// so there the network counts in both modes.
 func sameNetwork(mode, a, b string) bool {
 	if mode == "disabled" || a == b {
 		return true
@@ -299,7 +306,7 @@ func sameNetwork(mode, a, b string) bool {
 		return false
 	}
 	x, y = x.Unmap(), y.Unmap()
-	if mode != "loose" || x.Is4() != y.Is4() {
+	if x.Is4() != y.Is4() || mode != "loose" && x.Is4() {
 		return x == y
 	}
 	bits := 24

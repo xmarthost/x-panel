@@ -2019,7 +2019,8 @@
 		"ip_range_add": "IPv6 range added",
 		"ip_range_delete": "IPv6 range deleted",
 		"ip_migrate": "Move to new IP addresses started",
-		"account_ip6": "IPv6 address of an account changed"
+		"account_ip6": "IPv6 address of an account changed",
+		"auth_address_changed": "Session ended: address changed"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -6500,7 +6501,7 @@
 		"n_login_autocomplete": "Let browsers remember the login",
 		"h_login_autocomplete": "When this is off, the login pages ask the browser not to fill in the name and the password. Some browsers ignore the request.",
 		"n_session_ip_check": "Bind a login to its IP address",
-		"h_session_ip_check": "A stolen session does not work from another address. With \"strict\", people whose address changes, for example on a phone, must log in again.",
+		"h_session_ip_check": "When the address changes, the session ends and the person logs in again. \"Loose\" allows addresses of the same network (/24). For IPv6 the network (/64) counts in both cases, because devices change the rest of the address by themselves.",
 		"n_ssl_key_type": "Default type of SSL keys",
 		"h_ssl_key_type": "For new certificates of accounts that did not choose a type. RSA 2048 works everywhere; ECDSA is faster and works with every current browser.",
 		"n_leech_sweep_minutes": "Check protected folders for shared passwords every",
@@ -6558,6 +6559,11 @@
 		"n_feature_cloudflare": "Cloudflare",
 		"h_feature_cloudflare": "Lets accounts connect their Cloudflare zones.",
 		"n_feature_leech_protection": "Leech Protection",
-		"h_feature_leech_protection": "Limits how often a password of a protected folder can be used."
+		"h_feature_leech_protection": "Limits how often a password of a protected folder can be used.",
+		"u_hours": "hours",
+		"n_session_idle_hours": "Log out after no activity for",
+		"h_session_idle_hours": "A session at the same address stays open as long as it is used at least once in this time.",
+		"n_session_max_days": "Longest time of one login",
+		"h_session_max_days": "After this time everybody has to log in again, also while working."
 	}
 }

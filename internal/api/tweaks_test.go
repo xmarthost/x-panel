@@ -39,7 +39,7 @@ func TestSameNetwork(t *testing.T) {
 		ok         bool
 	}{{"disabled", "192.0.2.1", "198.51.100.1", true}, {"loose", "192.0.2.1", "192.0.2.200", true}, {"loose", "192.0.2.1", "198.51.100.1", false},
 		{"strict", "192.0.2.1", "192.0.2.2", false}, {"strict", "::ffff:192.0.2.1", "192.0.2.1", true}, {"loose", "2001:db8::1", "2001:db8::ffff", true},
-		{"loose", "2001:db8::1", "192.0.2.1", false}, {"strict", "", "192.0.2.1", false}} {
+		{"loose", "2001:db8::1", "192.0.2.1", false}, {"strict", "2001:db8::1", "2001:db8::2", true}, {"strict", "2001:db8::1", "2001:db8:1::1", false}, {"strict", "", "192.0.2.1", false}} {
 		if got := sameNetwork(c.mode, c.a, c.b); got != c.ok {
 			t.Errorf("%+v: %v", c, got)
 		}
@@ -128,5 +128,35 @@ func TestMayEnter(t *testing.T) {
 		if got := e.srv.mayEnter(c.by, c.u); got != c.ok {
 			t.Errorf("%s by %d on %d: %v", c.mode, c.by.ID, c.u.ID, got)
 		}
+	}
+}
+
+// Two logins in one browser do not end each other, and a session that turns
+// up at another address is over.
+func TestSessionCookieAndAddress(t *testing.T) {
+	e := newEnv(t)
+	a := mustLoginAdmin(t, e)
+	var hash, ip string
+	var exp int64
+	if err := e.srv.Store.DB.QueryRow(`SELECT id_hash, ip, expires_at FROM sessions ORDER BY created_at DESC LIMIT 1`).Scan(&hash, &ip, &exp); err != nil {
+		t.Fatal(err)
+	}
+	if left := exp - e.srv.Now().Unix(); left < 29*86400 {
+		t.Errorf("session lasts %d s", left)
+	}
+	if _, err := e.srv.Store.DB.Exec(`UPDATE sessions SET last_seen=last_seen-20*3600`); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := a.call("GET", "/api/v1/auth/me", nil); code != 200 {
+		t.Fatalf("idle for 20 hours: %d", code)
+	}
+	if _, err := e.srv.Store.DB.Exec(`UPDATE sessions SET ip='192.0.2.77'`); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := a.call("GET", "/api/v1/auth/me", nil); code != 401 {
+		t.Fatalf("another address: %d", code)
+	}
+	if e.srv.count(`SELECT COUNT(*) FROM sessions WHERE id_hash=?`, hash) != 0 || e.srv.count(`SELECT COUNT(*) FROM audit_log WHERE action='auth.address_changed'`) != 1 {
+		t.Error("the session is still there")
 	}
 }

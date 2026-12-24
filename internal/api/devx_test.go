@@ -210,6 +210,10 @@ func TestDevxTerminalWS(t *testing.T) {
 	e := newEnv(t)
 	u := e.tenant("alice", "alice.test")
 	a := mustLogin(t, e, e.user, "alice", "")
+	// the socket below comes from another address than the recorded requests
+	if err := e.srv.Store.Set("session_ip_check", "disabled"); err != nil {
+		t.Fatal(err)
+	}
 	ts := httptest.NewServer(e.user)
 	defer ts.Close()
 	dial := func(origin string) (*websocket.Conn, int) {

@@ -445,7 +445,7 @@ func (s *Server) listSessions(w http.ResponseWriter, r *http.Request) (any, erro
 	u, cur := userOf(r), sessionOf(r)
 	now := time.Now().Unix()
 	ss, err := store.Select[store.Session](r.Context(), s.Store.R,
-		`SELECT * FROM sessions WHERE user_id=? AND expires_at>? AND last_seen>? ORDER BY last_seen DESC`, u.ID, now, now-2*3600)
+		`SELECT * FROM sessions WHERE user_id=? AND expires_at>? AND last_seen>? ORDER BY last_seen DESC`, u.ID, now, now-s.sessionIdle())
 	if err != nil {
 		return nil, err
 	}

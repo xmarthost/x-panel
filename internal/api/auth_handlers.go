@@ -287,9 +287,10 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 		return nil, err
 	}
 	now := time.Now().Unix()
+	life := s.tweakInt("session_max_days", 30) * 86400
 	realm := realmOf(r)
 	_, err = s.Store.DB.Exec(`INSERT INTO sessions(id_hash,user_id,impersonator_id,realm,csrf,ip,user_agent,created_at,expires_at,last_seen,url_token,mailbox) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+12*3600, now, urlTok, box)
+		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+int64(life), now, urlTok, box)
 	if err != nil {
 		return nil, err
 	}
@@ -298,8 +299,9 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 			s.Log.Warn("last login update", "err", err)
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: "/", HttpOnly: true,
-		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: 12 * 3600})
+	// the path keeps the logins of several tabs apart: a second login does not end the first
+	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: sessPrefix + urlTok, HttpOnly: true,
+		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
 	ctx := context.WithValue(r.Context(), kUser, u)
 	who := u.Username
 	if box != "" {
@@ -351,7 +353,9 @@ func CreateOnceToken(st *store.Store, userID int64, realm string, impersonator i
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) (any, error) {
+	path := "/"
 	if ss := sessionOf(r); ss != nil {
+		path = sessPrefix + ss.URLToken
 		if _, err := s.Store.DB.Exec(`DELETE FROM sessions WHERE id_hash=?`, ss.IDHash); err != nil {
 			return nil, err
 		}
@@ -360,7 +364,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) (any, error) {
 	if realmOf(r) == RealmWebmail {
 		s.roundcubeSignOut(w)
 	}
-	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realmOf(r)), Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realmOf(r)), Value: "", Path: path, MaxAge: -1, HttpOnly: true, Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode})
 	return map[string]string{"url": s.tweakStr("logout_url")}, nil
 }
 
