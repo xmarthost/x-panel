@@ -34,10 +34,10 @@ func TestAdminxEditResellerEnforcedOnCreate(t *testing.T) {
 	rid := e.reseller("rsa")
 	pa, pb := e.resellerPkg(rid, "rsa_small", 1000), e.resellerPkg(rid, "rsa_other", 1000)
 	admin := mustLoginAdmin(t, e)
-	if c, m := admin.call("PUT", fmt.Sprintf("/api/v1/admin/resellers/%d/limits", rid), map[string]any{"max_accounts": 1, "bandwidth_mb": 1500, "allowed_packages": []int64{pa}, "acl": []string{"accounts.read", "accounts.create"}}); c != 200 {
+	if c, m := admin.call("PUT", fmt.Sprintf("/api/v1/admin/resellers/%d/limits", rid), map[string]any{"max_accounts": 1, "bandwidth_mb": 1500, "packages_on": true, "package_counts": map[string]int64{fmt.Sprint(pa): -1}, "privs": []string{"list-accts", "create-acct"}}); c != 200 {
 		t.Fatalf("edit reseller: %d %v", c, m)
 	}
-	if c, m := admin.call("PUT", fmt.Sprintf("/api/v1/admin/resellers/%d/limits", rid), map[string]any{"acl": []string{"server.write"}}); c != 400 || m["error"] != "invalid_acl" {
+	if c, m := admin.call("PUT", fmt.Sprintf("/api/v1/admin/resellers/%d/limits", rid), map[string]any{"privs": []string{"server.write"}}); c != 400 || m["error"] != "unknown_privilege" {
 		t.Fatalf("acl beyond role: %d %v", c, m)
 	}
 	if c, m := admin.call("GET", fmt.Sprintf("/api/v1/admin/resellers/%d/limits", rid), nil); c != 200 || m["limits"].(map[string]any)["max_accounts"].(float64) != 1 {
@@ -89,6 +89,8 @@ func TestAdminxModifyAccountOwnership(t *testing.T) {
 	db.Exec(`UPDATE users SET owner_id=?, package_id=? WHERE id=?`, r1, p1, c1.ID)
 	db.Exec(`UPDATE users SET owner_id=? WHERE id=?`, r2, c2.ID)
 	s1 := mustLogin(t, e, e.admin, "rsone", "192.0.2.41")
+	b, _ := json.Marshal(append(standardPrivs(), "allow-shell", "allow-unlimited-pkgs"))
+	db.Exec(`INSERT INTO reseller_limits(user_id,privs) VALUES(?,?)`, r1, string(b))
 	// foreign account: 404
 	if c, _ := s1.call("PUT", fmt.Sprintf("/api/v1/admin/accounts/%d/modify", c2.ID), map[string]any{"shell_access": true}); c != 404 {
 		t.Fatalf("foreign: %d", c)
@@ -141,9 +143,9 @@ func TestAdminxModifyAccountOwnership(t *testing.T) {
 	if c, m := s1.call("PUT", fmt.Sprintf("/api/v1/admin/accounts/%d/modify", c1.ID), map[string]any{"email": "not-an-email"}); c != 400 || m["error"] != "invalid_email" {
 		t.Fatalf("bad email: %d %v", c, m)
 	}
-	// admin moves c2 to r1: the package is not r1's → 403
+	// the administrator may move an account whatever its package is
 	admin := mustLoginAdmin(t, e)
-	if c, m := admin.call("PUT", fmt.Sprintf("/api/v1/admin/accounts/%d/modify", c2.ID), map[string]any{"owner_id": r1}); c != 403 || m["error"] != "package_not_owned" {
+	if c, m := admin.call("PUT", fmt.Sprintf("/api/v1/admin/accounts/%d/modify", c2.ID), map[string]any{"owner_id": r1}); c != 200 {
 		t.Fatalf("move w/o package: %d %v", c, m)
 	}
 	if c, m := admin.call("PUT", fmt.Sprintf("/api/v1/admin/accounts/%d/modify", c2.ID), map[string]any{"owner_id": r1, "package_id": p1}); c != 200 {

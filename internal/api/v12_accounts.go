@@ -50,6 +50,7 @@ func (s *Server) mountV12Accounts(r chi.Router) {
 		r.Method(m, "/admin/as/{id}/*", as)
 	}
 	s.mountV12Zones(r)
+	s.mountResellers(r)
 }
 
 // ---- account flags --------------------------------------------------------------
@@ -90,10 +91,16 @@ func (s *Server) putAccountFlags(w http.ResponseWriter, r *http.Request) (any, e
 	}
 	detail := []string{}
 	if in.Demo != nil {
+		if err := s.mustMay(r.Context(), userOf(r), "demo", "demo-setup"); err != nil {
+			return nil, err
+		}
 		u.Demo = *in.Demo
 		detail = append(detail, "demo="+strconv.FormatBool(u.Demo))
 	}
 	if in.MustChangePassword != nil {
+		if err := s.mustMay(r.Context(), userOf(r), "must_change_password", "passwd"); err != nil {
+			return nil, err
+		}
 		u.MustChange = *in.MustChangePassword
 		detail = append(detail, "must_change_password="+strconv.FormatBool(u.MustChange))
 	}

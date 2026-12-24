@@ -35,7 +35,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,7 +64,7 @@ func (s *Server) mountAdminx(r chi.Router) {
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/defaults", "accounts", "What a new account gets: address, name servers and SPF record", nil, s.h(s.accountDefaults))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/{id}/modify", "accounts", "Modify Account: current package, owner, shell access, overrides, contact email", nil, s.h(s.getModifyAccount))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/modify", "accounts", "Modify Account (package, owner [admin], shell access, domain overrides, contact email)", ModifyAccountReq{}, s.h(s.putModifyAccount))
-	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/resellers/{id}/limits", "accounts", "Edit Reseller: limits, allowed packages, ACL", nil, s.h(s.getResellerLimits))
+	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/resellers/{id}/limits", "accounts", "Edit Reseller: limits, packages, privileges, name servers, addresses", nil, s.h(s.getResellerLimits))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/resellers/{id}/limits", "accounts", "Edit Reseller (admin only)", ResellerLimitsReq{}, s.h(s.putResellerLimits))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/updates/prefs", "server", "Update preferences", nil, s.h(s.getUpdatePrefs))
 	s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/updates/prefs", "server", "Set update preferences", UpdatePrefs{}, s.h(s.putUpdatePrefs))
@@ -80,7 +80,7 @@ func (s *Server) mountAdminxUser(r chi.Router) {
 	s.subUserRoutes(r)
 }
 
-func (s *Server) accountDefaults(_ http.ResponseWriter, _ *http.Request) (any, error) {
+func (s *Server) accountDefaults(_ http.ResponseWriter, r *http.Request) (any, error) {
 	const example = "example.com"
 	spf := ""
 	for _, rec := range s.zoneTemplate(example, "") {
@@ -88,7 +88,12 @@ func (s *Server) accountDefaults(_ http.ResponseWriter, _ *http.Request) (any, e
 			spf = c
 		}
 	}
-	return map[string]any{"ip": s.serverIP(), "nameservers": s.nameservers(), "spf": spf}, nil
+	me := userOf(r)
+	ip := s.resellerMainIP(r.Context(), me)
+	if ip == "" {
+		ip = s.serverIP()
+	}
+	return map[string]any{"ip": ip, "nameservers": s.nameserversFor(r.Context(), &store.User{OwnerID: &me.ID}), "spf": strings.ReplaceAll(spf, s.serverIP(), ip)}, nil
 }
 
 func adminOnly(r *http.Request) error {
@@ -211,6 +216,36 @@ func validContactEmail(e string) error {
 	return nil
 }
 
+// modifyPrivs: each part of Modify Account has its own privilege.
+func (s *Server) modifyPrivs(ctx context.Context, me *store.User, in *ModifyAccountReq, primary bool) error {
+	need := map[string]bool{}
+	need["upgrade-account"] = in.PackageID != nil
+	need["allow-shell"] = in.Shell != "" && in.Shell != "none" || in.ShellAccess != nil && *in.ShellAccess
+	need["edit-account"] = in.Email != nil || primary || in.MaxAddonDomains != nil || in.MaxSubdomains != nil || in.ResetOverrides
+	for k := range in.Limits {
+		switch k {
+		case "disk_mb":
+			need["quota"] = true
+		case "bandwidth_mb":
+			need["limit-bandwidth"] = true
+		default:
+			need["edit-account"] = true
+		}
+	}
+	for c, on := range need {
+		if on {
+			codes := []string{c}
+			if c != "allow-shell" && c != "upgrade-account" {
+				codes = append(codes, "edit-account")
+			}
+			if err := s.mustMay(ctx, me, "", codes...); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in ModifyAccountReq
 	if err := decode(r, &in); err != nil {
@@ -248,7 +283,10 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	if err := validOverride(in.MaxSubdomains, "max_subdomains"); err != nil {
 		return nil, err
 	}
-	if err := checkLimitOverrides(in.Limits, me); err != nil {
+	if err := s.checkLimitOverrides(r.Context(), in.Limits, me); err != nil {
+		return nil, err
+	}
+	if err := s.modifyPrivs(r.Context(), me, &in, newPrimaryID != 0); err != nil {
 		return nil, err
 	}
 	var email string
@@ -276,30 +314,30 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	ownerID := u.OwnerID
 	var newOwner *store.User
+	if in.OwnerID != nil && *in.OwnerID == 0 { // the server itself
+		in.OwnerID = &me.ID
+		if root, err := s.userByName(ctx, rootUser); err == nil {
+			in.OwnerID = &root.ID
+		}
+	}
 	if in.OwnerID != nil && (u.OwnerID == nil || *u.OwnerID != *in.OwnerID) {
-		if u.Role != "user" {
+		o, err := s.userByID(ctx, *in.OwnerID)
+		if u.Role != "user" && (err != nil || o.Role != "admin" && o.ID != u.ID) { // a reseller belongs to the server or to itself
 			return nil, &apiError{Status: 409, Code: "owner_change_not_allowed", Field: "owner_id"}
 		}
-		o, err := s.userByID(ctx, *in.OwnerID)
 		if err != nil || (o.Role != "reseller" && o.Role != "admin") || o.Status == "terminating" {
 			return nil, badField("invalid_owner", "owner_id")
 		}
 		newOwner, ownerID = &o, in.OwnerID
 	}
-	// the reseller that will own the account after the change (if any)
+	// limits bind what a reseller does itself; the administrator may go past them
 	var reseller *store.User
-	switch {
-	case newOwner != nil && newOwner.Role == "reseller":
-		reseller = newOwner
-	case newOwner == nil && me.Role == "reseller":
+	if me.Role == "reseller" {
 		reseller = me
 	}
 	pkgChanged := in.PackageID != nil && (u.PackageID == nil || *u.PackageID != *in.PackageID)
-	if reseller != nil && (pkgChanged || newOwner != nil) {
-		if pkg.OwnerID == nil || *pkg.OwnerID != reseller.ID {
-			return nil, &apiError{Status: 403, Code: "package_not_owned", Field: "package_id"}
-		}
-		if err := s.checkResellerLimits(ctx, reseller, pkg, u.ID); err != nil {
+	if reseller != nil && pkgChanged {
+		if err := s.resellerPackageAllowed(ctx, reseller, pkg); err != nil {
 			return nil, err
 		}
 	}
@@ -321,9 +359,10 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 	setLimits(&pkg, limits)
 	_, diskChanged := in.Limits["disk_mb"]
 	diskChanged = diskChanged || in.ResetOverrides
+	_, bwChanged := in.Limits["bandwidth_mb"]
 	if err := s.Store.Tx(ctx, func(tx *sql.Tx) error {
-		if reseller != nil && (pkgChanged || newOwner != nil || diskChanged) {
-			if err := checkResellerAllocation(ctx, tx, reseller, pkg, u.ID, newOwner != nil); err != nil {
+		if reseller != nil && (pkgChanged || diskChanged || bwChanged) {
+			if err := s.checkResellerAllocation(ctx, tx, reseller, pkg, u.ID, false); err != nil {
 				return err
 			}
 		}
@@ -493,31 +532,53 @@ func maskEmail(e string) string {
 	return l[:1] + "***@" + d
 }
 
-// ---- Edit Reseller ----------------------------------------------------------------
+// ---- Edit Reseller: limits ---------------------------------------------------------
 
 type ResellerLimitsReq struct {
-	MaxAccounts     *int64    `json:"max_accounts,omitempty"`     // -1 unlimited
-	DiskMB          *int64    `json:"disk_mb,omitempty"`          // -1 no pool limit
-	BandwidthMB     *int64    `json:"bandwidth_mb,omitempty"`     // -1 no pool limit
-	AllowedPackages *[]int64  `json:"allowed_packages,omitempty"` // [] = all own packages
-	ACL             *[]string `json:"acl,omitempty"`              // [] = full reseller role
+	MaxAccounts   *int64           `json:"max_accounts,omitempty"` // -1 unlimited
+	DiskMB        *int64           `json:"disk_mb,omitempty"`      // -1 no limit
+	DiskOver      *bool            `json:"disk_over,omitempty"`    // count what is used, not what the accounts may use
+	BandwidthMB   *int64           `json:"bandwidth_mb,omitempty"` // -1 no limit
+	BandwidthOver *bool            `json:"bandwidth_over,omitempty"`
+	PackagesOn    *bool            `json:"packages_on,omitempty"`    // only the packages of package_counts
+	PackageCounts map[string]int64 `json:"package_counts,omitempty"` // package id -> accounts that may use it, -1 any number
+	Privs         *[]string        `json:"privs,omitempty"`
+	Nameservers   *[]string        `json:"nameservers,omitempty"` // [] = those of the server
+	IPsOn         *bool            `json:"ips_on,omitempty"`      // dedicated addresses only from ips
+	IPs           *[]string        `json:"ips,omitempty"`
+	MainIP        *string          `json:"main_ip,omitempty"` // shared address of new accounts, "" = the server's
 }
 
 type resellerLimits struct {
-	MaxAccounts     int64    `json:"max_accounts"`
-	DiskMB          int64    `json:"disk_mb"`
-	BandwidthMB     int64    `json:"bandwidth_mb"`
-	AllowedPackages []int64  `json:"allowed_packages"`
-	ACL             []string `json:"acl"`
+	MaxAccounts   int64            `json:"max_accounts"`
+	DiskMB        int64            `json:"disk_mb"`
+	DiskOver      bool             `json:"disk_over"`
+	BandwidthMB   int64            `json:"bandwidth_mb"`
+	BandwidthOver bool             `json:"bandwidth_over"`
+	PackagesOn    bool             `json:"packages_on"`
+	PackageCounts map[string]int64 `json:"package_counts"`
+	Privs         []string         `json:"privs"`
+	Nameservers   []string         `json:"nameservers"`
+	IPsOn         bool             `json:"ips_on"`
+	IPs           []string         `json:"ips"`
+	MainIP        string           `json:"main_ip"`
 }
 
 func (s *Server) resellerLimitsOf(ctx context.Context, q rowQuerier, u *store.User) resellerLimits {
-	l := resellerLimits{MaxAccounts: u.MaxAccounts, DiskMB: u.ResellerDiskMB, BandwidthMB: Unlimited, AllowedPackages: []int64{}, ACL: []string{}}
-	var ap, acl string
-	if err := q.QueryRowContext(ctx, `SELECT bandwidth_mb, allowed_packages, acl FROM reseller_limits WHERE user_id=?`, u.ID).Scan(&l.BandwidthMB, &ap, &acl); err == nil {
-		_ = json.Unmarshal([]byte(ap), &l.AllowedPackages)
-		_ = json.Unmarshal([]byte(acl), &l.ACL)
+	l := resellerLimits{MaxAccounts: u.MaxAccounts, DiskMB: u.ResellerDiskMB, BandwidthMB: Unlimited, PackageCounts: map[string]int64{}, Nameservers: []string{}, IPs: []string{}}
+	var old, counts, ips, ns string
+	if err := q.QueryRowContext(ctx, `SELECT bandwidth_mb, allowed_packages, disk_over, bandwidth_over, packages_on, package_counts, ips_on, ips, main_ip, nameservers FROM reseller_limits WHERE user_id=?`, u.ID).
+		Scan(&l.BandwidthMB, &old, &l.DiskOver, &l.BandwidthOver, &l.PackagesOn, &counts, &l.IPsOn, &ips, &l.MainIP, &ns); err == nil {
+		var ids []int64 // chosen before a number could be set
+		_ = json.Unmarshal([]byte(old), &ids)
+		for _, id := range ids {
+			l.PackageCounts[strconv.FormatInt(id, 10)] = Unlimited
+		}
+		_ = json.Unmarshal([]byte(counts), &l.PackageCounts)
+		_ = json.Unmarshal([]byte(ips), &l.IPs)
+		l.Nameservers = strings.Fields(ns)
 	}
+	l.Privs = s.privsOf(ctx, q, u.ID)
 	return l
 }
 
@@ -529,6 +590,16 @@ func (s *Server) resellerByParam(r *http.Request) (store.User, error) {
 	return u, nil
 }
 
+// resellerPackage is a package in the table of Edit Reseller.
+type resellerPackage struct {
+	ID          int64  `db:"id" json:"id"`
+	Name        string `db:"name" json:"name"`
+	Own         bool   `db:"own" json:"own"`
+	Used        int64  `db:"used" json:"used"` // accounts of the reseller that have it
+	DiskMB      int64  `db:"disk_mb" json:"disk_mb"`
+	BandwidthMB int64  `db:"bandwidth_mb" json:"bandwidth_mb"`
+}
+
 func (s *Server) getResellerLimits(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := adminOnly(r); err != nil {
 		return nil, err
@@ -537,16 +608,22 @@ func (s *Server) getResellerLimits(w http.ResponseWriter, r *http.Request) (any,
 	if err != nil {
 		return nil, err
 	}
-	l := s.resellerLimitsOf(r.Context(), s.Store.R, &u)
-	var used struct{ accounts, disk, bw int64 }
-	_ = s.Store.R.QueryRowContext(r.Context(), `SELECT COUNT(*), COALESCE(SUM(MAX(COALESCE(o.disk_mb,p.disk_mb),0)),0), COALESCE(SUM(MAX(COALESCE(o.bandwidth_mb,p.bandwidth_mb),0)),0)
-		FROM users c LEFT JOIN packages p ON p.id=c.package_id LEFT JOIN account_overrides o ON o.user_id=c.id WHERE c.owner_id=?`, u.ID).Scan(&used.accounts, &used.disk, &used.bw)
-	pkgs, err := store.Select[store.Package](r.Context(), s.Store.R, `SELECT *, 0 AS accounts FROM packages WHERE owner_id=? ORDER BY name`, u.ID)
+	ctx := r.Context()
+	use := map[string]int64{"accounts": s.count(`SELECT COUNT(*) FROM users WHERE owner_id=?`, u.ID)}
+	for k, q := range resellerUse {
+		var n int64
+		if err := s.Store.R.QueryRowContext(ctx, q, u.ID, 0, s.Now().UTC().Format("2006-01")).Scan(&n); err != nil {
+			return nil, err
+		}
+		use[k] = n
+	}
+	pkgs, err := store.Select[resellerPackage](ctx, s.Store.R, `SELECT p.id, p.name, COALESCE(p.owner_id=?1,0) AS own, p.disk_mb, p.bandwidth_mb,
+		(SELECT COUNT(*) FROM users c WHERE c.package_id=p.id AND c.owner_id=?1) AS used FROM packages p
+		LEFT JOIN users o ON o.id=p.owner_id WHERE p.owner_id IS NULL OR p.owner_id=?1 OR o.role='admin' ORDER BY p.name`, u.ID)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"id": u.ID, "username": u.Username, "limits": l, "acl_choices": rbac.Perms(rbac.Reseller), "packages": pkgs,
-		"used": map[string]int64{"accounts": used.accounts, "disk_mb": used.disk, "bandwidth_mb": used.bw}}, nil
+	return map[string]any{"id": u.ID, "username": u.Username, "limits": s.resellerLimitsOf(ctx, s.Store.R, &u), "packages": pkgs, "used": use, "server_ip": s.serverIP(), "server_nameservers": s.nameservers()}, nil
 }
 
 func (s *Server) putResellerLimits(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -561,145 +638,149 @@ func (s *Server) putResellerLimits(w http.ResponseWriter, r *http.Request) (any,
 	if err != nil {
 		return nil, err
 	}
-	l := s.resellerLimitsOf(r.Context(), s.Store.DB, &u)
-	chk := func(v *int64, field string, dst *int64) error {
-		if v == nil {
-			return nil
+	ctx := r.Context()
+	l := s.resellerLimitsOf(ctx, s.Store.DB, &u)
+	for _, x := range []struct {
+		v     *int64
+		field string
+		dst   *int64
+	}{{in.MaxAccounts, "max_accounts", &l.MaxAccounts}, {in.DiskMB, "disk_mb", &l.DiskMB}, {in.BandwidthMB, "bandwidth_mb", &l.BandwidthMB}} {
+		if x.v == nil {
+			continue
 		}
-		if *v < -1 || *v == 0 && field != "max_accounts" || *v > maxSizeMB {
-			return &apiError{Status: 400, Code: "invalid_limit", Field: field, Max: maxSizeMB}
+		if *x.v < -1 || *x.v == 0 && x.field != "max_accounts" || *x.v > maxSizeMB {
+			return nil, &apiError{Status: 400, Code: "invalid_limit", Field: x.field, Max: maxSizeMB}
 		}
-		*dst = *v
-		return nil
+		*x.dst = *x.v
 	}
-	if err := chk(in.MaxAccounts, "max_accounts", &l.MaxAccounts); err != nil {
-		return nil, err
+	for v, dst := range map[*bool]*bool{in.DiskOver: &l.DiskOver, in.BandwidthOver: &l.BandwidthOver, in.PackagesOn: &l.PackagesOn, in.IPsOn: &l.IPsOn} {
+		if v != nil {
+			*dst = *v
+		}
 	}
-	if err := chk(in.DiskMB, "disk_mb", &l.DiskMB); err != nil {
-		return nil, err
-	}
-	if err := chk(in.BandwidthMB, "bandwidth_mb", &l.BandwidthMB); err != nil {
-		return nil, err
-	}
-	if in.AllowedPackages != nil {
-		seen := map[int64]bool{}
-		l.AllowedPackages = []int64{}
-		for _, id := range *in.AllowedPackages {
-			var n int
-			if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM packages WHERE id=? AND owner_id=?`, id, u.ID).Scan(&n); err != nil {
-				return nil, err
+	if in.PackageCounts != nil {
+		l.PackageCounts = map[string]int64{}
+		for k, n := range in.PackageCounts {
+			id, err := strconv.ParseInt(k, 10, 64)
+			var ok int
+			if err == nil {
+				err = s.Store.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM packages p LEFT JOIN users o ON o.id=p.owner_id WHERE p.id=? AND (p.owner_id IS NULL OR p.owner_id=? OR o.role='admin')`, id, u.ID).Scan(&ok)
 			}
-			if n == 0 {
-				return nil, badField("invalid_package", "allowed_packages")
+			if err != nil || ok == 0 {
+				return nil, badField("invalid_package", "package_counts")
 			}
-			if !seen[id] {
-				seen[id] = true
-				l.AllowedPackages = append(l.AllowedPackages, id)
+			if n < -1 || n > maxCountLimit {
+				return nil, &apiError{Status: 400, Code: "invalid_limit", Field: "package_counts", Max: maxCountLimit}
+			}
+			l.PackageCounts[strconv.FormatInt(id, 10)] = n
+		}
+	}
+	if in.Privs != nil {
+		if l.Privs, err = tidyPrivs(*in.Privs); err != nil {
+			return nil, err
+		}
+	}
+	if in.Nameservers != nil {
+		if l.Nameservers, err = tidyNS(*in.Nameservers); err != nil {
+			return nil, err
+		}
+	}
+	if in.IPs != nil {
+		if l.IPs, err = tidyIPs(*in.IPs); err != nil {
+			return nil, err
+		}
+	}
+	if in.IPs != nil || in.MainIP != nil && *in.MainIP != "" {
+		var nets rpc.NetIPsResult
+		if err := s.agentCall(r, rpc.MNetIPs, struct{}{}, &nets); err != nil {
+			return nil, err
+		}
+		here := map[string]bool{s.serverIP(): true}
+		for _, ifc := range nets.Interfaces {
+			for _, ad := range ifc.Addrs {
+				here[ad.IP] = true
 			}
 		}
-		sort.Slice(l.AllowedPackages, func(i, j int) bool { return l.AllowedPackages[i] < l.AllowedPackages[j] })
-	}
-	if in.ACL != nil {
-		l.ACL = []string{}
-		seen := map[string]bool{}
-		for _, p := range *in.ACL {
-			if !rbac.Has(rbac.Reseller, p) {
-				return nil, &apiError{Status: 400, Code: "invalid_acl", Field: "acl", Message: p}
-			}
-			if !seen[p] {
-				seen[p] = true
-				l.ACL = append(l.ACL, p)
+		want := slices.Clone(l.IPs)
+		if in.MainIP != nil && *in.MainIP != "" {
+			want = append(want, *in.MainIP)
+		}
+		for _, ip := range want {
+			if !here[ip] {
+				return nil, badMsg("ip_not_configured", ip+" is not configured on this server (IP Functions)")
 			}
 		}
-		sort.Strings(l.ACL)
 	}
-	ap, _ := json.Marshal(l.AllowedPackages)
-	acl, _ := json.Marshal(l.ACL)
-	if err := s.Store.Tx(r.Context(), func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(r.Context(), `UPDATE users SET max_accounts=?, reseller_disk_mb=?, version=version+1 WHERE id=?`, l.MaxAccounts, l.DiskMB, u.ID); err != nil {
+	if in.MainIP != nil {
+		if ip := *in.MainIP; ip != "" && ip != s.serverIP() && ip != l.MainIP {
+			if s.count(`SELECT COUNT(*) FROM account_ips WHERE ip=? AND shared=0`, ip) > 0 {
+				return nil, conflict("ip_in_use")
+			}
+			if s.ipReserved(ctx, ip) {
+				return nil, conflict("ip_reserved")
+			}
+		}
+		l.MainIP = *in.MainIP
+	}
+	js := func(v any) string { b, _ := json.Marshal(v); return string(b) }
+	if err := s.Store.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET max_accounts=?, reseller_disk_mb=?, version=version+1 WHERE id=?`, l.MaxAccounts, l.DiskMB, u.ID); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(r.Context(), `INSERT INTO reseller_limits(user_id,bandwidth_mb,allowed_packages,acl,updated_at) VALUES(?,?,?,?,?)
-			ON CONFLICT(user_id) DO UPDATE SET bandwidth_mb=excluded.bandwidth_mb, allowed_packages=excluded.allowed_packages, acl=excluded.acl, updated_at=excluded.updated_at`,
-			u.ID, l.BandwidthMB, string(ap), string(acl), s.Now().Unix())
+		_, err := tx.ExecContext(ctx, `INSERT INTO reseller_limits(user_id,bandwidth_mb,disk_over,bandwidth_over,packages_on,package_counts,privs,nameservers,ips_on,ips,main_ip,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+			ON CONFLICT(user_id) DO UPDATE SET bandwidth_mb=excluded.bandwidth_mb, disk_over=excluded.disk_over, bandwidth_over=excluded.bandwidth_over, packages_on=excluded.packages_on,
+			package_counts=excluded.package_counts, allowed_packages='[]', privs=excluded.privs, nameservers=excluded.nameservers, ips_on=excluded.ips_on, ips=excluded.ips, main_ip=excluded.main_ip, updated_at=excluded.updated_at`,
+			u.ID, l.BandwidthMB, l.DiskOver, l.BandwidthOver, l.PackagesOn, js(l.PackageCounts), js(l.Privs), strings.Join(l.Nameservers, " "), l.IPsOn, js(l.IPs), l.MainIP, s.Now().Unix())
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	s.audit(r, "reseller.limits", u.Username, "accounts="+strconv.FormatInt(l.MaxAccounts, 10)+" disk="+strconv.FormatInt(l.DiskMB, 10)+
-		" bw="+strconv.FormatInt(l.BandwidthMB, 10)+" packages="+string(ap)+" acl="+string(acl), true)
+	b, _ := json.Marshal(l)
+	s.audit(r, "reseller.limits", u.Username, string(b), true)
 	return map[string]any{"ok": true, "limits": l}, nil
 }
 
-// checkResellerLimits enforces the Edit Reseller limits that are not already
-// covered by checkResellerAllocation (max accounts / disk pool): allowed
-// packages and the bandwidth pool. excludeUser is the account being changed.
-func (s *Server) checkResellerLimits(ctx context.Context, reseller *store.User, pkg store.Package, excludeUser int64) error {
+// resellerUse: what the accounts of reseller ?1 (without account ?2) may use
+// together, and what they use (?3 = this month).
+var resellerUse = map[string]string{
+	"disk_mb": `SELECT COALESCE(SUM(MAX(COALESCE(o.disk_mb,p.disk_mb),0)),0) FROM users u LEFT JOIN packages p ON p.id=u.package_id
+		LEFT JOIN account_overrides o ON o.user_id=u.id WHERE u.owner_id=?1 AND u.id<>?2 AND ?3=?3`,
+	"disk_real_mb": `SELECT COALESCE(SUM(a.disk_bytes),0)/1048576 FROM account_usage a JOIN users u ON u.id=a.user_id WHERE u.owner_id=?1 AND u.id<>?2 AND ?3=?3`,
+	"bandwidth_mb": `SELECT COALESCE(SUM(MAX(COALESCE(o.bandwidth_mb,p.bandwidth_mb),0)),0) FROM users u LEFT JOIN packages p ON p.id=u.package_id
+		LEFT JOIN account_overrides o ON o.user_id=u.id WHERE u.owner_id=?1 AND u.id<>?2 AND ?3=?3`,
+	"bandwidth_real_mb": `SELECT COALESCE(SUM(b.bytes),0)/1048576 FROM bw_daily b JOIN domains d ON d.name=b.domain JOIN users u ON u.id=d.user_id WHERE u.owner_id=?1 AND u.id<>?2 AND b.day LIKE ?3||'%'`,
+}
+
+// resellerPackageAllowed: which packages a reseller may give to an account.
+// With a list only those of the list, otherwise its own ones, and the
+// server's with the privilege for them.
+func (s *Server) resellerPackageAllowed(ctx context.Context, reseller *store.User, pkg store.Package) error {
 	if reseller == nil || reseller.Role != "reseller" {
 		return nil
 	}
 	l := s.resellerLimitsOf(ctx, s.Store.DB, reseller)
-	if len(l.AllowedPackages) > 0 {
-		ok := false
-		for _, id := range l.AllowedPackages {
-			ok = ok || id == pkg.ID
-		}
-		if !ok {
+	own := pkg.OwnerID != nil && *pkg.OwnerID == reseller.ID
+	if l.PackagesOn {
+		if _, ok := l.PackageCounts[strconv.FormatInt(pkg.ID, 10)]; !ok {
 			return &apiError{Status: 403, Code: "package_not_allowed", Field: "package_id"}
 		}
-	}
-	if limited(l.BandwidthMB) {
-		if !limited(pkg.BandwidthMB) {
-			return &apiError{Status: 403, Code: "reseller_unlimited_not_allowed", Field: "bandwidth_mb", Message: "bandwidth_mb"}
-		}
-		var used int64
-		if err := s.Store.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(MAX(COALESCE(o.bandwidth_mb,p.bandwidth_mb),0)),0) FROM users u JOIN packages p ON p.id=u.package_id LEFT JOIN account_overrides o ON o.user_id=u.id
-			WHERE u.owner_id=? AND u.id<>?`, reseller.ID, excludeUser).Scan(&used); err != nil {
-			return err
-		}
-		if used+pkg.BandwidthMB > l.BandwidthMB {
-			return &apiError{Status: 409, Code: "limit_reached", Message: "reseller_bandwidth", Field: "bandwidth_mb", Max: l.BandwidthMB}
+		if own || s.serverPackage(ctx, pkg) {
+			return nil
 		}
 	}
-	return nil
+	if own || s.serverPackage(ctx, pkg) && s.may(ctx, reseller, "viewglobalpackages") {
+		return nil
+	}
+	return &apiError{Status: 403, Code: "package_not_owned", Field: "package_id"}
 }
 
-// resellerACL narrows a reseller's admin-realm permissions to its ACL (set
-// by Edit Reseller). Empty ACL = the full reseller role. admin.read always
-// stays so the dashboard loads. Installed after permGuard on the admin group.
-func (s *Server) resellerACL(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		u := userOf(r)
-		if u == nil || u.Role != "reseller" {
-			next.ServeHTTP(w, r)
-			return
-		}
-		var acl string
-		if err := s.Store.R.QueryRowContext(r.Context(), `SELECT acl FROM reseller_limits WHERE user_id=?`, u.ID).Scan(&acl); err != nil {
-			next.ServeHTTP(w, r)
-			return
-		}
-		var list []string
-		if json.Unmarshal([]byte(acl), &list) != nil || len(list) == 0 {
-			next.ServeHTTP(w, r)
-			return
-		}
-		perm := rbac.AdminRead
-		if p, ok := lookupRoutePerm(r.Method, routePath(r)); ok {
-			perm = p.Perm
-		}
-		if perm != rbac.AdminRead {
-			allowed := false
-			for _, p := range list {
-				allowed = allowed || p == perm
-			}
-			if !allowed {
-				permDenied(w)
-				return
-			}
-		}
-		next.ServeHTTP(w, r)
-	})
+// serverPackage: a package of the server, not of a reseller.
+func (s *Server) serverPackage(ctx context.Context, pkg store.Package) bool {
+	if pkg.OwnerID == nil {
+		return true
+	}
+	o, err := s.userByID(ctx, *pkg.OwnerID)
+	return err == nil && o.Role == "admin"
 }
 
 // ---- Update Preferences -----------------------------------------------------------

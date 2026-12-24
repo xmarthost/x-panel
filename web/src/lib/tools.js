@@ -11,6 +11,9 @@ import { ListFilter,
 	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye
 } from '@lucide/svelte';
 
+import { get } from 'svelte/store';
+import { session } from './stores.js';
+
 export const userGroups = [
 	{ id: 'email', icon: Mail, tools: [
 		{ id: 'email_accounts', icon: Mail, to: '/email/accounts', kw: 'mailbox imap pop', feature: 'mail' },
@@ -120,6 +123,7 @@ export const userGroups = [
 export const adminGroups = [
 	{ id: 'server_config', icon: MonitorCog, adminOnly: true, tools: [
 		{ id: 'basic_setup', icon: Settings, to: '/settings', kw: 'nameserver ip contact language', adminOnly: true },
+		{ id: 'my_nameservers', icon: Network, to: '/my-nameservers', kw: 'ns dns', resellerOnly: true },
 		{ id: 'change_root_password', icon: KeyRound, to: '/root-password', kw: 'passwd root parola', adminOnly: true },
 		{ id: 'servers', icon: Server, to: '/servers', kw: 'multi server node cluster mtls agent sunucu düğüm', adminOnly: true },
 		{ id: 'integrations', icon: Cpu, to: '/integrations', kw: 'providers license imunify monarx detect' },
@@ -154,10 +158,14 @@ export const adminGroups = [
 	{ id: 'resellers', icon: Users, adminOnly: true, tools: [
 		{ id: 'change_owner', icon: UserCog, to: '/account-fn/owner', kw: 'reseller owner' },
 		{ id: 'multi_owner', icon: Users, to: '/multi-fn/owner', kw: 'reseller owner bulk' },
-		{ id: 'edit_reseller', icon: UserCog, to: '/edit-reseller', kw: 'reseller limits acl privileges bayi', adminOnly: true },
+		{ id: 'edit_reseller', icon: UserCog, to: '/edit-reseller', kw: 'reseller limits acl privileges nameservers bayi' },
 		{ id: 'email_all_resellers', icon: Mail, to: '/announce?to=resellers', kw: 'message mail' },
-		{ id: 'create_reseller', icon: UserPlus, to: '/accounts/new?role=reseller', kw: 'reseller new' },
-		{ id: 'list_resellers', icon: Users, to: '/accounts?role=reseller', kw: 'reseller' }
+		{ id: 'reseller_ips', icon: Network, to: '/resellers/ips', kw: 'ip delegation dedicated address' },
+		{ id: 'reseller_main_ip', icon: Network, to: '/resellers/shared-ip', kw: 'main shared ip address' },
+		{ id: 'reseller_center', icon: Users, to: '/resellers/center', kw: 'add remove reseller privileges' },
+		{ id: 'reset_resellers', icon: RefreshCw, to: '/resellers/reset', kw: 'package permissions default' },
+		{ id: 'reseller_accounts', icon: ListChecks, to: '/resellers/accounts', kw: 'list owner users' },
+		{ id: 'reseller_usage', icon: Gauge, to: '/resellers/usage', kw: 'suspend unsuspend terminate all disk bandwidth statistics' }
 	] },
 	{ id: 'service_config', icon: Cpu, adminOnly: true, tools: [
 		{ id: 'apache_config', icon: Settings2, to: '/apache-config', kw: 'httpd nginx tls directoryindex include reserved ip memory' },
@@ -293,6 +301,7 @@ export const adminGroups = [
 		{ id: 'running_processes', icon: ListChecks, to: '/processes?view=1', kw: 'ps top' }
 	] },
 	{ id: 'ssl_group', icon: ShieldCheck, tools: [
+		{ id: 'account_ssl', icon: ShieldCheck, to: '/for/ssl', resellerOnly: true, kw: 'certificate https' },
 		{ id: 'ssl_generate', icon: ShieldCheck, to: '/ssl/generate', adminOnly: true, kw: 'csr crt private key self signed' },
 		{ id: 'ssl_install', icon: ShieldCheck, to: '/ssl/install', adminOnly: true, kw: 'crt bundle' },
 		{ id: 'manage_autossl', icon: ShieldCheck, to: '/autossl', adminOnly: true, kw: 'lets encrypt free certificate' },
@@ -316,6 +325,7 @@ export const adminGroups = [
 	] },
 	{ id: 'development', icon: Code2, tools: [
 		{ id: 'api_docs', icon: BookOpen, href: '/openapi.json', kw: 'openapi rest' },
+		{ id: 'admin_tokens', icon: KeyRound, to: '/api-tokens', kw: 'api token bearer key whmcs' },
 		{ id: 'billing', icon: Receipt, to: '/billing', adminOnly: true, kw: 'whmcs billing hostbill blesta provisioning fatura' }
 	] },
 	{ id: 'plugins_group', icon: PlugZap, adminOnly: true, tools: [
@@ -325,7 +335,26 @@ export const adminGroups = [
 
 // Role filter (R2-UX-01/02): a group or tool marked adminOnly is never shown to a reseller,
 // neither in the menu, the dashboard, favorites, search nor the command palette.
-const canSee = (x, role) => !x.adminOnly || role === 'admin';
+// A tool named in PRIV needs one of those reseller privileges (internal/api/privileges.go) instead.
+const PRIV = Object.fromEntries(`
+my_nameservers ns-config|account_ssl ssl|file_restoration file-restore|dns_cluster clustering
+apache_status status|process_log status|server_info status|service_status status|current_disk_usage stats
+list_accounts list-accts acct-summary|list_parked list-accts|list_subdomains list-accts|list_suspended list-accts|over_quota list-accts|bandwidth show-bandwidth
+change_contact_email edit-account|create_account create-acct|force_password passwd|limit_bandwidth limit-bandwidth edit-account|manage_suspension suspend-acct|manage_demo demo-setup
+manage_shell allow-shell|modify_account edit-account|change_password passwd|quota_modification quota edit-account|raw_apache_log create-user-session|rearrange_account rearrange-accts
+reset_bandwidth limit-bandwidth edit-account|terminate_account kill-acct|upgrade_account upgrade-account
+add_package add-pkg|delete_package edit-pkg|packages edit-pkg|resource_limits edit-account
+add_zone create-dns|delete_zone kill-dns|dns_zone_manager edit-dns manage-dns-records|email_routing_config edit-mx|park_domain park-dns|domain_forwarding park-dns
+email_deliverability track-email|mail_reports track-email|mail_troubleshooter mailcheck
+restart_db restart|restart_dns restart|restart_ftp restart|restart_http restart|restart_imap restart|restart_mail restart|restart_nginx restart|restart_php restart|restart_ssh restart|restart_spam restart|restart_virus restart|restart_cron restart|admin_tokens manage-api-tokens
+`.trim().split(/[|\n]/).map((l) => { const [id, ...codes] = l.split(' '); return [id, codes]; }));
+/** May this role see tool x of group g? */
+function canSee(g, x, role) {
+	if (role === 'admin') return !x.resellerOnly;
+	const have = get(session)?.privs;
+	if (PRIV[x.id] && have) return PRIV[x.id].some((c) => have.includes(c));
+	return !g.adminOnly && !x.adminOnly;
+}
 // Install-profile filter (R2-SYS-16): a tool tagged feature: 'mail' | 'dns' | 'ftp' | 'webmail' is hidden when
 // /auth/me reports that feature as not installed (features[name] === false); unknown = shown.
 const installed = (x, features) => !x.feature || !features || features[x.feature] !== false;
@@ -334,8 +363,7 @@ const installed = (x, features) => !x.feature || !features || features[x.feature
 export function visibleGroups(realm, role, features) {
 	const groups = realm === 'admin' ? adminGroups : userGroups;
 	return groups
-		.filter((g) => realm !== 'admin' || canSee(g, role))
-		.map((g) => ({ ...g, tools: g.tools.filter((x) => (realm !== 'admin' || canSee(x, role)) && installed(x, features)) }))
+		.map((g) => ({ ...g, tools: g.tools.filter((x) => (realm !== 'admin' || canSee(g, x, role)) && installed(x, features)) }))
 		.filter((g) => g.tools.length);
 }
 
@@ -363,15 +391,11 @@ function toolAt(groups, path, search = '') {
 export const hasFeature = (features, name) => !features || features[name] !== false;
 
 /** Admin-realm paths that only the server administrator may open (route guard in App.svelte). */
-export const ADMIN_ONLY_PATHS = (() => {
-	const only = new Set(['/services', '/integrations', '/php', '/settings', '/billing']);
-	const open = new Set();
-	for (const g of adminGroups) for (const x of g.tools) if (x.to) (g.adminOnly || x.adminOnly ? only : open).add(x.to.split('?')[0]);
-	return [...only].filter((p) => !open.has(p));
-})();
-export function isAdminOnlyTool(id) {
-	for (const g of adminGroups) for (const x of g.tools) if (x.id === id) return !!(g.adminOnly || x.adminOnly);
-	return false;
+const ALWAYS_ADMIN = ['/services', '/integrations', '/php', '/settings', '/billing'];
+/** Is this page closed for the role? Pages no tool leads to stay open: their requests are refused by the server. */
+export function closedPath(path, role) {
+	const at = adminGroups.flatMap((g) => g.tools.filter((x) => x.to?.split('?')[0] === path).map((x) => [g, x]));
+	return at.length ? !at.some(([g, x]) => canSee(g, x, role)) : ALWAYS_ADMIN.includes(path);
 }
 
 // The tools of the webmail page; "system" ones also work for the account's own mailbox.

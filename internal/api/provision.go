@@ -456,57 +456,69 @@ func (s *Server) checkDomainClaim(ctx context.Context, q store.Querier, reserved
 
 // ---- reseller limits (CODE-9) ------------------------------------------------
 
-// resellerPackageOK checks that a package may be used or defined by a
-// reseller: no unlimited (-1) resource limits, and disk within the pool.
-// The offending JSON key is in "field" (and, as before, "message").
-func resellerPackageOK(p store.Package, reseller *store.User) error {
-	limits := []struct {
+// resellerPackageOK checks a package a reseller defines: which limits it may
+// leave open, and that one account fits into its disk space.
+func (s *Server) resellerPackageOK(ctx context.Context, p store.Package, reseller *store.User) error {
+	open := s.unlimitedOK(ctx, s.Store.R, reseller)
+	for _, l := range []struct {
 		k string
 		v int64
 	}{{"disk_mb", p.DiskMB}, {"max_domains", p.MaxDomains}, {"max_subdomains", p.MaxSubdomains},
 		{"max_aliases", p.MaxAliases}, {"max_email", p.MaxEmail}, {"max_db", p.MaxDB}, {"max_ftp", p.MaxFTP},
-		{"cpu_percent", p.CPUPercent}, {"memory_mb", p.MemoryMB}, {"max_tasks", p.MaxTasks}}
-	for _, l := range limits {
-		if !limited(l.v) {
+		{"cpu_percent", p.CPUPercent}, {"memory_mb", p.MemoryMB}, {"max_tasks", p.MaxTasks}} {
+		if !limited(l.v) && !open(l.k) {
 			return &apiError{Status: 403, Code: "reseller_unlimited_not_allowed", Message: l.k, Field: l.k}
 		}
 	}
-	if limited(reseller.ResellerDiskMB) && p.DiskMB > reseller.ResellerDiskMB {
+	if limited(reseller.ResellerDiskMB) && p.DiskMB > reseller.ResellerDiskMB && !s.resellerLimitsOf(ctx, s.Store.R, reseller).DiskOver {
 		return &apiError{Status: 409, Code: "limit_reached", Message: "reseller_disk", Field: "disk_mb", Max: reseller.ResellerDiskMB}
 	}
-	return nil
+	return s.packagePrivs(ctx, reseller, p)
 }
 
-// resellerDiskUsed sums the disk allocations of a reseller's accounts.
-func resellerDiskUsed(ctx context.Context, tx *sql.Tx, resellerID, excludeUser int64) (int64, error) {
-	var n int64
-	err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(MAX(COALESCE(o.disk_mb,p.disk_mb),0)),0) FROM users u JOIN packages p ON p.id=u.package_id
-		LEFT JOIN account_overrides o ON o.user_id=u.id WHERE u.owner_id=? AND u.id<>?`, resellerID, excludeUser).Scan(&n)
-	return n, err
-}
-
-// checkResellerAllocation enforces MaxAccounts (when adding) and the disk
-// pool inside the caller's transaction.
-func checkResellerAllocation(ctx context.Context, tx *sql.Tx, reseller *store.User, pkg store.Package, excludeUser int64, adding bool) error {
-	if err := resellerPackageOK(pkg, reseller); err != nil {
-		return err
-	}
-	if adding && limited(reseller.MaxAccounts) {
-		var n int64
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE owner_id=?`, reseller.ID).Scan(&n); err != nil {
-			return err
-		}
-		if n >= reseller.MaxAccounts {
-			return limitReached("accounts")
-		}
-	}
-	if limited(reseller.ResellerDiskMB) {
-		used, err := resellerDiskUsed(ctx, tx, reseller.ID, excludeUser)
+// checkResellerAllocation enforces the limits of a reseller inside the
+// caller's transaction: number of accounts (when adding), accounts of the
+// package, disk space and traffic. excludeUser is the account being changed.
+func (s *Server) checkResellerAllocation(ctx context.Context, tx *sql.Tx, reseller *store.User, pkg store.Package, excludeUser int64, adding bool) error {
+	l := s.resellerLimitsOf(ctx, tx, reseller)
+	if adding && limited(l.MaxAccounts) {
+		n, err := txCount(ctx, tx, `SELECT COUNT(*) FROM users WHERE owner_id=?`, reseller.ID)
 		if err != nil {
 			return err
 		}
-		if used+pkg.DiskMB > reseller.ResellerDiskMB {
-			return limitReached("reseller_disk")
+		if int64(n) >= l.MaxAccounts {
+			return limitReached("accounts")
+		}
+	}
+	if max, ok := l.PackageCounts[strconv.FormatInt(pkg.ID, 10)]; ok && l.PackagesOn && limited(max) {
+		n, err := txCount(ctx, tx, `SELECT COUNT(*) FROM users WHERE owner_id=? AND package_id=? AND id<>?`, reseller.ID, pkg.ID, excludeUser)
+		if err != nil {
+			return err
+		}
+		if int64(n) >= max {
+			return limitReached("package_accounts")
+		}
+	}
+	for _, x := range []struct {
+		max, add   int64
+		over       bool
+		key, label string
+	}{{l.DiskMB, pkg.DiskMB, l.DiskOver, "disk", "reseller_disk"}, {l.BandwidthMB, pkg.BandwidthMB, l.BandwidthOver, "bandwidth", "reseller_bandwidth"}} {
+		if !limited(x.max) {
+			continue
+		}
+		q, add := resellerUse[x.key+"_mb"], x.add
+		if x.over {
+			q, add = resellerUse[x.key+"_real_mb"], 1 // room for something at least
+		} else if !limited(x.add) {
+			return &apiError{Status: 403, Code: "reseller_unlimited_not_allowed", Message: x.key + "_mb", Field: x.key + "_mb"}
+		}
+		var used int64
+		if err := tx.QueryRowContext(ctx, q, reseller.ID, excludeUser, s.Now().UTC().Format("2006-01")).Scan(&used); err != nil {
+			return err
+		}
+		if used+add > x.max {
+			return &apiError{Status: 409, Code: "limit_reached", Message: x.label, Field: x.key + "_mb", Max: x.max}
 		}
 	}
 	return nil
@@ -594,7 +606,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	if in.Lang == "" {
 		in.Lang = pkg.Lang
 	}
-	if err := checkLimitOverrides(withoutDomainLimits(in.Limits), owner); err != nil {
+	if err := s.checkLimitOverrides(ctx, withoutDomainLimits(in.Limits), owner); err != nil {
 		return nil, nil, err
 	}
 	for _, k := range domainLimits {
@@ -602,12 +614,18 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 			return nil, nil, err
 		}
 	}
-	// R2-UX-03: a reseller assigns only its own packages
-	if owner.Role == "reseller" && (pkg.OwnerID == nil || *pkg.OwnerID != owner.ID) {
-		return nil, nil, &apiError{Status: 403, Code: "package_not_owned", Field: "package_id"}
-	}
-	if err := s.checkResellerLimits(ctx, owner, pkg, 0); err != nil { // v0.4 adminx.go (Edit Reseller)
+	if err := s.resellerPackageAllowed(ctx, owner, pkg); err != nil { // R2-UX-03
 		return nil, nil, err
+	}
+	if in.Shell != "none" {
+		if err := s.mustMay(ctx, owner, "shell", "allow-shell"); err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(in.Limits) > 0 {
+		if err := s.mustMay(ctx, owner, "limits", "edit-account"); err != nil {
+			return nil, nil, err
+		}
 	}
 	custom := map[string]int64{}
 	for k, v := range withoutDomainLimits(in.Limits) {
@@ -632,11 +650,13 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	if err != nil {
 		return nil, nil, err
 	}
-	ownIP := ""
+	ownIP, sharedIP := "", false
 	if (in.DedicatedIP == nil && pkg.DedicatedIP) || (in.DedicatedIP != nil && *in.DedicatedIP) {
-		if ownIP, err = s.freeIP(ctx); err != nil {
+		if ownIP, err = s.freeIP(ctx, owner); err != nil {
 			return nil, nil, err
 		}
+	} else if ownIP = s.resellerMainIP(ctx, owner); ownIP != "" {
+		sharedIP = true
 	}
 	if in.ReplaceZone && owner.Role == "admin" {
 		if err := s.dropServerZone(ctx, in.Domain); err != nil {
@@ -648,7 +668,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	var uid int64
 	err = s.Store.Tx(ctx, func(tx *sql.Tx) error {
 		if owner.Role == "reseller" {
-			if err := checkResellerAllocation(ctx, tx, owner, pkg, 0, true); err != nil {
+			if err := s.checkResellerAllocation(ctx, tx, owner, pkg, 0, true); err != nil {
 				return err
 			}
 		}
@@ -681,12 +701,12 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 			return err
 		}
 		if ownIP != "" {
-			if n, err := txCount(ctx, tx, `SELECT COUNT(*) FROM account_ips WHERE ip=?`, ownIP); err != nil {
+			if n, err := txCount(ctx, tx, `SELECT COUNT(*) FROM account_ips WHERE ip=? AND NOT (shared=1 AND ?)`, ownIP, sharedIP); err != nil {
 				return err
 			} else if n > 0 {
 				return conflict("ip_in_use")
 			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO account_ips(user_id,ip,updated_at) VALUES(?,?,?)`, uid, ownIP, now); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO account_ips(user_id,ip,shared,updated_at) VALUES(?,?,?,?)`, uid, ownIP, sharedIP, now); err != nil {
 				return err
 			}
 		}
@@ -736,7 +756,7 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 	if err := s.applyWebRec(ctx, &u, rec); err != nil {
 		return fail(err)
 	}
-	ns := s.nameservers()
+	ns := s.nameserversFor(ctx, &u)
 	if in.RegistrarNS {
 		if got := registrarNS(ctx, in.Domain); len(got) > 0 {
 			ns = got
@@ -797,9 +817,10 @@ func withoutDomainLimits(in map[string]*int64) map[string]*int64 {
 	return out
 }
 
-// freeIP is an address of this server no account uses and that is not the
-// shared one.
-func (s *Server) freeIP(ctx context.Context) (string, error) {
+// freeIP is an address of this server no account uses, that is not a shared
+// one, and that the owner of the new account may give away.
+func (s *Server) freeIP(ctx context.Context, owner *store.User) (string, error) {
+	allowed := s.delegatedIPs(ctx, owner)
 	var nets rpc.NetIPsResult
 	if err := s.Agent.Call(ctx, rpc.MNetIPs, struct{}{}, &nets); err != nil {
 		return "", err
@@ -807,11 +828,11 @@ func (s *Server) freeIP(ctx context.Context) (string, error) {
 	for _, ifc := range nets.Interfaces {
 		for _, ad := range ifc.Addrs {
 			a, err := netip.ParseAddr(ad.IP)
-			if err != nil || !a.Is4() || a.IsLoopback() || a.IsLinkLocalUnicast() || ad.IP == s.serverIP() {
+			if err != nil || !a.Is4() || a.IsLoopback() || a.IsLinkLocalUnicast() || ad.IP == s.serverIP() || !allowed(ad.IP) {
 				continue
 			}
 			var n int
-			if s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM account_ips WHERE ip=?`, ad.IP).Scan(&n) == nil && n == 0 && !s.ipReserved(ctx, ad.IP) {
+			if s.Store.DB.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM account_ips WHERE ip=?1)+(SELECT COUNT(*) FROM reseller_limits WHERE main_ip=?1)`, ad.IP).Scan(&n) == nil && n == 0 && !s.ipReserved(ctx, ad.IP) {
 				return ad.IP, nil
 			}
 		}

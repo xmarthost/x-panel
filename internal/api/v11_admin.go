@@ -284,7 +284,7 @@ func (s *Server) ipRemove(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, conflict("ip_is_server_ip")
 	}
 	var n int
-	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT (SELECT COUNT(*) FROM account_ips WHERE ip=?1)+(SELECT COUNT(*) FROM account_ip6 WHERE ip=?1)`, p.IP).Scan(&n)
+	_ = s.Store.DB.QueryRowContext(r.Context(), `SELECT (SELECT COUNT(*) FROM account_ips WHERE ip=?1)+(SELECT COUNT(*) FROM account_ip6 WHERE ip=?1)+(SELECT COUNT(*) FROM reseller_limits WHERE main_ip=?1)`, p.IP).Scan(&n)
 	if n > 0 {
 		return nil, conflict("ip_in_use")
 	}
@@ -347,7 +347,7 @@ func (s *Server) accountIPSet(w http.ResponseWriter, r *http.Request) (any, erro
 			return nil, conflict("ip_in_use")
 		}
 		if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO account_ips(user_id,ip,updated_at) VALUES(?,?,?)
-			ON CONFLICT(user_id) DO UPDATE SET ip=excluded.ip, updated_at=excluded.updated_at`, u.ID, ip, s.Now().Unix()); err != nil {
+			ON CONFLICT(user_id) DO UPDATE SET ip=excluded.ip, shared=0, updated_at=excluded.updated_at`, u.ID, ip, s.Now().Unix()); err != nil {
 			return nil, err
 		}
 	} else if _, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM account_ips WHERE user_id=?`, u.ID); err != nil {

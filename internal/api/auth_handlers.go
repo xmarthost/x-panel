@@ -388,6 +388,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 		"features":         s.features(),
 		"ui":               s.uiDefaults(u.Role),
 		"web_mode_default": s.Store.Get("web_mode", "nginx-apache")}
+	if realmOf(r) == RealmAdmin && u.Role == "reseller" {
+		out["privs"] = s.privsOf(r.Context(), s.Store.R, u.ID)
+	}
 	out["toast"] = s.contactOf(r.Context(), u.ID).Toast
 	if u.Role != "admin" {
 		out["features"].(map[string]bool)["terminal"] = u.Shell != "none" // shown once the administrator allows a shell

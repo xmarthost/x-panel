@@ -43,7 +43,8 @@ type fakeAgent struct {
 	fail   map[string]error
 	exists map[string]bool
 	homes  string
-	rootPW string // root password of the pretend server
+	rootPW string         // root password of the pretend server
+	result map[string]any // answers a test chose itself
 }
 
 func (a *fakeAgent) Call(ctx context.Context, method string, params any, result any) error {
@@ -134,6 +135,9 @@ func (a *fakeAgent) Call(ctx context.Context, method string, params any, result 
 			return &rpc.Error{Code: err.Error(), Message: p.Path}
 		}
 		out = r
+	}
+	if o, ok := a.result[method]; ok {
+		out = o
 	}
 	if out != nil && result != nil {
 		ob, _ := json.Marshal(out)

@@ -586,7 +586,7 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 				warnings = append(warnings, warn(WarnMailSetupFailed, "mail", agentCode(err)))
 			}
 		}
-		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.newZoneRecords(in.Name, s.zoneTemplateIP(in.Name, s.accountIP(ctx, u.ID), dkim), s.tweakOn("new_dmarc"))}, nil); err != nil {
+		if err := s.Agent.Call(ctx, rpc.MDNSZoneCreate, rpc.DNSZone{Owner: u.Username, Zone: in.Name, Records: s.newZoneRecords(in.Name, s.zoneTemplateNS(in.Name, s.accountIP(ctx, u.ID), dkim, s.nameserversFor(ctx, u)), s.tweakOn("new_dmarc"))}, nil); err != nil {
 			warnings = append(warnings, warn(WarnDNSSetupFailed, "dns", agentCode(err)))
 		}
 		s.newDomainIP6(ctx, u, in.Name)
@@ -980,7 +980,11 @@ func (s *Server) resetZone(w http.ResponseWriter, r *http.Request) (any, error) 
 // A reset used to drop them and take subdomain sites offline (R2-E2E-6).
 func (s *Server) resetRecords(ctx context.Context, uid int64, zone, dkim string) ([]rpc.DNSRecord, error) {
 	ip := s.accountIP(ctx, uid)
-	recs := s.zoneTemplateIP(zone, ip, dkim)
+	ns := s.nameservers()
+	if u, err := s.userByID(ctx, uid); err == nil {
+		ns = s.nameserversFor(ctx, &u)
+	}
+	recs := s.zoneTemplateNS(zone, ip, dkim, ns)
 	have := map[string]bool{}
 	for _, rc := range recs {
 		have[rc.Name+"/"+rc.Type] = true

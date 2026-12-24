@@ -497,7 +497,7 @@ func (s *Server) loadSession(next http.Handler) http.Handler {
 						}
 					}
 					ctx := context.WithValue(r.Context(), kSession, &ss)
-					ctx = context.WithValue(ctx, kUser, &u)
+					ctx = context.WithValue(ctx, kUser, s.wideReseller(ctx, realm, &u))
 					r = r.WithContext(ctx)
 				}
 			}
@@ -620,7 +620,7 @@ func (s *Server) Handler(realm string) http.Handler {
 				})
 			} else {
 				p.Group(func(a chi.Router) {
-					a.Use(s.requireRole("admin", "reseller"), s.permGuard, s.resellerACL) // v0.4 RBAC (perm.go) + adminx reseller ACL
+					a.Use(s.requireRole("admin", "reseller"), s.privGuard, s.permGuard) // privileges.go, perm.go
 					s.adminRoutes(a)
 					s.mountSecAdmin(a)       // v0.4 sec_tokens.go
 					s.mountSecFound(a)       // v0.4 sec_found.go

@@ -94,7 +94,7 @@ basic_setup sliders+wand|change_root_password key+lock|servers server+plus|integ
 change_hostname server+pencil|resolver lens+globe
 smtp_restrictions letter+stop|compiler_access chip+lock|brute_force shield+stop|firewall shield+globe|root_ssh_keys key+person|wheel_users people+key|xpanel_shield shield+check|sec_events shield+pulse|audit_log page+eye|fork_bomb branch+stop|ssh_password_auth screen+lock|traceroute_tweak branch+globe
 alerts bell|webhooks link+code
-change_owner person+cycle|multi_owner people+cycle|edit_reseller person+pencil|email_all_resellers people+letter|create_reseller person+plus|list_resellers people+eye
+change_owner person+cycle|multi_owner people+cycle|edit_reseller person+pencil|email_all_resellers people+letter|reseller_ips people+branch|reseller_main_ip people+globe|reseller_center people+gear|reset_resellers people+cycle|reseller_accounts list+people|reseller_usage people+pulse|admin_tokens key+code|my_nameservers server+globe|account_ssl shield+lock
 apache_config globe+gear|log_rotation page+cycle|webdisk_config disk+gear|webservices_config layout+gear|ftp_config swap+gear|ftp_selection swap+check|mailserver_config inbox+gear|service_certs shield+lock|dns_selection globe+check|service_manager cog+check|mail_config letter+gear|mail_countries globe+lock|mail_domains funnel+lock|greylisting clock+shield|backup_config clock+gear|file_restoration clock+folder|dns_cluster net+globe|reboot_force power+warn|reboot_graceful power+cycle
 apache_status gauge+globe|process_log chart+person|service_status server+check|task_queue list+gear|server_info server+eye|monitoring chart+pulse
 list_accounts list+person|list_parked link+globe|list_subdomains list+globe|list_suspended pause+person|over_quota disk+warn

@@ -49,8 +49,9 @@ type accountItem struct {
 	IP          string `json:"ip"`
 	DedicatedIP bool   `json:"dedicated_ip"`
 	Partition   string `json:"partition"`
-	QuotaMB     int64  `json:"quota_mb"`   // -1 = unlimited
-	DiskBytes   int64  `json:"disk_bytes"` // -1 = not measured yet
+	QuotaMB     int64  `json:"quota_mb"`     // -1 = unlimited
+	BandwidthMB int64  `json:"bandwidth_mb"` // the same
+	DiskBytes   int64  `json:"disk_bytes"`   // -1 = not measured yet
 	DiskAt      int64  `json:"disk_at"`
 	Busy        bool   `json:"busy"` // being moved or renamed
 }
@@ -58,7 +59,9 @@ type accountItem struct {
 type accountExtra struct {
 	ID      int64  `db:"id"`
 	IP      string `db:"ip"`
+	Shared  bool   `db:"shared"`
 	QuotaMB int64  `db:"quota_mb"`
+	BWMB    int64  `db:"bw_mb"`
 	Disk    int64  `db:"disk"`
 	DiskAt  int64  `db:"disk_at"`
 	Busy    bool   `db:"busy"`
@@ -159,7 +162,7 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	extra, err := store.Select[accountExtra](r.Context(), s.Store.R, `SELECT u.id, COALESCE(ai.ip,'') AS ip, COALESCE(ov.disk_mb,p.disk_mb,-1) AS quota_mb,
+	extra, err := store.Select[accountExtra](r.Context(), s.Store.R, `SELECT u.id, COALESCE(ai.ip,'') AS ip, COALESCE(ai.shared,0) AS shared, COALESCE(ov.disk_mb,p.disk_mb,-1) AS quota_mb, COALESCE(ov.bandwidth_mb,p.bandwidth_mb,-1) AS bw_mb,
 		COALESCE(au.disk_bytes,-1) AS disk, COALESCE(au.updated_at,0) AS disk_at, ar.user_id IS NOT NULL AS busy`+from+accountJoins+where+order+` LIMIT ? OFFSET ?`, page...)
 	if err != nil {
 		return nil, err
@@ -174,9 +177,9 @@ func (s *Server) listAccounts(w http.ResponseWriter, r *http.Request) (any, erro
 	for _, u := range users {
 		x, ok := byID[u.ID]
 		if !ok {
-			x = accountExtra{QuotaMB: Unlimited, Disk: -1}
+			x = accountExtra{QuotaMB: Unlimited, BWMB: Unlimited, Disk: -1}
 		}
-		it := accountItem{User: u, IP: x.IP, DedicatedIP: x.IP != "" && x.IP != shared, QuotaMB: x.QuotaMB, DiskBytes: x.Disk, DiskAt: x.DiskAt, Busy: x.Busy}
+		it := accountItem{User: u, IP: x.IP, DedicatedIP: x.IP != "" && x.IP != shared && !x.Shared, QuotaMB: x.QuotaMB, BandwidthMB: x.BWMB, DiskBytes: x.Disk, DiskAt: x.DiskAt, Busy: x.Busy}
 		if it.IP == "" {
 			it.IP = shared
 		}
@@ -315,7 +318,11 @@ func effectiveLimits(p store.Package) map[string]int64 {
 	return out
 }
 
-func checkLimitOverrides(in map[string]*int64, me *store.User) error {
+func (s *Server) checkLimitOverrides(ctx context.Context, in map[string]*int64, me *store.User) error {
+	open := func(string) bool { return true }
+	if me.Role == "reseller" {
+		open = s.unlimitedOK(ctx, s.Store.R, me)
+	}
 	known := map[string]bool{}
 	for _, f := range limitFields {
 		known[f.key] = true
@@ -332,7 +339,7 @@ func checkLimitOverrides(in map[string]*int64, me *store.User) error {
 		if err != nil {
 			return err
 		}
-		if me.Role == "reseller" && !limited(*v) {
+		if !limited(*v) && !open(f.key) {
 			return &apiError{Status: 403, Code: "reseller_unlimited_not_allowed", Message: f.key, Field: f.key}
 		}
 	}

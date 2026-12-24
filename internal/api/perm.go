@@ -170,7 +170,7 @@ func (s *Server) permGuard(next http.Handler) http.Handler {
 				return
 			}
 		}
-		if mapped && p.Reauth && !s.recentlyAuthenticated(r, DefaultReauthWindow) {
+		if t := tokenOf(r); mapped && p.Reauth && (t == nil || t.Privs == nil) && !s.recentlyAuthenticated(r, DefaultReauthWindow) {
 			writeJSON(w, 403, apiError{Code: "reauth_required"})
 			return
 		}

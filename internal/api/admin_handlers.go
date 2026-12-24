@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -179,9 +180,14 @@ func (s *Server) listPackages(w http.ResponseWriter, r *http.Request) (any, erro
 	me := userOf(r)
 	q := `SELECT p.*, (SELECT COUNT(*) FROM users u WHERE u.package_id=p.id) AS accounts FROM packages p`
 	if me.Role == "reseller" {
-		// R2-UX-03: only the reseller's own packages (the admin's are neither
-		// usable by it nor its business)
-		return store.Select[store.Package](r.Context(), s.Store.R, q+` WHERE p.owner_id=? ORDER BY p.name`, me.ID)
+		// R2-UX-03: its own packages, and those of the server it may use
+		all, err := store.Select[store.Package](r.Context(), s.Store.R, q+` LEFT JOIN users po ON po.id=p.owner_id WHERE p.owner_id=? OR p.owner_id IS NULL OR po.role='admin' ORDER BY p.name`, me.ID)
+		if err != nil {
+			return nil, err
+		}
+		return slices.DeleteFunc(all, func(p store.Package) bool {
+			return (p.OwnerID == nil || *p.OwnerID != me.ID) && s.resellerPackageAllowed(r.Context(), me, p) != nil
+		}), nil
 	}
 	return store.Select[store.Package](r.Context(), s.Store.R, q+` ORDER BY p.name`)
 }
@@ -303,7 +309,7 @@ func (s *Server) createPackage(w http.ResponseWriter, r *http.Request) (any, err
 			name = me.Username + "_" + name
 		}
 		// resellers cannot define unlimited packages or exceed their disk pool (CODE-9)
-		if err := resellerPackageOK(p, me); err != nil {
+		if err := s.resellerPackageOK(r.Context(), p, me); err != nil {
 			return nil, err
 		}
 	}
@@ -351,10 +357,10 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 	np := in.asPackage()
 	me := userOf(r)
 	if me.Role == "reseller" {
-		if err := resellerPackageOK(np, me); err != nil {
+		if err := s.resellerPackageOK(r.Context(), np, me); err != nil {
 			return nil, err
 		}
-		if limited(me.ResellerDiskMB) {
+		if limited(me.ResellerDiskMB) && !s.resellerLimitsOf(r.Context(), s.Store.R, me).DiskOver {
 			// growing a package grows every account on it: re-check the pool
 			var used int64
 			if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT COALESCE(SUM(MAX(COALESCE(o.disk_mb,p.disk_mb),0)),0) FROM users u JOIN packages p ON p.id=u.package_id
@@ -558,16 +564,13 @@ func (s *Server) changeAccountPackage(w http.ResponseWriter, r *http.Request) (a
 		return nil, badField("invalid_package", "package_id")
 	}
 	me := userOf(r)
-	if me.Role == "reseller" && (p.OwnerID == nil || *p.OwnerID != me.ID) {
-		return nil, &apiError{Status: 403, Code: "package_not_owned", Field: "package_id"} // R2-UX-03
-	}
-	if err := s.checkResellerLimits(r.Context(), me, p, u.ID); err != nil { // v0.4 adminx.go (Edit Reseller)
+	if err := s.resellerPackageAllowed(r.Context(), me, p); err != nil { // R2-UX-03
 		return nil, err
 	}
 	// reseller ceilings and disk pool, checked and applied atomically (CODE-9)
 	if err := s.Store.Tx(r.Context(), func(tx *sql.Tx) error {
 		if me.Role == "reseller" {
-			if err := checkResellerAllocation(r.Context(), tx, me, p, u.ID, false); err != nil {
+			if err := s.checkResellerAllocation(r.Context(), tx, me, p, u.ID, false); err != nil {
 				return err
 			}
 		}
@@ -663,7 +666,7 @@ func (s *Server) terminateAccount(w http.ResponseWriter, r *http.Request) (any, 
 	if err != nil {
 		return nil, err
 	}
-	if u.Role == "reseller" && s.count(`SELECT COUNT(*) FROM users WHERE owner_id=?`, u.ID) > 0 {
+	if u.Role == "reseller" && s.count(`SELECT COUNT(*) FROM users WHERE owner_id=?1 AND id<>?1`, u.ID) > 0 {
 		return nil, conflict("reseller_has_accounts")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)

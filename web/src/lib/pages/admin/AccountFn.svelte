@@ -39,12 +39,12 @@
 	let parts = $state([]);
 	let sel = $state('');
 	let vals = $state([]);
-	let f = $state({ password: '', lim: { unl: false, n: 1024 }, owner: '', pkg: '', ip: '', part: '', reason: '', lock: false });
+	let f = $state({ password: '', lim: { unl: false, n: 1024 }, owner: '0', pkg: '', ip: '', part: '', reason: '', lock: false });
 	let busy = $state(false);
 	let results = $state([]);
 	let one = $derived(accounts.find((a) => String(a.id) === sel));
 	let chosen = $derived(many ? accounts.filter((a) => vals.includes(a.id)) : one ? [one] : []);
-	const load = () => allAccounts().then((a) => (accounts = a)).catch(showErr);
+	const load = () => allAccounts().then((a) => { accounts = a; const from = Number(page.url.searchParams.get('from')); if (from && multi && params.fn === 'owner' && !vals.length) vals = a.filter((x) => x.owner_id === from && x.id !== from).map((x) => x.id); }).catch(showErr);
 	load();
 	$effect(() => {
 		if (params.fn === 'package') api.get('/admin/packages').then((p) => { packages = p; f.pkg = String(p[0]?.id ?? ''); }).catch(showErr);
@@ -52,7 +52,7 @@
 		if (params.fn === 'rearrange') api.get('/admin/partitions').then((r) => { parts = r.partitions ?? r; }).catch(showErr);
 	});
 	$effect(() => { if (one) fn?.load?.(one); });
-	let owners = $derived([{ id: '', username: '' }, ...accounts.filter((a) => a.role === 'reseller')]);
+	let owners = $derived([{ id: 0, username: 'root' }, ...accounts.filter((a) => a.role === 'reseller')]);
 	async function run(job) {
 		if (busy) return;
 		busy = true; results = [];
@@ -75,7 +75,7 @@
 		<form class="card" onsubmit={(e) => { e.preventDefault(); if (fn.run) run(fn.run); }}><div class="card-body" style="max-width:560px">
 			{#if params.fn === 'password'}<PasswordField bind:value={f.password} id="fnpw" />{/if}
 			{#if params.fn === 'quota' || params.fn === 'bandwidth'}<LimitInput id="fnlim" label={$t(params.fn === 'quota' ? 'pkg.disk' : 'pkg.bandwidth')} unit="MB" min={1} bind:value={f.lim} />{/if}
-			{#if params.fn === 'owner'}<label class="field"><span>{$t('fn.new_owner')}</span><select bind:value={f.owner} required>{#each owners as o}<option value={String(o.id)}>{o.username || '—'}</option>{/each}</select></label>{/if}
+			{#if params.fn === 'owner'}<label class="field"><span>{$t('fn.new_owner')}</span><select bind:value={f.owner} required>{#each owners as o}<option value={String(o.id)}>{o.username}</option>{/each}</select></label>{/if}
 			{#if params.fn === 'package'}<label class="field"><span>{$t('fn.new_package')}</span><select bind:value={f.pkg} required>{#each packages as p}<option value={String(p.id)}>{p.name}</option>{/each}</select></label>{/if}
 			{#if params.fn === 'ip'}<label class="field"><span>{$t('fn.new_ip')}</span><select bind:value={f.ip}><option value="">{$t('fn.shared_ip')}</option>{#each ips as i}<option value={i}>{i}</option>{/each}</select></label>{/if}
 			{#if params.fn === 'rearrange'}<label class="field"><span>{$t('fn.new_partition')}</span><select bind:value={f.part} required>{#each parts as p}<option value={p.path ?? p}>{p.path ?? p}{p.free_bytes ? ' (' + $fmt.bytes(p.free_bytes) + ')' : ''}</option>{/each}</select></label>{/if}

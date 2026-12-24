@@ -16,6 +16,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base32"
+	"encoding/json"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -42,6 +43,7 @@ const kToken ctxKey = 100
 type tokenCtx struct {
 	ID    int64
 	Perms map[string]bool
+	Privs []string // nil: a token with permissions only
 }
 
 func tokenOf(r *http.Request) *tokenCtx { v, _ := r.Context().Value(kToken).(*tokenCtx); return v }
@@ -58,17 +60,18 @@ func hasPerm(r *http.Request, perm string) bool {
 }
 
 type apiToken struct {
-	ID         int64  `db:"id" json:"id"`
-	UserID     int64  `db:"user_id" json:"-"`
-	Name       string `db:"name" json:"name"`
-	Hash       string `db:"hash" json:"-"`
-	Prefix     string `db:"prefix" json:"prefix"`
-	Perms      string `db:"perms" json:"-"`
-	IPAllow    string `db:"ip_allow" json:"-"`
-	ExpiresAt  int64  `db:"expires_at" json:"expires_at"`
-	LastUsedAt int64  `db:"last_used_at" json:"last_used_at"`
-	CreatedAt  int64  `db:"created_at" json:"created_at"`
-	RevokedAt  int64  `db:"revoked_at" json:"revoked_at"`
+	ID         int64   `db:"id" json:"id"`
+	UserID     int64   `db:"user_id" json:"-"`
+	Name       string  `db:"name" json:"name"`
+	Hash       string  `db:"hash" json:"-"`
+	Prefix     string  `db:"prefix" json:"prefix"`
+	Perms      string  `db:"perms" json:"-"`
+	Privs      *string `db:"privs" json:"-"`
+	IPAllow    string  `db:"ip_allow" json:"-"`
+	ExpiresAt  int64   `db:"expires_at" json:"expires_at"`
+	LastUsedAt int64   `db:"last_used_at" json:"last_used_at"`
+	CreatedAt  int64   `db:"created_at" json:"created_at"`
+	RevokedAt  int64   `db:"revoked_at" json:"revoked_at"`
 }
 
 func splitList(s string) []string {
@@ -135,11 +138,6 @@ func (s *Server) loadBearer(next http.Handler) http.Handler {
 		}
 		ip := s.clientIP(r)
 		pfx := tok[:min(len(tok), 12)]
-		if !s.loginIP.Allow("tok:" + ip) {
-			w.Header().Set("Retry-After", "10")
-			writeJSON(w, 429, apiError{Code: "rate_limited"})
-			return
-		}
 		t, err := store.One[apiToken](r.Context(), s.Store.R, `SELECT * FROM api_tokens WHERE hash=?`, auth.SHA256Hex(tok))
 		now := time.Now().Unix()
 		reason := ""
@@ -161,6 +159,11 @@ func (s *Server) loadBearer(next http.Handler) http.Handler {
 			}
 		}
 		if reason != "" {
+			if !s.loginIP.Allow("tok:" + ip) { // only refused tokens count: programs send many requests
+				w.Header().Set("Retry-After", "10")
+				writeJSON(w, 429, apiError{Code: "rate_limited"})
+				return
+			}
 			s.Log.Warn("api token rejected", "prefix", pfx, "ip", ip, "reason", reason)
 			tokenUnauthorized(w)
 			return
@@ -178,11 +181,20 @@ func (s *Server) loadBearer(next http.Handler) http.Handler {
 		for _, p := range splitList(t.Perms) {
 			perms[p] = true
 		}
+		var privs []string
+		if t.Privs != nil {
+			if json.Unmarshal([]byte(*t.Privs), &privs) != nil || privs == nil {
+				privs = []string{}
+			}
+			for p := range rbac.Catalogue { // the privileges narrow it; root's own secrets stay with the person
+				perms[p] = p != rbac.RootAccess && p != rbac.TokensSelf && p != rbac.SecretsRotate
+			}
+		}
 		ss := &store.Session{IDHash: "token:" + t.Prefix, UserID: u.ID, Realm: realmOf(r), IP: ip,
 			UserAgent: r.UserAgent(), CreatedAt: 0, ExpiresAt: t.ExpiresAt, LastSeen: now}
 		ctx := context.WithValue(r.Context(), kSession, ss)
-		ctx = context.WithValue(ctx, kUser, &u)
-		ctx = context.WithValue(ctx, kToken, &tokenCtx{ID: t.ID, Perms: perms})
+		ctx = context.WithValue(ctx, kUser, s.wideReseller(ctx, realmOf(r), &u))
+		ctx = context.WithValue(ctx, kToken, &tokenCtx{ID: t.ID, Perms: perms, Privs: privs})
 		r = r.WithContext(ctx)
 		// Non-admin API paths: hosting.read for safe methods, hosting.write otherwise.
 		if p := strings.TrimPrefix(r.URL.Path, "/api/v1"); !strings.HasPrefix(p, "/admin") && p != "/auth/me" {
@@ -211,6 +223,9 @@ func (s *Server) mountSecAccount(r chi.Router) {
 		s.op(g, "POST", "/account/tokens", "account", "Create an API token (recent auth; shown once)", TokenCreateReq{}, s.h(s.createToken))
 		s.op(g, "POST", "/account/mfa/recovery", "account", "Generate 10 MFA recovery codes (recent auth; shown once)", nil, s.h(s.genRecovery))
 	})
+	r.With(s.requireRecentAuth(0)).Group(func(g chi.Router) {
+		s.op(g, "PUT", "/account/tokens/{id}", "account", "Change name, privileges, addresses and end of an own API token", TokenCreateReq{}, s.h(s.updateToken))
+	})
 	s.op(r, "DELETE", "/account/tokens/{id}", "account", "Revoke an own API token", nil, s.h(s.revokeToken))
 	s.op(r, "GET", "/account/mfa/recovery", "account", "Number of unused recovery codes", nil, s.h(s.recoveryCount))
 	s.op(r, "GET", "/account/sessions", "account", "List own active sessions", nil, s.h(s.listSessions))
@@ -227,48 +242,70 @@ func (s *Server) mountSecAdmin(r chi.Router) {
 
 type TokenCreateReq struct {
 	Name      string   `json:"name"`
-	Perms     []string `json:"perms"`
+	Perms     []string `json:"perms,omitempty"`
+	Privs     []string `json:"privs,omitempty"`      // administration panel: privileges, as for resellers
 	ExpiresAt int64    `json:"expires_at,omitempty"` // unix seconds, 0 = never
 	IPAllow   []string `json:"ip_allow,omitempty"`   // CIDRs or IPs, v4/v6
 }
 
-func (s *Server) createToken(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in TokenCreateReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
+func tokenPrivs(t apiToken) []string {
+	var l []string
+	if t.Privs != nil {
+		_ = json.Unmarshal([]byte(*t.Privs), &l)
 	}
-	u := userOf(r)
-	role := roleOf(r)
+	return l
+}
+
+// tokenValues checks a new or changed token: permissions, privileges, addresses.
+func (s *Server) tokenValues(r *http.Request, in *TokenCreateReq) (perms []string, privs *string, cidrs []string, err error) {
+	u, role := userOf(r), roleOf(r)
 	if !rbac.Has(role, rbac.TokensSelf) {
-		return nil, &apiError{Status: 403, Code: "permission_denied"}
+		return nil, nil, nil, &apiError{Status: 403, Code: "permission_denied"}
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	if in.Name == "" || len(in.Name) > 64 {
-		return nil, &apiError{Status: 400, Code: "bad_params", Field: "name"}
+		return nil, nil, nil, &apiError{Status: 400, Code: "bad_params", Field: "name"}
 	}
-	if len(in.Perms) == 0 || len(in.Perms) > len(rbac.Catalogue) {
-		return nil, &apiError{Status: 400, Code: "invalid_perms", Field: "perms"}
+	if realmOf(r) == RealmAdmin {
+		if err := s.mustMay(r.Context(), u, "", "manage-api-tokens"); err != nil {
+			return nil, nil, nil, err
+		}
 	}
-	seen := map[string]bool{}
-	var perms []string
+	if len(in.Privs) > 0 {
+		if realmOf(r) != RealmAdmin || len(in.Perms) > 0 {
+			return nil, nil, nil, badField("unknown_privilege", "privs")
+		}
+		l, err := tidyPrivs(in.Privs)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		l = slices.DeleteFunc(l, func(c string) bool { return c == "manage-api-tokens" }) // no token makes tokens
+		for _, c := range l {
+			if err := s.mustMay(r.Context(), u, "privs", c); err != nil {
+				return nil, nil, nil, err
+			}
+		}
+		b, _ := json.Marshal(l)
+		v := string(b)
+		privs = &v
+	} else if len(in.Perms) == 0 || len(in.Perms) > len(rbac.Catalogue) {
+		return nil, nil, nil, &apiError{Status: 400, Code: "invalid_perms", Field: "perms"}
+	}
 	for _, p := range in.Perms {
 		if !rbac.Known(p) || !rbac.Has(role, p) || p == rbac.TokensSelf {
-			return nil, &apiError{Status: 400, Code: "invalid_perms", Field: "perms", Message: p}
+			return nil, nil, nil, &apiError{Status: 400, Code: "invalid_perms", Field: "perms", Message: p}
 		}
-		if !seen[p] {
-			seen[p] = true
+		if !slices.Contains(perms, p) {
 			perms = append(perms, p)
 		}
 	}
 	slices.Sort(perms)
-	now := time.Now().Unix()
-	if in.ExpiresAt != 0 && in.ExpiresAt <= now {
-		return nil, &apiError{Status: 400, Code: "bad_params", Field: "expires_at"}
+	if in.ExpiresAt < 0 || in.ExpiresAt != 0 && in.ExpiresAt <= time.Now().Unix() {
+		return nil, nil, nil, &apiError{Status: 400, Code: "bad_params", Field: "expires_at"}
 	}
 	if len(in.IPAllow) > 32 {
-		return nil, &apiError{Status: 400, Code: "invalid_cidr", Field: "ip_allow"}
+		return nil, nil, nil, &apiError{Status: 400, Code: "invalid_cidr", Field: "ip_allow"}
 	}
-	var cidrs []string
 	for _, c := range in.IPAllow {
 		c = strings.TrimSpace(c)
 		if p, err := netip.ParsePrefix(c); err == nil {
@@ -276,9 +313,44 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) (any, error
 		} else if a, err := netip.ParseAddr(c); err == nil {
 			cidrs = append(cidrs, a.Unmap().String())
 		} else {
-			return nil, &apiError{Status: 400, Code: "invalid_cidr", Field: "ip_allow", Message: truncLog(c)}
+			return nil, nil, nil, &apiError{Status: 400, Code: "invalid_cidr", Field: "ip_allow", Message: truncLog(c)}
 		}
 	}
+	return perms, privs, cidrs, nil
+}
+
+func (s *Server) updateToken(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in TokenCreateReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	perms, privs, cidrs, err := s.tokenValues(r, &in)
+	if err != nil {
+		return nil, err
+	}
+	u := userOf(r)
+	res, err := s.Store.DB.ExecContext(r.Context(), `UPDATE api_tokens SET name=?, perms=?, privs=?, ip_allow=?, expires_at=? WHERE id=? AND user_id=? AND revoked_at=0`,
+		in.Name, strings.Join(perms, ","), privs, strings.Join(cidrs, ","), in.ExpiresAt, idParam(r, "id"), u.ID)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, notFound()
+	}
+	s.audit(r, "account.token_change", u.Username, in.Name, true)
+	return s.listTokens(w, r)
+}
+
+func (s *Server) createToken(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in TokenCreateReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	perms, privs, cidrs, err := s.tokenValues(r, &in)
+	if err != nil {
+		return nil, err
+	}
+	u, now := userOf(r), time.Now().Unix()
 	var n int
 	if err := s.Store.DB.QueryRow(`SELECT COUNT(*) FROM api_tokens WHERE user_id=? AND revoked_at=0`, u.ID).Scan(&n); err != nil {
 		return nil, err
@@ -288,14 +360,14 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	tok := apiTokenPrefix + auth.RandomToken(32)
 	prefix := tok[:12]
-	res, err := s.Store.DB.Exec(`INSERT INTO api_tokens(user_id,name,hash,prefix,perms,ip_allow,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?)`,
-		u.ID, in.Name, auth.SHA256Hex(tok), prefix, strings.Join(perms, ","), strings.Join(cidrs, ","), in.ExpiresAt, now)
+	res, err := s.Store.DB.Exec(`INSERT INTO api_tokens(user_id,name,hash,prefix,perms,privs,ip_allow,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		u.ID, in.Name, auth.SHA256Hex(tok), prefix, strings.Join(perms, ","), privs, strings.Join(cidrs, ","), in.ExpiresAt, now)
 	if err != nil {
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
 	s.audit(r, "account.token_create", u.Username, in.Name+" "+prefix, true)
-	return map[string]any{"id": id, "name": in.Name, "prefix": prefix, "token": tok, "perms": perms,
+	return map[string]any{"id": id, "name": in.Name, "prefix": prefix, "token": tok, "perms": nonNil(perms),
 		"ip_allow": cidrs, "expires_at": in.ExpiresAt, "created_at": now}, nil
 }
 
@@ -315,7 +387,7 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) (any, error)
 		case t.ExpiresAt != 0 && t.ExpiresAt <= now:
 			st = "expired"
 		}
-		out = append(out, map[string]any{"id": t.ID, "name": t.Name, "prefix": t.Prefix, "perms": nonNil(splitList(t.Perms)),
+		out = append(out, map[string]any{"id": t.ID, "name": t.Name, "prefix": t.Prefix, "perms": nonNil(splitList(t.Perms)), "privs": tokenPrivs(t),
 			"ip_allow": nonNil(splitList(t.IPAllow)), "expires_at": t.ExpiresAt, "last_used_at": t.LastUsedAt,
 			"created_at": t.CreatedAt, "revoked_at": t.RevokedAt, "status": st})
 	}
