@@ -2740,7 +2740,8 @@
 		"smarthost_password": "Aracı sunucunun parolasını da girin.",
 		"clamd_missing": "Çalışan virüs tarayıcısı yok. Önce ClamAV (clamd) kurup başlatın.",
 		"mail_config_invalid": "Posta sunucusu bu yapılandırmayı reddetti. Hiçbir şey değiştirilmedi.",
-		"mail_value": "Bu değer parametreye uygun değil."
+		"mail_value": "Bu değer parametreye uygun değil.",
+		"invalid_url": "https:// veya http:// ile başlayan tam bir adres girin."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",

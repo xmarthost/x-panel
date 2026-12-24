@@ -2740,7 +2740,8 @@
 		"smarthost_password": "Enter the password for the smarthost too.",
 		"clamd_missing": "No virus scanner is running. Install and start ClamAV (clamd) first.",
 		"mail_config_invalid": "The mail server refused this configuration. Nothing was changed.",
-		"mail_value": "This value does not fit the parameter."
+		"mail_value": "This value does not fit the parameter.",
+		"invalid_url": "Enter a complete address that begins with https:// or http://."
 	},
 	"prov": {
 		"title": "Integrations",
