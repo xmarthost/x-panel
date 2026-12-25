@@ -120,7 +120,7 @@ func (s *Server) compatAppList(r *http.Request) []compat.App {
 	}
 	for _, a := range compat.Registered("whostmgr") {
 		if s.compatAllowed(r, a) {
-			a.User, a.URLs = "", nil
+			a.User, a.URLs, a.Full = "", nil, compat.OwnFrame(a.Name)
 			if a.Icon != "" && !strings.HasPrefix(a.Icon, "/") {
 				a.Icon = compat.IconPath + "/" + filepath.Base(a.Icon)
 			}

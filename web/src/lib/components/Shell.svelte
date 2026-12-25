@@ -2,12 +2,12 @@
 	import { untrack } from 'svelte';
 	import { bare, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
-	import { LayoutGrid, LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound } from '@lucide/svelte';
+	import { LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound, UserPlus } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
 	import ToolIcon from './ToolIcon.svelte';
 	import { t, fmt, languages, locale, setLocale } from '$lib/i18n/index.js';
 	import { session, meta, paletteOpen, logout, applyTheme } from '$lib/stores.js';
-	import { adminGroups, allTools, visibleGroups, hasFeature } from '$lib/tools.js';
+	import { adminGroups, allTools, visibleGroups, hasFeature, fullPage } from '$lib/tools.js';
 	import { openTool, toolTag, toolProps } from '$lib/actions.js';
 	import { api } from '$lib/api.js';
 	import { norm, toolHaystack, matches, score } from '$lib/search.js';
@@ -40,7 +40,8 @@
 	const userNav = [
 		{ to: '/', icon: Wrench, key: 'nav.tools', match: ['/'] },
 		{ to: '/site-publisher', icon: LayoutTemplate, key: 'tools.site_publisher', match: ['/site-publisher'], feature: 'site_publisher' },
-		{ to: '/wordpress', icon: LayoutGrid, key: 'tools.wordpress', match: ['/wordpress'] }
+		{ to: '/wordpress', app: 'wordpress', key: 'nav.wordpress', match: ['/wordpress'] },
+		{ to: '/user-manager', icon: UserPlus, key: 'tools.user_manager', match: ['/user-manager'] }
 	]
 
 	let me = $derived($session?.user);
@@ -197,6 +198,10 @@
 	$effect(() => { cur; mobileNav = false; });
 </script>
 
+{#snippet wp()}
+	<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10.5" stroke-width="1.5" /><path d="M5.6 8.2l3.5 9.3L12 9.4l2.9 8.1 3.5-9.3M4.6 8.2h3.2M10.4 8.2h3M16.6 8.2h2.8" stroke-width="1.8" /></svg>
+{/snippet}
+
 <svelte:window onkeydown={onKey} onclick={closeAll} />
 
 <a class="skip" href="#main-content">{$t('shell.skip_to_content')}</a>
@@ -244,8 +249,11 @@
 			<nav class="main-nav" aria-label={$t('shell.navigation')}>
 				{#each userNavShown as n}
 					<a href={u(n.to)} class:active={activeUserNav === n.to} aria-current={activeUserNav === n.to ? 'page' : undefined}>
-						<n.icon size={18} strokeWidth={1.7} aria-hidden="true" /> <span>{$t(n.key)}</span>
+						{#if n.app}{@render wp()}{:else}<n.icon size={24} strokeWidth={1.5} aria-hidden="true" />{/if} <span>{$t(n.key)}</span>
 					</a>
+				{/each}
+				{#each ($session?.plugins ?? []).filter((x) => x.side) as x (x.name)}
+					<a href={fullPage(x)}>{@render wp()} <span>{x.title}</span></a>
 				{/each}
 			</nav>
 		{/if}
@@ -370,7 +378,8 @@
 	.brand:hover { text-decoration: none; }
 	.close-nav { display: none; color: var(--sidebar-text); margin-right: 8px; }
 	.main-nav { display: flex; flex-direction: column; padding: 0 8px; gap: 2px; }
-	.main-nav a { display: flex; align-items: center; gap: 10px; padding: 8px 15px; color: #fff; border-radius: 4px; font-size: 16px; line-height: 24px; letter-spacing: 0.3px; }
+	.main-nav a > :global(:first-child) { flex: none; }
+	.main-nav a { display: flex; align-items: flex-start; gap: 8px; padding: 8px 16px; color: #fff; border-radius: 4px; font-size: 16px; line-height: 24px; letter-spacing: 0.3px; }
 	.main-nav a:hover { background: var(--sidebar-2); color: #fff; text-decoration: none; }
 	.main-nav a.active { background: var(--sidebar-active); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
 	aside a:focus-visible, aside button:focus-visible, aside input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

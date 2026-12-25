@@ -298,6 +298,8 @@ type App struct {
 	Group   string            `json:"group,omitempty"`       // jupiter: group of the start page
 	InGroup string            `json:"group_title,omitempty"` // name of the group when a plugin brought it
 	Feature string            `json:"feature,omitempty"`
+	Full    bool              `json:"full,omitempty"` // has a frame of its own: opens in the whole window
+	Side    bool              `json:"side,omitempty"` // in the menu at the side, not among the tools
 	Raw     map[string]string `json:"-"`
 }
 
@@ -464,9 +466,11 @@ func ThemeItems() []App {
 			if !strings.HasPrefix(entry, "/") {
 				entry = ThemePath + "/" + entry
 			}
-			out = append(out, App{Name: m["file"], Service: "cpaneld", Title: orS(m["itemdesc"], m["file"]), Entry: entry, Group: m["group"], Feature: m["feature"], Icon: icon(m["file"]), Target: m["target"]})
+			full := strings.Contains(entry, ".live.") // pages without the frame of the other panel
+			out = append(out, App{Name: m["file"], Full: full, Service: "cpaneld", Title: orS(m["itemdesc"], m["file"]), Entry: entry, Group: m["group"], Feature: m["feature"], Icon: icon(m["file"]), Target: m["target"]})
 		}
 	}
+	out = append(out, softApps()...)
 	for i := range out {
 		out[i].InGroup = groups[out[i].Group]
 	}

@@ -146,11 +146,14 @@ func writeSites() error {
 func DefaultText(host, cert, key string, userPort string) string {
 	body := `    ServerName ` + host + `
     DocumentRoot "` + pagesDir + `"
+    <IfModule LiteSpeed>
+        IncludeOptional /etc/apache2/xpanel-userdir.conf
+    </IfModule>
     RewriteEngine On
     RewriteCond %{HTTP_HOST} ^` + strings.ReplaceAll(host, ".", `\.`) + `(:[0-9]+)?$ [NC]
-    RewriteCond %{REQUEST_URI} !^/(~|\.well-known/)
+    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/)
     RewriteRule ^ https://` + host + `:` + userPort + `/ [R=302,L]
-    RewriteCond %{REQUEST_URI} !^/(~|\.well-known/|default\.html$)
+    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|default\.html$)
     RewriteRule ^ /default.html [L]
 `
 	return `# Managed by xPanel: the first site answers for every name no account has

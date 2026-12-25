@@ -2,6 +2,21 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.1 — 2026-12-25 (unsigned test release)
+
+### Added
+- Softaculous: its applications are shown with their pictures on the start page of accounts, and
+  "WordPress Manager by Softaculous" is in the menu at the side.
+
+### Changed
+- Plugins with a frame of their own (Softaculous, Backuply) open in the whole window; their buttons for the way back and for
+  the logout lead to the panel.
+- Menu at the side of the hosting panel: larger pictures, "WordPress Management", "User Manager".
+
+### Fixed
+- LiteSpeed: `/~user` offered a file named "download" instead of the list of files, and ran PHP as the web server instead of the
+  account.
+
 ## 1.4.0 — 2026-12-25 (unsigned test release)
 
 ### Added

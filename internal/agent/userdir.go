@@ -38,6 +38,25 @@ location ~ ^/~[a-z] {
 }
 `
 
+// userdirLSFile is read by the site for the server's own address when LiteSpeed
+// runs. LiteSpeed takes the account for PHP from UserDir; behind an Alias it
+// would run PHP as the web server.
+const userdirLSFile = "/etc/apache2/xpanel-userdir.conf"
+
+func userdirLiteSpeed(sites []userdirSite) string {
+	users := []string{}
+	for _, s := range sites {
+		if s.ls != "" && (s.any || s.own) && filepath.Base(s.dir) == "public_html" && filepath.Base(filepath.Dir(s.dir)) == s.user {
+			users = append(users, s.user)
+		}
+	}
+	t := "# Managed by xPanel: accounts reachable as /~user with LiteSpeed\nUserDir public_html\nUserDir disabled\n"
+	if len(users) > 0 {
+		t += "UserDir enabled " + strings.Join(users, " ") + "\n"
+	}
+	return t
+}
+
 func userdirApache(sites []userdirSite) string {
 	var b strings.Builder
 	b.WriteString("# Managed by xPanel: accounts reachable as /~user\n")
@@ -51,12 +70,13 @@ func userdirApache(sites []userdirSite) string {
 			who = `Require expr "tolower(%{HTTP_HOST}) =~ m#^\[?(?:` + strings.Join(q, "|") + `)\]?(?::[0-9]+)?$#"`
 		}
 		b.WriteString(`
-Alias "/~` + s.user + `" "` + s.dir + `"
 <Directory "` + s.dir + `">
     Options +Indexes +SymLinksIfOwnerMatch
     AllowOverride AuthConfig FileInfo Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
     Require all granted` + s.ls + `
 </Directory>
+<IfModule !LiteSpeed>
+Alias "/~` + s.user + `" "` + s.dir + `"
 <LocationMatch "^/~` + s.user + `(/|$)">
     <RequireAll>
         ` + who + `
@@ -66,6 +86,7 @@ Alias "/~` + s.user + `" "` + s.dir + `"
         SetHandler "proxy:unix:` + s.sock + `|fcgi://localhost"
     </If>
 </LocationMatch>
+</IfModule>
 `)
 	}
 	return b.String()
@@ -74,15 +95,15 @@ Alias "/~` + s.user + `" "` + s.dir + `"
 type userdirSite struct {
 	user, dir, sock string
 	ls              string // LiteSpeed: which PHP
-	any             bool
+	any, own        bool   // own: on the addresses of the server
 	hosts           []string
 }
 
-func (a *Agent) userdirLS(version string) string {
+func (a *Agent) userdirLS(user, version string) string {
 	if !a.L.EA4 {
 		return ""
 	}
-	return "\n    <IfModule LiteSpeed>\n        AddHandler application/x-httpd-" + distro.EAName(version) + " .php .phtml\n    </IfModule>"
+	return "\n    <IfModule LiteSpeed>\n        AddHandler application/x-httpd-" + distro.EAName(version) + " .php .phtml\n        IncludeOptional \"" + a.phpValuesFile(user, version) + "\"\n    </IfModule>"
 }
 
 func okDocRoot(p string) bool { _, err := validate.DocRoot(p); return err == nil }
@@ -114,7 +135,9 @@ func (a *Agent) userdirSet(ctx context.Context, p rpc.UserdirSetParams) (rpc.Use
 		if !x.Any && len(x.Hosts) == 0 {
 			continue
 		}
+		def := false
 		if i := slices.Index(x.Hosts, rpc.UserdirDefault); i >= 0 {
+			def = true
 			x.Hosts = slices.Concat(x.Hosts[:i], x.Hosts[i+1:]) // a copy
 			if own == nil {
 				own = localIPs()
@@ -126,13 +149,16 @@ func (a *Agent) userdirSet(ctx context.Context, p rpc.UserdirSetParams) (rpc.Use
 				return r, errf("bad_params", "host name")
 			}
 		}
-		sites = append(sites, userdirSite{user: x.User, dir: filepath.Join(e.home, x.DocRoot), sock: a.L.PHPFor(x.PHPVersion).Socket(x.User), any: x.Any, hosts: x.Hosts, ls: a.userdirLS(x.PHPVersion)})
+		sites = append(sites, userdirSite{user: x.User, dir: filepath.Join(e.home, x.DocRoot), sock: a.L.PHPFor(x.PHPVersion).Socket(x.User), any: x.Any, own: def, hosts: x.Hosts, ls: a.userdirLS(x.User, x.PHPVersion)})
 	}
 	slices.SortFunc(sites, func(x, y userdirSite) int { return strings.Compare(x.user, y.user) })
 	defer a.lock("web")()
 	apache := filepath.Join(a.apacheConfDir(), "x-xpanel-userdir.conf")
 	nginx := filepath.Join(nginxDefaultDir, "userdir.conf")
 	want := map[string]string{apache: "", nginx: ""}
+	if a.L.EA4 {
+		want[userdirLSFile] = userdirLiteSpeed(sites)
+	}
 	if len(sites) > 0 {
 		want[apache], want[nginx] = userdirApache(sites), userdirNginx
 		if b, err := os.ReadFile(wp(nginxDefaultConf)); err == nil && !strings.Contains(string(b), nginxDefaultDir) {

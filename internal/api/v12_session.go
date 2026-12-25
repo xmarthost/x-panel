@@ -18,6 +18,8 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
+	"strings"
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
@@ -45,13 +47,28 @@ func newURLToken() (string, error) {
 	return fmt.Sprintf("%010d", n), nil
 }
 
+// panelHome are the addresses plugins use for "back to the panel".
+var panelHome = []string{"", "/scripts/command", "/frontend/jupiter", "/frontend/jupiter/index.html"}
+
 // sessionPath removes the token from the address and keeps it in the context.
 type sessionPath struct{ next http.Handler }
 
 func (h sessionPath) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	m := reSessPath.FindStringSubmatch(r.URL.Path)
 	if m == nil {
+		if strings.TrimSuffix(r.URL.Path, "/") == "/logout" && r.Method == http.MethodGet { // plugins of accounts name it without the token
+			if u, err := url.Parse(r.Referer()); err == nil && u.Host == r.Host {
+				if t := reSessPath.FindStringSubmatch(u.Path); t != nil {
+					http.Redirect(w, r, sessPrefix+t[1]+"/logout", http.StatusSeeOther)
+					return
+				}
+			}
+		}
 		h.next.ServeHTTP(w, r)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, compatPrefix) && slices.Contains(panelHome, strings.TrimSuffix(m[2], "/")) {
+		http.Redirect(w, r, sessPrefix+m[1]+"/", http.StatusSeeOther)
 		return
 	}
 	r2 := r.WithContext(context.WithValue(r.Context(), urlTokenKey{}, m[1]))

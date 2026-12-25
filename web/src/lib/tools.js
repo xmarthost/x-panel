@@ -429,11 +429,14 @@ function canSee(g, x, role) {
 // "tool:<id>" is false for a tool the feature list of the account's package switches off.
 const installed = (x, features) => !features || ((!x.feature || features[x.feature] !== false) && features['tool:' + x.id] !== false);
 
+/** Address of a plugin that has a frame of its own and opens in the whole window. */
+export const fullPage = (x) => (x.full ? '/cpsess' + (location.pathname.match(/^\/xpsess(\d+)/)?.[1] ?? '') + x.entry : undefined);
+
 /** Pages that plugins have registered; the server sends the ones this user may open. */
-const pluginTools = (realm) => (get(session)?.plugins ?? []).map((x) => {
+const pluginTools = (realm) => (get(session)?.plugins ?? []).filter((x) => !x.side).map((x) => {
 	const id = 'x:' + x.name;
 	names['tools.' + id] = x.title;
-	return { id, icon: PlugZap, img: x.icon, to: '/plugin/' + encodeURIComponent(x.name), in: realm === 'admin' ? 'plugins_group' : userGroups.some((g) => g.id === x.group) || x.group_title ? x.group : 'software', gt: x.group_title, kw: x.name };
+	return { id, icon: PlugZap, img: x.icon, to: '/plugin/' + encodeURIComponent(x.name), full: fullPage(x), in: realm === 'admin' ? 'plugins_group' : userGroups.some((g) => g.id === x.group) || x.group_title ? x.group : 'software', gt: x.group_title, kw: x.name };
 });
 
 /** Groups (with their tools) the given role may see on this server; empty groups are dropped. */

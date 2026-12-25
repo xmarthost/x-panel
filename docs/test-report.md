@@ -2,6 +2,17 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.1
+
+| Check | Result | Notes |
+|---|---|---|
+| LiteSpeed 6 as the web server: `/~user/` shows the list of files, PHP there runs as the account with its limits | PASS | Test server, settings tried by hand before the release; not on the domain of another account (404) |
+| LiteSpeed: PHP of a website over HTTP and HTTPS runs as the account | PASS | Test server |
+| Softaculous in the whole window, for accounts and in the administration, and the way back | PASS | Virtual machine, in the browser |
+| Applications of Softaculous on the start page, with pictures; "WordPress Manager by Softaculous" at the side | PASS | In the browser |
+| Pages of LiteSpeed and JetBackup 5 after the change of the host name plugins get | PASS | Answered with their page |
+| CloudLinux | NOT RUN | Needs the key of the owner |
+
 ## 1.4.0
 
 Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation. Fresh installation: container.

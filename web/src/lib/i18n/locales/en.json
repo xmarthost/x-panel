@@ -105,7 +105,8 @@
 		"security": "Password & Security",
 		"preferences": "Preferences",
 		"docs": "Documentation",
-		"news": "News"
+		"news": "News",
+		"wordpress": "WordPress Management"
 	},
 	"shell": {
 		"search_tools": "Search tools (/)",

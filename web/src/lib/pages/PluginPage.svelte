@@ -4,10 +4,12 @@
 	import { bare } from '$lib/nav.js';
 	import { t } from '$lib/i18n/index.js';
 	import { session } from '$lib/stores.js';
+	import { fullPage } from '$lib/tools.js';
 	import NotFound from './NotFound.svelte';
 	let name = $derived(decodeURIComponent(bare(page.url.pathname).split('/')[2] ?? ''));
 	let item = $derived(($session?.plugins ?? []).find((x) => x.name === name));
 	let base = $derived(page.url.pathname.match(/^\/xpsess(\d+)/)?.[1]);
+	$effect(() => { if (item?.full) location.replace(fullPage(item)); });
 	let busy = $state(true);
 	let frame = $state();
 	// Shown as soon as it can be read: pictures from other servers may take long.
@@ -42,7 +44,9 @@
 	$effect(() => () => { ro?.disconnect(); clearInterval(tid); });
 </script>
 
-{#if item}
+{#if item?.full}
+	<p class="wait" role="status">{$t('common.loading')}</p>
+{:else if item}
 	<iframe bind:this={frame} class="plg" title={item.title} src={(base ? '/cpsess' + base : '') + item.entry} aria-busy={busy} style:height={high ? high + 'px' : null} onload={fit}></iframe>
 	{#if busy}<p class="wait" role="status">{$t('common.loading')}</p>{/if}
 {:else}

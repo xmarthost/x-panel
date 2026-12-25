@@ -18,7 +18,7 @@
 		{#if g[1]}<path class="mark" transform="translate(25.5 25.5)" d={MARK[g[1]]} />{/if}
 	</svg>
 {:else if img}
-	<img src={base + img} width={size} height={size} alt="" />
+	<img src={img.startsWith('/') ? base + img : img} width={size} height={size} alt="" />
 {:else if Icon}
 	<span class="ti" style="--s:{size}px"><Icon size={size * 0.8} strokeWidth={1.3} /></span>
 {/if}

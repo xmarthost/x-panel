@@ -4,7 +4,7 @@
 	import { brandOf } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-		import { meta, session, loadMeta, loadSession, applyTheme } from './stores.js';
+		import { meta, session, loadMeta, loadSession, applyTheme, logout } from './stores.js';
 	import { t } from './i18n/index.js';
 	import { match } from './router.js';
 	import { api } from './api.js';
@@ -100,6 +100,10 @@
 		installValidationMessages();
 		try { await loadMeta(); } catch {}
 		await loadSession();
+		if ($session && path === '/logout') { // the way out of a plugin
+			location.replace((await logout()) || '/login');
+			return;
+		}
 		ready = true;
 		window.addEventListener('xp:unauthenticated', () => { session.set(null); toLogin(bare(location.pathname) + location.search); });
 	});

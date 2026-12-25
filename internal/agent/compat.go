@@ -181,6 +181,9 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	}
 	host, port, _ := strings.Cut(in.Host, ":")
 	env["SERVER_NAME"], env["HTTP_HOST"], env["SERVER_PORT"] = host, in.Host, port
+	if in.User == "" {
+		env["HTTP_HOST"] = host // plugins of the administration add the port themselves
+	}
 	for k, v := range in.Header {
 		k = strings.ToUpper(strings.ReplaceAll(k, "-", "_"))
 		if !reCompatHeader.MatchString(k) || k == "PROXY" {

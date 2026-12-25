@@ -479,7 +479,7 @@ func (s *Server) buildCSP() {
 			}
 		}
 	}
-	s.cspCache = "default-src 'self'; script-src 'self'" + hashes + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+	s.cspCache = "default-src 'self'; script-src 'self'" + hashes + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.softaculous.com; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 }
 
 func (s *Server) cookieName(realm string) string { return "xp_" + realm + "_session" }

@@ -105,7 +105,8 @@
 		"security": "Parola ve Güvenlik",
 		"preferences": "Tercihler",
 		"docs": "Belgeler",
-		"news": "Haberler"
+		"news": "Haberler",
+		"wordpress": "WordPress Yönetimi"
 	},
 	"shell": {
 		"search_tools": "Araçlarda ara (/)",

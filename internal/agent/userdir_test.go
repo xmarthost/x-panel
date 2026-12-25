@@ -39,6 +39,11 @@ func TestUserdir(t *testing.T) {
 			t.Errorf("missing %s in\n%s", w, b)
 		}
 	}
+	ls := userdirLiteSpeed([]userdirSite{{user: "tenant", dir: "/home/tenant/public_html", ls: "x", own: true}, {user: "far", dir: "/home/far/public_html", ls: "x"},
+		{user: "else", dir: "/home/else/site", ls: "x", any: true}})
+	if !strings.Contains(ls, "UserDir disabled\nUserDir enabled tenant\n") {
+		t.Fatal(ls)
+	}
 	if b, _ := os.ReadFile(wp(nginxDefaultConf)); strings.Count(string(b), "xpanel-default.d") != 1 {
 		t.Fatal(string(b))
 	}

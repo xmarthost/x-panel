@@ -12,7 +12,7 @@ import { u } from './nav.js';
 export const toolTag = (tool) => (tool.href || tool.to ? 'a' : 'button');
 export function toolProps(tool) {
 	if (toolTag(tool) === 'button') return { type: 'button', onclick: () => openTool(tool) };
-	const p = { href: tool.href || u(tool.to) };
+	const p = { href: tool.href || tool.full || u(tool.to) };
 	return tool.href || tool.tab ? { ...p, target: '_blank', rel: 'noopener' } : p;
 }
 
@@ -20,6 +20,7 @@ export function toolProps(tool) {
 export async function openTool(tool) {
 	if (tool.href) return window.open(tool.href, '_blank', 'noopener');
 	if (tool.tab) return window.open(u(tool.to), '_blank', 'noopener');
+	if (tool.full) return location.assign(tool.full);
 	if (tool.to) return location.assign(u(tool.to));
 	try {
 		if (tool.action === 'webmail') {
