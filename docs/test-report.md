@@ -2,6 +2,14 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.10
+
+| Check | Result | Notes |
+|---|---|---|
+| Setup wizard of CloudLinux installs Ruby 2.7, with 1.4.9 | PASS | Test VPS, from the page: "Installing", then "Completed"; `alt-ruby27` is there, `cldiag --all` 0 errors |
+| MySQL Governor, CageFS options, Node.js, Python and PHP versions through the wizard | NOT RUN | |
+| Height of plugin pages with a box that opens slowly, with 1.4.9 | FAIL | Second scroll bar. Fixed in 1.4.10 |
+
 ## 1.4.9
 
 | Check | Result | Notes |

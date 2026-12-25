@@ -23,9 +23,10 @@
 	});
 	// The frame is as high as its page, so only the browser scrolls. A page that always
 	// fills its window would grow without end: after some steps it keeps the usual height.
-	let high = $state(0), ro, tid;
+	let high = $state(0), ro, tid, wait;
+	function stop() { ro?.disconnect(); clearInterval(tid); clearTimeout(wait); wait = null; }
 	function fit() {
-		busy = false; high = 0; ro?.disconnect(); clearInterval(tid);
+		busy = false; high = 0; stop();
 		const d = frame?.contentDocument;
 		if (!d?.body) return;
 		let grown = 0, last = 0;
@@ -37,11 +38,13 @@
 				if (grown > 12) high = 0; else high = Math.min(e.scrollHeight + 1, 30000); // + 1: the height is rounded, and half a pixel is enough for a second scroll bar
 			} else if (high && d.body.offsetTop + d.body.scrollHeight < high - 40) high = d.body.offsetTop + d.body.scrollHeight + 20;
 		};
-		ro = new ResizeObserver(set); ro.observe(d.body); ro.observe(d.documentElement);
+		// Not at every picture: a box that opens slowly must not look like a page without end.
+		const soon = () => { wait ??= setTimeout(() => { wait = null; set(); }, 200); };
+		ro = new ResizeObserver(soon); ro.observe(d.body); ro.observe(d.documentElement);
 		tid = setInterval(set, 700); // menus and boxes that change no size of the body
 		set();
 	}
-	$effect(() => () => { ro?.disconnect(); clearInterval(tid); });
+	$effect(() => stop);
 </script>
 
 {#if item?.full}
