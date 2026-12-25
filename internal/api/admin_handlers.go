@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/rbac"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
@@ -81,6 +82,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 		s.op(r, "GET", "/admin/services", "server", "Service status", nil, s.h(s.listServices))
 		s.op(r, "POST", "/admin/services/{unit}/{action}", "server", "Start, stop, restart or reload a service", nil, s.h(s.serviceAction))
 		s.op(r, "GET", "/admin/php", "server", "PHP versions (MultiPHP manager)", nil, s.h(s.adminPHP))
+		s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/php/{version}/handler", "server", "How the web server runs a PHP version (EasyApache 4): none, lsapi, cgi, suphp", PHPHandlerReq{}, s.h(s.adminPHPHandler))
 		s.op(r, "POST", "/admin/php/{version}/{action}", "server", "Install or remove a PHP version", nil, s.h(s.adminPHPAction))
 		s.op(r, "GET", "/admin/server", "server", "Server information", nil, s.h(s.serverInfo))
 		s.op(r, "GET", "/admin/audit", "server", "Audit log (?limit=&q=)", nil, s.h(s.auditLog))
@@ -762,6 +764,24 @@ func (s *Server) adminPHPAction(w http.ResponseWriter, r *http.Request) (any, er
 	defer cancel()
 	err := s.Agent.Call(ctx, rpc.MPHPInstall, rpc.PHPInstall{Version: v, Remove: action == "remove"}, nil)
 	s.audit(r, "php."+action, v, "", err == nil)
+	return nil, err
+}
+
+type PHPHandlerReq struct {
+	Handler string `json:"handler"`
+}
+
+func (s *Server) adminPHPHandler(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in PHPHandlerReq
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	v := chi.URLParam(r, "version")
+	if err := validate.PHPVersion(v); err != nil {
+		return nil, bad("invalid_php_version")
+	}
+	err := s.agentCall(r, rpc.MPHPHandler, rpc.PHPHandler{Version: v, Handler: in.Handler}, nil)
+	s.audit(r, "php.handler", v, in.Handler, err == nil)
 	return nil, err
 }
 

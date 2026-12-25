@@ -22,8 +22,8 @@ type EA4State struct {
 
 type EA4Package struct {
 	Name      string `json:"name"`
-	Kind      string `json:"kind"` // mpm | module | php | ext | extra | other
-	PHP       string `json:"php,omitempty"`
+	Kind      string `json:"kind"`          // mpm | module | php | ext | extra | other
+	PHP       string `json:"php,omitempty"` // 8.3, alt-8.3
 	Version   string `json:"version"`
 	Summary   string `json:"summary"`
 	Installed string `json:"installed"` // installed version, "" = not
@@ -64,6 +64,8 @@ type EA4Profile struct {
 	Version string   `json:"version"`
 	Tags    []string `json:"tags"`
 	Pkgs    []string `json:"pkgs"`
+	Vendor  string   `json:"vendor,omitempty"`  // brought by a package, e.g. cloudlinux
+	Skipped []string `json:"skipped,omitempty"` // packages of the profile that do not work here
 }
 
 type EA4ProfileSave struct {

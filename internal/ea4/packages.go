@@ -16,11 +16,12 @@ import (
 )
 
 var (
-	rePkg   = regexp.MustCompile(`^ea-[a-z0-9][a-zA-Z0-9_.+-]{0,80}$`)
-	rePHP   = regexp.MustCompile(`^ea-php(\d)(\d+)(-.+)?$`)
+	rePkg   = regexp.MustCompile(`^(ea-[a-z0-9][a-zA-Z0-9_.+-]{0,80}|alt-php\d\d(-[a-zA-Z0-9_.+-]{1,80})?)$`)
+	rePHP   = regexp.MustCompile(`^(ea|alt)-php(\d)(\d+)(-.+)?$`)
+	reNever = regexp.MustCompile(`^ea-(apache24-config(-runtime)?|cpanel-tools|php-cli.*|apache24-mod_bwlimited|apache24-mod_cpanel.*|nginx.*|profiles-cpanel|passenger.*|apache24-mod-passenger|php\d\d-php|php\d\d-scldevel)$`)
 	reExtra = regexp.MustCompile(`^ea-(nodejs\d+|modsec2-rules-owasp-crs|apache24-manual)$`)
 	reID    = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,60}$`)
-	reTag   = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} ._+-]{0,40}$`)
+	reTag   = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} ./®_+-]{0,40}$`)
 )
 
 // ValidPackage reports whether a name can be given to the package helper.
@@ -30,11 +31,14 @@ func ValidPackage(n string) bool { return rePkg.MatchString(n) }
 // only come along with something else, and packages that do not work here.
 func Kind(n string) (kind, php string) {
 	if m := rePHP.FindStringSubmatch(n); m != nil {
-		v := m[1] + "." + m[2]
+		v := m[2] + "." + m[3]
+		if m[1] == "alt" {
+			v = "alt-" + v
+		}
 		switch {
-		case m[3] == "":
+		case m[4] == "":
 			return "php", v
-		case m[3] == "-php" || m[3] == "-scldevel":
+		case m[1] == "ea" && (m[4] == "-php" || m[4] == "-scldevel"):
 			return "other", v // mod_php: every site would run as the web server
 		}
 		return "ext", v
@@ -42,7 +46,9 @@ func Kind(n string) (kind, php string) {
 	switch {
 	case strings.HasPrefix(n, "ea-apache24-mod_mpm_"):
 		return "mpm", ""
-	case n == "ea-apache24-mod_ruid2", n == "ea-apache24-mod_suphp", n == "ea-apache24-mod_lsapi", strings.HasPrefix(n, "ea-apache24-mod-passenger"):
+	case n == "ea-apache24-mod_ruid2", strings.HasPrefix(n, "ea-apache24-mod-passenger"):
+		return "other", ""
+	case n == "ea-apache24-mod_lsapi" && !CloudLinux(): // works on CloudLinux only
 		return "other", ""
 	case strings.HasPrefix(n, "ea-apache24-mod"):
 		return "module", ""
@@ -102,13 +108,21 @@ var ErrProfile = errors.New("not a profile")
 // CleanProfile checks a profile made here or brought from another server.
 // Packages this server does not take are left out.
 func CleanProfile(p *rpc.EA4Profile) error {
+	if err := cleanProfile(p); err != nil {
+		return err
+	}
+	p.Vendor, p.Skipped, p.Custom = "", nil, true
+	return nil
+}
+
+func cleanProfile(p *rpc.EA4Profile) error {
 	p.Name, p.Desc = strings.TrimSpace(p.Name), strings.TrimSpace(p.Desc)
-	if !reID.MatchString(p.ID) || p.Name == "" || len(p.Name) > 100 || len(p.Desc) > 1000 || len(p.Pkgs) > 2000 || strings.ContainsAny(p.Name+p.Version, "\n\r\x00") || len(p.Version) > 20 {
+	if !reID.MatchString(p.ID) || p.Name == "" || len(p.Name) > 100 || len(p.Desc) > 1000 || len(p.Pkgs) > 5000 || strings.ContainsAny(p.Name+p.Version, "\n\r\x00") || len(p.Version) > 20 {
 		return ErrProfile
 	}
 	tags := []string{}
 	for _, t := range p.Tags {
-		if t = strings.TrimSpace(t); reTag.MatchString(t) && !slices.Contains(tags, t) && len(tags) < 20 {
+		if t = strings.TrimSpace(t); reTag.MatchString(t) && !slices.Contains(tags, t) && len(tags) < 30 {
 			tags = append(tags, t)
 		}
 	}
@@ -117,14 +131,14 @@ func CleanProfile(p *rpc.EA4Profile) error {
 		if !ValidPackage(n) {
 			return ErrProfile
 		}
-		if n == "ea-apache24-config" || n == "ea-apache24-config-runtime" || n == "ea-cpanel-tools" || strings.HasPrefix(n, "ea-php-cli") || n == "ea-apache24-mod_bwlimited" ||
-			strings.HasPrefix(n, "ea-apache24-mod_cpanel") || strings.HasPrefix(n, "ea-nginx") || strings.HasPrefix(n, "ea-profiles") {
+		if reNever.MatchString(n) {
+			p.Skipped = append(p.Skipped, n)
 			continue
 		}
 		seen = append(seen, n)
 	}
 	slices.Sort(seen)
-	p.Tags, p.Pkgs, p.Custom = tags, slices.Compact(seen), true
+	p.Tags, p.Pkgs = tags, slices.Compact(seen)
 	if len(p.Pkgs) == 0 {
 		return ErrProfile
 	}
@@ -147,8 +161,33 @@ func Profiles() []rpc.EA4Profile {
 			out = append(out, p)
 		}
 	}
-	return append(out, builtin()...)
+	return append(append(out, vendorProfiles()...), builtin()...)
 }
+
+// vendorProfiles reads the profiles that packages bring, such as
+// ea-profiles-cloudlinux: profiles/vendor/<vendor>/<id>.json.
+func vendorProfiles() (out []rpc.EA4Profile) {
+	m, _ := filepath.Glob(root + vendorDir + "/*/*.json") //nolint:errcheck
+	for _, f := range m {
+		vendor := filepath.Base(filepath.Dir(f))
+		var p rpc.EA4Profile
+		b, err := os.ReadFile(f)
+		if err != nil || !reID.MatchString(vendor) || len(b) > 1<<20 || json.Unmarshal(b, &p) != nil {
+			continue
+		}
+		p.ID, p.Skipped = strings.TrimSuffix(filepath.Base(f), ".json"), nil
+		p.Name, p.Desc = neutral.Replace(p.Name), neutral.Replace(p.Desc)
+		if cleanProfile(&p) == nil {
+			p.Vendor, p.Custom = vendor, false
+			out = append(out, p)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b rpc.EA4Profile) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// The profiles name the panel they were written for.
+var neutral = strings.NewReplacer("cPanel + ", "", "cPanel ", "", "cPanel", "xPanel")
 
 // CustomDir holds the administrator's own profiles.
 var CustomDir = Dir + "/profiles/custom"

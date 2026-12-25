@@ -543,10 +543,14 @@ func (a *Agent) allowedUnits() map[string]string {
 	} else {
 		m["cron"] = "Cron"
 	}
-	for _, v := range distro.KnownPHP {
+	for _, v := range distro.AllPHP {
 		ph := l.PHPFor(v)
-		if _, err := os.Stat(ph.Binary); err == nil {
-			m[ph.Unit] = "PHP " + v + " FPM"
+		if ph.HasFPM() && (!distro.IsAlt(v) || len(poolsInUse(ph)) > 0) {
+			name := "PHP " + v + " FPM"
+			if distro.IsAlt(v) {
+				name = "PHP " + strings.TrimPrefix(v, "alt-") + " (alt) FPM"
+			}
+			m[ph.Unit] = name
 		}
 	}
 	// Services the install profile does not ship are neither listed nor
@@ -707,7 +711,7 @@ func (a *Agent) configTest(ctx context.Context, unit string) error {
 			return err
 		}
 	default:
-		for _, v := range distro.KnownPHP {
+		for _, v := range distro.AllPHP {
 			ph := a.L.PHPFor(v)
 			if unit == ph.Unit {
 				if _, err := os.Stat(ph.Binary); err == nil {

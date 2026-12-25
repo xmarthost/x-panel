@@ -226,9 +226,10 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		var r rpc.PHPVersionsResult
 		for _, v := range []string{"8.1", "8.2", "8.3", "8.4", "8.5"} {
 			r.Versions = append(r.Versions, rpc.PHPVersion{Version: v, Installed: m.php[v], Running: m.php[v], Default: v == "8.3",
-				Unit: "php" + v + "-fpm", Binary: "/usr/sbin/php-fpm" + v})
+				Unit: "php" + v + "-fpm", Binary: "/usr/sbin/php-fpm" + v, FPM: true})
 		}
 		out = r
+	case rpc.MPHPHandler:
 	case rpc.MPHPInstall:
 		var p rpc.PHPInstall
 		conv(params, &p)

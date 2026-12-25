@@ -218,7 +218,7 @@ func agentStatus(code string) int {
 		return http.StatusInsufficientStorage
 	case "is_directory", "not_a_directory", "binary_file", "not_regular_file", "bad_upload", "bad_upload_offset", "bad_offset",
 		"pipe_program_missing", "pipe_program_not_executable", "filter_test_failed", "mailbox_login_off", "bad_zip", "bad_zip_entry", "copy_into_self", "unknown_op", "bad_params", "invalid_web_page", "reserved_username", "db_prefix_required",
-		"php_not_installed", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch", "invalid_backup_target", "backup_target_failed", "backup_no_space", "no_backup",
+		"php_not_installed", "php_handler_invalid", "unknown_php_version", "bad_archive", "dnssec_bad_key", "dnssec_too_many_keys", "xfer_db_import_failed", "snapshot_kind_mismatch", "invalid_backup_target", "backup_target_failed", "backup_no_space", "no_backup",
 		"ssh_invalid_name", "ssh_invalid_key", "php_ext_unknown", "php_version_missing", "not_installed", "modsec_invalid", "modsec_test_failed", "db_setting_refused", "db_setting_memory", "db_root_socket_only",
 		"clamd_missing", "mail_config_invalid", "rspamd_config_invalid", "mail_value",
 		"nginx_config_invalid", "apache_config_invalid", "ftp_config_invalid", "dovecot_config_invalid", "acl_unsupported", "svc_ciphers", "root_password_needed", "ssl_key_mismatch", "panel_upgrade_unsigned", "panel_upgrade_older", "ea4_unknown_package", "ea4_profile_invalid", "ea4_no_source", "ea4_source_failed":

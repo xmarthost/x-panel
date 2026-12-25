@@ -485,6 +485,11 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	// domains
 	for _, d := range m.Domains {
 		php := d.PHP
+		if n := strings.TrimPrefix(php, "alt-"); php != "" && !have[php] && have[n] {
+			php = n // the same version, not from CloudLinux
+		} else if php != "" && !have[php] && have["alt-"+php] {
+			php = "alt-" + php
+		}
 		if php != "" && !have[php] {
 			rep.add("php", d.Name, "action_required", "PHP "+php+" is not installed; the site uses the default version")
 			php = ""

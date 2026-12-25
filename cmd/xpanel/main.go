@@ -124,6 +124,8 @@ func main() {
 		os.Exit(dbUpgrade(args))
 	case "ea4-rebuild": // after every change of the ea-* packages (dnf action)
 		os.Exit(ea4Rebuild())
+	case "ea4-sync": // after every change of the PHP packages of CloudLinux (dnf action)
+		os.Exit(ea4Sync())
 	case "ea4-apply": // started by the agent in a unit of its own
 		os.Exit(ea4Apply())
 	case "web-front": // started by the agent in a unit of its own

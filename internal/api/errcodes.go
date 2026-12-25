@@ -464,6 +464,7 @@ var ErrorCodes = []string{
 	"php_config_invalid",
 	"php_ext_failed",
 	"php_ext_unknown",
+	"php_handler_invalid",
 	"php_ini_invalid",
 	"php_ini_memory_cap",
 	"php_install_failed",

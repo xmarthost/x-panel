@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -83,6 +84,7 @@ type Agent struct {
 	configTestFn func(ctx context.Context, unit string) error
 	// runtime directories (variables for tests)
 	domlogDir, acmeDir, resticCache string
+	vendorTry                       atomic.Int64 // when the profiles of CloudLinux were asked for
 	http2Once                       sync.Once
 	http2                           bool
 	http2Probe                      func() bool // tests
@@ -256,6 +258,7 @@ func (a *Agent) register() map[string]handler {
 		rpc.MPHPPoolRemove:     bind(a.phpPoolRemove),
 		rpc.MPHPVersions:       bind(a.phpVersions),
 		rpc.MPHPInstall:        bind(a.phpInstall),
+		rpc.MPHPHandler:        bind(a.phpHandler),
 		rpc.MDBCreate:          bind(a.dbCreate),
 		rpc.MDBDrop:            bind(a.dbDrop),
 		rpc.MDBUserCreate:      bind(a.dbUserCreate),
@@ -389,10 +392,11 @@ func (a *Agent) Serve(ctx context.Context) error {
 			a.upgradeHomes()
 		}
 	}()
-	go a.UnlockRepos(ctx)  // R2-PERF-14
-	go a.serveSRS(ctx)     // srs.go
-	go a.serveFTPAnon(ctx) // ftpanon.go
-	go a.StartShield(ctx)  // v0.4 shield real-time watcher (shield.go)
+	go a.UnlockRepos(ctx)     // R2-PERF-14
+	go a.serveSRS(ctx)        // srs.go
+	go a.serveFTPAnon(ctx)    // ftpanon.go
+	go a.syncPHPHandlers(ctx) // web.go
+	go a.StartShield(ctx)     // v0.4 shield real-time watcher (shield.go)
 	a.Log.Info("agent listening", "socket", sock, "distro", a.L.Pretty)
 	backoff := 5 * time.Millisecond
 	for {

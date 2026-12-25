@@ -4,6 +4,7 @@
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok } from '$lib/util.js';
+	import { phpLabel } from '$lib/php.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import IniEditor from '$lib/components/IniEditor.svelte';
 	let places = $state([]);
@@ -35,9 +36,9 @@
 <p class="small muted"><label for="where">{$t('ini.where_help')}</label></p>
 <select id="where" bind:value={where} onchange={load} class="where">
 	<option value="">{$t('ini.choose')}</option>
-	{#each places as p}<option value={p.id}>{p.name || $t('ini.home') + (homes > 1 ? ' (PHP ' + p.version + ')' : '')}</option>{/each}
+	{#each places as p}<option value={p.id}>{p.name || $t('ini.home') + (homes > 1 ? ' (' + phpLabel(p.version) + ')' : '')}</option>{/each}
 </select>
-{#if place}<div class="path"><span><b>{$t('ini.path')}</b> {place.path}</span><span><b>{$t('php.version')}</b> PHP {place.version}</span></div>{/if}
+{#if place}<div class="path"><span><b>{$t('ini.path')}</b> {place.path}</span><span><b>{$t('php.version')}</b> {phpLabel(place.version)}</span></div>{/if}
 {#if data}{#key data}<IniEditor {mode} keys={data.keys} settings={data.settings} effective={data.effective} content={where.startsWith('dom:') ? (data.content ?? '') : null} cap={data.memory_cap_mb} {save} {busy} />{/key}
 {:else if !where}<div class="alert info">{$t('ini.choose_first')}</div>{/if}
 

@@ -49,6 +49,7 @@ const (
 	MPHPPoolApply      = "php.pool.apply"
 	MPHPPoolRemove     = "php.pool.remove"
 	MPHPVersions       = "php.versions"
+	MPHPHandler        = "php.handler"
 	MPHPInstall        = "php.install"
 	MDBCreate          = "db.create"
 	MDBDrop            = "db.drop"
@@ -255,6 +256,16 @@ type PHPVersion struct {
 	Default   bool   `json:"default"`
 	Unit      string `json:"unit"`
 	Binary    string `json:"binary"`
+	// EasyApache 4 only
+	Name     string   `json:"name,omitempty"`     // ea-php83, alt-php83
+	Handler  string   `json:"handler,omitempty"`  // none (PHP-FPM) | lsapi | cgi | suphp
+	Handlers []string `json:"handlers,omitempty"` // the ones that work on this server
+	FPM      bool     `json:"fpm"`                // sites with this version run as PHP-FPM
+}
+
+type PHPHandler struct {
+	Version string `json:"version"`
+	Handler string `json:"handler"`
 }
 
 type PHPVersionsResult struct {

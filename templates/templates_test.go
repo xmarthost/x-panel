@@ -18,7 +18,7 @@ type vh struct {
 	AppXRootPort                                        int
 	Names, Aliases                                      []string
 	SSL, Suspended, Exceeded, HTTP2On, CGI              bool
-	PHPHandler, PHPValues, PanelCert, PanelKey          string
+	PHPHandler, PHPValues, PanelCert, PanelKey, PHPVar  string
 	AppXProxies                                         []struct {
 		Path, Re string
 		Port     int

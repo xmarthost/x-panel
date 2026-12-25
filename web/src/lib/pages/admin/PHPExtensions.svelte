@@ -1,4 +1,5 @@
 <script>
+	import { isAlt } from '$lib/php.js';
 	// v1.1: PHP extensions (EasyApache-like) — install or remove allowlisted extension packages per PHP version.
 	import { Puzzle } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
@@ -15,7 +16,7 @@
 	const tbl = new TableState(() => (data?.extensions ?? []).filter((x) => (x.name + ' ' + (x.package ?? '')).toLowerCase().includes(q.trim().toLowerCase())), { key: 'name', size: 50 });
 	$effect(() => { q; tbl.reset(); });
 	api.get('/admin/php').then((r) => {
-		versions = (r.versions ?? r).filter((x) => x.installed).map((x) => x.version);
+		versions = (r.versions ?? r).filter((x) => x.installed && !isAlt(x.version)).map((x) => x.version);
 		v = versions[0] ?? '';
 		if (v) load();
 	}).catch(showErr);

@@ -473,7 +473,7 @@ func (a *Agent) liveCopy(ctx context.Context, e passwdEntry, r relocation) error
 
 func (a *Agent) poolFiles(user string) map[string]distro.PHP {
 	out := map[string]distro.PHP{}
-	for _, v := range distro.KnownPHP {
+	for _, v := range distro.AllPHP {
 		ph := a.L.PHPFor(v)
 		out[filepath.Join(ph.PoolDir, "xpanel-"+user+".conf")] = ph
 	}

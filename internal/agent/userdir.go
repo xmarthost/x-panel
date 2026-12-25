@@ -129,7 +129,7 @@ func (a *Agent) userdirSet(ctx context.Context, p rpc.UserdirSetParams) (rpc.Use
 		if err != nil {
 			continue // removed a moment ago
 		}
-		if !slices.Contains(distro.KnownPHP, x.PHPVersion) {
+		if !slices.Contains(distro.AllPHP, x.PHPVersion) {
 			return r, errf("unknown_php_version", "%s", x.PHPVersion)
 		}
 		if !x.Any && len(x.Hosts) == 0 {

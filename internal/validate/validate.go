@@ -23,7 +23,7 @@ var (
 	reLocal    = regexp.MustCompile(`^[a-z0-9]([a-z0-9._+-]{0,62})$`)
 	reFTPLocal = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
 	reDBSuffix = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
-	rePHP      = regexp.MustCompile(`^[78]\.[0-9]$`)
+	rePHP      = regexp.MustCompile(`^(alt-)?[578]\.[0-9]$`)
 	reUnit     = regexp.MustCompile(`^[a-z0-9@._-]{1,64}$`)
 	reCronFld  = regexp.MustCompile(`^[0-9*/,\-A-Za-z]{1,40}$`)
 	reSnap     = regexp.MustCompile(`^[0-9a-f]{8,64}$`)

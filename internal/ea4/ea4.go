@@ -203,7 +203,8 @@ PrivateTmp=yes
 Slice=xpanel-php.slice
 `
 
-const actionFile = "# Managed by xPanel: check Apache and PHP after package changes\nea-*:any:[ ! -x /usr/local/bin/xpanel ] || /usr/local/bin/xpanel ea4-rebuild\n"
+const actionFile = "# Managed by xPanel: check Apache and PHP after package changes\nea-*:any:[ ! -x /usr/local/bin/xpanel ] || /usr/local/bin/xpanel ea4-rebuild\n" +
+	"alt-php*:any:[ ! -x /usr/local/bin/xpanel ] || /usr/local/bin/xpanel ea4-sync\n"
 
 // Emptied files of packages: their settings are for a server without nginx.
 var emptied = []string{"/etc/apache2/conf.d/cperror.conf", "/etc/apache2/conf.d/autoindex.conf", "/etc/apache2/conf.d/modsec2.conf"}
@@ -301,32 +302,18 @@ func Prepare() error {
 		return err
 	}
 	old, _ := os.ReadFile(distro.EA4PHP) //nolint:errcheck // not there on a new server
-	_, err := write(distro.EA4PHP, phpConf(string(old), PHPInstalled()))
+	_, err := write(distro.EA4PHP, phpConf(string(old), allInstalled(), Available))
 	return err
 }
 
 // phpConf lists the default version and the installed ones with their handler,
 // as "ea-php83: none"; other software learns from it which there are. "none":
-// PHP-FPM or LiteSpeed runs the scripts, not a handler of Apache.
-func phpConf(old string, installed []string) string {
-	def, had := "ea-php83", map[string]string{}
-	for _, l := range strings.Split(old, "\n") {
-		k, v, ok := strings.Cut(l, ":")
-		if k, v = strings.TrimSpace(k), strings.Trim(v, " '\"\t\r"); !ok || v == "" {
-			continue
-		} else if k == "default" {
-			def = v
-		} else {
-			had[k] = v
-		}
-	}
+// PHP-FPM runs the scripts, not a handler of Apache.
+func phpConf(old string, installed []string, can func(string) []string) string {
+	def, had := parsePHPConf(old)
 	b := "default: " + def + "\n"
 	for _, n := range installed {
-		h := had[n]
-		if h == "" {
-			h = "none"
-		}
-		b += n + ": " + h + "\n"
+		b += n + ": " + pickHandler(n, had[n], can(n)) + "\n"
 	}
 	return b
 }
@@ -393,6 +380,9 @@ func Configure() error {
 		}
 	}
 	if err := writeSites(); err != nil {
+		return err
+	}
+	if _, err := writeHandlers(); err != nil {
 		return err
 	}
 	for _, d := range []string{"/etc/apache2/xpanel-direct.d", "/etc/apache2/conf.d/includes", "/etc/apache2/conf.d/userdata", "/etc/apache2/xpanel.d", Dir + "/profiles/custom"} {

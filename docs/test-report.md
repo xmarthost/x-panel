@@ -2,6 +2,18 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.5.0
+
+| Check | Result | Notes |
+|---|---|---|
+| Handlers `none`, `cgi`, `suphp` with Apache | PASS | VM, SELinux enforcing: PHP runs as the account with its memory limit; form data, path after the script, database, network, files and sessions work; a missing script gives 404 |
+| `cgi` with the SELinux policy of 1.4.12 | FAIL | 500: PHP could not read its settings. Fixed in 1.5.0 |
+| Handler `lsapi` with Apache (`mod_lsapi`) | NOT RUN | |
+| PHP version of a website under LiteSpeed, with 1.4.12 | FAIL | Test VPS: every version chosen gave 8.3. Fixed in 1.5.0 |
+| Versions under LiteSpeed with the configuration of 1.5.0 | PASS | Test VPS, own test site: `ea-php83`, `85`, `86`, `alt-php52`, `56`, `74`, `84`, `86`, each as the account |
+| MultiPHP Manager of the server | PASS | VM: both tabs, names with the package |
+| CloudLinux's setup wizard, all parts, and upgrade to 1.4.12 with MySQL Governor | PASS | Test VPS: Node.js, PHP, Python and Ruby completed; CloudLinux's MariaDB stays |
+
 ## 1.4.12
 
 | Check | Result | Notes |

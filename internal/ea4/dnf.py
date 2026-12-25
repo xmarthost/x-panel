@@ -3,10 +3,22 @@
 #   list               all packages of the source, installed or not
 #   plan   {install,remove,upgrade}   what a transaction would do
 #   apply  {install,remove,upgrade}   the same, carried out (log on stderr)
-import json, os, sys
+import glob, json, os, sys
 import dnf, dnf.callback, dnf.exceptions, dnf.transaction
 
 REPO = "EA4"
+# CloudLinux lists its packages for EasyApache here, one name per line
+MORE = "/etc/cpanel/ea4/additional-pkg-prefixes/*"
+# where these come from; the many "rollout" sources are left out, they are slow
+CL = ("cl-ea4", "cloudlinux-x86_64-server", "alt-common", "alt-php", "php-els")
+
+
+def more():
+    out = set()
+    for f in glob.glob(MORE):
+        with open(f, encoding="utf-8", errors="replace") as h:
+            out.update(l.strip() for l in h if l.startswith("alt-php"))
+    return out
 
 
 def base(all_repos):
@@ -23,8 +35,10 @@ def base(all_repos):
         raise SystemExit("ea4_no_source")
     if not all_repos:
         for r in b.repos.iter_enabled():
-            if r.id != REPO:
+            if r.id != REPO and (not r.id.startswith(CL) or "rollout" in r.id):
                 r.disable()
+            elif r.id != REPO:
+                r.skip_if_unavailable = True
     if all_repos:
         b.configure_plugins()
     b.fill_sack(load_system_repo=True)
@@ -38,10 +52,15 @@ def evr(p):
 def listing():
     b = base(False)
     q = b.sack.query()
+    extra = more()
     inst = {p.name: p for p in q.installed().filter(name__glob="ea-*")}
+    inst.update({p.name: p for p in q.installed().filter(name__glob="alt-php[0-9][0-9]*") if p.name in extra})
     out = {}
-    for p in q.available().filter(name__glob="ea-*", arch__neq="src").latest():
-        if p.name.endswith(("-debuginfo", "-debugsource")):
+    found = list(q.available().filter(name__glob="ea-*", arch__neq="src").latest())
+    if extra:
+        found += q.available().filter(name=list(extra), arch__neq="src").latest()
+    for p in found:
+        if p.name.endswith(("-debuginfo", "-debugsource")) or p.name in out:
             continue
         i = inst.pop(p.name, None)
         out[p.name] = {"name": p.name, "version": evr(p), "summary": p.summary, "installed": evr(i) if i else "",
@@ -83,7 +102,7 @@ def resolve(b, req):
         except dnf.exceptions.MarkingError:
             missing.append(n)
     if req.get("upgrade"):
-        for p in b.sack.query().installed().filter(name__glob="ea-*"):
+        for p in b.sack.query().installed().filter(name__glob=["ea-*", "alt-php[0-9][0-9]*"]):
             try:
                 b.upgrade(p.name)
             except dnf.exceptions.MarkingError:

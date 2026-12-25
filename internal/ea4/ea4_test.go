@@ -12,7 +12,7 @@ import (
 
 func TestKind(t *testing.T) {
 	for n, want := range map[string]string{"ea-php83": "php 8.3", "ea-php83-php-gd": "ext 8.3", "ea-php83-php": "other 8.3", "ea-apache24-mod_mpm_event": "mpm ",
-		"ea-apache24-mod_lua": "module ", "ea-apache24-mod_suphp": "other ", "ea-nodejs22": "extra ", "ea-apr": "other "} {
+		"ea-apache24-mod_lua": "module ", "ea-apache24-mod_suphp": "module ", "ea-nodejs22": "extra ", "ea-apr": "other "} {
 		if k, v := Kind(n); k+" "+v != want {
 			t.Errorf("%s: %s %s, want %s", n, k, v, want)
 		}
@@ -112,10 +112,11 @@ func TestKeepGlueOut(t *testing.T) {
 }
 
 func TestPHPConf(t *testing.T) {
-	if s := phpConf("", nil); s != "default: ea-php83\n" {
+	can := func(string) []string { return []string{"cgi", "lsapi", "none"} }
+	if s := phpConf("", nil, can); s != "default: ea-php83\n" {
 		t.Error(s)
 	}
-	if s := phpConf("---\ndefault: 'ea-php84'\nea-php81: cgi\nea-php84: lsapi\n", []string{"ea-php83", "ea-php84"}); s != "default: ea-php84\nea-php83: none\nea-php84: lsapi\n" {
+	if s := phpConf("---\ndefault: 'ea-php84'\nea-php81: cgi\nea-php84: lsapi\n", []string{"ea-php83", "ea-php84", "alt-php74"}, can); s != "default: ea-php84\nea-php83: none\nea-php84: lsapi\nalt-php74: lsapi\n" {
 		t.Error(s)
 	}
 }

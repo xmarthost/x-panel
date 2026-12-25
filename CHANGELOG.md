@@ -2,6 +2,26 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.5.0 — 2026-12-26 (unsigned test release)
+
+### Added
+- CloudLinux's PHP versions (`alt-php52` to `alt-php86`) next to those of EasyApache 4 (`ea-phpNN`): in EasyApache 4 with their
+  extensions, in MultiPHP Manager of the server and of the accounts, in the MultiPHP INI Editor and for plugins.
+- EasyApache 4 shows the profiles of CloudLinux. On a CloudLinux server xPanel installs their package (`ea-profiles-cloudlinux`)
+  by itself. A profile tells which of its packages this server does not have.
+- MultiPHP Manager: the handler of every PHP version can be changed (`none` = PHP-FPM, `lsapi`, `cgi`, `suphp`). Only handlers that
+  work on the server are offered. Also as `whmapi1 php_set_handler` and `PUT /api/v1/admin/php/{version}/handler`.
+- EasyApache 4 offers `mod_suphp`, and `mod_lsapi` on CloudLinux.
+- MultiPHP Manager warns accounts of PHP versions without security updates.
+
+### Changed
+- MultiPHP Manager names a version with its package: `PHP 8.3 (ea-php83)`.
+- Accounts from another panel keep their `alt-phpNN` version, or get the same version of EasyApache.
+
+### Fixed
+- With LiteSpeed every website ran the default PHP version, whatever version was chosen for it.
+- The SELinux policy lets PHP run as CGI.
+
 ## 1.4.12 — 2026-12-25 (unsigned test release)
 
 ### Fixed

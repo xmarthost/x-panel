@@ -152,6 +152,7 @@ type PHP struct {
 	Version string
 	Unit    string
 	Binary  string
+	LSPHP   string // set for the versions of CloudLinux
 	PoolDir string
 	Socket  func(user string) string
 }
@@ -162,6 +163,9 @@ func nodot(v string) string { return strings.ReplaceAll(v, ".", "") }
 // (distro or ondrej PPA) uses /etc/php/X.Y. On AlmaLinux the module default
 // is /etc/php-fpm.d and Remi SCL versions live in /etc/opt/remi/phpXY.
 func (l *Layout) PHPFor(v string) PHP {
+	if IsAlt(v) {
+		return altPHP(v)
+	}
 	if l.Family == Debian {
 		return PHP{Version: v, Unit: "php" + v + "-fpm", Binary: "/usr/sbin/php-fpm" + v,
 			PoolDir: "/etc/php/" + v + "/fpm/pool.d",

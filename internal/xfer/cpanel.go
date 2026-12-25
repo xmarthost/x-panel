@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // cPanel account backups (cpmove-USER.tar.gz, backup-DATE_USER.tar.gz) are
@@ -165,9 +167,7 @@ func analyseCPanel(s *scan) (*Model, error) {
 		if b := get("userdata/" + conf); b != nil {
 			sc, _, _ := parseYAMLish(b)
 			d.DocRoot = underHome(sc["documentroot"])
-			if v := eaPHP.FindStringSubmatch(sc["phpversion"]); v != nil {
-				d.PHP = v[1] + "." + v[2]
-			}
+			d.PHP = distro.PHPVersionOf(sc["phpversion"]) // ea-php83, alt-php83
 		}
 		m.Domains = append(m.Domains, d)
 	}
@@ -305,7 +305,6 @@ func analyseCPanel(s *scan) (*Model, error) {
 }
 
 var (
-	eaPHP   = regexp.MustCompile(`^ea-php([0-9])([0-9])$`)
 	homeRe  = regexp.MustCompile(`^/home[^/]*/[^/]+(?:/(.*))?$`)
 	grantRe = regexp.MustCompile("(?i)^GRANT (.+?) ON [`'\"]?([^`'\"]+?)[`'\"]?\\.\\* TO [`'\"]([^`'\"]+)[`'\"]@")
 	hashRe  = regexp.MustCompile(`(?i)(?:PASSWORD|AS|USING) '(\*[0-9A-F]{40})'`)

@@ -1368,7 +1368,8 @@
 		"per_domain": "Alan adına göre PHP sürümü",
 		"per_domain_help": "Tabloda alan adlarını işaretleyin, bir sürüm seçip uygulayın.",
 		"selected": "Seçili",
-		"changed_n": "{n} alan adının PHP sürümü değiştirildi."
+		"changed_n": "{n} alan adının PHP sürümü değiştirildi.",
+		"deprecated": "Bu sürümler artık güvenlik güncellemesi almıyor: {list}. Siteniz çalışıyorsa daha yeni bir sürüm seçin."
 	},
 	"disk": {
 		"desc": "Ana dizininizde klasöre göre kullanılan alan ve veritabanlarınız.",
@@ -1786,7 +1787,12 @@
 		"fpm_scope": "Sınırlar bu hesabın bu PHP sürümünü kullanan tüm alan adları için geçerlidir. 0 = varsayılan.",
 		"fpm_max_requests": "En fazla istek (işlem bu sayıdan sonra biter)",
 		"fpm_idle": "Boşta kalma süresi (saniye)",
-		"fpm_children": "En fazla alt işlem (aynı anda)"
+		"fpm_children": "En fazla alt işlem (aynı anda)",
+		"handlers": "PHP İşleyicileri",
+		"php_handler": "PHP İşleyicisi",
+		"handlers_help": "none: PHP-FPM. lsapi: LiteSpeed veya Apache ile CloudLinux'un mod_lsapi modülü. cgi ve suphp her istek için PHP başlatır. Yalnızca bu sunucuda çalışan işleyiciler listelenir.",
+		"handler_set": "{v} artık “{h}” işleyicisini kullanıyor.",
+		"unavailable": "Kullanılamaz"
 	},
 	"srv": {
 		"desc": "Bu sunucunun donanım, işletim sistemi ve panel ayrıntıları.",
@@ -3067,7 +3073,8 @@
 		"mail_send_failed": "E-posta gönderilemedi. Posta sunucusunu kontrol edin.",
 		"profile_accounts": "Bu sunucuda barındırma hesapları var, bu yüzden Standart profilde kalır.",
 		"compat_running": "Uyumluluk katmanı değiştiriliyor. Biraz bekleyin.",
-		"compat_foreign": "Bu sunucuda başka bir kontrol paneli kurulu."
+		"compat_foreign": "Bu sunucuda başka bir kontrol paneli kurulu.",
+		"php_handler_invalid": "Bu işleyici, bu sunucuda o PHP sürümüyle çalışmıyor."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -9231,7 +9238,9 @@
 		"common": "Ortak eklentiler",
 		"common_t": "İstemediğiniz eklentilerin işaretini kaldırın.",
 		"with_ext": "PHP {v} ve eklentiler",
-		"only_php": "Yalnızca PHP {v}"
+		"only_php": "Yalnızca PHP {v}",
+		"unsupported": "Bu sunucuda bu profilin bazı paketleri yok. Diğerleri kurulabilir.",
+		"unsupported_n": "Dışarıda kalan paketler: {n}"
 	},
 	"support": {
 		"center_desc": "Sunucudaki sorunu bulun veya başka birinin bakmasını sağlayın.",

@@ -1368,7 +1368,8 @@
 		"per_domain": "Set PHP Version per Domain",
 		"per_domain_help": "Tick the domains in the table, choose a version and apply it.",
 		"selected": "Selected",
-		"changed_n": "PHP version changed for {n} domain(s)."
+		"changed_n": "PHP version changed for {n} domain(s).",
+		"deprecated": "These versions get no more security updates: {list}. Choose a newer version if your website works with it."
 	},
 	"disk": {
 		"desc": "Space used in your home directory, by folder, plus your databases.",
@@ -1786,7 +1787,12 @@
 		"fpm_scope": "The limits apply to every domain of this account that uses this PHP version. 0 = default.",
 		"fpm_max_requests": "Max Requests (a process ends after so many)",
 		"fpm_idle": "Process Idle Timeout (seconds)",
-		"fpm_children": "Max Children (processes at the same time)"
+		"fpm_children": "Max Children (processes at the same time)",
+		"handlers": "PHP Handlers",
+		"php_handler": "PHP Handler",
+		"handlers_help": "none: PHP-FPM. lsapi: LiteSpeed, or the module mod_lsapi of CloudLinux with Apache. cgi and suphp start PHP for every request. Only the handlers that work on this server are listed.",
+		"handler_set": "{v} now uses the handler “{h}”.",
+		"unavailable": "Unavailable"
 	},
 	"srv": {
 		"desc": "Hardware, operating system and panel details of this server.",
@@ -3067,7 +3073,8 @@
 		"mail_send_failed": "The e-mail could not be sent. Look at the mail server.",
 		"profile_accounts": "There are hosting accounts on this server, so it keeps the Standard profile.",
 		"compat_running": "The compatibility layer is being switched. Wait a moment.",
-		"compat_foreign": "Another control panel is installed on this server."
+		"compat_foreign": "Another control panel is installed on this server.",
+		"php_handler_invalid": "This handler does not work for that PHP version on this server."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -9231,7 +9238,9 @@
 		"common": "Common Extensions",
 		"common_t": "Clear the extensions you do not want.",
 		"with_ext": "PHP {v} and Extensions",
-		"only_php": "PHP {v} Only"
+		"only_php": "PHP {v} Only",
+		"unsupported": "This server does not have some packages of this profile. The rest can be installed.",
+		"unsupported_n": "Packages that are left out: {n}"
 	},
 	"support": {
 		"center_desc": "Find out what is wrong with the server, or let somebody else look at it.",

@@ -60,7 +60,7 @@ var accountField = map[string]struct {
 var gateExempt = map[string]string{
 	rpc.MBackupProbe: "server (repository of its own at a backup destination)",
 	rpc.MPing:        "server", rpc.MSysInfo: "server", rpc.MServiceStatus: "server", rpc.MServiceAction: "server (allowlist)",
-	rpc.MPHPVersions: "server", rpc.MPHPInstall: "server", rpc.MMailRootAlias: "server",
+	rpc.MPHPVersions: "server", rpc.MPHPInstall: "server", rpc.MPHPHandler: "server", rpc.MMailRootAlias: "server",
 	rpc.MAccountCreate:     "creates the account (refuses existing non-managed users)",
 	rpc.MAccountExists:     "read-only existence probe",
 	rpc.MAccountTerminate:  "own not_managed check (homeAny + isManaged)",

@@ -165,7 +165,7 @@ func (s *Server) applyWebRec(ctx context.Context, u *store.User, rec stepFunc) e
 	}
 	// Drop pools for versions no longer used, so php-fpm never keeps a pool
 	// for a version the account left (SYS-9).
-	for _, v := range distro.KnownPHP {
+	for _, v := range distro.AllPHP {
 		if !versions[v] {
 			if err := s.Agent.Call(ctx, rpc.MPHPPoolRemove, rpc.PHPPoolRef{User: u.Username, Version: v}, nil); err != nil {
 				s.Log.Warn("php pool cleanup", "user", u.Username, "version", v, "err", err)
@@ -983,7 +983,7 @@ func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
 			call(rpc.MDNSZoneDelete, rpc.ZoneRef{Owner: u.Username, Zone: d.Name})
 		}
 	}
-	for _, v := range distro.KnownPHP {
+	for _, v := range distro.AllPHP {
 		call(rpc.MPHPPoolRemove, rpc.PHPPoolRef{User: u.Username, Version: v})
 	}
 	if len(errs) > 0 {

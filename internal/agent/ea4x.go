@@ -14,10 +14,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/distro"
 	"github.com/xmarthost/x-panel/internal/ea4"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 const ea4Unit = "xpanel-ea4"
@@ -47,6 +49,7 @@ func (a *Agent) ea4State(ctx context.Context, _ rpc.Empty) (rpc.EA4State, error)
 	if !out.Enabled {
 		return out, nil
 	}
+	a.vendorProfiles(ctx)
 	out.Profiles = ea4.Profiles()
 	if b, err := os.ReadFile(wp(ea4.JobLog)); err == nil {
 		if len(b) > 256<<10 {
@@ -68,6 +71,31 @@ func (a *Agent) ea4State(ctx context.Context, _ rpc.Empty) (rpc.EA4State, error)
 		}
 	}
 	return out, nil
+}
+
+// phpUsers lists the accounts with sites of one PHP version.
+func (a *Agent) phpUsers(v string) []string {
+	out := poolsInUse(a.L.PHPFor(v))
+	m, _ := filepath.Glob(a.phpValuesFile("*", v)) //nolint:errcheck
+	for _, f := range m {
+		u := strings.TrimSuffix(filepath.Base(f), "-"+strings.ReplaceAll(v, ".", "")+".conf")
+		if validate.Username(u) == nil && !slices.Contains(out, u) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// vendorProfiles brings the profiles of CloudLinux to a server that was
+// converted to it: CloudLinux's own package with nothing but these files.
+func (a *Agent) vendorProfiles(ctx context.Context) {
+	now, last := time.Now().Unix(), a.vendorTry.Load()
+	if !appxSystemd(a) || now-last < 24*3600 || !ea4.WantVendorProfiles() || !a.vendorTry.CompareAndSwap(last, now) {
+		return
+	}
+	if o, err := ea4Run(ctx, "systemd-run", "--quiet", "--collect", "--unit=xpanel-ea4-profiles", "/usr/bin/dnf", "-y", "-q", "install", ea4.VendorProfiles); err != nil {
+		a.Log.Warn("profiles of CloudLinux", "err", tail(o))
+	}
 }
 
 func ea4Err(err error) error {
@@ -113,7 +141,7 @@ func (a *Agent) ea4Resolve(ctx context.Context, p rpc.EA4Change) (rpc.EA4PlanRes
 	if !a.L.EA4 {
 		return out, nil, errf("ea4_not_used", "this server uses the packages of the distribution")
 	}
-	if len(p.Install)+len(p.Remove) > 2000 {
+	if len(p.Install)+len(p.Remove) > 20000 {
 		return out, nil, errf("bad_params", "too many packages")
 	}
 	for _, n := range slices.Concat(p.Install, p.Remove) {
@@ -133,8 +161,8 @@ func (a *Agent) ea4Resolve(ctx context.Context, p rpc.EA4Change) (rpc.EA4PlanRes
 		if slices.Contains(ea4.Needed, x.Name) || a.ea4Base(x.Name) {
 			return out, nil, errf("ea4_needed", "%s", x.Name)
 		}
-		if k, v := ea4.Kind(x.Name); v != "" && (k == "php" || strings.HasSuffix(x.Name, "-php-fpm")) {
-			if users := poolsInUse(a.L.PHPFor(v)); len(users) > 0 {
+		if k, v := ea4.Kind(x.Name); v != "" && (k == "php" || strings.HasSuffix(x.Name, "-php-fpm") || strings.HasPrefix(x.Name, "alt-") && strings.HasSuffix(x.Name, "-cli")) {
+			if users := a.phpUsers(v); len(users) > 0 {
 				return out, nil, errf("php_version_in_use", "PHP %s still serves: %s", v, strings.Join(users, ", "))
 			}
 		}

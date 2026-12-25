@@ -110,3 +110,23 @@ func ea4Apply() int {
 	}
 	return end("rolled_back")
 }
+
+// ea4Sync notes which PHP versions of CloudLinux there are now.
+func ea4Sync() int {
+	if os.Getenv("XPANEL_EA4_JOB") != "" {
+		return 0
+	}
+	if l, err := distro.Detect(); err != nil || !l.EA4 {
+		return 0
+	}
+	if _, err := os.Stat(ea4.HTTPConf); err != nil {
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := ea4.Sync(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "Apache keeps the old configuration:", err)
+		return 1
+	}
+	return 0
+}

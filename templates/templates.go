@@ -23,7 +23,7 @@ import (
 // in conf.d/xpanel-tuning.conf (internal/svcconf).
 // Version 9: the cache of the NGINX Manager.
 // Version 10: Apache on the public ports, lists of files, CGI, LiteSpeed.
-const Version = 10
+const Version = 11
 
 //go:embed nginx apache php-fpm pages/*.html pages/index.css
 var FS embed.FS

@@ -10,6 +10,21 @@
         Require all denied
     </LocationMatch>
     <IfModule !LiteSpeed>
+{{- if .PHPVar}}
+        # the handler chosen in MultiPHP Manager (conf.d/00-xpanel-php.conf); without one: PHP-FPM
+        <IfDefine {{.PHPVar}}>
+            <FilesMatch "\.(php|phtml)$">
+                SetHandler "${ {{- .PHPVar -}} }"
+                <If "! -f %{REQUEST_FILENAME}">
+                    SetHandler default-handler
+                </If>
+            </FilesMatch>
+            <IfModule lsapi_module>
+                IncludeOptional "{{safe .PHPValues}}"
+            </IfModule>
+        </IfDefine>
+        <IfDefine !{{.PHPVar}}>
+{{- end}}
         <FilesMatch "\.php$">
             SetHandler "proxy:unix:{{safe .PHPSocket}}|fcgi://localhost"
             # a script that does not exist gets the site's own 404 page
@@ -17,11 +32,20 @@
                 SetHandler default-handler
             </If>
         </FilesMatch>
+{{- if .PHPVar}}
+        </IfDefine>
+        <IfModule suphp_module>
+            suPHP_UserGroup {{safe .User}} {{safe .User}}
+        </IfModule>
+{{- end}}
     </IfModule>
 {{- if .PHPHandler}}
     # LiteSpeed runs PHP itself, as the account (SuexecUserGroup), with the settings of its pool
     <IfModule LiteSpeed>
-        AddHandler {{safe .PHPHandler}} .php .phtml
+        # outside of <Directory> it takes the default version of the server
+        <Directory "{{safe .DocRoot}}">
+            AddHandler {{safe .PHPHandler}} .php .phtml
+        </Directory>
         IncludeOptional "{{safe .PHPValues}}"
     </IfModule>
 {{- end}}

@@ -135,7 +135,7 @@ func (a *Agent) srvModCheck(p *rpc.SrvModReq, name bool) error {
 		if p.PHP == "" {
 			p.PHP = a.L.DefaultPHP
 		}
-		if !slices.Contains(distro.KnownPHP, p.PHP) {
+		if distro.IsAlt(p.PHP) || !slices.Contains(distro.AllPHP, p.PHP) {
 			return errf("invalid_php_version", "%q", p.PHP)
 		}
 		ok = rePEAR.MatchString(p.Name)

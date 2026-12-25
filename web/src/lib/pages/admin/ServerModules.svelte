@@ -1,4 +1,5 @@
 <script>
+	import { isAlt } from '$lib/php.js';
 	// Module Installers: PEAR and PECL packages, Perl modules and Ruby gems for the whole server.
 	import { onDestroy } from 'svelte';
 	import { Puzzle, ExternalLink } from '@lucide/svelte';
@@ -22,7 +23,7 @@
 	$effect(() => {
 		if (!KINDS.includes(kind)) return;
 		have = hits = log = null; q = name = ''; all = false;
-		if (php && !vers.length) api.get('/admin/php').then((r) => { vers = (r.versions ?? []).filter((x) => x.installed); ver = vers.find((x) => x.default)?.version ?? vers[0]?.version ?? ''; load(); }).catch(showErr);
+		if (php && !vers.length) api.get('/admin/php').then((r) => { vers = (r.versions ?? []).filter((x) => x.installed && !isAlt(x.version)); ver = vers.find((x) => x.default)?.version ?? vers[0]?.version ?? ''; load(); }).catch(showErr);
 		else load();
 	});
 	const mine = new TableState(() => have?.items ?? [], { key: 'name', size: 50 }), found = new TableState(() => hits?.items ?? [], { key: '', size: 50 });

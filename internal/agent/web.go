@@ -3,11 +3,13 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -47,6 +49,7 @@ type vhostData struct {
 	AppXProxies         []appxProxyData
 	CGI                 bool
 	PHPHandler          string // "application/x-httpd-ea-php83"
+	PHPVar              string // see ea4.HandlerVar
 	PHPValues           string // file with the settings of the PHP pool
 	PanelCert, PanelKey string
 }
@@ -146,6 +149,7 @@ func (a *Agent) vhostData(v *rpc.Vhost, home string) (d vhostData, wxNginx, wxAp
 	if a.L.EA4 {
 		d.PanelCert, d.PanelKey = a.certPaths("panel")
 		d.PHPHandler = "application/x-httpd-" + distro.EAName(p.PHPVersion)
+		d.PHPVar = ea4.HandlerVar(distro.EAName(p.PHPVersion))
 		d.PHPValues = a.phpValuesFile(p.User, p.PHPVersion)
 		d.CGI = suexecReady() // also before the folder exists: it can be made later
 	}
@@ -193,6 +197,22 @@ type appxProxyData struct {
 
 func (a *Agent) phpValuesFile(user, version string) string {
 	return filepath.Join(a.L.ApacheDir, "xpanel-php.d", user+"-"+strings.ReplaceAll(version, ".", "")+".conf")
+}
+
+// phpINIFile has the same settings for PHP as CGI (cgi, suphp).
+func (a *Agent) phpINIFile(user, version string) string {
+	return filepath.Join(a.L.ApacheDir, "xpanel-php.d", "ini", user+"-"+strings.ReplaceAll(version, ".", ""), "xpanel.ini")
+}
+
+// phpINI turns the settings of a PHP-FPM pool into a php.ini file.
+func phpINI(pool []byte) []byte {
+	b := "; Managed by xPanel: the settings of the PHP pool, for PHP as CGI\n"
+	for _, l := range strings.Split(string(pool), "\n") {
+		if m := rePoolValue.FindStringSubmatch(strings.TrimSpace(l)); m != nil {
+			b += m[3] + " = \"" + strings.ReplaceAll(m[4], `"`, "") + "\"\n"
+		}
+	}
+	return []byte(b)
 }
 
 var rePoolValue = regexp.MustCompile(`^php_(admin_)?(value|flag)\[([a-z0-9_.]+)\]\s*=\s*(.*)$`)
@@ -480,7 +500,7 @@ func (a *Agent) phpPoolApply(ctx context.Context, p rpc.PHPPool) (rpc.Empty, err
 		return rpc.Empty{}, err
 	}
 	ph := a.L.PHPFor(p.Version)
-	if _, err := os.Stat(ph.Binary); err != nil {
+	if !ph.Installed() {
 		return rpc.Empty{}, errf("php_not_installed", "PHP %s is not installed", p.Version)
 	}
 	if p.MaxChildren <= 0 || p.MaxChildren > 200 {
@@ -512,13 +532,23 @@ func (a *Agent) phpPoolApply(ctx context.Context, p rpc.PHPPool) (rpc.Empty, err
 	}
 	defer a.lock("php-" + p.Version)()
 	tx := newTx()
-	if err := tx.write(filepath.Join(ph.PoolDir, "xpanel-"+p.User+".conf"), b, 0o644); err != nil {
-		tx.rollback()
-		return rpc.Empty{}, err
-	}
-	if _, err := run(ctx, nil, ph.Binary, "-t"); err != nil {
-		tx.rollback()
-		return rpc.Empty{}, errf("php_config_invalid", "%v", err)
+	fpm := ph.HasFPM() // not alt-php52
+	if fpm {
+		if distro.IsAlt(p.Version) {
+			for _, d := range []string{ph.PoolDir, filepath.Dir(ph.Socket(p.User))} {
+				if err := os.MkdirAll(d, 0o755); err != nil { // #nosec G301 -- the web server connects to the socket there
+					return rpc.Empty{}, err
+				}
+			}
+		}
+		if err := tx.write(filepath.Join(ph.PoolDir, "xpanel-"+p.User+".conf"), b, 0o644); err != nil {
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
+		if _, err := run(ctx, nil, ph.Binary, "-t"); err != nil {
+			tx.rollback()
+			return rpc.Empty{}, errf("php_config_invalid", "%v", err)
+		}
 	}
 	if a.L.EA4 {
 		f := a.phpValuesFile(p.User, p.Version)
@@ -530,8 +560,28 @@ func (a *Agent) phpPoolApply(ctx context.Context, p rpc.PHPPool) (rpc.Empty, err
 			tx.rollback()
 			return rpc.Empty{}, err
 		}
+		ini := a.phpINIFile(p.User, p.Version)
+		if err := os.MkdirAll(filepath.Dir(ini), 0o755); err != nil { // #nosec G301 -- PHP reads it as the account
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
+		if err := tx.write(ini, phpINI(b), 0o644); err != nil {
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
 	}
-	if err := a.systemctl(ctx, "reload", ph.Unit); err != nil {
+	if !fpm {
+		return rpc.Empty{}, nil
+	}
+	action := "reload"
+	if distro.IsAlt(p.Version) { // runs only while a site uses it
+		if err := a.systemctl(ctx, "enable", ph.Unit); err != nil {
+			tx.rollback()
+			return rpc.Empty{}, errf("php_reload_failed", "%v", err)
+		}
+		action = "reload-or-restart"
+	}
+	if err := a.systemctl(ctx, action, ph.Unit); err != nil {
 		tx.rollback()
 		return rpc.Empty{}, errf("php_reload_failed", "%v", err)
 	}
@@ -581,6 +631,9 @@ func (a *Agent) phpPoolRemove(ctx context.Context, p rpc.PHPPoolRef) (rpc.Empty,
 	defer a.lock("php-" + p.Version)()
 	if a.L.EA4 {
 		_ = os.Remove(a.phpValuesFile(p.User, p.Version))
+		ini := a.phpINIFile(p.User, p.Version)
+		_ = os.Remove(ini)
+		_ = os.Remove(filepath.Dir(ini))
 	}
 	err := os.Remove(filepath.Join(ph.PoolDir, "xpanel-"+p.User+".conf"))
 	if os.IsNotExist(err) {
@@ -589,7 +642,11 @@ func (a *Agent) phpPoolRemove(ctx context.Context, p rpc.PHPPoolRef) (rpc.Empty,
 	if err != nil {
 		return rpc.Empty{}, err
 	}
-	if _, err := os.Stat(ph.Binary); err == nil {
+	if ph.HasFPM() {
+		if distro.IsAlt(p.Version) && len(poolsInUse(ph)) == 0 { // PHP-FPM does not run without a pool
+			_ = a.systemctl(ctx, "disable", ph.Unit)
+			return rpc.Empty{}, a.systemctl(ctx, "stop", ph.Unit)
+		}
 		return rpc.Empty{}, a.systemctl(ctx, "reload", ph.Unit)
 	}
 	return rpc.Empty{}, nil
@@ -613,11 +670,26 @@ func poolsInUse(ph distro.PHP) []string {
 
 func (a *Agent) phpVersions(ctx context.Context, _ rpc.Empty) (rpc.PHPVersionsResult, error) {
 	var out rpc.PHPVersionsResult
-	for _, v := range distro.KnownPHP {
+	use := map[string]string{}
+	if a.L.EA4 {
+		use = ea4.HandlersInUse()
+	}
+	for _, v := range distro.AllPHP {
 		ph := a.L.PHPFor(v)
 		pv := rpc.PHPVersion{Version: v, Unit: ph.Unit, Binary: ph.Binary, Default: v == a.L.DefaultPHP}
-		if _, err := os.Stat(ph.Binary); err == nil {
-			pv.Installed = true
+		if a.L.EA4 {
+			pv.Name = distro.EAName(v)
+		}
+		if !ph.Installed() {
+			if !slices.Contains(distro.KnownPHP, v) {
+				continue
+			}
+		} else {
+			pv.Installed, pv.FPM = true, true
+			if a.L.EA4 {
+				pv.Handler, pv.Handlers = use[pv.Name], ea4.Available(pv.Name)
+				pv.FPM = pv.Handler == ea4.HandlerNone && ph.HasFPM() && !(distro.IsAlt(v) && ea4.Replaced())
+			}
 			if !a.Cfg.NoSystemd {
 				// is-active exits non-zero for inactive units; the output is what counts
 				s, _ := run(ctx, nil, "systemctl", "is-active", ph.Unit) //nolint:errcheck
@@ -670,13 +742,49 @@ func EnsurePHPBase(l *distro.Layout, v string) error {
 	return writeAtomic(filepath.Join(ph.PoolDir, "00-xpanel-placeholder.conf"), []byte(pp), 0o644, -1, -1)
 }
 
+// syncPHPHandlers writes the handlers of the installed PHP versions when the
+// agent starts: after an upgrade, or after packages came without xPanel.
+func (a *Agent) syncPHPHandlers(ctx context.Context) {
+	if !a.L.EA4 || a.Cfg.NoSystemd || !fileExists(ea4.HTTPConf) {
+		return
+	}
+	defer a.lock("web")()
+	if err := ea4.Sync(ctx); err != nil {
+		a.Log.Warn("PHP handlers", "err", err)
+	}
+}
+
+// phpHandler changes how Apache runs one PHP version (MultiPHP Manager).
+func (a *Agent) phpHandler(ctx context.Context, p rpc.PHPHandler) (rpc.Empty, error) {
+	if err := validate.PHPVersion(p.Version); err != nil {
+		return rpc.Empty{}, errf("invalid_php_version", "%s", p.Version)
+	}
+	if !a.L.EA4 {
+		return rpc.Empty{}, errf("ea4_not_used", "this server uses the packages of the distribution")
+	}
+	defer a.lock("web")()
+	undo, err := ea4.SetHandler(distro.EAName(p.Version), p.Handler)
+	switch {
+	case errors.Is(err, ea4.ErrHandler):
+		return rpc.Empty{}, errf("php_handler_invalid", "%s: %s", p.Version, p.Handler)
+	case err != nil:
+		return rpc.Empty{}, err
+	}
+	if err := a.testAndReloadWeb(ctx); err != nil {
+		undo()
+		return rpc.Empty{}, err
+	}
+	a.Log.Info("audit", "action", "php.handler", "version", p.Version, "handler", p.Handler)
+	return rpc.Empty{}, nil
+}
+
 func (a *Agent) phpInstall(ctx context.Context, p rpc.PHPInstall) (rpc.Empty, error) {
 	if err := validate.PHPVersion(p.Version); err != nil {
 		return rpc.Empty{}, errf("invalid_php_version", "%s", p.Version)
 	}
 	known := false
-	for _, v := range distro.KnownPHP {
-		known = known || v == p.Version
+	for _, v := range distro.AllPHP {
+		known = known || v == p.Version && !distro.IsAlt(v) // CloudLinux's come with EasyApache
 	}
 	if !known {
 		return rpc.Empty{}, errf("unknown_php_version", "%s", p.Version)

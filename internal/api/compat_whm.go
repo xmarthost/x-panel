@@ -10,6 +10,7 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/store"
 )
@@ -46,6 +47,7 @@ func init() {
 		"listsuspended":                  whmListSuspended,
 		"getpkginfo":                     whmPkgInfo,
 		"php_get_handlers":               whmPHPHandlers,
+		"php_set_handler":                whmPHPSetHandler,
 	}
 }
 
@@ -430,19 +432,41 @@ func whmListSuspended(c *compatCall) (any, error) {
 	return map[string]any{"account": out}, nil
 }
 
-// whmPHPHandlers: every PHP version runs as PHP-FPM or, under LiteSpeed, as LSPHP.
 func whmPHPHandlers(c *compatCall) (any, error) {
-	l, err := c.phpInstalled()
-	if err != nil {
+	var l rpc.PHPVersionsResult
+	if err := c.s.agentCall(c.r, rpc.MPHPVersions, rpc.Empty{}, &l); err != nil {
 		return nil, err
 	}
 	out := []map[string]any{}
-	for _, v := range l {
-		if w := c.arg("version"); w == "" || w == v {
-			out = append(out, map[string]any{"version": v, "current_handler": "none", "available_handlers": []string{"none"}})
+	for _, x := range l.Versions {
+		v := eaPHP(x.Version)
+		if w := c.arg("version"); x.Installed && (w == "" || w == v) {
+			can := x.Handlers
+			if len(can) == 0 {
+				can = []string{"none"}
+			}
+			out = append(out, map[string]any{"version": v, "current_handler": cmpOr(x.Handler, "none"), "available_handlers": can})
 		}
 	}
 	return map[string]any{"version_handlers": out}, nil
+}
+
+func whmPHPSetHandler(c *compatCall) (any, error) {
+	v, h := c.arg("version"), c.arg("handler")
+	if v == "" {
+		return nil, needArg("version")
+	}
+	if h == "" {
+		return nil, needArg("handler")
+	}
+	php := distro.PHPVersionOf(v)
+	if php == "" {
+		return nil, compatErr("The PHP version “" + v + "” is not installed.")
+	}
+	if err := c.call("PUT", "/admin/php/"+php+"/handler", map[string]string{"handler": h}, nil); err != nil {
+		return nil, err
+	}
+	return map[string]any{}, nil
 }
 
 type compatDom struct {
@@ -495,7 +519,7 @@ func (c *compatCall) defaultPHP() string {
 	return c.s.Store.Get("default_php", "")
 }
 
-func eaPHP(v string) string { return "ea-php" + strings.ReplaceAll(v, ".", "") }
+func eaPHP(v string) string { return distro.EAName(v) }
 
 func whmDomainUserData(c *compatCall) (any, error) {
 	name := strings.ToLower(c.arg("domain"))
@@ -603,13 +627,6 @@ func vhostPHP(d compatDom, def string) map[string]any {
 		"is_suspended": yn(d.acct.Status == "suspended"), "php_fpm": phpFPM(), "php_fpm_pool_parms": map[string]any{}, "phpversion_source": src}
 }
 
-func parseEAPHP(v string) string {
-	if n := strings.TrimPrefix(v, "ea-php"); n != v && len(n) == 2 {
-		return n[:1] + "." + n[1:]
-	}
-	return ""
-}
-
 func whmPHPSet(c *compatCall) (any, error) {
 	php := ""
 	if v := c.arg("version"); v == "" {
@@ -622,7 +639,7 @@ func whmPHPSet(c *compatCall) (any, error) {
 		if !slices.Contains(l, v) {
 			return nil, compatErr("The PHP version “" + v + "” is not installed.")
 		}
-		php = parseEAPHP(v)
+		php = distro.PHPVersionOf(v)
 	}
 	want := c.list("vhost")
 	if len(want) == 0 {

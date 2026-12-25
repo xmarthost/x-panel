@@ -429,6 +429,11 @@ const SELinuxModule = `(allow system_dbusd_t unconfined_service_t (fifo_file (ge
 (allow httpd_suexec_t httpd_user_rw_content_t (dir (getattr search open read write add_name remove_name create rmdir setattr rename reparent ioctl lock)))
 (allow httpd_suexec_t httpd_user_rw_content_t (file (getattr open read write append create unlink rename link setattr ioctl lock map execute execute_no_trans)))
 (allow httpd_suexec_t httpd_user_rw_content_t (lnk_file (getattr read create unlink rename)))
+; PHP as CGI (cgi in MultiPHP Manager): its settings and the shared memory of OPcache
+(allow httpd_suexec_t httpd_config_t (dir (open read)))
+(allow httpd_suexec_t httpd_config_t (file (getattr open read ioctl lock map)))
+(allow httpd_suexec_t tmpfs_t (file (getattr open read write create unlink lock map)))
+(allow httpd_suexec_t hugetlbfs_t (file (getattr open read write map)))
 `
 
 // SELinux returns the policy changes for a profile.
