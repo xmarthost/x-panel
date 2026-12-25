@@ -537,13 +537,17 @@ func TestR2PERF15Adopt(t *testing.T) {
 // R2-PERF-16: sysinfo is cached between calls.
 func TestR2PERF16SysInfoCache(t *testing.T) {
 	e := newTestEnv(t)
+	// The first call asks the system and may be slow on a busy machine; the others must not.
+	if _, err := e.a.sysInfo(context.Background(), rpc.Empty{}); err != nil {
+		t.Fatal(err)
+	}
 	start := time.Now()
 	for i := 0; i < 5; i++ {
 		if _, err := e.a.sysInfo(context.Background(), rpc.Empty{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if d := time.Since(start); d > 2*time.Second {
+	if d := time.Since(start); d > time.Second {
 		t.Fatalf("5 calls took %v", d)
 	}
 }

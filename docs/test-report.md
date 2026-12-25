@@ -9,6 +9,8 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Setup wizard of CloudLinux installs Ruby 2.7, with 1.4.9 | PASS | Test VPS, from the page: "Installing", then "Completed"; `alt-ruby27` is there, `cldiag --all` 0 errors |
 | MySQL Governor, CageFS options, Node.js, Python and PHP versions through the wizard | NOT RUN | |
 | Height of plugin pages with a box that opens slowly, with 1.4.9 | FAIL | Second scroll bar. Fixed in 1.4.10 |
+| The same with 1.4.10 | PASS | Test VPS: the frame follows from 1516 to 1846 and back to 1605 pixels, one scroll bar |
+| `go test` in CI | FAIL twice | `TestR2PERF16SysInfoCache` measured the speed of the machine, 2.02 s with a limit of 2 s; it measures the cache now |
 
 ## 1.4.9
 
