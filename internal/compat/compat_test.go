@@ -1,6 +1,7 @@
 package compat
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,7 +46,7 @@ func TestOnOff(t *testing.T) {
 	if err := Off(); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{Marker, Base + "/bin", "/scripts", "/usr/local/bin/whmapi1", "/etc/userdomains", Var} {
+	for _, f := range []string{Marker, Base + "/bin", "/scripts", "/usr/local/bin/whmapi1", "/etc/userdomains", "/etc/userplans", "/etc/userdatadomains", "/usr/sbin/whmapi1", "/usr/bin/uapi", Base + "/Cpanel/SafeRun", Var} {
 		if have(f) {
 			t.Error("left behind:", f)
 		}
@@ -207,5 +208,51 @@ func TestServerID(t *testing.T) {
 	// it goes into the address of a licence request: no space, no machine id
 	if id := strings.TrimSpace(a.String()); a.String() != b.String() || len(id) != 32 || strings.ContainsAny(id, " &") || strings.HasPrefix(id, "0123") {
 		t.Fatalf("%q", id)
+	}
+}
+
+// What CloudLinux and others read: "user: plan" and "domain: user==owner==type==main domain==folder==...".
+func TestAccountLists(t *testing.T) {
+	at(t)
+	if err := On(); err != nil {
+		t.Fatal(err)
+	}
+	if err := Write([]Account{{User: "alice", Domain: "alice.e2e.test", Plan: "small", Owner: "root", Resells: true, Home: "/home/alice", IP: "192.0.2.1",
+		Domains: []Domain{{Name: "alice.e2e.test", Kind: "main", DocRoot: "/home/alice/public_html"}, {Name: "s.alice.e2e.test", Kind: "sub", Parent: "alice.e2e.test", DocRoot: "/home/alice/s"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	read := func(f string) string { b, _ := os.ReadFile(p(f)); return string(b) }
+	if s := read("/etc/userplans"); !strings.Contains(s, "\nalice: small\n") {
+		t.Error(s)
+	}
+	if s := read(Var + "/resellers"); !strings.Contains(s, "\nalice:") {
+		t.Error(s)
+	}
+	for _, l := range strings.Split(strings.TrimSpace(read("/etc/userdatadomains")), "\n") {
+		if strings.HasPrefix(l, "#") {
+			continue
+		}
+		_, v, ok := strings.Cut(l, ": ")
+		if f := strings.Split(v, "=="); !ok || len(f) < 6 || f[0] != "alice" || !strings.HasPrefix(f[4], "/home/alice/") {
+			t.Error(l)
+		}
+	}
+}
+
+func TestHookList(t *testing.T) {
+	at(t)
+	b := &strings.Builder{}
+	for _, a := range [][]string{{"/bin/late", "200"}, {"/bin/soon", "5"}} {
+		if c, _ := Tool("manage_hooks", []string{"add", "script", a[0], "--category", "Whostmgr", "--event", "Accounts::Create", "--stage", "post", "--manual", "--weight", a[1]}, b); c != 0 {
+			t.Fatal(b)
+		}
+	}
+	if l := HooksFor("Whostmgr", "Accounts::Create", "post"); len(l) != 2 || l[0] != "/bin/soon" {
+		t.Error(l)
+	}
+	b.Reset()
+	var m map[string]map[string][]map[string]any
+	if _, _ = Tool("manage_hooks", []string{"list", "--output=JSON"}, b); json.Unmarshal([]byte(b.String()), &m) != nil || len(m["Whostmgr"]["Accounts::Create"]) != 2 {
+		t.Error(b)
 	}
 }

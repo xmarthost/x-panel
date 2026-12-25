@@ -15,6 +15,7 @@ import (
 var (
 	isolationUnitDir    = "/etc/systemd/system"
 	isolationCgroupRoot = "/sys/fs/cgroup"
+	lveList             = "/proc/lve/list" // there where the kernel module of CloudLinux is loaded
 	// systemdPID1 reports whether systemd is the init system (sd_booted(3):
 	// /run/systemd/system exists).
 	systemdPID1 = func() bool {
@@ -61,6 +62,10 @@ func (a *Agent) isolationApply(ctx context.Context, p rpc.IsolationApply) (rpc.I
 	if err := isolationUser(a, p.User); err != nil {
 		return res, err
 	}
+	_, noLVE := os.Stat(lveList)
+	if noLVE == nil { // CloudLinux limits the accounts: two limits at once would only hide each other
+		p.Profile = isolation.Profile{}
+	}
 	unit, err := isolation.RenderSlice(p.User, p.Profile, p.IOPath)
 	if err != nil {
 		return res, errf("invalid_limit", "%v", err)
@@ -79,6 +84,9 @@ func (a *Agent) isolationApply(ctx context.Context, p rpc.IsolationApply) (rpc.I
 		return res, errf("isolation_failed", "daemon-reload: %v", err)
 	}
 	res.Status = "applied"
+	if noLVE == nil {
+		res.Status, res.Reason = "lve", "CloudLinux limits the accounts of this server; see CloudLinux Manager"
+	}
 	return res, nil
 }
 

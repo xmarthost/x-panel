@@ -919,6 +919,7 @@ func (s *Server) accountZone(in CreateAccountReq, ip, dkim string, ns []string) 
 // (admin or reconcileProvisioning) finishes the job instead of orphaning
 // resources.
 func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
+	s.compatBefore("Whostmgr", "Accounts::Remove", s.compatAbout(ctx, u.Username))
 	if _, err := s.Store.DB.ExecContext(ctx, `UPDATE users SET status='terminating' WHERE id=?`, u.ID); err != nil {
 		return err
 	}

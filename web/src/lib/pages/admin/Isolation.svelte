@@ -64,7 +64,7 @@
 		for (const k of F) if (lim.ov[k] !== '' && lim.ov[k] !== null) overrides[k] = Number(lim.ov[k]);
 		try {
 			const r = await api.put(`/admin/accounts/${acct}/limits`, { profile_id: lim.profile_id === '' ? null : Number(lim.profile_id), overrides });
-			if (r.applied) ok(r.status === 'applied' ? 'iso.applied' : 'iso.applied_files_only'); else showErr({ code: r.code });
+			if (r.applied) ok(r.status === 'applied' ? 'iso.applied' : r.status === 'lve' ? 'iso.lve' : 'iso.applied_files_only'); else showErr({ code: r.code });
 		} catch (err) { showErr(err); }
 		busy = false;
 	}

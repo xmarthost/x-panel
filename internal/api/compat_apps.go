@@ -45,7 +45,7 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 	}
 	for i := range l {
 		u := &l[i]
-		a := compat.Account{User: u.Username, Owner: u.OwnerName, Domain: u.PrimaryDomain, IP: s.accountIP(ctx, u.ID), Home: u.Home, Email: u.Email, Plan: u.PackageName, Lang: u.Lang, Created: u.CreatedAt, Status: u.Status, Limits: map[string]string{}}
+		a := compat.Account{User: u.Username, Owner: u.OwnerName, Domain: u.PrimaryDomain, IP: s.accountIP(ctx, u.ID), Home: u.Home, Email: u.Email, Plan: u.PackageName, Lang: u.Lang, Created: u.CreatedAt, Status: u.Status, Resells: u.Role == "reseller", Limits: map[string]string{}}
 		for _, p := range pk {
 			if u.PackageID != nil && p.ID == *u.PackageID {
 				a.Limits = map[string]string{"MAXPOP": lim(p.MaxEmail, ""), "MAXSQL": lim(p.MaxDB, ""), "MAXFTP": lim(p.MaxFTP, ""), "MAXSUB": lim(p.MaxSubdomains, ""), "MAXPARK": lim(p.MaxAliases, ""), "MAXADDON": lim(p.MaxDomains, ""), "MAXLST": lim(p.MaxLists, ""), "BWLIMIT": lim(p.BandwidthMB, "")}
@@ -63,7 +63,7 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 			if d.UserID != u.ID {
 				continue
 			}
-			x := compat.Domain{Name: d.Name, Kind: d.Kind, DocRoot: c.docroot(d)}
+			x := compat.Domain{Name: d.Name, Kind: d.Kind, Parent: d.ParentName, DocRoot: c.docroot(d)}
 			if v := s.phpFor(u, d); v != "" {
 				x.PHP = eaPHP(v)
 			}
@@ -199,12 +199,15 @@ func (s *Server) mountPlugins(r chi.Router, realm string) {
 	}
 	for _, m := range []string{"GET", "HEAD", "POST"} {
 		r.MethodFunc(m, at+"/*", h)
+		if realm == RealmUser { // what several pages of a plugin share
+			r.MethodFunc(m, compat.WebPath+"/*", h)
+		}
 	}
 }
 
 var reCompatPage = regexp.MustCompile(`^/cpsess[0-9]{10}`)
 
-var compatPass = []string{"Accept", "Accept-Language", "Content-Type", "User-Agent", "Referer", "X-Requested-With", "Origin"}
+var compatPass = []string{"Accept", "Accept-Language", "Content-Type", "User-Agent", "Referer", "X-Requested-With", "Origin", "X-Csrftoken"}
 
 func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string) {
 	u, ss := userOf(r), sessionOf(r)
@@ -231,6 +234,13 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 			return
 		}
 		in.User, dir, at = u.Username, compat.Root+compat.Theme, compat.ThemePath
+		if strings.HasPrefix(p, compat.WebPath+"/") {
+			if _, ok := compat.WebmailFor(p); ok { // programs for mailboxes are opened on the webmail port
+				http.NotFound(w, r)
+				return
+			}
+			dir, at = compat.Root+compat.Web, compat.WebPath
+		}
 	} else if a, ok := compat.AppFor("whostmgr", p); !ok || !s.compatAllowed(r, a) {
 		http.Error(w, "This plugin is not registered or not for you.", http.StatusForbidden)
 		return
@@ -248,7 +258,7 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 			}
 		}
 	}
-	script := false
+	script := realm == RealmUser && strings.HasSuffix(file, ".html.tt") && isFile(file)
 	if base, ok := strings.CutSuffix(file, ".html"); ok && realm == RealmUser && !isFile(file) && isFile(file+".tt") {
 		if isFile(base + ".live.php") { // the same page without the frame of the other panel
 			http.Redirect(w, r, compatTokenPath(ss)+strings.TrimSuffix(in.Path, ".html")+".live.php", http.StatusSeeOther)
@@ -378,13 +388,79 @@ func (s *Server) compatEvent(action, account string) {
 		if err := s.compatFiles(ctx, false); err != nil { // they read the files
 			s.Log.Warn("compatibility files", "err", err)
 		}
-		data := map[string]string{"user": account}
-		if u, err := s.userByName(ctx, account); err == nil {
-			data["domain"], data["homedir"], data["contactemail"] = u.PrimaryDomain, u.Home, u.Email
+		s.compatSend(ctx, "Whostmgr", "Accounts::"+ev, "post", s.compatAbout(ctx, account))
+	}()
+}
+
+func (s *Server) compatSend(ctx context.Context, category, event, stage string, data map[string]any) {
+	if err := s.Agent.Call(ctx, rpc.MCompatHook, rpc.CompatHook{Category: category, Event: event, Stage: stage, Data: data}, nil); err != nil {
+		s.Log.Warn("hooks of plugins", "event", event, "stage", stage, "err", err)
+	}
+}
+
+// compatAbout is what the commands of plugins are told about an account.
+func (s *Server) compatAbout(ctx context.Context, account string) map[string]any {
+	data := map[string]any{"user": account, "args": map[string]string{"user": account}}
+	if u, err := s.userByName(ctx, account); err == nil {
+		data["domain"], data["homedir"], data["contactemail"], data["owner"], data["plan"] = u.PrimaryDomain, u.Home, u.Email, cmpOr(u.OwnerName, rootUser), u.PackageName
+	}
+	return data
+}
+
+// compatBefore tells plugins about a change that comes next. They read the old
+// state, so it waits for them, but not for ever.
+func (s *Server) compatBefore(category, event string, data map[string]any) {
+	if !compat.Active() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	s.compatSend(ctx, category, event, "pre", data)
+}
+
+// compatRestored: an account came out of a backup.
+func (s *Server) compatRestored(account string) {
+	if !compat.Active() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		if err := s.compatFiles(ctx, false); err != nil {
+			s.Log.Warn("compatibility files", "err", err)
 		}
-		if err := s.Agent.Call(ctx, rpc.MCompatHook, rpc.CompatHook{Category: "Whostmgr", Event: "Accounts::" + ev, Stage: "post", Data: data}, nil); err != nil {
-			s.Log.Warn("hooks of plugins", "event", ev, "err", err)
+		s.compatSend(ctx, "PkgAcct", "Restore", "post", s.compatAbout(ctx, account))
+	}()
+}
+
+// compatDomain tells plugins about a new, a removed or a moved website.
+func (s *Server) compatDomain(account, change string, d store.Domain, folder string) {
+	if !compat.Active() {
+		return
+	}
+	label := strings.TrimSuffix(d.Name, "."+d.ParentName)
+	args := map[string]string{"dir": folder, "domain": d.Name, "newdomain": d.Name, "subdomain": label, "rootdomain": d.ParentName}
+	data := map[string]any{"user": account, "domain": d.Name, "subdomain": label, "rootdomain": d.ParentName, "args": args}
+	category, event := "Cpanel", "Api2::SubDomain::addsubdomain"
+	switch {
+	case change == "moved":
+		event = "Api2::SubDomain::changedocroot"
+	case change == "removed" && d.Kind == "sub":
+		category, event = "Whostmgr", "Domain::delsubdomain"
+	case change == "removed":
+		category, event = "Whostmgr", "Domain::unpark"
+	case d.Kind == "addon":
+		event = "Api2::AddonDomain::addaddondomain"
+	case d.Kind == "alias":
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		if err := s.compatFiles(ctx, false); err != nil {
+			s.Log.Warn("compatibility files", "err", err)
 		}
+		s.compatSend(ctx, category, event, "post", data)
 	}()
 }
 

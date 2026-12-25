@@ -1,1 +1,0 @@
-import{a as r}from"./DBIPr4NM.js";const n=s=>new Promise(a=>setTimeout(a,s));async function u(s,{every:a=1500,alive:e=()=>!0}={}){for(let i=0;e();){try{const t=await r.get("/jobs/"+s);if(i=0,!["queued","running"].includes(t.status))return t}catch(t){if(t.status&&t.status<500||++i>40)throw t}await n(a)}return null}export{u as w};

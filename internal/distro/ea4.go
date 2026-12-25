@@ -12,6 +12,7 @@ import (
 const (
 	EA4Paths  = "/etc/cpanel/ea4/paths.conf"
 	EA4PHP    = "/etc/cpanel/ea4/php.conf" // "default: ea-php83"
+	EA4Mark   = "/etc/cpanel/ea4/is_ea4"   // other software looks for this empty file
 	eaDefault = "8.3"
 )
 

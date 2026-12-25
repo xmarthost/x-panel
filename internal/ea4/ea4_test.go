@@ -94,3 +94,19 @@ func TestFiles(t *testing.T) {
 		t.Error("the embedded package is not an RPM")
 	}
 }
+
+func TestKeepGlueOut(t *testing.T) {
+	d := t.TempDir()
+	f := d + "/cloudlinux-ea4.repo"
+	if err := os.WriteFile(f, []byte("[cl-ea4]\nname=a\nenabled=1\n\n[cl-ea4-testing]\nname=b\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := keepGlueOut(d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if b, _ := os.ReadFile(f); strings.Count(string(b), "excludepkgs=ea-apache24-config,") != 2 || !strings.Contains(string(b), "[cl-ea4]\nexcludepkgs=") {
+		t.Error(string(b))
+	}
+}

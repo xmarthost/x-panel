@@ -318,6 +318,7 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 		}
 	}
 	ctx := r.Context()
+	s.compatBefore("Whostmgr", "Accounts::Modify", s.compatAbout(ctx, u.Username))
 	// target package and owner
 	pkgID := u.PackageID
 	var pkg store.Package

@@ -418,6 +418,7 @@ func (s *Server) runXferImport(ctx context.Context, j *jobs.Job) (any, error) {
 	if err != nil {
 		return rep, err
 	}
+	s.compatRestored(rep.Username)
 	return rep, nil
 }
 

@@ -122,7 +122,7 @@ func ForRelease(m map[string]string) (*Layout, error) {
 		if id == "debian" {
 			l.DefaultPHP = "8.4"
 		}
-	case id == "almalinux" || id == "rocky" || id == "rhel" || strings.Contains(like, " rhel "):
+	case id == "almalinux" || id == "rocky" || id == "cloudlinux" || id == "rhel" || strings.Contains(like, " rhel "):
 		l = &Layout{Family: RHEL, DefaultPHP: "8.3", NginxUnit: "nginx", NginxVhosts: "/etc/nginx/xpanel.d",
 			ApacheUnit: "httpd", ApacheDir: "/etc/httpd", ApacheVhosts: "/etc/httpd/xpanel.d", ApacheUser: "apache", WebGroup: "xpanel-web",
 			MariaDBUnit: "mariadb", MySQLSocket: "/var/lib/mysql/mysql.sock", PDNSUnit: "pdns", PDNSDir: "/etc/pdns", PDNSData: "/var/lib/pdns", PostfixDir: "/etc/postfix",
@@ -141,7 +141,7 @@ func (l *Layout) Supported() bool {
 	switch l.ID {
 	case "ubuntu":
 		return l.VersionID == "24.04"
-	case "almalinux", "rocky":
+	case "almalinux", "rocky", "cloudlinux":
 		return strings.HasPrefix(l.VersionID, "9")
 	}
 	return false

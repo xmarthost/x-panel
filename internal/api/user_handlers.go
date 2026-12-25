@@ -605,6 +605,9 @@ func (s *Server) createDomain(w http.ResponseWriter, r *http.Request) (any, erro
 		s.resyncSpam(ctx, u)
 	}
 	s.audit(r, "domain.create", in.Name, in.Kind, true)
+	nd := store.Domain{Name: in.Name, Kind: in.Kind, DocRoot: rel}
+	nd.ParentName = parent.Name
+	s.compatDomain(u.Username, "created", nd, rel)
 	s.autoSSLSoon(ctx, u.ID)
 	return map[string]any{"id": id, "name": in.Name, "docroot": rel, "warnings": warnings}, nil
 }
@@ -676,6 +679,11 @@ func (s *Server) updateDomain(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	moved := old.DocRoot != d.DocRoot && d.Kind == "sub" && d.ParentName != ""
+	if moved {
+		label := strings.TrimSuffix(d.Name, "."+d.ParentName)
+		s.compatBefore("Cpanel", "Api2::SubDomain::changedocroot", map[string]any{"user": userOf(r).Username, "args": map[string]string{"subdomain": label, "rootdomain": d.ParentName, "dir": d.DocRoot}})
+	}
 	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE domains SET docroot=?, php_version=?, redirect=? WHERE id=?`, d.DocRoot, d.PHPVersion, d.Redirect, d.ID); err != nil {
 		return nil, err
 	}
@@ -691,6 +699,9 @@ func (s *Server) updateDomain(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	s.audit(r, "domain.update", d.Name, fmt.Sprintf("docroot=%s php=%s redirect=%s", d.DocRoot, d.PHPVersion, d.Redirect), true)
+	if moved {
+		s.compatDomain(userOf(r).Username, "moved", d, d.DocRoot)
+	}
 	return nil, nil
 }
 
@@ -788,6 +799,7 @@ func (s *Server) deleteDomain(w http.ResponseWriter, r *http.Request) (any, erro
 		s.resyncSpam(ctx, u)
 	}
 	s.audit(r, "domain.delete", d.Name, d.Kind, true)
+	s.compatDomain(u.Username, "removed", d, d.DocRoot)
 	return map[string]any{"ok": true, "warnings": warnings}, nil
 }
 

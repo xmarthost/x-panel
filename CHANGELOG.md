@@ -2,6 +2,20 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.5 — 2026-12-25 (unsigned test release)
+
+### Added
+- CloudLinux 9: installing and upgrading works there, and its CloudLinux Manager appears under Plugins of xPanel WHM and in the
+  panel of the accounts as soon as CloudLinux is installed. xPanel gives it the lists of accounts, plans, resellers and websites,
+  the commands and the Perl modules of its own that it asks for.
+- Plugins: hooks with a weight, `manage_hooks list --output=JSON`, hooks before an account is changed or removed, after a restore
+  and for new, moved and removed websites; pages that end in `.html.tt`; programs in `/3rdparty/<name>/` for accounts.
+- `whmapi1 listsuspended`, `getpkginfo`, `php_get_handlers`; `cpapi2 Locale get_user_locale`; options as `--output json`.
+
+### Changed
+- Where CloudLinux limits the accounts, xPanel's own limits step back.
+- The EasyApache 4 repository of CloudLinux does not bring back the packages that xPanel replaces.
+
 ## 1.4.4 — 2026-12-25 (unsigned test release)
 
 ### Added

@@ -3150,6 +3150,7 @@
 		"deleted": "Profile deleted.",
 		"confirm_delete": "Delete the profile {name}?",
 		"applied": "Limits applied.",
+		"lve": "Saved. CloudLinux limits the accounts of this server, so set the limits in CloudLinux Manager.",
 		"applied_files_only": "Limits saved; the slice file was written but systemd is not running here, so they are not enforced yet.",
 		"unsupported": "Resource isolation is not supported on this server: {reason}. Limits are stored but cannot be enforced or measured.",
 		"range": "Range",

@@ -3150,6 +3150,7 @@
 		"deleted": "Profil silindi.",
 		"confirm_delete": "{name} profili silinsin mi?",
 		"applied": "Limitler uygulandı.",
+		"lve": "Kaydedildi. Bu sunucuda hesapları CloudLinux sınırlar; limitleri CloudLinux Manager'da ayarlayın.",
 		"applied_files_only": "Limitler kaydedildi; dilim dosyası yazıldı ancak burada systemd çalışmadığı için henüz uygulanmıyor.",
 		"unsupported": "Bu sunucuda kaynak yalıtımı desteklenmiyor: {reason}. Limitler saklanır ancak uygulanamaz ve ölçülemez.",
 		"range": "Aralık",

@@ -24,10 +24,10 @@ type CompatSync struct {
 
 // CompatHook tells the commands plugins have registered that something happened.
 type CompatHook struct {
-	Category string            `json:"category"`
-	Event    string            `json:"event"`
-	Stage    string            `json:"stage"`
-	Data     map[string]string `json:"data"`
+	Category string         `json:"category"`
+	Event    string         `json:"event"`
+	Stage    string         `json:"stage"`
+	Data     map[string]any `json:"data"`
 }
 
 // CompatRun asks for one plugin page.

@@ -65,8 +65,12 @@ gpgkey=file://` + KeyFile + `
 enabled=1
 cost=50
 includepkgs=ea-*
-excludepkgs=ea-apache24-config,ea-apache24-config-runtime,ea-cpanel-tools,ea-php-cli,ea-php-cli-lsphp,ea-apache24-mod_bwlimited,ea-apache24-mod_cpanel*,ea-passenger-runtime*,ea-profiles-cpanel
+excludepkgs=` + glue + `
 `
+
+// glue are packages that connect Apache with the other panel. xPanel has files
+// of its own for that.
+const glue = "ea-apache24-config,ea-apache24-config-runtime,ea-cpanel-tools,ea-php-cli,ea-php-cli-lsphp,ea-apache24-mod_bwlimited,ea-apache24-mod_cpanel*,ea-passenger-runtime*,ea-profiles-cpanel"
 
 // Paths tells other software where Apache keeps its files.
 const Paths = `# Managed by xPanel
@@ -323,8 +327,35 @@ func link(target, path string) error {
 	return os.Symlink(target, path)
 }
 
+var reRepoHead = regexp.MustCompile(`(?m)^\[cl-ea4[^\]]*\]\s*$`)
+
+// keepGlueOut writes the same exceptions into the EasyApache 4 repositories of
+// CloudLinux: they have packages with the names of ours.
+func keepGlueOut(dir string) error {
+	l, _ := filepath.Glob(dir + "/cloudlinux-ea4*.repo")
+	for _, f := range l {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(b), "excludepkgs=") {
+			continue
+		}
+		if _, err := write(f, reRepoHead.ReplaceAllString(string(b), "$0\nexcludepkgs="+glue)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Configure writes the files around the installed packages.
 func Configure() error {
+	if _, err := write(distro.EA4Mark, ""); err != nil {
+		return err
+	}
+	if err := keepGlueOut("/etc/yum.repos.d"); err != nil {
+		return err
+	}
 	if _, err := write(HTTPConf, httpdText()); err != nil {
 		return err
 	}

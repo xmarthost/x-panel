@@ -21,6 +21,12 @@ func init() {
 		"rebuild_sprites": func(_ []string, out io.Writer) error {
 			fmt.Fprintln(out, "Every icon is a file of its own here; there is nothing to rebuild.")
 			return nil
+		}, "startcpsrvd": func(_ []string, out io.Writer) error {
+			fmt.Fprintln(out, "The panel reads the entries of plugins when a page is opened; there is nothing to restart.")
+			return nil
+		}, "distro_changed_hook": func(_ []string, out io.Writer) error {
+			fmt.Fprintln(out, "Nothing about the operating system is kept; there is nothing to renew.")
+			return nil
 		}, "register_cpanelplugin": oldPlugin(InstallPlugin), "unregister_cpanelplugin": oldPlugin(UninstallPlugin)}
 }
 

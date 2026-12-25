@@ -3,12 +3,14 @@
 package compat
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -18,20 +20,25 @@ type Hook struct {
 	Command  string `json:"command"`
 	Category string `json:"category"`
 	Event    string `json:"event"`
-	Stage    string `json:"stage"` // pre | post
+	Stage    string `json:"stage"`            // pre | post
+	Weight   int    `json:"weight,omitempty"` // the smaller one runs first
 }
 
 const hookFile = Var + "/hooks/xpanel.json"
 
 // HookEvents are sent by xPanel.
 var HookEvents = []string{"System upcp pre", "System upcp post", "Whostmgr Accounts::Create post", "Whostmgr Accounts::Remove post", "Whostmgr Accounts::Modify post",
-	"Whostmgr Accounts::suspendacct post", "Whostmgr Accounts::unsuspendacct post", "Whostmgr Accounts::change_package post"}
+	"Whostmgr Accounts::suspendacct post", "Whostmgr Accounts::unsuspendacct post", "Whostmgr Accounts::change_package post",
+	"Whostmgr Accounts::Remove pre", "Whostmgr Accounts::Modify pre", "PkgAcct Restore post", "Whostmgr Domain::delsubdomain post", "Whostmgr Domain::unpark post",
+	"Cpanel Api2::AddonDomain::addaddondomain post", "Cpanel Api2::SubDomain::addsubdomain post", "Cpanel Api2::SubDomain::changedocroot pre", "Cpanel Api2::SubDomain::changedocroot post"}
 
 func Hooks() []Hook {
 	var l []Hook
 	if b, err := os.ReadFile(p(hookFile)); err == nil {
 		_ = json.Unmarshal(b, &l)
 	}
+	at := func(h Hook) int { return cmp.Or(h.Weight, 1000) }
+	slices.SortStableFunc(l, func(a, b Hook) int { return at(a) - at(b) })
 	return l
 }
 
@@ -65,6 +72,16 @@ func manageHooks(args []string, out io.Writer) error {
 		}
 		opt[k] = v
 	}
+	if strings.EqualFold(opt["output"], "json") && len(words) == 1 && words[0] == "list" { // by category and event
+		m := map[string]map[string][]map[string]any{}
+		for i, h := range Hooks() {
+			if m[h.Category] == nil {
+				m[h.Category] = map[string][]map[string]any{}
+			}
+			m[h.Category][h.Event] = append(m[h.Category][h.Event], map[string]any{"hook": h.Command, "stage": h.Stage, "weight": cmp.Or(h.Weight, 1000), "exectype": "script", "escalateprivs": 1, "id": fmt.Sprintf("xp_%d", i+1)})
+		}
+		return json.NewEncoder(out).Encode(m)
+	}
 	if len(words) == 1 && words[0] == "list" {
 		for _, h := range Hooks() {
 			fmt.Fprintf(out, "%s %s %s: %s\n", h.Category, h.Event, h.Stage, h.Command)
@@ -86,7 +103,8 @@ func manageHooks(args []string, out io.Writer) error {
 		words[2] += " --action=" + v
 	}
 	h := Hook{Command: words[2], Category: opt["category"], Event: opt["event"], Stage: orS(opt["stage"], "post")}
-	if strings.ContainsAny(h.Command, "\x00\n\r") {
+	h.Weight, _ = strconv.Atoi(opt["weight"])
+	if strings.ContainsAny(h.Command, "\x00\n\r") || h.Weight < 0 {
 		return usage
 	}
 	same := func(x Hook) bool {
@@ -126,7 +144,7 @@ func manageHooks(args []string, out io.Writer) error {
 // Unhook removes exactly one hook.
 func Unhook(h Hook) error {
 	l := Hooks()
-	i := slices.Index(l, h)
+	i := slices.IndexFunc(l, func(x Hook) bool { x.Weight = h.Weight; return x == h })
 	if i < 0 {
 		return errors.New("this hook is not registered")
 	}

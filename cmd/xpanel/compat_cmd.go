@@ -292,7 +292,12 @@ func jsonArgs(r io.Reader, to url.Values) error {
 func compatCall(name string, in []string) int {
 	format, user, words := "yaml", "", []string{}
 	args := url.Values{}
-	for _, a := range in {
+	for i := 0; i < len(in); i++ {
+		a := in[i]
+		if (a == "--output" || a == "--user") && i+1 < len(in) { // "--output json" is written too
+			i++
+			a += "=" + in[i]
+		}
 		switch {
 		case strings.HasPrefix(a, "--output="):
 			format = a[len("--output="):]

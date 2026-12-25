@@ -217,6 +217,12 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 		if e, err = a.managedHome(in.User); err != nil {
 			return nil, err
 		}
+		if in.Mailbox == "" && strings.HasPrefix(in.Path, compat.WebPath+"/") {
+			if _, ok := compat.WebmailFor(in.Path); ok {
+				return nil, errf("forbidden", "not registered")
+			}
+			prefix, dir = compat.WebPath, compat.Web
+		}
 		if in.Mailbox != "" {
 			if _, ok := compat.WebmailFor(in.Path); !ok {
 				return nil, errf("forbidden", "not registered")
@@ -253,6 +259,9 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	case ext == ".php":
 	case ext == ".cgi" || ext == ".pl":
 		argv = []string{file}
+		if fi, err := os.Stat(file); err == nil && fi.Mode()&0o111 == 0 { // pages that are read, not started
+			argv = []string{compat.Root + compat.Base + "/3rdparty/bin/perl", file}
+		}
 	case template:
 		argv = []string{"/usr/bin/perl", "-I" + compat.Root + compat.Base, compat.Root + compat.ModuleRunner, "page", file}
 	default:
@@ -427,6 +436,14 @@ func compatAnswer(cmd *exec.Cmd, most int) (rpc.CompatPage, error) {
 	}
 	page := rpc.CompatPage{Status: 200}
 	r := bufio.NewReader(bytes.NewReader(out.b.Bytes()))
+	if b, _ := r.Peek(5); string(b) == "HTTP/" { // some write the first line of the answer themselves
+		line, _ := r.ReadString('\n')
+		if f := strings.Fields(line); len(f) > 1 {
+			if n, err := strconv.Atoi(f[1]); err == nil && n >= 200 && n < 600 {
+				page.Status = n
+			}
+		}
+	}
 	h, err := textproto.NewReader(r).ReadMIMEHeader()
 	if err != nil && !errors.Is(err, io.EOF) || len(h) == 0 {
 		why := strings.TrimSpace(errb.b.String())

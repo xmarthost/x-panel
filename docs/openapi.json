@@ -800,7 +800,7 @@
       "name": "Apache-2.0"
     },
     "title": "xPanel API",
-    "version": "1.4.4"
+    "version": "1.4.5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -18533,6 +18533,9 @@
                   },
                   "stage": {
                     "type": "string"
+                  },
+                  "weight": {
+                    "type": "integer"
                   }
                 },
                 "type": "object"

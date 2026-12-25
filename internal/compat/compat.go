@@ -53,18 +53,19 @@ const tool = "#!/bin/sh\n# Installed by \"xpanel compat on\".\nexec /usr/local/b
 
 // tools are commands handled by the xpanel program.
 var tools = map[string][]string{
-	"whmapi1": {Base + "/bin/whmapi1", "/usr/local/bin/whmapi1"},
-	"uapi":    {Base + "/bin/uapi", "/usr/local/bin/uapi"},
-	"cpapi2":  {Base + "/bin/cpapi2", "/usr/local/bin/cpapi2"},
+	"whmapi1": {Base + "/bin/whmapi1", "/usr/local/bin/whmapi1", "/usr/sbin/whmapi1"},
+	"uapi":    {Base + "/bin/uapi", "/usr/local/bin/uapi", "/usr/bin/uapi"},
+	"cpapi2":  {Base + "/bin/cpapi2", "/usr/local/bin/cpapi2", "/usr/bin/cpapi2"},
 
 	"register_appconfig": {Base + "/bin/register_appconfig"}, "unregister_appconfig": {Base + "/bin/unregister_appconfig"},
 	"show_appconfig": {Base + "/bin/show_appconfig"}, "is_registered_with_appconfig": {Base + "/bin/is_registered_with_appconfig"},
 	"install_plugin": {Base + "/scripts/install_plugin"}, "uninstall_plugin": {Base + "/scripts/uninstall_plugin"},
-	"cpanel": {Base + "/cpanel"}, "manage_hooks": {Base + "/bin/manage_hooks"}, "rebuild_sprites": {Base + "/bin/rebuild_sprites"}, "register_cpanelplugin": {Base + "/bin/register_cpanelplugin"},
+	"cpanel": {Base + "/cpanel"}, "manage_hooks": {Base + "/bin/manage_hooks"}, "rebuild_sprites": {Base + "/bin/rebuild_sprites", Base + "/bin/sprite_generator"}, "register_cpanelplugin": {Base + "/bin/register_cpanelplugin"},
 	"unregister_cpanelplugin": {Base + "/bin/unregister_cpanelplugin"},
 	"rebuild_phpconf":         {Base + "/bin/rebuild_phpconf"},
 	"rebuildhttpdconf":        {Base + "/scripts/rebuildhttpdconf"}, "restartsrv_httpd": {Base + "/scripts/restartsrv_httpd"},
 	"restartsrv_apache_php_fpm": {Base + "/scripts/restartsrv_apache_php_fpm"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
+	"startcpsrvd": {Base + "/etc/init/startcpsrvd"}, "distro_changed_hook": {Base + "/scripts/distro_changed_hook"},
 }
 
 var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/Cpanel/Config/Httpd", Base + "/Whostmgr", Templates, Templates + "/master_templates", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Icons, Theme, Items, Theme + "/branding",
@@ -131,14 +132,41 @@ func content() map[string][]byte {
 		}
 	}
 	for src, dst := range map[string]string{"cpanel.php": Base + "/php/cpanel.php", "WHM.php": Base + "/php/WHM.php", "php.sh": Base + "/3rdparty/bin/php", "php-cgi.sh": Base + "/3rdparty/bin/php-cgi", "perl.sh": Base + "/3rdparty/bin/perl", "Httpd.pm": Base + "/Cpanel/Config/Httpd.pm", "Perms.pm": Base + "/Cpanel/Config/Httpd/Perms.pm",
-		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "module.pl": ModuleRunner, "master.tmpl": Templates + "/master_templates/master.tmpl"} {
+		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "module.pl": ModuleRunner, "master.html.tt": Theme + "/_assets/master.html.tt", "master.tmpl": Templates + "/master_templates/master.tmpl"} {
 		b, err := files.ReadFile("files/" + src)
 		if err != nil {
 			panic(err)
 		}
 		m[dst] = b
 	}
+	_ = fs.WalkDir(files, "files/perl", func(name string, d fs.DirEntry, err error) error { // modules under their own names
+		if err != nil {
+			panic(err)
+		}
+		if !d.IsDir() {
+			b, err := files.ReadFile(name)
+			if err != nil {
+				panic(err)
+			}
+			m[Base+strings.TrimPrefix(name, "files/perl")] = b
+		}
+		return nil
+	})
 	return m
+}
+
+// folders are all folders of our files, the outer ones first.
+func folders() []string {
+	out := slices.Clone(dirs)
+	for name := range content() {
+		for d := filepath.Dir(name); strings.HasPrefix(d, Base+"/"); d = filepath.Dir(d) {
+			if !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // MissingInstall is the command that installs what plugins expect on a server,
@@ -147,11 +175,11 @@ func content() map[string][]byte {
 func MissingInstall() []string {
 	_, dnf := exec.LookPath("dnf")
 	var pk []string
-	if exec.Command("/usr/bin/perl", "-MTemplate", "-MJSON::PP", "-e", "1").Run() != nil {
+	if exec.Command("/usr/bin/perl", "-MTemplate", "-MJSON", "-MJSON::PP", "-MJSON::XS", "-MCGI", "-MIPC::Open3", "-Mexperimental", "-MMath::BigInt", "-e", "1").Run() != nil {
 		if dnf != nil {
-			pk = append(pk, "libtemplate-perl")
+			pk = append(pk, "libtemplate-perl", "libjson-perl", "libjson-xs-perl", "libcgi-pm-perl")
 		} else {
-			pk = append(pk, "perl-Template-Toolkit", "perl-JSON-PP")
+			pk = append(pk, "perl-Template-Toolkit", "perl-JSON", "perl-JSON-PP", "perl-JSON-XS", "perl-CGI", "perl-experimental", "perl-Math-BigInt", "perl-Digest-MD5")
 		}
 	}
 	if dnf == nil {
@@ -176,7 +204,7 @@ func On() error {
 		return errors.New("another control panel is installed in " + Base)
 	}
 	old := owned()
-	for _, d := range dirs {
+	for _, d := range folders() {
 		if err := os.MkdirAll(p(d), 0o755); err != nil {
 			return err
 		}
@@ -192,7 +220,7 @@ func On() error {
 			}
 		}
 		mode := os.FileMode(0o755)
-		if name == Var+"/envtype" || name == Base+"/version" || strings.HasSuffix(name, ".php") || strings.HasSuffix(name, ".pm") || strings.HasSuffix(name, ".tmpl") {
+		if name == Var+"/envtype" || name == Base+"/version" || strings.HasSuffix(name, ".php") || strings.HasSuffix(name, ".pm") || strings.HasSuffix(name, ".tmpl") || strings.HasSuffix(name, ".tt") {
 			mode = 0o644
 		}
 		if err := write(name, b, mode); err != nil {
@@ -228,8 +256,8 @@ func Off() error {
 			return err
 		}
 	}
-	for _, f := range []string{"/etc/userdomains", "/etc/trueuserdomains", "/etc/trueuserowners", outSuspended, outHold} {
-		if b, err := os.ReadFile(p(f)); err == nil && strings.HasPrefix(string(b), Header) {
+	for _, f := range []string{"/etc/userdomains", "/etc/trueuserdomains", "/etc/trueuserowners", userPlans, userData, resellers, outSuspended, outHold} {
+		if b, err := os.ReadFile(p(f)); err == nil && (strings.HasPrefix(string(b), Header) || strings.HasPrefix(string(b), oursLine)) {
 			_ = os.Remove(p(f))
 		}
 	}
@@ -242,8 +270,9 @@ func Off() error {
 	if err := os.Remove(p(Marker)); err != nil {
 		return err
 	}
-	for i := len(dirs) - 1; i >= 0; i-- {
-		_ = os.Remove(p(dirs[i])) // only when empty
+	l := folders()
+	for i := len(l) - 1; i >= 0; i-- {
+		_ = os.Remove(p(l[i])) // only when empty
 	}
 	return nil
 }
@@ -255,7 +284,7 @@ func owned() []string {
 	}
 	out := []string{}
 	for _, l := range strings.Split(string(b), "\n") {
-		if l == "/scripts" || l == Var+"/envtype" || strings.HasPrefix(l, Base+"/") && filepath.Clean(l) == l || strings.HasPrefix(l, "/usr/local/bin/") && filepath.Clean(l) == l {
+		if l == "/scripts" || l == Var+"/envtype" || l == "/usr/sbin/whmapi1" || l == "/usr/bin/uapi" || l == "/usr/bin/cpapi2" || strings.HasPrefix(l, Base+"/") && filepath.Clean(l) == l || strings.HasPrefix(l, "/usr/local/bin/") && filepath.Clean(l) == l {
 			out = append(out, l)
 		}
 	}
@@ -264,6 +293,9 @@ func owned() []string {
 
 // write replaces a file in one step.
 func write(name string, b []byte, mode os.FileMode) error {
+	if err := os.MkdirAll(filepath.Dir(p(name)), 0o755); err != nil {
+		return err
+	}
 	f, err := os.CreateTemp(filepath.Dir(p(name)), ".xp-*")
 	if err != nil {
 		return err
@@ -467,8 +499,8 @@ func ThemeItems() []App {
 			if !strings.HasPrefix(entry, "/") {
 				entry = ThemePath + "/" + entry
 			}
-			full := strings.Contains(entry, ".live.") // pages without the frame of the other panel
-			out = append(out, App{Name: m["file"], Full: full, Service: "cpaneld", Title: orS(m["itemdesc"], m["file"]), Entry: entry, Group: m["group"], Feature: m["feature"], Icon: icon(m["file"]), Target: m["target"]})
+			full := strings.Contains(entry, ".live.") && !strings.HasSuffix(entry, ".pl") // pages without the frame of the other panel
+			out = append(out, App{Name: m["file"], Full: full, Service: "cpaneld", Title: orS(langText(m["itemdesc"]), m["file"]), Entry: entry, Group: m["group"], Feature: m["feature"], Icon: icon(m["file"]), Target: m["target"]})
 		}
 	}
 	out = append(out, softApps()...)
@@ -476,6 +508,16 @@ func ThemeItems() []App {
 		out[i].InGroup = groups[out[i].Group]
 	}
 	return out
+}
+
+var reLangText = regexp.MustCompile(`^\$LANG\{['"]?(.*?)['"]?\}$`)
+
+// langText takes the text out of $LANG{'text'}.
+func langText(s string) string {
+	if m := reLangText.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return s
 }
 
 func orS(a, b string) string {

@@ -7,7 +7,7 @@ import (
 
 // SYS (PHP install): PHP 8.5 and later ship OPcache built in; no *-opcache package exists.
 func TestPHPPackagesOpcache(t *testing.T) {
-	for _, rel := range []map[string]string{{"ID": "ubuntu", "VERSION_ID": "24.04"}, {"ID": "debian", "VERSION_ID": "13"}, {"ID": "almalinux", "VERSION_ID": "9.6"}} {
+	for _, rel := range []map[string]string{{"ID": "ubuntu", "VERSION_ID": "24.04"}, {"ID": "debian", "VERSION_ID": "13"}, {"ID": "almalinux", "VERSION_ID": "9.6"}, {"ID": "cloudlinux", "VERSION_ID": "9.9"}} {
 		l, err := ForRelease(rel)
 		if err != nil {
 			t.Fatal(err)

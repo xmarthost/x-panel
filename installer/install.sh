@@ -39,7 +39,7 @@
 #   XPANEL_ALLOW_UNSIGNED=1  install an unsigned test release (only its checksum is compared) or a local build
 set -euo pipefail
 
-XPANEL_DEFAULT_VERSION="1.4.4"
+XPANEL_DEFAULT_VERSION="1.4.5"
 # Release signing public key (minisign). Set by `make release-keygen`; the
 # private key never enters the repository. "UNSET" makes this script refuse
 # to install anything (fail closed).
@@ -140,11 +140,11 @@ main() {
   # shellcheck disable=SC1091
   . /etc/os-release
   case "${ID:-}:${VERSION_ID:-}" in
-    ubuntu:24.04|almalinux:9*|rocky:9*|rhel:9*) ;;
+    ubuntu:24.04|almalinux:9*|rocky:9*|rhel:9*|cloudlinux:9*) ;;
     *)
       case " $* " in
         *" --allow-unsupported "*) say "unsupported OS ${PRETTY_NAME:-unknown}; continuing because --allow-unsupported was given" ;;
-        *) die "supported: Ubuntu 24.04 LTS, AlmaLinux 9 (found ${PRETTY_NAME:-unknown}). Use --allow-unsupported to try anyway." ;;
+        *) die "supported: Ubuntu 24.04 LTS, AlmaLinux 9, CloudLinux 9 (found ${PRETTY_NAME:-unknown}). Use --allow-unsupported to try anyway." ;;
       esac ;;
   esac
 

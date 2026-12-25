@@ -93,11 +93,56 @@ sub feature               { return main::hasfeature( $_[1] ) }
 sub is_debug_mode_enabled { return 0 }
 sub ENV                   { return $_[0]{ENV} }
 sub CPVAR                 { return $_[0]{CPVAR} }
+sub CPDATA                { return $_[0]{CPDATA} }
 
 package XPanel::Env;
 sub item { return $ENV{ $_[1] } }
 
+package XPanel::Api2;
+
+# Api2.exec('Module', 'function', {...}) in pages: the function of a plugin
+# itself, else the panel's own.
+sub exec {
+    my ( undef, $m, $f, $a ) = @_;
+    return [] if $m !~ /^[A-Za-z][A-Za-z0-9_]{0,60}\z/ || $f !~ /^[A-Za-z][A-Za-z0-9_]{0,80}\z/;
+    if ( -f "$base/Cpanel/$m.pm" ) {
+        my @r = eval {
+            require "Cpanel/$m.pm";
+            my $spec = "Cpanel::$m"->can('api2') ? "Cpanel::$m"->can('api2')->($f) : undef;
+            my $do = "Cpanel::$m"->can( ref $spec eq 'HASH' && $spec->{func} ? $spec->{func} : "api2_$f" ) or die "no function ${m}::$f\n";
+            $do->( %{ $a || {} } );
+        };
+        print STDERR $@ if $@;
+        return @r == 1 && ref $r[0] eq 'ARRAY' ? $r[0] : \@r;
+    }
+    my $d = main::tool( 'cpapi2', $m, $f, $a );
+    return $d->{cpanelresult}{data} || [];
+}
+
 package main;
+
+# tool asks the panel with one of its commands.
+sub tool {
+    my ( $t, $m, $f, $a ) = @_;
+    my @a = map { my $v = $a->{$_} // ''; $v =~ s/([^A-Za-z0-9_.\/-])/sprintf '%%%02X', ord $1/ge; "$_=$v" } sort keys %{ $a || {} };
+    open my $h, '-|', "$base/bin/$t", '--output=json', $m, $f, @a or return {};
+    my $d = eval { JSON::PP->new->utf8->decode( do { local $/; <$h> } // '' ) };
+    return ref $d eq 'HASH' ? $d : {};
+}
+
+# execute('Module', 'function', {...}) in pages
+sub page_uapi {
+    my ( $m, $f, $a ) = @_;
+    return { status => 1, data => { locale => 'en', name => 'English', direction => 'ltr', encoding => 'utf-8' } } if $m eq 'Locale' && $f eq 'get_attributes';
+    return tool( 'uapi', $m, $f, $a )->{result} || { status => 0, errors => ['The panel does not answer.'] };
+}
+
+# page_url is the address of a file of the theme or of a shared folder.
+sub page_url {
+    my $u = shift // '';
+    return $u if $u =~ m{^(?:[a-z]+:)?//}i;
+    return ( $ENV{cp_security_token} || '' ) . ( $u =~ m{^/3rdparty/} ? $u : "/frontend/jupiter/$u" ) =~ s{(?<!:)//+}{/}gr;
+}
 
 my ( $what, $name, $func ) = @ARGV;
 $Cpanel::user = $ENV{USER} || ( getpwuid $< )[0];
@@ -109,9 +154,15 @@ if ( $what eq 'page' ) {
     require Template::Plugin;
     my $out = '';
     my $t = Template->new( ABSOLUTE => 1, ENCODING => 'utf8', INCLUDE_PATH => "$base/base/frontend/jupiter", PLUGIN_BASE => 'Cpanel::Template::Plugin' );
-    my $page = bless { ENV => bless( {}, 'XPanel::Env' ), CPVAR => {} }, 'XPanel::Page';
+    my %data;
+    if ( open my $h, '<', "/var/cpanel/users/$Cpanel::user" ) {
+        while (<$h>) { chomp; $data{$1} = $2 if /^([A-Z0-9_]+)=(.*)/ }
+        $data{DOMAIN} = $data{DNS};
+    }
+    %Cpanel::CPDATA = %data;
+    my $page = bless { ENV => bless( {%ENV}, 'XPanel::Env' ), CPVAR => {}, CPDATA => \%data }, 'XPanel::Page';
     $| = 1;
-    $t->process( $name, { CPANEL => $page, locale => bless( {}, 'Cpanel::Locale' ) }, \$out ) or do { print STDERR $t->error() . "\n"; exit 1 };
+    $t->process( $name, { CPANEL => $page, locale => bless( {}, 'Cpanel::Locale' ), Api2 => bless( {}, 'XPanel::Api2' ), execute => \&page_uapi, theme_magic_url => \&page_url }, \$out ) or do { print STDERR $t->error() . "\n"; exit 1 };
     utf8::encode($out) if utf8::is_utf8($out);
     print "Content-Type: text/html; charset=utf-8\r\n\r\n$out";
     exit;

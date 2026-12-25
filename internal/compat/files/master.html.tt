@@ -1,0 +1,21 @@
+[%# Installed by "xpanel compat on": the frame around pages of plugins for accounts. -%]
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[% page_title | html %]</title>
+<style>
+body { font: 13px/1.5 "Open Sans", "Helvetica Neue", Arial, sans-serif; color: #333; margin: 0; padding: 0 15px; }
+a { color: #2f74b0; }
+</style>
+[% FOREACH s IN page_stylesheets %]<link rel="stylesheet" href="[% theme_magic_url(s) | html %]">
+[% END -%]
+</head>
+<body>
+[% UNLESS hide_page_heading %]<h1 id="page_heading">[% page_title | html %]</h1>[% END %]
+[% content %]
+[% FOREACH s IN page_scripts %]<script src="[% theme_magic_url(s) | html %]"></script>
+[% END -%]
+</body>
+</html>

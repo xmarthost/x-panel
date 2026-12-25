@@ -43,6 +43,7 @@ type Account struct {
 	Status  string            `json:"status"`
 	Limits  map[string]string `json:"limits"` // MAXPOP and so on
 	Domains []Domain          `json:"domains"`
+	Resells bool              `json:"resells,omitempty"`  // may have accounts of its own
 	OutStop []string          `json:"out_stop,omitempty"` // mailboxes that may not send
 	OutHold []string          `json:"out_hold,omitempty"` // mailboxes whose mail waits
 }
@@ -68,7 +69,7 @@ func Write(l []Account) error {
 			}
 		}
 	}
-	all, main, owners := []string{}, []string{}, []string{}
+	all, main, owners, plans, data, res := []string{}, []string{}, []string{}, []string{}, []string{}, []string{}
 	keep, off, stop, hold := []string{}, []string{}, []string{}, []string{}
 	for _, a := range l {
 		keep = append(keep, a.User)
@@ -81,6 +82,11 @@ func Write(l []Account) error {
 		}
 		main = append(main, a.Domain+": "+a.User)
 		owners = append(owners, a.User+": "+orS(a.Owner, "root"))
+		plans = append(plans, a.User+": "+strings.ReplaceAll(clean1(orS(a.Plan, "undefined")), ":", " "))
+		data = append(data, domainLines(a)...)
+		if a.Resells {
+			res = append(res, a.User+":")
+		}
 		for _, d := range a.Domains {
 			all = append(all, d.Name+": "+a.User)
 		}
@@ -94,10 +100,38 @@ func Write(l []Account) error {
 			return err
 		}
 	}
+	for f, x := range map[string][]string{userPlans: plans, userData: data, resellers: res} {
+		sort.Strings(x)
+		if err := writeFor(f, []byte(oursLine+strings.Join(append(x, ""), "\n")), "mail"); err != nil {
+			return err
+		}
+	}
 	clean(Var+"/users", keep)
 	clean(Var+"/suspended", off)
 	clean(Var+"/userdata", keep)
 	return nil
+}
+
+// More lists: the package of every account, where every domain is, and who
+// has accounts of its own.
+const (
+	userPlans = "/etc/userplans"
+	userData  = "/etc/userdatadomains"
+	resellers = Var + "/resellers"
+	oursLine  = "# Written by xPanel. Changes have no effect.\n"
+)
+
+// domainLines: "domain: account==owner==kind==main domain==folder==IP:port==IP:port (SSL)==IPv6==0==PHP".
+func domainLines(a Account) []string {
+	out := []string{}
+	for _, d := range a.Domains {
+		kind := d.Kind
+		if kind == "alias" {
+			kind = "parked"
+		}
+		out = append(out, fmt.Sprintf("%s: %s==%s==%s==%s==%s==%s:80==%s:443====0==%s", d.Name, a.User, orS(a.Owner, "root"), kind, orS(d.Parent, a.Domain), strings.ReplaceAll(clean1(d.DocRoot), "==", ""), a.IP, a.IP, d.PHP))
+	}
+	return out
 }
 
 // writeFor gives root and one group access: the lists name every customer.
@@ -158,7 +192,10 @@ func writeAccount(a Account) error {
 	}
 
 	dir := Var + "/userdata/" + a.User
-	keep := []string{"main"}
+	keep := []string{"main", "cache"}
+	if err := writeFor(dir+"/cache", []byte(oursLine+strings.Join(append(domainLines(a), ""), "\n")), a.User); err != nil {
+		return err
+	}
 	lists := map[string][]string{}
 	b.Reset()
 	b.WriteString("---\naddon_domains:")
@@ -250,6 +287,9 @@ func WriteServer(v Server) error {
 			t += strconv.Itoa(i + 1)
 		}
 		t += " " + clean1(n) + "\n"
+	}
+	if err := write(Var+"/mainip", []byte(clean1(v.IP)), 0o644); err != nil {
+		return err
 	}
 	return writeFor(wwwacct, []byte(t+"NSTTL 86400\nTTL 14400\n"), "root")
 }

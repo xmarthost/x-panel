@@ -49,6 +49,21 @@ func TestIsolationApplyFilesOnly(t *testing.T) {
 	}
 }
 
+// With CloudLinux in the kernel its limits are the only ones.
+func TestIsolationWithLVE(t *testing.T) {
+	e, units, _ := isoEnv(t)
+	old := lveList
+	lveList = filepath.Join(units, "lve")
+	t.Cleanup(func() { lveList = old })
+	_ = os.WriteFile(lveList, nil, 0o600)
+	if _, err := callIso(t, e, rpc.MIsolationApply, rpc.IsolationApply{User: "tenant", Profile: isolation.Profile{CPUPercent: 100, MemMaxMB: 256}}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(units, "xpanel-u-tenant.slice")); strings.Contains(string(b), "MemoryMax") || strings.Contains(string(b), "CPUQuota") {
+		t.Errorf("%s", b)
+	}
+}
+
 func TestIsolationRefusals(t *testing.T) {
 	e, units, _ := isoEnv(t)
 	cases := []struct {

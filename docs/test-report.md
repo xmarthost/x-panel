@@ -2,6 +2,17 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.5
+
+Test VPS: AlmaLinux 9.9 with LiteSpeed, EasyApache 4 packages, JetBackup 5 and Softaculous. Virtual machine: AlmaLinux 9.9.
+
+| Check | Result | Notes |
+|---|---|---|
+| Conversion of the VPS to CloudLinux 9 Shared Pro with its own script, licence, restart | PASS | Kernel module loaded; websites, mail, DNS, databases and the panel run as before |
+| The Perl modules, hooks with a weight, account lists, `--output json` | PASS | Virtual machine |
+| A plugin with `.html.tt`, `.live.pl`, shared files and a CGI program for accounts; webmail programs and paths outside stay closed | PASS | Virtual machine |
+| CloudLinux Manager in xPanel WHM and for accounts, LVE limits, CageFS, PHP Selector | NOT RUN | On the VPS after this release |
+
 ## 1.4.4
 
 Virtual machine: AlmaLinux 9.9, in the browser at 1440 by 800.

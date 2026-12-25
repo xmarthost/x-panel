@@ -42,6 +42,9 @@ func init() {
 		"listresellers":                  whmListResellers,
 		"configureservice":               whmConfigureService,
 		"systemloadavg":                  whmLoad,
+		"listsuspended":                  whmListSuspended,
+		"getpkginfo":                     whmPkgInfo,
+		"php_get_handlers":               whmPHPHandlers,
 	}
 }
 
@@ -363,6 +366,50 @@ func whmListPkgs(c *compatCall) (any, error) {
 			"HASSHELL": yesno(p.Shell == "jailed" || p.Shell == "normal"), "IP": yesno(p.DedicatedIP), "CGI": "n", "CPMOD": "jupiter", "LANG": cmpOr(p.Lang, "en"), "FEATURELIST": cmpOr(p.FeatureList, "default")})
 	}
 	return map[string]any{"pkg": out}, nil
+}
+
+func whmPkgInfo(c *compatCall) (any, error) {
+	v, err := whmListPkgs(c)
+	if err != nil {
+		return nil, err
+	}
+	name := c.arg("pkg", "pkgname")
+	for _, p := range v.(map[string]any)["pkg"].([]map[string]any) {
+		if p["name"] == name {
+			return map[string]any{"pkg": p}, nil
+		}
+	}
+	return nil, compatErr("The package “" + name + "” does not exist.")
+}
+
+func whmListSuspended(c *compatCall) (any, error) {
+	l, err := c.accts()
+	if err != nil {
+		return nil, err
+	}
+	out := []map[string]any{}
+	for _, a := range l {
+		if a.Status == "suspended" {
+			row := c.acctRow(a, nil)
+			out = append(out, map[string]any{"user": a.Username, "owner": a.OwnerName, "domain": a.PrimaryDomain, "reason": row["suspendreason"], "unixsuspendtime": row["suspendtime"], "is_locked": row["is_locked"]})
+		}
+	}
+	return map[string]any{"account": out}, nil
+}
+
+// whmPHPHandlers: every PHP version runs as PHP-FPM or, under LiteSpeed, as LSPHP.
+func whmPHPHandlers(c *compatCall) (any, error) {
+	l, err := c.phpInstalled()
+	if err != nil {
+		return nil, err
+	}
+	out := []map[string]any{}
+	for _, v := range l {
+		if w := c.arg("version"); w == "" || w == v {
+			out = append(out, map[string]any{"version": v, "current_handler": "none", "available_handlers": []string{"none"}})
+		}
+	}
+	return map[string]any{"version_handlers": out}, nil
 }
 
 type compatDom struct {

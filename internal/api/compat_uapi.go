@@ -42,6 +42,7 @@ func init() {
 		"LangPHP::php_get_vhost_versions":         uapiPHPVhosts,
 	}
 	api2Funcs = map[string]func(*compatCall) (any, error){
+		"locale::get_user_locale":       api2Locale,
 		"fileman::getdiskinfo":          api2Disk,
 		"cron::listcron":                api2ListCron,
 		"cron::fetchcron":               api2ListCron,
@@ -61,6 +62,10 @@ func init() {
 		"subdomain::listsubdomains":     api2Kind("sub"),
 		"park::listparkeddomains":       api2Kind("alias"),
 	}
+}
+
+func api2Locale(c *compatCall) (any, error) {
+	return []map[string]any{{"locale": cmpOr(c.user.Lang, "en"), "name": cmpOr(c.user.Lang, "en"), "encoding": "utf-8", "html_lang_attr": cmpOr(c.user.Lang, "en"), "direction": "ltr"}}, nil
 }
 
 func readLoadavg() (string, error) { b, err := os.ReadFile("/proc/loadavg"); return string(b), err }
