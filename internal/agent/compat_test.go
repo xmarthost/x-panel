@@ -5,8 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/compat"
@@ -198,5 +200,18 @@ sub show { my ($a, $r) = @_; print "noise"; if (!main::hasfeature('demo')) { $r-
 	}
 	if _, err := e.a.compatWrap(t.Context(), rpc.CompatWrap{User: "root", Name: "Vendor/Prog", Func: "do"}); err == nil {
 		t.Error("for root")
+	}
+}
+
+// Work that a page leaves in the background must live on, and must not hold its answer back.
+func TestCompatBackground(t *testing.T) {
+	if !slices.Contains(pluginUnit(), "KillMode=process") {
+		t.Error("systemd would end the background work with the page")
+	}
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", `printf 'Content-Type: text/plain\r\n\r\nok'; sleep 20 &`)
+	cmd.WaitDelay = 50 * time.Millisecond
+	start := time.Now()
+	if p, err := compatAnswer(cmd, 1<<10); err != nil || string(p.Body) != "ok" || time.Since(start) > 10*time.Second {
+		t.Error(p, err, time.Since(start))
 	}
 }

@@ -2,6 +2,15 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.9
+
+| Check | Result | Notes |
+|---|---|---|
+| Setup wizard of CloudLinux opens on the first visit | PASS | It had been skipped during the tests of 1.4.5 |
+| Setup wizard installs what is chosen, with 1.4.8 | FAIL | "crashed": systemd ended the installation together with the page. Fixed in 1.4.9 |
+| Background work of a page goes on, the answer does not wait for it | PASS | VM: with the old setting it is gone, with the new one it finishes |
+| Dashboard of CloudLinux Manager without "Collecting this information was failed" | PASS | The red marks came from numbers collected before 1.4.5; collected again without errors |
+
 ## 1.4.8
 
 | Check | Result | Notes |

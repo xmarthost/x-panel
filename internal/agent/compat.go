@@ -397,7 +397,7 @@ func (a *Agent) compatWrap(ctx context.Context, in rpc.CompatWrap) (any, error) 
 	}
 	out, errb := &compatBuf{max: compatMaxPage}, &compatBuf{max: 8 << 10}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(in.Func+" "+in.Data+"\n"), out, errb
-	if err := cmd.Run(); err != nil || out.full {
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) || out.full {
 		return nil, errf("action_failed", "the plugin did not answer: %v: %s", err, strings.TrimSpace(errb.b.String()))
 	}
 	return out.b.Bytes(), nil
@@ -423,8 +423,16 @@ var compatRoot = func(ctx context.Context, argv, env []string, dir string) (*exe
 		return nil, err
 	}
 	context.AfterFunc(ctx, func() { _ = os.Remove(name) }) // the call is over
-	return exec.CommandContext(ctx, "systemd-run", append([]string{"--quiet", "--pipe", "--wait", "--collect", "-p", "EnvironmentFile=" + name, "-p", "WorkingDirectory=" + dir, "-p", "RuntimeMaxSec=600",
-		"/bin/sh", "-c", `exec "$0" "$@"`}, argv...)...), nil // the shell first: SELinux lets systemd not start files labelled as website scripts
+	cmd := exec.CommandContext(ctx, "systemd-run", append(append(pluginUnit(), "-p", "EnvironmentFile="+name, "-p", "WorkingDirectory="+dir,
+		"/bin/sh", "-c", `exec "$0" "$@"`), argv...)...) // the shell first: SELinux lets systemd not start files labelled as website scripts
+	cmd.WaitDelay = 2 * time.Second // a program left in the background may keep the output open
+	return cmd, nil
+}
+
+// pluginUnit: a plugin may start work that goes on after its answer, such as
+// an installation. Without KillMode systemd ends that together with the page.
+func pluginUnit() []string {
+	return []string{"--quiet", "--pipe", "--wait", "--collect", "-p", "RuntimeMaxSec=600", "-p", "KillMode=process"}
 }
 
 func compatAnswer(cmd *exec.Cmd, most int) (rpc.CompatPage, error) {
@@ -486,9 +494,14 @@ func (w *compatBuf) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-var compatHookRun = func(ctx context.Context, cmd string, in []byte) error {
-	_, err := v11Cmd(ctx, in, "systemd-run", "--quiet", "--pipe", "--wait", "--collect", "-p", "RuntimeMaxSec=600", "/bin/sh", "-c", cmd)
-	return err
+var compatHookRun = func(ctx context.Context, line string, in []byte) error {
+	cmd := exec.CommandContext(ctx, "systemd-run", append(pluginUnit(), "/bin/sh", "-c", line)...)
+	out := &compatBuf{max: 8 << 10}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr, cmd.WaitDelay = bytes.NewReader(in), out, out, 2*time.Second
+	if err := cmd.Run(); err != nil && !errors.Is(err, exec.ErrWaitDelay) {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(out.b.String()))
+	}
+	return nil
 }
 
 // compatHook runs the registered commands of an event one after the other. A

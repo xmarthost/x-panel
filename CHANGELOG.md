@@ -2,6 +2,13 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.9 — 2026-12-25 (unsigned test release)
+
+### Fixed
+- Installations that a plugin starts in the background, such as those of CloudLinux's setup wizard, ended with the page that started
+  them. They go on now. The same for background work of hooks.
+- Pages of plugins, such as CloudLinux Manager, had a second scroll bar, and the first turn of the wheel did nothing.
+
 ## 1.4.8 — 2026-12-25 (unsigned test release)
 
 ### Fixed
