@@ -10,6 +10,9 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Malware scanner still sees new files at once | PASS | VM: test string and a PHP backdoor quarantined 2 s after they were written |
 | CloudLinux Manager: Packages, Options, Statistics | PASS | On the VPS with 1.4.7; the packages of the panel are in the list |
 | Python Selector: app made on the page of the account, opened as website | PASS | LiteSpeed needs `alt-python311-wsgi-lsapi` for it |
+| Agent without work, VPS with 1.4.8 | PASS | 22 ticks in 40 s, about 0.5 % of a processor; 65 more in the programs it starts for its checks |
+| Sites of an account while the panel is upgraded | PASS | 144 requests to PHP, Node.js and Python: all 200, slowest 0.27 s |
+| First request after the disk cache is empty, limit of 1 MB/s (default of CloudLinux) | FAIL | Node.js: no answer in 60 s; PHP: 31 s. With 10 MB/s: 6.7 s and 2.5 s. It is the limit of the package, not the panel |
 | Node.js and Python apps, PHP Selector under Apache instead of LiteSpeed | NOT RUN | |
 | `go test` in CI | FAIL once in 1.4.7 | Not seen again in 13 runs of the API tests and 4 of the others here; CI now names the failed test |
 
