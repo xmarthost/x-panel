@@ -155,6 +155,7 @@ func (s *Server) applyWebRec(ctx context.Context, u *store.User, rec stepFunc) e
 			continue
 		}
 		v := s.vhostOf(u, d, doms, rules)
+		v.Later = ctx.Value(kLater) != nil
 		if err := rec("vhost", d.Name, func() error { return s.Agent.Call(ctx, rpc.MVhostApply, v, nil) }); err != nil {
 			return err
 		}
@@ -172,6 +173,42 @@ func (s *Server) applyWebRec(ctx context.Context, u *store.User, rec stepFunc) e
 		}
 	}
 	return nil
+}
+
+type laterKey struct{}
+
+var kLater laterKey
+
+// applyWebAll writes the web server files of many accounts and loads them once
+// at the end. When the web server refuses them, or one account fails, that
+// account is done again on its own, which takes back what does not work.
+func (s *Server) applyWebAll(ctx context.Context, ids []int64) (done int, failed map[string]string) {
+	failed = map[string]string{}
+	run := func(ctx context.Context, ids []int64) (bad []int64) {
+		for _, id := range ids {
+			if ctx.Err() != nil {
+				return append(bad, id)
+			}
+			u, err := s.userByID(ctx, id)
+			if err == nil {
+				err = s.applyWeb(ctx, &u)
+			}
+			if err != nil {
+				failed[u.Username] = errCode(err)
+				s.Log.Warn("web server files", "user", u.Username, "err", err)
+				bad = append(bad, id)
+			}
+		}
+		return bad
+	}
+	again := run(context.WithValue(ctx, kLater, true), ids)
+	if err := s.Agent.Call(ctx, rpc.MWebReload, rpc.Empty{}, nil); err != nil {
+		s.Log.Warn("web server files", "err", err)
+		again = ids
+	}
+	clear(failed)
+	run(ctx, again)
+	return len(ids) - len(failed), failed
 }
 
 // refreshVhosts writes the web server files of every account again when an
@@ -195,21 +232,10 @@ func (s *Server) refreshVhosts(ctx context.Context) {
 		}
 	}
 	rows.Close()
-	ok := rows.Err() == nil
-	for _, id := range ids {
-		if ctx.Err() != nil {
-			return
-		}
-		u, err := s.userByID(ctx, id)
-		if err == nil {
-			err = s.applyWeb(ctx, &u)
-		}
-		if err != nil {
-			ok = false
-			s.Log.Warn("refresh vhosts", "user", u.Username, "err", err)
-		}
+	if rows.Err() != nil {
+		return
 	}
-	if ok {
+	if _, failed := s.applyWebAll(ctx, ids); len(failed) == 0 && ctx.Err() == nil {
 		if err := s.Store.Set("web.template_version", want); err != nil {
 			s.Log.Warn("refresh vhosts", "err", err)
 		}

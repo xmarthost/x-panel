@@ -231,6 +231,11 @@ func (a *Agent) appxVhostFields(d *vhostData) {
 		return
 	}
 	d.AppXRootPort = appx.RootPort(ents)
+	for _, e := range ents {
+		if p, err := appx.CleanURLPath(e.URLPath); err == nil && p != "/" {
+			d.AppXProxies = append(d.AppXProxies, appxProxyData{Path: p, Re: regexp.QuoteMeta(p), Port: e.Port})
+		}
+	}
 	if len(ents) > 1 || d.AppXRootPort == 0 {
 		d.AppXInclude = filepath.Join(appxNginxDir, d.Domain+".conf")
 	}

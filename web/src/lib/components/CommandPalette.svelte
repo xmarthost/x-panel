@@ -1,5 +1,5 @@
 <script>
-	import { goto } from '$lib/nav.js';
+	import { u } from '$lib/nav.js';
 	import { Search, CornerDownLeft, User, Globe, Zap } from '@lucide/svelte';
 	import { paletteOpen, session } from '$lib/stores.js';
 	import { allTools } from '$lib/tools.js';
@@ -50,7 +50,7 @@
 	function go(it) {
 		$paletteOpen = false;
 		if (it.kind === 'tool') openTool(it.tool);
-		else goto(it.to);
+		else location.assign(u(it.to));
 	}
 	function move(n) {
 		sel = Math.max(0, Math.min(items.length - 1, n));

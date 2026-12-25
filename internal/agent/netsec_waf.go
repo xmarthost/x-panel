@@ -104,7 +104,7 @@ func (a *Agent) wafProbe() rpc.NetsecWafStatusResult {
 	}
 	r.Paths.ModSecConf = firstFile(wafModSecConfs)
 	switch {
-	case firstExec(wafNginxBins) != "" && firstFile(wafNginxModules) != "":
+	case a.nginxFront() && firstExec(wafNginxBins) != "" && firstFile(wafNginxModules) != "":
 		r.Server, r.Module = "nginx", firstFile(wafNginxModules)
 		if r.Paths.ModSecConf == "" {
 			r.Missing = append(r.Missing, "modsecurity.conf")

@@ -192,3 +192,20 @@ func TestTemplateFile(t *testing.T) {
 		}
 	}
 }
+
+func TestServerID(t *testing.T) {
+	old := Root
+	Root = t.TempDir()
+	defer func() { Root = old }()
+	_ = os.MkdirAll(Root+"/etc", 0o755)
+	_ = os.WriteFile(Root+"/etc/machine-id", []byte("0123456789abcdef0123456789abcdef\n"), 0o644)
+	var a, b strings.Builder
+	if c, ok := Tool("cpanel", []string{"-S"}, &a); c != 0 || !ok {
+		t.Fatal(a.String())
+	}
+	Tool("cpanel", []string{"-S"}, &b)
+	// it goes into the address of a licence request: no space, no machine id
+	if id := strings.TrimSpace(a.String()); a.String() != b.String() || len(id) != 32 || strings.ContainsAny(id, " &") || strings.HasPrefix(id, "0123") {
+		t.Fatalf("%q", id)
+	}
+}

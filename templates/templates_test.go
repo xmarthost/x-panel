@@ -17,7 +17,12 @@ type vh struct {
 	AppXInclude                                         string
 	AppXRootPort                                        int
 	Names, Aliases                                      []string
-	SSL, Suspended, Exceeded, HTTP2On                   bool
+	SSL, Suspended, Exceeded, HTTP2On, CGI              bool
+	PHPHandler, PHPValues, PanelCert, PanelKey          string
+	AppXProxies                                         []struct {
+		Path, Re string
+		Port     int
+	}
 }
 
 // SEC-1 defence in depth: the templates themselves refuse unsafe values.
@@ -199,5 +204,60 @@ func TestAppXProxyConditional(t *testing.T) {
 		if _, err := Render("nginx-vhost.conf.tmpl", v); err == nil {
 			t.Errorf("rendered unsafe include %q", bad)
 		}
+	}
+}
+
+// Apache on the public ports: what nginx does in the other layout.
+func TestApacheDirect(t *testing.T) {
+	base := vh{PanelPort: 2083, TemplateVersion: Version, User: "u", Domain: "d.test", Aliases: []string{"www.d.test"}, DocRoot: "/home/u/public_html", PHPSocket: "/run/php/x.sock",
+		CertFile: "/c", KeyFile: "/k", PanelCert: "/pc", PanelKey: "/pk", PHPHandler: "application/x-httpd-ea-php83", PHPValues: "/v"}
+	one := func(v vh) string {
+		b, err := Render("apache-direct.conf.tmpl", v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	has := func(s string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(s, w) {
+				t.Errorf("missing %q in\n%s", w, s)
+			}
+		}
+	}
+	s := one(base)
+	has(s, "<VirtualHost *:80>", "<VirtualHost *:443>", `SSLCertificateFile "/pc"`, "Options +Indexes", "SetHandler \"proxy:unix:/run/php/x.sock|", "AddHandler application/x-httpd-ea-php83 .php", "SuexecUserGroup u u")
+	if strings.Contains(s, "Strict-Transport") || strings.Contains(s, "cgi-bin") || strings.Count(s, "SetHandler \"proxy") != 2 {
+		t.Error(s)
+	}
+	v := base
+	v.SSL, v.CGI = true, true
+	v.RedirectRules = []Redirect{{Host: "d.test", Path: "/old", Target: "https://x.test/a%20b", Temp: true}}
+	s = one(v)
+	has(s, `SSLCertificateFile "/c"`, "Strict-Transport", "https://%{SERVER_NAME}%{REQUEST_URI}", "ScriptAlias /cgi-bin/", `https://x.test/a\%20b" [R=302`)
+	if strings.Count(s, "SetHandler \"proxy") != 1 { // the plain site only redirects
+		t.Error(s)
+	}
+	v.Suspended = true
+	if s = one(v); strings.Contains(s, "/home/u") || !strings.Contains(s, "/suspended.html") {
+		t.Error(s)
+	}
+	v = base
+	v.Exceeded = true
+	has(one(v), "R=509")
+	v = base
+	v.AppXRootPort, v.AppXProxies = 3000, []struct {
+		Path, Re string
+		Port     int
+	}{{"/api", "/api", 3001}}
+	s = one(v)
+	if i, j := strings.Index(s, `ProxyPass "/api/"`), strings.Index(s, `ProxyPass "/" "http`); i < 0 || j < i {
+		t.Error(s)
+	}
+	v = base
+	v.DocRoot = "/home/u/x\"\n"
+	if _, err := Render("apache-direct.conf.tmpl", v); err == nil {
+		t.Error("unsafe folder accepted")
 	}
 }

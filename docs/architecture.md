@@ -117,7 +117,7 @@ payment. Commercial hosting add-ons are replaced as follows:
 | Imunify360 / Monarx / ImunifyAV+ | XPanel Shield: ClamAV, YARA, native heuristics, fanotify/inotify watcher, quarantine | `internal/shield`, `/shield`, `/malware-scans` |
 | Imunify WAF / commercial ModSecurity vendors | ModSecurity (v2 / libmodsecurity v3) + OWASP CRS | `internal/netsec`, `/modsecurity`, `/firewall` |
 | CSF/LFD (free but unmaintained) / cPHulk | nftables `table inet xpanel` + fail2ban, optional CrowdSec (community, CAPI off by default) | `/firewall`, `/brute-force` |
-| LiteSpeed Enterprise | nginx front + Apache httpd backend, PHP-FPM | installer |
+| LiteSpeed Enterprise | Apache httpd with PHP-FPM, optional nginx in front of it (NGINX Manager) | installer |
 | Softaculous | checksum-pinned App Installer (16 apps: WordPress, Joomla, Drupal, Nextcloud, Matomo, phpBB, MediaWiki, DokuWiki, Grav, Backdrop, WonderCMS, MyBB, OpenCart, Mautic, Omeka S, FOSSBilling) + WP-CLI toolkit | `internal/appx` |
 | JetBackup / Acronis | restic (local, SFTP, S3-compatible) with restore verification | `internal/backup` |
 | KernelCare (live patching) | none bundled: distro security updates via Update Preferences (`/update-prefs`); Ubuntu Livepatch / kpatch are optional OS features outside xPanel | adminx |

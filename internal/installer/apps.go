@@ -33,6 +33,15 @@ var AppsDirs = []struct {
 	{appsState + "/roundcube", 0o700},
 }
 
+// appsOwner may connect to the pool: with EasyApache 4 the panel serves the
+// programs itself, elsewhere nginx does (through its group).
+func appsOwner(l *distro.Layout) string {
+	if l.EA4 {
+		return "xpanel"
+	}
+	return "xpanel-apps"
+}
+
 func (in *Installer) appsSocket() string {
 	if in.L.Family == distro.Debian {
 		return "/run/php/xpanel-apps.sock"
@@ -60,13 +69,13 @@ func (in *Installer) extract(ctx context.Context, url, sha, dest string) error {
 }
 
 // AppsPool renders the PHP-FPM pool for Roundcube and phpMyAdmin.
-func AppsPool(socket string) string {
+func AppsPool(socket, owner string) string {
 	return fmt.Sprintf(`; Managed by xPanel — pool for Roundcube and phpMyAdmin
 [xpanel-apps]
 user = xpanel-apps
 group = xpanel-apps
 listen = %[1]s
-listen.owner = xpanel-apps
+listen.owner = %[4]s
 listen.group = xpanel-web
 listen.mode = 0660
 pm = ondemand
@@ -82,7 +91,7 @@ php_admin_value[session.gc_probability] = 1
 php_admin_value[upload_tmp_dir] = %[2]s/pma-tmp
 php_admin_value[sys_temp_dir] = %[2]s/pma-tmp
 php_admin_value[open_basedir] = %[3]s:%[2]s:/usr/share/php
-`, socket, appsState, appsDir)
+`, socket, appsState, appsDir, owner)
 }
 
 // cfgApps installs Roundcube (served internally on 127.0.0.1:2091,
@@ -97,7 +106,7 @@ func (in *Installer) cfgApps(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := in.writeFile(filepath.Join(ph.PoolDir, "xpanel-apps.conf"), AppsPool(in.appsSocket()), 0o644); err != nil {
+	if err := in.writeFile(filepath.Join(ph.PoolDir, "xpanel-apps.conf"), AppsPool(in.appsSocket(), appsOwner(in.L)), 0o644); err != nil {
 		return err
 	}
 	nginx := AppsNginx(AppsNginxOpts{Socket: in.appsSocket(), PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey,
@@ -216,7 +225,11 @@ $config['use_https'] = true;
 	if err := in.sh(ctx, "chown", "-R", "xpanel-apps:xpanel-apps", appsState); err != nil {
 		return err
 	}
-	if err := in.writeFile("/etc/nginx/xpanel-apps.d/apps.conf", nginx, 0o644); err != nil {
+	if in.L.EA4 {
+		if err := os.Remove("/etc/nginx/xpanel-apps.d/apps.conf"); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	} else if err := in.writeFile("/etc/nginx/xpanel-apps.d/apps.conf", nginx, 0o644); err != nil {
 		return err
 	}
 	if err := in.sh(ctx, ph.Binary, "-t"); err != nil {
@@ -224,6 +237,9 @@ $config['use_https'] = true;
 	}
 	if err := in.systemctl(ctx, "restart", ph.Unit); err != nil {
 		return err
+	}
+	if !in.L.NginxFront() {
+		return nil
 	}
 	if err := in.sh(ctx, "nginx", "-t"); err != nil {
 		return err

@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 	"github.com/xmarthost/x-panel/internal/jobs"
 	"github.com/xmarthost/x-panel/internal/rbac"
 	"github.com/xmarthost/x-panel/internal/store"
@@ -36,6 +37,7 @@ var gemSearch = "https://rubygems.org/api/v1/search.json" // tests
 func (s *Server) mountSoftware(r chi.Router) {
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/nginx", "web", "NGINX Manager: cache settings and accounts", nil, s.h(s.nginxGet))
 	s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/nginx", "web", "Default of the cache and how long pages are kept", NginxReq{}, s.h(s.nginxSet))
+	s.opPerm(r, rbac.RootAccess, "PUT", "/admin/nginx/server", "web", "Install NGINX before Apache, or remove it", rpc.WebFrontSet{}, s.h(s.nginxInstall))
 	s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/nginx/accounts", "web", "Switch the cache of accounts on, off or back to the default", NginxUsersReq{}, s.h(s.nginxUsers))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/nginx/clear", "web", "Clear the cache of accounts (none = all)", NginxUsersReq{}, s.h(s.nginxClear))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/nginx/rebuild", "web", "Write the web server files of accounts again (none = all); answers with a job", NginxUsersReq{}, s.h(s.nginxRebuild))
@@ -101,6 +103,9 @@ func (s *Server) cacheRows(ctx context.Context, where string, args ...any) ([]ca
 // webCacheSync hands the agent the accounts with a cache. It does nothing when
 // they are the same as last time, so it can run often.
 func (s *Server) webCacheSync(ctx context.Context, force bool) error {
+	if !nginxFront() {
+		return nil // done when nginx comes back
+	}
 	rows, err := s.cacheRows(ctx, ` AND u.status='active'`)
 	if err != nil {
 		return err
@@ -123,6 +128,15 @@ func (s *Server) webCacheSync(ctx context.Context, force bool) error {
 }
 
 func (s *Server) nginxGet(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var front rpc.WebFrontState
+	if err := s.agentCall(r, rpc.MWebFrontState, rpc.Empty{}, &front); err != nil {
+		return nil, err
+	}
+	if front.NGINX && !front.Running {
+		if err := s.webCacheSync(r.Context(), false); err != nil { // changed while nginx was not there
+			s.Log.Warn("nginx cache", "err", err)
+		}
+	}
 	rows, err := s.cacheRows(r.Context(), "")
 	if err != nil {
 		return nil, err
@@ -134,8 +148,24 @@ func (s *Server) nginxGet(_ http.ResponseWriter, r *http.Request) (any, error) {
 	for i := range rows {
 		rows[i].Bytes = info.Bytes[rows[i].Username]
 	}
-	return map[string]any{"version": info.NGINX, "default": s.Store.Get("nginx_cache", "0") == "1",
+	return map[string]any{"front": front, "version": info.NGINX, "default": s.Store.Get("nginx_cache", "0") == "1",
 		"minutes": s.settingInt("nginx_cache_minutes", cacheMinutes), "accounts": rows}, nil
+}
+
+// nginxFront tells whether nginx is on the public ports.
+var nginxFront = func() bool {
+	l, err := distro.Detect()
+	return err != nil || l.NginxFront()
+}
+
+func (s *Server) nginxInstall(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var in rpc.WebFrontSet
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	err := s.agentCall(r, rpc.MWebFrontSet, in, nil)
+	s.audit(r, map[bool]string{true: "nginx.install", false: "nginx.uninstall"}[in.NGINX], "", "", err == nil)
+	return nil, err
 }
 
 func (s *Server) nginxSet(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -289,21 +319,14 @@ func (s *Server) runWebRebuild(ctx context.Context, j *jobs.Job) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	done, failed := 0, map[string]string{}
+	var ids []int64
 	for _, x := range rows {
 		if len(in.IDs) > 0 && !slices.Contains(in.IDs, x.ID) || x.Status != "active" && x.Status != "suspended" {
 			continue
 		}
-		u, err := s.userByID(ctx, x.ID)
-		if err == nil {
-			err = s.applyWeb(ctx, &u)
-		}
-		if err != nil {
-			failed[x.Username] = errCode(err)
-			continue
-		}
-		done++
+		ids = append(ids, x.ID)
 	}
+	done, failed := s.applyWebAll(ctx, ids)
 	if err := s.webCacheSync(ctx, true); err != nil {
 		return nil, err
 	}

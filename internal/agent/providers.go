@@ -82,7 +82,7 @@ func (a *Agent) probeSpecs() []probeSpec {
 	}
 	return []probeSpec{
 		{name: "nginx", bins: []string{"/usr/sbin/nginx"}, args: []string{"-v"}, re: regexp.MustCompile(`nginx/(\d+\.\d+\.\d+)`),
-			unit: l.NginxUnit, configured: func() bool { return exists(l.NginxVhosts) }},
+			unit: l.NginxUnit, configured: func() bool { return exists(l.NginxVhosts) && l.NginxFront() }},
 		{name: "apache", bins: []string{apacheBin}, args: []string{"-v"}, re: regexp.MustCompile(`Apache/(\d+\.\d+\.\d+)`),
 			unit: l.ApacheUnit, configured: func() bool { return exists(l.ApacheVhosts) }},
 		{name: "php-fpm", bins: phpBins, multi: true, args: []string{"-v"}, re: regexp.MustCompile(`PHP (\d+\.\d+\.\d+)`),

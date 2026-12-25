@@ -1,5 +1,6 @@
 <script>
-	import { bare, goto, toLogin, u } from '$lib/nav.js';
+	import { untrack } from 'svelte';
+	import { bare, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
 	import { LayoutGrid, LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
@@ -7,7 +8,7 @@
 	import { t, fmt, languages, locale, setLocale } from '$lib/i18n/index.js';
 	import { session, meta, paletteOpen, logout, applyTheme } from '$lib/stores.js';
 	import { adminGroups, allTools, visibleGroups, hasFeature } from '$lib/tools.js';
-	import { openTool } from '$lib/actions.js';
+	import { openTool, toolTag, toolProps } from '$lib/actions.js';
 	import { api } from '$lib/api.js';
 	import { norm, toolHaystack, matches, score } from '$lib/search.js';
 	import { auditLabel } from '$lib/util.js';
@@ -25,6 +26,8 @@
 	let sideQ = $state('');
 	let entities = $state(null); // accounts (admin) or domains (user) for the top-bar search
 	let theme = $state(typeof document !== 'undefined' ? document.documentElement.dataset.theme || 'light' : 'light');
+	let catsEl = $state(null); // the menu stays where it was when the next page loads
+	$effect(() => { if (catsEl) untrack(() => (catsEl.scrollTop = Number(sessionStorage.getItem('xp_menu_top') || 0))); });
 	let openCats = $state(JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('xp_admin_cats')) || 'null') ?? adminGroups.map((g) => g.id));
 
 	// notifications (recent audit events; hidden where the API offers none)
@@ -144,7 +147,7 @@
 	}
 	function pick(r) {
 		q = ''; showResults = false; searchEl?.blur();
-		if (r.kind === 'tool') openTool(r.tool); else goto(r.to);
+		if (r.kind === 'tool') openTool(r.tool); else location.assign(u(r.to));
 	}
 	function searchKey(e) {
 		if (e.key === 'ArrowDown') { e.preventDefault(); showResults = true; activeIdx = Math.min(activeIdx + 1, results.length - 1); }
@@ -197,7 +200,8 @@
 <svelte:window onkeydown={onKey} onclick={closeAll} />
 
 <a class="skip" href="#main-content">{$t('shell.skip_to_content')}</a>
-<div class="shell" class:admin={realm === 'admin'}>
+<!-- every link loads its page afresh, also the one that is open -->
+<div class="shell" class:admin={realm === 'admin'} data-sveltekit-reload>
 	{#if mobileNav}<div class="drawer-backdrop" role="presentation" onclick={() => (mobileNav = false)}></div>{/if}
 	<aside class:open={mobileNav} id="side-nav" aria-label={$t('shell.navigation')}>
 		<div class="brand-row">
@@ -212,7 +216,7 @@
 			<div class="side-search">
 				<input id="side-search" type="search" bind:value={sideQ} placeholder={$t('shell.search_menu')} aria-label={$t('shell.search_menu')} />
 			</div>
-			<nav class="cats" aria-label={$t('shell.navigation')}>
+			<nav class="cats" bind:this={catsEl} onscroll={() => sessionStorage.setItem('xp_menu_top', String(catsEl.scrollTop))} aria-label={$t('shell.navigation')}>
 				{#each sideGroups as g}
 					{@const open = openCats.includes(g.id) || sideQ.trim() !== ''}
 					<div class="cat">
@@ -224,9 +228,9 @@
 							<ul>
 								{#each g.tools as tool}
 									<li>
-										<button class="cat-l" class:active={tool.id === activeToolId} aria-current={tool.id === activeToolId ? 'page' : undefined} onclick={() => { mobileNav = false; openTool(tool); }}>
+										<svelte:element this={toolTag(tool)} {...toolProps(tool)} class="cat-l" class:active={tool.id === activeToolId} aria-current={tool.id === activeToolId ? 'page' : undefined}>
 											{$t('tools.' + tool.id)}
-										</button>
+										</svelte:element>
 									</li>
 								{/each}
 							</ul>
@@ -383,8 +387,8 @@
 	.cat-h { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 6px; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 15px; line-height: 22.5px; text-align: left; cursor: pointer; border-radius: 5px; }
 	.cat-h:hover { background: var(--sidebar-2); color: #fff; }
 	.cat ul { list-style: none; margin: 0 0 4px; padding: 0 0 0 24px; }
-	.cat-l { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 15px; line-height: 24px; padding: 4px 6px; text-align: left; cursor: pointer; border-radius: 4px; }
-	.cat-l:hover { color: #fff; background: var(--sidebar-2); }
+	.cat-l { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; color: var(--sidebar-text); font: inherit; font-size: 15px; line-height: 24px; padding: 4px 6px; text-align: left; text-decoration: none; cursor: pointer; border-radius: 4px; }
+	.cat-l:hover { color: #fff; text-decoration: none; background: var(--sidebar-2); }
 	.cat-l.active { color: #fff; background: var(--sidebar-active); box-shadow: inset 2px 0 0 var(--accent); }
 	.main { min-width: 0; display: flex; flex-direction: column; }
 	.metastrip { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 24px; min-height: 39px; align-items: center; font-size: 13.5px; line-height: 18px; background: var(--card); border-bottom: 1px solid var(--border); color: var(--text); }

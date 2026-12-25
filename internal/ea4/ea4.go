@@ -34,6 +34,8 @@ const (
 	JobFile   = "/var/lib/xpanel/ea4/job.json"
 	JobLog    = "/var/lib/xpanel/ea4/job.log"
 	JobMark   = "== EasyApache: "
+	FrontLog  = "/var/lib/xpanel/ea4/front.log" // NGINX Manager
+	FrontMark = "== Web server: "
 	Unit      = "/etc/systemd/system/httpd.service"
 	oldDropIn = "/etc/systemd/system/httpd.service.d/xpanel.conf" // until 1.3.2
 	Action    = "/etc/dnf/plugins/post-transaction-actions.d/xpanel-ea4.action"
@@ -153,15 +155,15 @@ Wants=network-online.target
 [Service]
 Type=notify
 # an Apache that was started without this service would keep the port
-ExecStartPre=-/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do l=$$(ss -ltnpH "sport = :8080" | grep -o "httpd.,pid=[0-9]*" | cut -d= -f2); [ -n "$$l" ] || exit 0; kill $$l; sleep 0.5; done'
+ExecStartPre=-/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do l=$$(ss -ltnpH "sport = :8080 or sport = :80" | grep -o "httpd.,pid=[0-9]*" | cut -d= -f2); [ -n "$$l" ] || exit 0; kill $$l; sleep 0.5; done'
+# /run/apache2 with the group of the web server, which has to reach the helper for CGI there
+ExecStartPre=-/usr/bin/systemd-tmpfiles --create /usr/lib/tmpfiles.d/apache2.conf
 ExecStart=/usr/sbin/httpd -DFOREGROUND
 ExecStop=/bin/kill -WINCH ${MAINPID}
 ExecReload=/usr/sbin/httpd -t
 ExecReload=/usr/sbin/httpd -k graceful
 KillMode=mixed
 PrivateTmp=true
-RuntimeDirectory=apache2
-RuntimeDirectoryMode=0710
 
 [Install]
 WantedBy=multi-user.target
@@ -262,13 +264,13 @@ func ModSecBase() error {
 // Packages are installed on a new server.
 func Packages() []string {
 	return []string{"ea-apache24", "ea-apache24-mod_mpm_event", "ea-apache24-mod_auth_digest", "ea-apache24-mod_deflate", "ea-apache24-mod_env", "ea-apache24-mod_expires",
-		"ea-apache24-mod_headers", "ea-apache24-mod_proxy", "ea-apache24-mod_proxy_fcgi", "ea-apache24-mod_proxy_http", "ea-apache24-mod_proxy_wstunnel",
+		"ea-apache24-mod_headers", "ea-apache24-mod_http2", "ea-apache24-mod_cgid", "ea-apache24-mod_proxy", "ea-apache24-mod_proxy_fcgi", "ea-apache24-mod_proxy_http", "ea-apache24-mod_proxy_wstunnel",
 		"ea-apache24-mod_remoteip", "ea-apache24-mod_ssl", "ea-apache24-mod_suexec", "ea-apache24-mod_unique_id", "ea-apache24-mod_version", "ea-documentroot"}
 }
 
 // Needed are packages the sites do not work without.
 var Needed = []string{"ea-apache24", "ea-apache24-mod_headers", "ea-apache24-mod_proxy", "ea-apache24-mod_proxy_fcgi", "ea-apache24-mod_proxy_http",
-	"ea-apache24-mod_remoteip", "ea-apache24-tools"}
+	"ea-apache24-mod_remoteip", "ea-apache24-mod_ssl", "ea-apache24-mod_suexec", "ea-apache24-tools"}
 
 func write(path, body string) (bool, error) {
 	if b, err := os.ReadFile(path); err == nil && string(b) == body {
@@ -323,7 +325,7 @@ func link(target, path string) error {
 
 // Configure writes the files around the installed packages.
 func Configure() error {
-	if _, err := write(HTTPConf, HTTPD); err != nil {
+	if _, err := write(HTTPConf, httpdText()); err != nil {
 		return err
 	}
 	if err := writeUnit(); err != nil { // Prepare has done it, except on an update from an older version
@@ -336,7 +338,10 @@ func Configure() error {
 			}
 		}
 	}
-	for _, d := range []string{"/etc/apache2/conf.d/includes", "/etc/apache2/conf.d/userdata", "/etc/apache2/xpanel.d", Dir + "/profiles/custom"} {
+	if err := writeSites(); err != nil {
+		return err
+	}
+	for _, d := range []string{"/etc/apache2/xpanel-direct.d", "/etc/apache2/conf.d/includes", "/etc/apache2/conf.d/userdata", "/etc/apache2/xpanel.d", Dir + "/profiles/custom"} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err
 		}

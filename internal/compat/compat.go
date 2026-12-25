@@ -7,7 +7,11 @@
 package compat
 
 import (
+	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -485,6 +489,19 @@ func icon(id string) string {
 	return ""
 }
 
+// ServerID names this installation towards plugins that count servers
+// (Softaculous asks its licence server with it). It is made from the machine
+// id of the system, which itself is not given away, and stays the same.
+func ServerID() (string, error) {
+	b, err := os.ReadFile(p("/etc/machine-id"))
+	if err != nil {
+		return "", err
+	}
+	h := hmac.New(sha256.New, bytes.TrimSpace(b))
+	h.Write([]byte("xpanel server id"))
+	return hex.EncodeToString(h.Sum(nil))[:32], nil
+}
+
 // ---- the tools ----------------------------------------------------------------------------
 
 // Tool runs one of the small commands; handled is false for the others.
@@ -498,8 +515,16 @@ func Tool(name string, args []string, out io.Writer) (code int, handled bool) {
 	}
 	switch name {
 	case "cpanel":
+		if len(args) == 1 && args[0] == "-S" {
+			id, err := ServerID()
+			if err != nil {
+				return fail(err)
+			}
+			fmt.Fprintln(out, id)
+			return 0, true
+		}
 		if len(args) != 1 || args[0] != "-V" {
-			return fail(errors.New("Usage: cpanel -V"))
+			return fail(errors.New("Usage: cpanel -V|-S"))
 		}
 		v := strings.Split(Version, ".")
 		fmt.Fprintf(out, "%s.%s (build %s)\n", v[1], v[2], v[3])

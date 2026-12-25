@@ -79,6 +79,9 @@ func webCacheRender(p rpc.WebCacheApplyReq) (conf string, inc map[string]string)
 }
 
 func (a *Agent) webCacheApply(ctx context.Context, p rpc.WebCacheApplyReq) (rpc.Empty, error) {
+	if !a.nginxFront() {
+		return rpc.Empty{}, nil // written again when nginx comes back
+	}
 	if p.Minutes < 1 || p.Minutes > 1440 || len(p.Users) > 20000 {
 		return rpc.Empty{}, errf("bad_params", "minutes")
 	}
@@ -178,7 +181,7 @@ func (a *Agent) webCacheClear(_ context.Context, p rpc.WebCacheClearReq) (rpc.Em
 
 func (a *Agent) webCacheInfo(ctx context.Context, _ rpc.Empty) (rpc.WebCacheResult, error) {
 	res := rpc.WebCacheResult{Bytes: map[string]int64{}}
-	if out, err := updCombined(ctx, "nginx", "-v"); err == nil {
+	if out, err := updCombined(ctx, "nginx", "-v"); err == nil && a.nginxFront() {
 		if m := reNginxVer.FindStringSubmatch(out); m != nil {
 			res.NGINX = m[1]
 		}

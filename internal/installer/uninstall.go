@@ -249,13 +249,19 @@ func (in *Installer) uninstallSFTP(ctx context.Context, note func(string)) {
 
 // uninstallPMA removes phpMyAdmin, whose sign-on needs the panel API.
 func (in *Installer) uninstallPMA(ctx context.Context) {
-	const conf = "/etc/nginx/xpanel-apps.d/apps.conf"
-	if _, err := os.Stat(conf); err != nil {
+	conf, apache := "/etc/nginx/xpanel-apps.d/apps.conf", !in.L.NginxFront()
+	if apache {
+		conf = in.L.ApacheDir + "/conf.d/xpanel-webmail.conf"
+	}
+	if _, err := os.Stat(conf); err != nil && !in.L.EA4 {
 		return
 	}
 	s := "# Managed by xPanel (panel removed)\n"
 	if rc, err := os.ReadFile(rcDir + "/config/config.inc.php"); err == nil {
-		s = WebmailNginx(AppsNginxOpts{Socket: in.appsSocket(), RCDir: rcDir, Cert: panelCert, Key: panelKey})
+		o := AppsNginxOpts{Socket: in.appsSocket(), RCDir: rcDir, Cert: panelCert, Key: panelKey}
+		if s = WebmailNginx(o); apache {
+			s = WebmailApache(o)
+		}
 		// without the panel people sign in to Roundcube itself
 		_ = os.WriteFile(rcDir+"/config/config.inc.php", []byte(strings.Replace(string(rc), "'xpanel_signon', ", "", 1)), 0o640)
 	}
@@ -263,11 +269,15 @@ func (in *Installer) uninstallPMA(ctx context.Context) {
 	if err := os.WriteFile(conf, []byte(s), 0o644); err != nil {
 		return
 	}
-	if in.sh(ctx, "nginx", "-t") != nil {
+	test, unit := []string{"nginx", "-t"}, in.L.NginxUnit
+	if apache {
+		test, unit = []string{"/usr/sbin/httpd", "-t"}, in.L.ApacheUnit
+	}
+	if in.sh(ctx, test...) != nil {
 		_ = os.WriteFile(conf, old, 0o644)
 		return
 	}
-	_ = in.systemctl(ctx, "reload", "nginx")
+	_ = in.systemctl(ctx, "restart", unit) // a new port
 	_ = os.RemoveAll(pmaDir)
 }
 

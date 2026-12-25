@@ -8663,7 +8663,8 @@
 		"preview": "Preview",
 		"reset": "Revert to Default",
 		"reset_ask": "Replace this page with the one delivered with the panel?",
-		"upload": "Upload Template"
+		"upload": "Upload Template",
+		"marks": "Replaced by the company name and the support address from Customization:"
 	},
 	"ftm": {
 		"list": "Feature List",
@@ -8831,7 +8832,21 @@
 		"is_on": "Caching is on for all your domains.",
 		"is_off": "Caching is off.",
 		"user_minutes": "Pages are kept for {n} minutes, unless your site sends another time. Logged-in visitors always get their own page.",
-		"user_clear": "Clear the cache when visitors should see a change at once."
+		"user_clear": "Clear the cache when visitors should see a change at once.",
+		"install": "Install NGINX",
+		"install_t": "Apache answers visitors itself on this server. NGINX can stand before it: it sends files and pages that are kept, and passes the rest on to Apache. Websites may not answer for a few seconds during the change.",
+		"install_q": "Install NGINX before Apache? Websites may not answer for a few seconds.",
+		"remove": "Uninstall NGINX",
+		"remove_t": "Apache answers visitors itself again and the NGINX package is removed. The cache settings of the accounts are kept for a later installation. Websites may not answer for a few seconds during the change.",
+		"remove_q": "Remove NGINX and let Apache answer visitors itself? Websites may not answer for a few seconds.",
+		"changing": "Changing the web server",
+		"changing_t": "You can leave this page; the change goes on.",
+		"last_log": "Log of the last change",
+		"go": "Go to the NGINX Manager",
+		"back": "Back",
+		"res_ok": "The change is done and websites answer.",
+		"res_failed": "The change failed. The log says why.",
+		"res_rolled_back": "Websites did not answer after the change, so it was taken back."
 	},
 	"syu": {
 		"text": "This updates all packages of the operating system to the latest version. Packages that are not needed any more or conflict with an update can be removed.",

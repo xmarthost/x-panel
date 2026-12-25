@@ -87,6 +87,23 @@ main{text-align:center}</style></head>
 <body><main><h1>%[1]s</h1><p>This site is hosted with xPanel. Upload your files to <code>public_html</code>.</p></main></body></html>
 `
 
+// dropDefaultIndex removes the start page older versions wrote, when nobody
+// has changed it: an empty site shows its list of files.
+func (a *Agent) dropDefaultIndex(root *os.Root, docRoot, user string) {
+	if !a.L.EA4 {
+		return
+	}
+	f, err := root.Open(filepath.Join(docRoot, "index.html"))
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	want := fmt.Sprintf(defaultIndex, user)
+	if b, err := io.ReadAll(io.LimitReader(f, int64(len(want))+1)); err == nil && string(b) == want {
+		_ = root.Remove(filepath.Join(docRoot, "index.html"))
+	}
+}
+
 // accountExists tells the API whether a name is already used on the host.
 func (a *Agent) accountExists(ctx context.Context, p rpc.AccountRef) (rpc.AccountExistsResult, error) {
 	var res rpc.AccountExistsResult
@@ -280,6 +297,19 @@ func (a *Agent) layoutHome(e passwdEntry) error {
 		if err := labelTree(root, dir, label, e.uid); err != nil {
 			return err
 		}
+	}
+	if a.L.EA4 { // visitors see the list of files until there is a start page
+		err = root.Mkdir("public_html/cgi-bin", 0o755)
+		if errors.Is(err, os.ErrExist) {
+			return nil
+		}
+		if err == nil {
+			err = root.Lchown("public_html/cgi-bin", e.uid, e.gid)
+		}
+		if err != nil {
+			return mapFSErr(err, "public_html/cgi-bin")
+		}
+		return labelTree(root, "public_html/cgi-bin", webLabel, e.uid)
 	}
 	err = createFileOwned(root, "public_html/index.html", []byte(fmt.Sprintf(defaultIndex, e.name)), 0o644, e.uid, e.gid)
 	if err != nil {
@@ -523,6 +553,9 @@ func (a *Agent) allowedUnits() map[string]string {
 	// controllable (handoff-installer H-2): no "Apache failed" on minimal.
 	for _, u := range l.UnitsNotInProfile(a.Cfg.Profile) {
 		delete(m, u)
+	}
+	if !l.NginxFront() {
+		delete(m, l.NginxUnit)
 	}
 	for u, name := range map[string]string{"clamd@scan": "ClamAV", "clamav-daemon": "ClamAV", "rsyslog": "rsyslog", "fail2ban": "Fail2ban", "chronyd": "Chrony"} {
 		if unitFile(u) {

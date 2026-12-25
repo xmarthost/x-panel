@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/xmarthost/x-panel/internal/fcgi"
 	"github.com/xmarthost/x-panel/internal/redact"
 	"io/fs"
 	"log/slog"
@@ -67,6 +68,7 @@ type Config struct {
 	PlainHTTP         bool          `json:"plain_http"` // development only
 	Hostname          string        `json:"hostname"`
 	ServerIP          string        `json:"server_ip"`
+	AppsSocket        string        `json:"apps_socket,omitempty"`  // PHP of webmail and phpMyAdmin; the panel serves them itself
 	PMAUpstream       string        `json:"pma_upstream"`           // internal nginx serving phpMyAdmin
 	DavUpstream       string        `json:"dav_upstream,omitempty"` // v1.1 Radicale (default http://127.0.0.1:5232)
 	Dev               bool          `json:"dev"`
@@ -574,6 +576,10 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			writeJSON(w, 403, apiError{Code: "bad_origin"})
 			return
 		}
+		if appPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if ss := sessionOf(r); ss != nil && ss.URLToken != "" && pluginPath(r.URL.Path) {
 			next.ServeHTTP(w, r) // forms of plugins: the secret is the token in the address, checked by loadSession
 			return
@@ -593,6 +599,13 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// appPath: phpMyAdmin and Roundcube have logins and form tokens of their own
+// and get nothing from the session of the panel, which is not part of their
+// address either.
+func appPath(p string) bool {
+	return strings.HasPrefix(p, "/3rdparty/phpMyAdmin/") || strings.HasPrefix(p, "/3rdparty/roundcube/")
 }
 
 func (s *Server) requireRole(roles ...string) func(http.Handler) http.Handler {
@@ -707,7 +720,16 @@ func (s *Server) Handler(realm string) http.Handler {
 	return sessionPath{r}
 }
 
+var (
+	rePMADeny = regexp.MustCompile(`(?i)^(libraries|setup|templates|vendor|sql)/`)
+	reRCDeny  = regexp.MustCompile(`(?i)^(config|temp|logs|bin|sql|installer|vendor)/`)
+)
+
 func (s *Server) pmaProxy() http.Handler {
+	if s.Cfg.AppsSocket != "" {
+		return &fcgi.App{Prefix: "/3rdparty/phpMyAdmin/", Dir: "/usr/share/xpanel/phpmyadmin", Socket: s.Cfg.AppsSocket, Port: s.Cfg.UserPort,
+			Deny: rePMADeny, Client: s.clientIP, Max: 64 << 20}
+	}
 	u, err := url.Parse(s.Cfg.PMAUpstream)
 	if err != nil || s.Cfg.PMAUpstream == "" {
 		return http.NotFoundHandler()

@@ -164,6 +164,9 @@ func (in *Installer) panel(ctx context.Context) error {
 	}
 	pcfg.Hostname = in.O.Hostname
 	pcfg.ServerIP = in.S.ServerIP
+	if in.L.EA4 {
+		pcfg.AppsSocket = in.appsSocket()
+	}
 	if pcfg.SecretKeyFile == "" || pcfg.SecretKeyFile == legacySecretKeyPath {
 		if err := in.ensureSecretKey(ctx, SecretKeyPath, legacySecretKeyPath); err != nil {
 			return err
@@ -354,7 +357,12 @@ func (in *Installer) hostnameSSL(ctx context.Context) error {
 	if err := in.sh(ctx, "chown", "root:xpanel", panelKey, panelCert); err != nil {
 		return err
 	}
-	units := []string{"nginx", "xpanel-api"}
+	units := []string{"xpanel-api"}
+	if in.L.NginxFront() {
+		units = append(units, "nginx")
+	} else {
+		units = append(units, in.L.ApacheUnit)
+	}
 	if in.web() {
 		if err := in.writeFTPCert(); err != nil {
 			return err

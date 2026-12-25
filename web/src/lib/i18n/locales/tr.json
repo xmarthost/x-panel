@@ -8663,7 +8663,8 @@
 		"preview": "Önizleme",
 		"reset": "Varsayılana Döndür",
 		"reset_ask": "Bu sayfa panelle gelen sayfayla değiştirilsin mi?",
-		"upload": "Şablon Yükle"
+		"upload": "Şablon Yükle",
+		"marks": "Özelleştirme sayfasındaki firma adı ve destek adresi ile değiştirilir:"
 	},
 	"ftm": {
 		"list": "Özellik Listesi",
@@ -8831,7 +8832,21 @@
 		"is_on": "Önbellek tüm alan adlarınız için açık.",
 		"is_off": "Önbellek kapalı.",
 		"user_minutes": "Siteniz başka bir süre göndermedikçe sayfalar {n} dakika saklanır. Giriş yapmış ziyaretçiler her zaman kendi sayfasını alır.",
-		"user_clear": "Ziyaretçiler bir değişikliği hemen görsün istiyorsanız önbelleği temizleyin."
+		"user_clear": "Ziyaretçiler bir değişikliği hemen görsün istiyorsanız önbelleği temizleyin.",
+		"install": "NGINX'i kur",
+		"install_t": "Bu sunucuda ziyaretçilere doğrudan Apache yanıt verir. NGINX onun önüne konabilir: dosyaları ve saklanan sayfaları kendisi gönderir, kalanı Apache'ye iletir. Değişiklik sırasında siteler birkaç saniye yanıt vermeyebilir.",
+		"install_q": "NGINX, Apache'nin önüne kurulsun mu? Siteler birkaç saniye yanıt vermeyebilir.",
+		"remove": "NGINX'i kaldır",
+		"remove_t": "Ziyaretçilere yeniden doğrudan Apache yanıt verir ve NGINX paketi kaldırılır. Hesapların önbellek ayarları sonraki kurulum için saklanır. Değişiklik sırasında siteler birkaç saniye yanıt vermeyebilir.",
+		"remove_q": "NGINX kaldırılsın ve ziyaretçilere doğrudan Apache mi yanıt versin? Siteler birkaç saniye yanıt vermeyebilir.",
+		"changing": "Web sunucusu değiştiriliyor",
+		"changing_t": "Bu sayfadan ayrılabilirsiniz; değişiklik sürer.",
+		"last_log": "Son değişikliğin günlüğü",
+		"go": "NGINX Yöneticisi'ne git",
+		"back": "Geri",
+		"res_ok": "Değişiklik tamamlandı, siteler yanıt veriyor.",
+		"res_failed": "Değişiklik başarısız oldu. Nedeni günlükte.",
+		"res_rolled_back": "Değişiklikten sonra siteler yanıt vermedi, bu yüzden geri alındı."
 	},
 	"syu": {
 		"text": "İşletim sisteminin tüm paketlerini en yeni sürüme günceller. Artık gerekmeyen veya bir güncellemeyle çakışan paketler kaldırılabilir.",

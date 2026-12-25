@@ -76,3 +76,31 @@ func redirects(rules []Redirect) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// pct keeps Apache from reading a % of an address as a back-reference.
+func pct(v any) string { s := fmt.Sprint(v); return strings.ReplaceAll(s, "%", "\\%") }
+
+// aredirects are the same rules for Apache.
+func aredirects(rules []Redirect) (string, error) {
+	if _, err := redirects(rules); err != nil { // the same checks
+		return "", err
+	}
+	var b strings.Builder
+	for _, r := range rules {
+		to, code := pct(r.Target), "301"
+		if r.Wildcard {
+			to = strings.TrimRight(to, "/") + "/$1"
+		}
+		if r.Temp {
+			code = "302"
+		}
+		if h := r.HostRe(); h != "" { // the port may be part of the name here
+			if strings.HasSuffix(h, "$") {
+				h = strings.TrimSuffix(h, "$") + "(:[0-9]+)?$"
+			}
+			b.WriteString("\n    RewriteCond %{HTTP_HOST} \"" + h + "\" [NC]")
+		}
+		b.WriteString("\n    RewriteRule \"" + r.PathRe() + "\" \"" + to + "\" [R=" + code + ",NE,QSA,L]")
+	}
+	return b.String(), nil
+}

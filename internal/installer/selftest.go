@@ -133,7 +133,11 @@ func SelfTestUnits(ctx context.Context, cfg api.Config, socket string, e2e bool,
 		add("e2e: PHP-FPM pool", cl.Call(cctx, rpc.MPHPPoolApply, rpc.PHPPool{User: user, Version: php}, nil))
 		dom := user + ".selftest.invalid"
 		add("e2e: nginx/apache vhost (config tested)", cl.Call(cctx, rpc.MVhostApply, rpc.Vhost{User: user, Domain: dom, DocRoot: "public_html", PHPVersion: php, Mode: webMode}, nil))
-		herr := ProbeSite(cctx, "http://127.0.0.1/", dom, user)
+		want := user // the default page
+		if d, err := distro.Detect(); err == nil && d.EA4 {
+			want = "Index of /"
+		}
+		herr := ProbeSite(cctx, "http://127.0.0.1/", dom, want)
 		add("e2e: site answers over HTTP", herr)
 		cl.Call(cctx, rpc.MVhostRemove, rpc.DomainRef{Owner: user, Domain: dom}, nil)
 		removeDomlogs(dom) // R2-SYS-14: no selftest debris in /var/log/xpanel/domlogs

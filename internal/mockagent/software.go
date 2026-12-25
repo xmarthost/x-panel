@@ -7,6 +7,8 @@ package mockagent
 import (
 	"slices"
 
+	"time"
+
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 )
 
@@ -39,6 +41,14 @@ func (m *Mock) mockSoftware(method string, params any) (any, error) {
 				mockCache[u] = 0
 			}
 		}
+	case rpc.MWebReload:
+	case rpc.MWebFrontState:
+		run := time.Now().Before(mockFrontEnd)
+		return rpc.WebFrontState{Choice: true, NGINX: mockFront, Running: run, Result: map[bool]string{false: "ok"}[run], Log: "== Changing the web server on the public ports\n"}, nil
+	case rpc.MWebFrontSet:
+		var p rpc.WebFrontSet
+		conv(params, &p)
+		mockFront, mockFrontEnd = p.NGINX, time.Now().Add(4*time.Second)
 	case rpc.MWebCacheInfo:
 		return rpc.WebCacheResult{Bytes: mockCache, NGINX: "1.26.3"}, nil
 	default:
@@ -57,3 +67,8 @@ func (m *Mock) mockSoftware(method string, params any) (any, error) {
 	}
 	return rpc.Empty{}, nil
 }
+
+var (
+	mockFront    = true
+	mockFrontEnd time.Time
+)

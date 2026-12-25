@@ -1,0 +1,110 @@
+# Managed by xPanel (template v{{.TemplateVersion}}) — changes are overwritten.
+# Apache on the public ports; the file in xpanel.d is for Apache behind nginx.
+# account: {{safe .User}}  domain: {{safe .Domain}}
+{{- define "names"}}
+    ServerName {{safe .Domain}}
+{{- range .Aliases}}
+    ServerAlias {{safe .}}
+{{- end}}
+    ServerAdmin webmaster@{{safe .Domain}}
+    CustomLog "/var/log/xpanel/domlogs/{{safe .Domain}}.access.log" combined
+    ErrorLog "/var/log/xpanel/domlogs/{{safe .Domain}}.error.log"
+{{- end}}
+{{- define "direct"}}{{template "names" .}}
+    <IfModule suexec_module>
+        SuexecUserGroup {{safe .User}} {{safe .User}}
+    </IfModule>
+{{- if .Suspended}}
+    DocumentRoot "/var/lib/xpanel/webtemplates"
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/(\.well-known/acme-challenge/|suspended\.html$)
+    RewriteRule ^ /suspended.html [L]
+{{- else if .Exceeded}}
+    # the monthly traffic is used up
+    DocumentRoot "/var/lib/xpanel/webtemplates"
+    ErrorDocument 509 /bandwidth.html
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/(\.well-known/acme-challenge/|bandwidth\.html$)
+    RewriteRule ^ - [R=509,L]
+{{- else}}
+    DocumentRoot "{{safe .DocRoot}}"
+{{- template "docroot" .}}
+{{- if .ApacheWAFInclude}}
+    # per-domain WAF (mod_security2); rendered only when WAF mode != off
+    IncludeOptional "{{safe .ApacheWAFInclude}}"
+{{- end}}
+    RewriteEngine On
+{{- if .PanelPort}}
+    # mail programs ask the domain's website for the mail server settings
+    SetEnvIf Host "^([A-Za-z0-9.-]+)" XP_MAIL_DOMAIN=$1
+    <IfModule proxy_http_module>
+        SSLProxyEngine On
+        SSLProxyVerify none
+        SSLProxyCheckPeerName off
+        SSLProxyCheckPeerCN off
+        SSLProxyCheckPeerExpire off
+        <LocationMatch "^/(\.well-known/autoconfig/mail/|[Aa]uto[Dd]iscover/)">
+            RequestHeader set X-Mail-Domain "%{XP_MAIL_DOMAIN}e"
+        </LocationMatch>
+        RewriteRule ^/\.well-known/autoconfig/mail/config-v1\.1\.xml$ https://127.0.0.1:{{.PanelPort}}/internal/mail-autoconfig [P,L]
+        RewriteRule ^/autodiscover/autodiscover\.xml$ https://127.0.0.1:{{.PanelPort}}/internal/mail-autodiscover [P,L,NC]
+    </IfModule>
+{{- end}}
+{{- if .ApacheWebXInclude}}
+    # per-domain web extras (directory privacy, hotlink, error pages, MIME types, IP blocker)
+    Include "{{safe .ApacheWebXInclude}}"
+{{- end}}
+{{- aredirects .RedirectRules}}
+{{- if .Redirect}}
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ "{{pct (safe .Redirect)}}%{REQUEST_URI}" [R=301,NE,L]
+{{- else}}
+{{- if or .AppXProxies .AppXRootPort}}
+    # applications (Application Manager)
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "expr=%{REQUEST_SCHEME}"
+    RequestHeader set X-Real-IP "expr=%{REMOTE_ADDR}"
+    ProxyPass "/.well-known/acme-challenge/" "!"
+{{- range .AppXProxies}}
+    RewriteRule "^{{.Re}}$" "{{safe .Path}}/" [R=301,L]
+    ProxyPass "{{safe .Path}}/" "http://127.0.0.1:{{.Port}}/" upgrade=websocket timeout=300
+    ProxyPassReverse "{{safe .Path}}/" "http://127.0.0.1:{{.Port}}/"
+    <Location "{{safe .Path}}/">
+        RequestHeader set X-Forwarded-Prefix "{{safe .Path}}"
+    </Location>
+{{- end}}
+{{- if .AppXRootPort}}
+    ProxyPass "/" "http://127.0.0.1:{{.AppXRootPort}}/" upgrade=websocket timeout=300
+    ProxyPassReverse "/" "http://127.0.0.1:{{.AppXRootPort}}/"
+{{- end}}
+{{- end}}
+{{- end}}
+{{- end}}
+{{- end}}
+<VirtualHost *:80>
+{{- if or (not .SSL) .PlainHTTP}}
+{{- template "direct" .}}
+{{- else}}{{template "names" .}}
+    DocumentRoot "/var/lib/xpanel/webtemplates"
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+    RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [R=301,NE,L]
+{{- end}}
+</VirtualHost>
+<IfModule ssl_module>
+<VirtualHost *:443>
+{{- template "direct" .}}
+    SSLEngine on
+{{- if .SSL}}
+    SSLCertificateFile "{{safe .CertFile}}"
+    SSLCertificateKeyFile "{{safe .KeyFile}}"
+{{- if not .PlainHTTP}}
+    Header always set Strict-Transport-Security "max-age=31536000"
+{{- end}}
+{{- else}}
+    # no certificate yet: the one of the server
+    SSLCertificateFile "{{safe .PanelCert}}"
+    SSLCertificateKeyFile "{{safe .PanelKey}}"
+{{- end}}
+</VirtualHost>
+</IfModule>

@@ -122,9 +122,13 @@ func (s *Server) bwLift(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 // ---- pages shown instead of a website -----------------------------------------
 
+func (s *Server) pageReq(name string, content *string) rpc.WebPageReq {
+	return rpc.WebPageReq{Name: name, Content: content, Company: s.Store.Get("brand_company", ""), Contact: s.Store.Get("brand_help_url", "")}
+}
+
 func (s *Server) webTemplates(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var out rpc.WebPages
-	err := s.agentCall(r, rpc.MWebPages, rpc.WebPageReq{}, &out)
+	err := s.agentCall(r, rpc.MWebPages, s.pageReq("", nil), &out)
 	return out, err
 }
 
@@ -138,7 +142,7 @@ func (s *Server) webTemplateSet(_ http.ResponseWriter, r *http.Request) (any, er
 		return nil, notFound()
 	}
 	var out rpc.WebPages
-	err := s.agentCall(r, rpc.MWebPages, rpc.WebPageReq{Name: name, Content: in.Content}, &out)
+	err := s.agentCall(r, rpc.MWebPages, s.pageReq(name, in.Content), &out)
 	s.audit(r, "web.template", name, "", err == nil)
 	return out, err
 }

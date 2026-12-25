@@ -378,8 +378,11 @@ func RenderApache(c *Config, r RenderCtx) ([]byte, error) {
 	for _, m := range c.MIME {
 		w("AddType %s .%s", m.Type, m.Ext)
 	}
-	if c.Compress.Mode == "off" {
+	switch c.Compress.Mode {
+	case "off":
 		w("SetEnv no-gzip 1")
+	case "types":
+		w("<IfModule mod_deflate.c>\n    AddOutputFilterByType DEFLATE text/html %s\n</IfModule>", strings.Join(slices.DeleteFunc(slices.Clone(c.Compress.Types), func(t string) bool { return t == "text/html" }), " "))
 	}
 	ssi := false
 	for _, h := range c.Handlers {
@@ -457,7 +460,25 @@ func RenderApache(c *Config, r RenderCtx) ([]byte, error) {
 		w("    AuthType Basic")
 		w(`    AuthName "%s"`, d.Realm)
 		w(`    AuthUserFile "%s"`, r.HtpasswdPaths[i])
-		w("    Require valid-user")
+		w("    AuthMerging And") // the blocked addresses count here too
+		out := []string{}
+		for _, u := range d.Users {
+			if u.Leeched {
+				out = append(out, u.Name)
+			}
+		}
+		if len(out) > 0 { // a password that went around
+			w("    AuthzSendForbiddenOnFailure On")
+			if d.LeechURL != "" {
+				w(`    ErrorDocument 403 "%s"`, strings.ReplaceAll(d.LeechURL, "%", "%%"))
+			}
+			w("    <RequireAll>")
+			w("        Require valid-user")
+			w("        Require not user %s", strings.Join(out, " "))
+			w("    </RequireAll>")
+		} else {
+			w("    Require valid-user")
+		}
 		w("</Directory>")
 	}
 	return []byte(b.String()), nil

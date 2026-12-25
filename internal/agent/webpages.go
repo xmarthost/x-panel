@@ -39,6 +39,9 @@ func (a *Agent) webPageRoutes() map[string]handler {
 func (a *Agent) webPages(_ context.Context, p rpc.WebPageReq) (rpc.WebPages, error) {
 	res := rpc.WebPages{Pages: []rpc.WebPage{}}
 	defer a.lock("web-pages")()
+	if len(p.Company) > 200 || len(p.Contact) > 500 {
+		return res, errf("bad_params", "contact")
+	}
 	if err := templates.WritePages(); err != nil {
 		return res, err
 	}
@@ -55,14 +58,21 @@ func (a *Agent) webPages(_ context.Context, p rpc.WebPageReq) (rpc.WebPages, err
 				return res, errf("invalid_web_page", "%d bytes", len(b))
 			}
 		}
-		if err := writeAtomic(filepath.Join(templates.PagesDir, p.Name+".html"), b, 0o644, -1, -1); err != nil {
+		if err := writeAtomic(templates.Source(p.Name), b, 0o644, -1, -1); err != nil {
 			return res, err
 		}
 	}
 	for _, n := range templates.Pages {
-		b, err := os.ReadFile(filepath.Join(templates.PagesDir, n+".html"))
+		b, err := os.ReadFile(templates.Source(n))
 		if err != nil {
 			return res, err
+		}
+		html := templates.Fill(b, p.Company, p.Contact)
+		out := filepath.Join(templates.PagesDir, n+".html")
+		if old, err := os.ReadFile(out); err != nil || !bytes.Equal(old, html) { // #nosec G304 -- fixed names
+			if err := writeAtomic(out, html, 0o644, -1, -1); err != nil {
+				return res, err
+			}
 		}
 		def, err := templates.Page(n)
 		if err != nil {

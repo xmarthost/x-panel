@@ -241,13 +241,10 @@ func (a *Agent) reloadForCert(ctx context.Context, domain string) error {
 		if !isHostname {
 			return nil // no vhost uses it yet; the next vhost.apply picks it up
 		}
-		// webmail and phpMyAdmin (nginx, port 2096) serve the panel certificate
+		// sites without a certificate of their own show the one of the server
 	}
 	defer a.lock("web")()
-	if err := a.configTest(ctx, a.L.NginxUnit); err != nil {
-		return errf("nginx_config_invalid", "%v", err)
-	}
-	return a.systemctl(ctx, "reload", a.L.NginxUnit)
+	return a.testAndReloadWeb(ctx) // the server on the public ports has the certificates
 }
 
 // FTPPEMPath is Pure-FTPd's combined key+certificate file per family.

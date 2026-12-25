@@ -7,6 +7,7 @@
 package svcconf
 
 import (
+	"cmp"
 	"fmt"
 	"net/netip"
 	"regexp"
@@ -188,6 +189,12 @@ func (w *Web) Apache() string {
 		w.ServerLimit, w.StartServers, threadsPerChild, w.MinSpare, w.MaxSpare, w.MaxWorkers, w.MaxPerChild)
 	p("KeepAlive %s\nKeepAliveTimeout %d\nMaxKeepAliveRequests %d", onOff[w.KeepAlive], w.KeepAliveTimeout, w.KeepAliveRequests)
 	p("Timeout %[1]d\n<IfModule mod_proxy.c>\n    ProxyTimeout %[1]d\n</IfModule>", w.Timeout)
+	// used while Apache itself answers on the public ports
+	p("<IfModule ssl_module>\n    SSLProtocol -all %s\n    SSLCipherSuite %s\n    SSLHonorCipherOrder off", map[bool]string{true: "+TLSv1.3", false: "+TLSv1.2 +TLSv1.3"}[w.MinTLS == "1.3"], cmp.Or(w.Ciphers, "HIGH:!aNULL:!MD5"))
+	if w.Stapling {
+		p("    SSLUseStapling On\n    SSLStaplingResponderTimeout 5\n    SSLStaplingReturnResponderErrors off\n    SSLStaplingCache \"shmcb:/run/apache2/ssl_stapling(128000)\"")
+	}
+	p("</IfModule>")
 	// further DirectoryIndex lines add to the list, so it is emptied first
 	p("<IfModule mod_dir.c>\n    DirectoryIndex disabled\n    DirectoryIndex %s\n</IfModule>", strings.Join(w.Index, " "))
 	return b.String()

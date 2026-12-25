@@ -2,6 +2,28 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.0
+
+Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation. Fresh installation: container.
+
+| Check | Result | Notes |
+|---|---|---|
+| Fresh installation: Apache alone on 80 and 443, no NGINX package | PASS | Every self-test, exit code 0 |
+| Upgrade in the virtual machine with Apache alone | PASS | Local build |
+| NGINX Manager: uninstall, install again | PASS | In the browser, with the live log; sites tested after each change |
+| Apache alone: PHP as the account, HTTPS with the certificate of the panel, HTTP/2, `.htaccess`, hidden files, ACME, mail autoconfiguration, forged proxy headers | PASS | |
+| List of files of a website without an index page | PASS | |
+| CGI in `cgi-bin` as the account, SELinux enforcing | PASS | Can write in the website, not elsewhere in the home |
+| phpMyAdmin: forms are accepted, forms from other websites are refused (403) | PASS | Ports 2083 and 2087 |
+| Webmail: forms no longer end with 415 | PASS | Login page; sending mail was not repeated |
+| Suspended website over HTTP and HTTPS, back after unsuspending | PASS | Apache alone |
+| Menu: click on the open entry and on the logo loads the page again | PASS | In the browser |
+| Menu: Ctrl+click | NOT RUN | The entries are normal links |
+| Softaculous fetches its licence | PASS | |
+| HTTPS with NGINX in front for a website without a certificate | NOT RUN | Port 443 opens with the first certificate, as before |
+| PHP of LiteSpeed as the account | NOT RUN | Follows on the test server |
+| CloudLinux | NOT RUN | Needs the key of the owner |
+
 ## 1.3.3
 
 Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation.

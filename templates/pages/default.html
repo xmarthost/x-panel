@@ -3,17 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Welcome</title>
+<meta name="robots" content="noindex">
+<title>No website here yet</title>
 <style>
-body { font-family: system-ui, sans-serif; background: #f7f8fa; color: #1b2333; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-main { max-width: 34rem; padding: 2rem; text-align: center; }
-h1 { font-weight: 600; }
+body { margin: 0; min-height: 100vh; display: grid; grid-template-rows: 1fr auto; font: 17px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; background: #f1f3f6; color: #36404e; }
+.top { background: #1f4e79; color: #fff; display: grid; align-content: center; justify-items: center; text-align: center; padding: 56px 24px; }
+svg { width: 92px; height: 92px; } h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 600; margin: 22px 0 6px; } .top p { font-size: 19px; margin: 0; }
+.info { max-width: 760px; margin: 0 auto; padding: 38px 24px 52px; } h2 { font-size: 21px; margin: 0 0 8px; } a { color: #0b53a8; }
 </style>
 </head>
 <body>
-<main>
+<div class="top"><div>
+<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path d="M4 24h40M24 4c7 6 9 13 9 20s-2 14-9 20c-7-6-9-13-9-20s2-14 9-20z"/></svg>
 <h1>There is no website here yet</h1>
-<p>This address leads to our server, but no website is set up for it. If this is your domain, add it to your hosting account or check its DNS records.</p>
-</main>
+<p>This address leads to our server, but no website is set up for it.</p>
+</div></div>
+<div class="info">
+<h2>Is this your domain?</h2>
+<ul>
+<li>Add the domain to your hosting account if you have not done so yet.</li>
+<li>Check that its DNS records name the right server. A change can take some hours to arrive everywhere.</li>
+<li>If the website was moved, the address of the old server may still be stored in your browser or network.</li>
+</ul>
+[% IF contact %]<p><a href="[% contact %]">Contact [% company %]</a></p>[% END %]
+</div>
 </body>
 </html>

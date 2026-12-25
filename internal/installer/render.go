@@ -146,6 +146,34 @@ server {
 `, o.Cert, o.Key, roundcubeLocation(o, "$remote_addr"))
 }
 
+// WebmailApache is the same for Apache on the public ports.
+func WebmailApache(o AppsNginxOpts) string {
+	return fmt.Sprintf(`# Managed by xPanel (panel removed; webmail kept)
+Listen 2096 https
+<VirtualHost *:2096>
+    DocumentRoot "%[1]s"
+    SSLEngine on
+    SSLCertificateFile "%[2]s"
+    SSLCertificateKeyFile "%[3]s"
+    LimitRequestBody 67108864
+    Alias /3rdparty/roundcube/ "%[1]s/"
+    RedirectMatch 302 ^/$ /3rdparty/roundcube/
+    <Directory "%[1]s">
+        Options None
+        AllowOverride None
+        DirectoryIndex index.php
+        Require all granted
+    </Directory>
+    <LocationMatch "^/(3rdparty/roundcube/)?(config|temp|logs|bin|SQL|installer|vendor)/|/\.">
+        Require all denied
+    </LocationMatch>
+    <FilesMatch "\.php$">
+        SetHandler "proxy:unix:%[4]s|fcgi://localhost"
+    </FilesMatch>
+</VirtualHost>
+`, o.RCDir, o.Cert, o.Key, o.Socket)
+}
+
 func roundcubeLocation(o AppsNginxOpts, client string) string {
 	return fmt.Sprintf(`    client_max_body_size 64m;
     location ^~ /3rdparty/roundcube/ {
@@ -394,6 +422,13 @@ const SELinuxModule = `(allow system_dbusd_t unconfined_service_t (fifo_file (ge
 (allow init_t unconfined_service_t (fifo_file (getattr ioctl lock read write append)))
 (allow init_t unconfined_service_t (fd (use)))
 (allow init_t devpts_t (chr_file (getattr ioctl open read write append setattr watch watch_reads)))
+; CGI programs of websites: suexec finds its log through /etc/apache2/logs and starts them in the folders of the account
+(allow httpd_suexec_t httpd_config_t (dir (getattr search)))
+(allow httpd_suexec_t httpd_config_t (lnk_file (getattr read)))
+(allow httpd_suexec_t httpd_t (unix_stream_socket (ioctl)))
+(allow httpd_suexec_t httpd_user_rw_content_t (dir (getattr search open read write add_name remove_name create rmdir setattr rename reparent ioctl lock)))
+(allow httpd_suexec_t httpd_user_rw_content_t (file (getattr open read write append create unlink rename link setattr ioctl lock map execute execute_no_trans)))
+(allow httpd_suexec_t httpd_user_rw_content_t (lnk_file (getattr read create unlink rename)))
 `
 
 // SELinux returns the policy changes for a profile.
@@ -412,6 +447,7 @@ func SELinux(full, web bool) SELinuxPlan {
 			{"httpd_sys_content_t", "/usr/share/xpanel(/.*)?"},
 			{"httpd_sys_rw_content_t", "/var/lib/xpanel/apps(/.*)?"},
 			{"httpd_sys_content_t", "/var/lib/xpanel/webx(/.*)?"}, // error pages, htpasswd
+			{"httpd_sys_content_t", "/var/lib/xpanel/webtemplates(/.*)?"},
 			{"httpd_log_t", "/var/log/xpanel/domlogs(/.*)?"},
 			{"cert_t", "/etc/xpanel/ssl(/.*)?"},
 			{"httpd_user_rw_content_t", "/home/[^/]+/public_html(/.*)?"},
@@ -545,7 +581,7 @@ func Render(l *distro.Layout, o RenderOpts) map[string]string {
 	m := map[string]string{
 		"/etc/nginx/conf.d/xpanel.conf":                             NginxBase(NginxBaseOpts{Hostname: o.Hostname, VhostsDir: l.NginxVhosts, Stock: o.NginxStock}),
 		"/etc/nginx/xpanel-apps.d/apps.conf":                        AppsNginx(AppsNginxOpts{Socket: o.AppsSocket, PMADir: pmaDir, RCDir: rcDir, Cert: panelCert, Key: panelKey, Webmail: full}),
-		ph.PoolDir + "/xpanel-apps.conf":                            AppsPool(o.AppsSocket),
+		ph.PoolDir + "/xpanel-apps.conf":                            AppsPool(o.AppsSocket, appsOwner(l)),
 		"/etc/systemd/system/" + ph.Unit + ".service.d/xpanel.conf": PHPFPMDropIn,
 		"/etc/systemd/system/xpanel-php.slice":                      UnitPHPSlice,
 		"/etc/ssh/sshd_config.d/50-xpanel.conf":                     SSHDSnippet,

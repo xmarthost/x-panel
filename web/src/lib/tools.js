@@ -96,7 +96,7 @@ export const userGroups = [
 	{ id: 'software', icon: Boxes, tools: [
 		{ id: 'pear', icon: Puzzle, to: '/modules/pear', kw: 'php pear packages extension paket' },
 		{ id: 'perl_modules', icon: Puzzle, to: '/modules/perl', kw: 'cpan perl module modül' },
-		{ id: 'nginx_caching', icon: Server, to: '/web-cache', kw: 'nginx cache önbellek hız' },
+		{ id: 'nginx_caching', icon: Server, to: '/web-cache', kw: 'nginx cache önbellek hız', feature: 'nginx' },
 		{ id: 'optimize', icon: Gauge, to: '/web/optimize', kw: 'compress gzip deflate speed sıkıştırma' },
 		{ id: 'multiphp', icon: Code2, to: '/php', kw: 'php version' },
 		{ id: 'php_ini', icon: Settings2, to: '/php-ini', kw: 'php.ini memory_limit upload timezone' },

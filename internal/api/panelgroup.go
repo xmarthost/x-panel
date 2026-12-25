@@ -301,6 +301,9 @@ func (s *Server) brandSet(w http.ResponseWriter, r *http.Request) (any, error) {
 	if err := s.setAll(sortedKeys(m), m); err != nil {
 		return nil, err
 	}
+	if err := s.agentCall(r, rpc.MWebPages, s.pageReq("", nil), nil); err != nil { // they name the provider
+		s.Log.Warn("pages with the new name", "err", err)
+	}
 	s.audit(r, "server.customization", "", "", true)
 	return s.brandGet(w, r)
 }

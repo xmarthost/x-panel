@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -42,6 +43,12 @@ type vhostData struct {
 	PanelPort int
 	// RedirectRules: the Redirects page
 	RedirectRules []templates.Redirect
+	// EasyApache 4 only: Apache on the public ports, CGI and LiteSpeed.
+	AppXProxies         []appxProxyData
+	CGI                 bool
+	PHPHandler          string // "application/x-httpd-ea-php83"
+	PHPValues           string // file with the settings of the PHP pool
+	PanelCert, PanelKey string
 }
 
 // panelPort is the port of the user panel, from the API's configuration.
@@ -110,16 +117,38 @@ func (a *Agent) RenderVhost(p rpc.Vhost, home string) (nginx, apache []byte, err
 
 // renderVhost also returns the per-domain web-extras includes (v0.4 webx).
 func (a *Agent) renderVhost(p rpc.Vhost, home string) (nginx, apache, wxNginx, wxApache []byte, err error) {
-	if err = a.validateVhost(&p); err != nil {
+	d, wxNginx, wxApache, err := a.vhostData(&p, home)
+	if err != nil {
 		return
 	}
-	d := vhostData{Vhost: p, TemplateVersion: templates.Version, DocRoot: filepath.Join(home, p.DocRoot),
+	if nginx, err = templates.Render("nginx-vhost.conf.tmpl", d); err != nil {
+		return
+	}
+	if ips := a.webListen(); len(ips) > 0 {
+		nginx = []byte(svcconf.Relisten(string(nginx), ips))
+	}
+	apache, err = templates.Render("apache-vhost.conf.tmpl", d)
+	return
+}
+
+func (a *Agent) vhostData(v *rpc.Vhost, home string) (d vhostData, wxNginx, wxApache []byte, err error) {
+	if err = a.validateVhost(v); err != nil {
+		return
+	}
+	p := *v
+	d = vhostData{Vhost: p, TemplateVersion: templates.Version, DocRoot: filepath.Join(home, p.DocRoot),
 		PHPSocket: a.L.PHPFor(p.PHPVersion).Socket(p.User), HTTP2On: a.http2On(), PanelPort: panelPort()}
 	d.Names = append([]string{p.Domain}, p.Aliases...)
 	for _, r := range p.Redirects {
 		d.RedirectRules = append(d.RedirectRules, templates.Redirect(r))
 	}
 	d.CertFile, d.KeyFile = a.certPaths(p.Domain)
+	if a.L.EA4 {
+		d.PanelCert, d.PanelKey = a.certPaths("panel")
+		d.PHPHandler = "application/x-httpd-" + distro.EAName(p.PHPVersion)
+		d.PHPValues = a.phpValuesFile(p.User, p.PHPVersion)
+		d.CGI = suexecReady() // also before the folder exists: it can be made later
+	}
 	d.WAFInclude, d.ApacheWAFInclude = a.wafIncludesFor(p.Domain)
 	a.appxVhostFields(&d) // v0.4 appx proxy
 	if wxNginx, wxApache, err = a.webxFor(d); err != nil {
@@ -131,15 +160,58 @@ func (a *Agent) renderVhost(p rpc.Vhost, home string) (nginx, apache, wxNginx, w
 	if wxApache != nil {
 		d.ApacheWebXInclude = filepath.Join(a.apacheWebxDir(), p.Domain+".conf")
 	}
-	if nginx, err = templates.Render("nginx-vhost.conf.tmpl", d); err != nil {
-		return
-	}
-	if ips := a.webListen(); len(ips) > 0 {
-		nginx = []byte(svcconf.Relisten(string(nginx), ips))
-	}
-	apache, err = templates.Render("apache-vhost.conf.tmpl", d)
 	return
 }
+
+// directVhost is the site for Apache on the public ports.
+func (a *Agent) directVhost(p rpc.Vhost, home string) ([]byte, error) {
+	d, _, _, err := a.vhostData(&p, home)
+	if err != nil {
+		return nil, err
+	}
+	return templates.Render("apache-direct.conf.tmpl", d)
+}
+
+// suexecReady: Apache can run CGI programs as the account. Without it they
+// would run as the web server, so there are none.
+func suexecReady() bool {
+	fi, err := os.Stat("/usr/sbin/suexec")
+	if err != nil {
+		return false
+	}
+	if fi.Mode()&os.ModeSetuid != 0 {
+		return true
+	}
+	out, err := exec.Command("getcap", "/usr/sbin/suexec").Output()
+	return err == nil && strings.Contains(string(out), "cap_setuid")
+}
+
+type appxProxyData struct {
+	Path, Re string
+	Port     int
+}
+
+func (a *Agent) phpValuesFile(user, version string) string {
+	return filepath.Join(a.L.ApacheDir, "xpanel-php.d", user+"-"+strings.ReplaceAll(version, ".", "")+".conf")
+}
+
+var rePoolValue = regexp.MustCompile(`^php_(admin_)?(value|flag)\[([a-z0-9_.]+)\]\s*=\s*(.*)$`)
+
+// phpValues turns the settings of a PHP-FPM pool into the ones of Apache.
+// LiteSpeed hands them to its own PHP; Apache with PHP-FPM never reads them.
+func phpValues(pool []byte) []byte {
+	var b strings.Builder
+	b.WriteString("# Managed by xPanel: the settings of the PHP pool, for LiteSpeed\n")
+	for _, l := range strings.Split(string(pool), "\n") {
+		if m := rePoolValue.FindStringSubmatch(strings.TrimSpace(l)); m != nil {
+			fmt.Fprintf(&b, "php_%s%s %s \"%s\"\n", m[1], m[2], m[3], strings.ReplaceAll(strings.Trim(m[4], `"`), `"`, ""))
+		}
+	}
+	return []byte(b.String())
+}
+
+// nginxFront: nginx stands on the public ports, not Apache itself.
+func (a *Agent) nginxFront() bool { return a.L.NginxFront() }
 
 func (a *Agent) vhostApply(ctx context.Context, p rpc.Vhost) (rpc.Empty, error) {
 	if err := a.validateVhost(&p); err != nil {
@@ -184,6 +256,9 @@ func (a *Agent) vhostApply(ctx context.Context, p rpc.Vhost) (rpc.Empty, error) 
 	if err == nil { // folders outside public_html need the web label too
 		err = labelTree(root, p.DocRoot, webLabel, e.uid)
 	}
+	if err == nil {
+		a.dropDefaultIndex(root, p.DocRoot, e.name)
+	}
 	root.Close()
 	if err != nil {
 		return rpc.Empty{}, err
@@ -221,9 +296,21 @@ func (a *Agent) vhostApply(ctx context.Context, p rpc.Vhost) (rpc.Empty, error) 
 		tx.rollback()
 		return rpc.Empty{}, err
 	}
-	if err := a.testAndReloadWeb(ctx); err != nil {
-		tx.rollback()
-		return rpc.Empty{}, err
+	if dir := a.L.DirectVhosts(); dir != "" {
+		b, err := a.directVhost(p, e.home)
+		if err == nil {
+			err = tx.write(filepath.Join(dir, p.Domain+".conf"), b, 0o644)
+		}
+		if err != nil {
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
+	}
+	if !p.Later {
+		if err := a.testAndReloadWeb(ctx); err != nil {
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
 	}
 	ok = true
 	keep := map[string]bool{}
@@ -274,8 +361,10 @@ func (a *Agent) claimVhost(p rpc.Vhost) (func(), error) {
 }
 
 func (a *Agent) testAndReloadWeb(ctx context.Context) error {
-	if err := a.configTest(ctx, a.L.NginxUnit); err != nil {
-		return errf("nginx_config_invalid", "%v", err)
+	if a.nginxFront() {
+		if err := a.configTest(ctx, a.L.NginxUnit); err != nil {
+			return errf("nginx_config_invalid", "%v", err)
+		}
 	}
 	if a.apacheEnabled() {
 		if err := a.configTest(ctx, a.L.ApacheUnit); err != nil {
@@ -284,6 +373,9 @@ func (a *Agent) testAndReloadWeb(ctx context.Context) error {
 		if err := a.systemctl(ctx, "reload", a.L.ApacheUnit); err != nil {
 			a.Log.Warn("apache reload", "err", err)
 		}
+	}
+	if !a.nginxFront() {
+		return nil
 	}
 	return a.systemctl(ctx, "reload", a.L.NginxUnit)
 }
@@ -341,6 +433,12 @@ func (a *Agent) vhostRemove(ctx context.Context, p rpc.DomainRef) (rpc.Empty, er
 	if err := tx.remove(filepath.Join(a.L.ApacheVhosts, p.Domain+".conf")); err != nil {
 		tx.rollback()
 		return rpc.Empty{}, err
+	}
+	if dir := a.L.DirectVhosts(); dir != "" {
+		if err := tx.remove(filepath.Join(dir, p.Domain+".conf")); err != nil {
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
 	}
 	if err := a.testAndReloadWeb(ctx); err != nil {
 		tx.rollback()
@@ -422,6 +520,17 @@ func (a *Agent) phpPoolApply(ctx context.Context, p rpc.PHPPool) (rpc.Empty, err
 		tx.rollback()
 		return rpc.Empty{}, errf("php_config_invalid", "%v", err)
 	}
+	if a.L.EA4 {
+		f := a.phpValuesFile(p.User, p.Version)
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil { // #nosec G301 -- read by the web server
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
+		if err := tx.write(f, phpValues(b), 0o644); err != nil {
+			tx.rollback()
+			return rpc.Empty{}, err
+		}
+	}
 	if err := a.systemctl(ctx, "reload", ph.Unit); err != nil {
 		tx.rollback()
 		return rpc.Empty{}, errf("php_reload_failed", "%v", err)
@@ -470,6 +579,9 @@ func (a *Agent) phpPoolRemove(ctx context.Context, p rpc.PHPPoolRef) (rpc.Empty,
 	}
 	ph := a.L.PHPFor(p.Version)
 	defer a.lock("php-" + p.Version)()
+	if a.L.EA4 {
+		_ = os.Remove(a.phpValuesFile(p.User, p.Version))
+	}
 	err := os.Remove(filepath.Join(ph.PoolDir, "xpanel-"+p.User+".conf"))
 	if os.IsNotExist(err) {
 		return rpc.Empty{}, nil // nothing to do: no reload storm on cleanup paths (SYS-9)

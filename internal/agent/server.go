@@ -200,6 +200,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.rootKeyRoutes())
 	mergeRoutes(a.routes, map[string]handler{rpc.MHardware: bind(a.hardware)})
 	mergeRoutes(a.routes, a.ea4Routes())      // ea4x.go
+	mergeRoutes(a.routes, a.frontRoutes())    // front.go
 	mergeRoutes(a.routes, a.supportRoutes())  // support.go
 	mergeRoutes(a.routes, a.compatRoutes())   // compat.go
 	mergeRoutes(a.routes, a.relocateRoutes()) // move/rename accounts (relocate.go)

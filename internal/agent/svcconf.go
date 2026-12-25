@@ -20,6 +20,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/svcconf"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
@@ -139,6 +140,9 @@ func (a *Agent) svcWeb(ctx context.Context, w svcconf.Web) (rpc.Empty, error) {
 			depth int
 		}{{"/etc/nginx/nginx.conf", 1}, {"/etc/nginx/conf.d/xpanel.conf", 0}} {
 			b, err := os.ReadFile(f.path)
+			if os.IsNotExist(err) && !a.nginxFront() {
+				continue
+			}
 			if err != nil {
 				return err
 			}
@@ -169,8 +173,19 @@ func (a *Agent) svcWeb(ctx context.Context, w svcconf.Web) (rpc.Empty, error) {
 				return err
 			}
 		}
-		if err := a.configTest(ctx, a.L.NginxUnit); err != nil {
-			return errf("nginx_config_invalid", "%s", lastLines(err.Error(), 3))
+		if a.nginxFront() {
+			if err := a.configTest(ctx, a.L.NginxUnit); err != nil {
+				return errf("nginx_config_invalid", "%s", lastLines(err.Error(), 3))
+			}
+		} else if !slices.Equal(before, w.Listen) { // Apache has the addresses itself
+			k, err := keep(ea4.HTTPConf)
+			if err != nil {
+				return err
+			}
+			ap.old, ap.changed = append(ap.old, k), true
+			if err := ea4.Configure(); err != nil {
+				return err
+			}
 		}
 		if !a.apacheEnabled() {
 			return nil
@@ -197,7 +212,7 @@ func (a *Agent) svcWeb(ctx context.Context, w svcconf.Web) (rpc.Empty, error) {
 		undo()
 		return rpc.Empty{}, err
 	}
-	if ng.changed {
+	if ng.changed && a.nginxFront() {
 		action := "reload"
 		if !slices.Equal(before, w.Listen) {
 			action = "restart" // the old sockets have to go before others can use the addresses
@@ -212,7 +227,9 @@ func (a *Agent) svcWeb(ctx context.Context, w svcconf.Web) (rpc.Empty, error) {
 		if err := a.systemctl(ctx, "restart", a.L.ApacheUnit); err != nil {
 			undo()
 			_ = a.systemctl(ctx, "restart", a.L.ApacheUnit)
-			_ = a.systemctl(ctx, "reload", a.L.NginxUnit)
+			if a.nginxFront() {
+				_ = a.systemctl(ctx, "reload", a.L.NginxUnit)
+			}
 			return rpc.Empty{}, errf("apache_config_invalid", "%s", lastLines(err.Error(), 3))
 		}
 	}

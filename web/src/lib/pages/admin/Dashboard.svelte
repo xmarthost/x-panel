@@ -5,7 +5,7 @@
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { session, pageTitle } from '$lib/stores.js';
 	import { visibleGroups } from '$lib/tools.js';
-	import { openTool } from '$lib/actions.js';
+	import { toolTag, toolProps } from '$lib/actions.js';
 	import { ok } from '$lib/util.js';
 	const copy = (x) => navigator.clipboard?.writeText(x).then(() => ok('common.copied')).catch(() => {});
 	import NewsBox from '$lib/components/NewsBox.svelte';
@@ -92,10 +92,10 @@
 		<div class="cards fv">
 			{#each favs as f, i (f.id)}
 				<div class="favwrap">
-					<button class="tile" onclick={() => openTool(f)} disabled={editFavs}>
+					<svelte:element this={editFavs ? 'span' : toolTag(f)} {...(editFavs ? {} : toolProps(f))} class="tile">
 						<ToolIcon icon={f.icon} id={f.id} size={48} />
 						<span class="tx"><b>{$t('tools.' + f.id)}</b>{#if desc(f.id)}<span>{desc(f.id)}</span>{/if}</span>
-					</button>
+					</svelte:element>
 					{#if editFavs}
 						<div class="favctl">
 							<button class="btn sm ghost" disabled={i === 0} onclick={() => moveFav(f.id, -1)} aria-label={$t('adash.move_up', { name: $t('tools.' + f.id) })}>↑</button>
@@ -133,7 +133,7 @@
 				<div class="tools">
 					{#each g.tools as tool}
 						<div class="toolrow">
-							<button class="tool" onclick={() => openTool(tool)}><ToolIcon icon={tool.icon} id={tool.id} size={40} /><span>{$t('tools.' + tool.id)}</span></button>
+							<svelte:element this={toolTag(tool)} {...toolProps(tool)} class="tool"><ToolIcon icon={tool.icon} id={tool.id} size={40} /><span>{$t('tools.' + tool.id)}</span></svelte:element>
 							{#if editFavs}<button class="star" class:on={favIds.includes(tool.id)} aria-pressed={favIds.includes(tool.id)} onclick={() => toggleFav(tool.id)}
 								aria-label={favIds.includes(tool.id) ? $t('adash.remove_favorite', { name: $t('tools.' + tool.id) }) : $t('adash.add_favorite_named', { name: $t('tools.' + tool.id) })}><Star size={14} /></button>{/if}
 						</div>
@@ -155,7 +155,6 @@
 	.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 	.tile { display: flex; align-items: flex-start; gap: 14px; width: 100%; height: 100%; padding: 14px; border: 0; border-radius: 4px; background: var(--card); box-shadow: 0 3px 10px rgba(10, 37, 64, 0.05); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 	.tile:hover { text-decoration: none; box-shadow: 0 3px 14px rgba(10, 37, 64, 0.16); }
-	.tile:disabled { cursor: default; opacity: 1; }
 	.tx { display: block; min-width: 0; padding-bottom: 10px; }
 	.tx b { display: block; margin-bottom: 10px; font-size: 17.6px; font-weight: 500; line-height: 26.4px; color: var(--tile, #08193e); }
 	.tx span { display: block; font-weight: 500; line-height: 24px; color: var(--tile, #08193e); opacity: 0.7; }
@@ -176,7 +175,7 @@
 	.ah :global(> svg:last-child) { color: #6b7a90; }
 	.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 12px 0; border-top: 1px solid #edeff2; }
 	.toolrow { display: flex; align-items: center; min-height: 62px; padding: 0 15px 0 19px; }
-	.tool { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--glink, #365aa2); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+	.tool { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--glink, #365aa2); font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
 	.tool:hover span { text-decoration: underline; }
 	.star { background: none; border: 0; padding: 6px; border-radius: 6px; color: var(--muted); cursor: pointer; }
 	.star.on { color: var(--amber); }

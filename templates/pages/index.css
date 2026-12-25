@@ -1,0 +1,12 @@
+/* Managed by xPanel: list of files of a folder without a start page */
+body { margin: 0; padding: 48px 24px; background: #f1f3f6; color: #3d4452; font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+h1, table { max-width: 1080px; margin: 0 auto 28px; }
+h1 { font-size: 30px; font-weight: 600; overflow-wrap: anywhere; }
+table { width: 100%; border-collapse: collapse; background: #fff; box-shadow: 0 8px 26px rgba(31, 45, 71, .08); }
+th, td { padding: 13px 28px; text-align: left; border-bottom: 1px solid #e9ecf1; }
+tr:nth-child(odd) td { background: #f8fafc; }
+td:nth-child(n+2), th:nth-child(n+2) { white-space: nowrap; }
+th:last-child, td:last-child { text-align: right; }
+a { color: #0b53a8; text-decoration: none; }
+a:hover { text-decoration: underline; }
+@media (max-width: 600px) { th, td { padding: 11px 12px; } td:nth-child(2), th:nth-child(2) { display: none; } }

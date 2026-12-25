@@ -34,7 +34,7 @@ installer is staged and resumable: re-running it after an interruption continues
 | Profile | Installs |
 |---|---|
 | `minimal` | nginx, PHP-FPM, MariaDB, nftables firewall, fail2ban, SFTP, restic, chrony, git, traceroute |
-| `web` | minimal + Apache, PowerDNS (SQLite backend), Pure-FTPd |
+| `web` | minimal + Apache (AlmaLinux: Apache instead of nginx, which "NGINX Manager" adds and removes), PowerDNS (SQLite backend), Pure-FTPd |
 | `full` (default) | web + Postfix, Dovecot (IMAP/POP3/LMTP, Sieve + ManageSieve = Pigeonhole), rspamd + Redis, Roundcube, mlmmj mailing lists |
 
 | Flag | Effect |

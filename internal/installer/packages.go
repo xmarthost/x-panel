@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -413,10 +414,34 @@ func PackageList(l *distro.Layout, profile string, extraPHP []string) []string {
 	return p
 }
 
+// packageList leaves nginx out where Apache answers itself.
+func (in *Installer) packageList() []string {
+	p := PackageList(in.L, in.O.Profile, in.O.ExtraPHP)
+	if !in.L.NginxFront() {
+		p = slices.DeleteFunc(p, func(n string) bool { return n == "nginx" })
+	}
+	return p
+}
+
+// settleFront writes down which web server is on the public ports: a new
+// server has Apache alone, one from before this choice keeps its nginx.
+func (in *Installer) settleFront() error {
+	if !in.L.EA4 {
+		return nil
+	}
+	if _, err := os.Stat(distro.FrontFile); err == nil {
+		return nil
+	}
+	return distro.SetNginxFront(in.L.NginxFront())
+}
+
 // packages is resumable: an interrupted dpkg run is completed first, every
 // sub-step is recorded, and finished downloads are not repeated.
 func (in *Installer) packages(ctx context.Context) error {
-	pkgs := in.dbPackages(PackageList(in.L, in.O.Profile, in.O.ExtraPHP))
+	if err := in.settleFront(); err != nil {
+		return err
+	}
+	pkgs := in.dbPackages(in.packageList())
 	if in.O.PostgreSQL { // v0.4 dbx postgres.go
 		pkgs = append(pkgs, PostgresPackages(in.L)...)
 	}

@@ -328,7 +328,10 @@ func (in *Installer) missingPackages(list []string) []string {
 // upgradePackages installs only the packages a newer release added (for
 // example openssh-server in 0.3); installed packages are not upgraded here.
 func (in *Installer) upgradePackages(ctx context.Context) error {
-	want := append(PackageList(in.L, in.O.Profile, in.O.ExtraPHP), V04Packages(in.L, in.O.Profile)...) // v0.4 instx
+	if err := in.settleFront(); err != nil {
+		return err
+	}
+	want := append(in.packageList(), V04Packages(in.L, in.O.Profile)...) // v0.4 instx
 	miss := in.missingPackages(want)
 	in.S.Packages = appendUnique(in.S.Packages, want...)
 	defer in.v04Optional(ctx) // v0.4 instx: optional packages, warnings only

@@ -238,7 +238,10 @@ func phpAtLeast(v string, maj, min int) bool {
 // (minimal: nginx + PHP + MariaDB; web: + Apache, PowerDNS, Pure-FTPd;
 // full: + Postfix, Dovecot, Rspamd, Redis).
 func (l *Layout) ProfileUnits(profile string) []string {
-	u := []string{l.NginxUnit, l.MariaDBUnit, l.PHPFor(l.DefaultPHP).Unit, l.SSHUnit, "xpanel-api"}
+	u := []string{l.MariaDBUnit, l.PHPFor(l.DefaultPHP).Unit, l.SSHUnit, "xpanel-api"}
+	if l.NginxFront() {
+		u = append([]string{l.NginxUnit}, u...)
+	}
 	if profile != "minimal" {
 		u = append(u, l.ApacheUnit, l.PDNSUnit, l.FTPUnit)
 	}

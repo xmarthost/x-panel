@@ -161,7 +161,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 	case rpc.MPanelUpStart:
 	case rpc.MStatsHave:
 		out = rpc.StatsHave{Programs: []string{"awstats", "webalizer"}}
-	case rpc.MWebCacheApply, rpc.MWebCacheClear, rpc.MWebCacheInfo, rpc.MSrvModList, rpc.MSrvModChange:
+	case rpc.MWebReload, rpc.MWebFrontState, rpc.MWebFrontSet, rpc.MWebCacheApply, rpc.MWebCacheClear, rpc.MWebCacheInfo, rpc.MSrvModList, rpc.MSrvModChange:
 		r, err := m.mockSoftware(method, params)
 		if err != nil {
 			return err

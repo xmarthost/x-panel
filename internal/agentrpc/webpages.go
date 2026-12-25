@@ -10,6 +10,8 @@ const (
 type WebPageReq struct {
 	Name    string  `json:"name,omitempty"`
 	Content *string `json:"content,omitempty"` // nil = as delivered
+	Company string  `json:"company"`           // from Customization, for the marks in the pages
+	Contact string  `json:"contact"`           // address of the support page
 }
 
 type WebPage struct {

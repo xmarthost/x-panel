@@ -134,6 +134,21 @@ func nginxStock() string {
 }
 
 func (in *Installer) cfgNginx(ctx context.Context) error {
+	if err := in.nginxFiles(); err != nil || !in.L.NginxFront() {
+		return err
+	}
+	if err := in.sh(ctx, "nginx", "-t"); err != nil {
+		return err
+	}
+	if err := in.systemctl(ctx, "enable", "--now", "nginx"); err != nil {
+		return err
+	}
+	return in.systemctl(ctx, "reload", "nginx")
+}
+
+// nginxFiles writes the configuration around the sites. Without nginx only
+// the shared settings are kept, for the day it is installed.
+func (in *Installer) nginxFiles() error {
 	if in.L.Family == distro.Debian {
 		if err := in.disable("/etc/nginx/sites-enabled/default"); err != nil {
 			return err
@@ -148,32 +163,27 @@ func (in *Installer) cfgNginx(ctx context.Context) error {
 	}
 	// settings all sites share; the panel writes the file again with the administrator's values
 	const tuning = "/etc/nginx/conf.d/xpanel-tuning.conf"
-	if _, err := os.Stat(tuning); os.IsNotExist(err) {
-		b, err := os.ReadFile("/etc/nginx/nginx.conf")
-		if err != nil {
-			return err
-		}
+	if b, err := os.ReadFile("/etc/nginx/nginx.conf"); err == nil {
 		if err := in.writeFile("/etc/nginx/nginx.conf", svcconf.Disown(string(b), svcconf.NginxNames, 1), 0o644); err != nil {
 			return err
 		}
+	}
+	if _, err := os.Stat(tuning); os.IsNotExist(err) {
 		if err := in.writeFile(tuning, svcconf.DefaultWeb().Nginx(""), 0o644); err != nil {
 			return err
 		}
 	}
-	conf := NginxBase(NginxBaseOpts{Hostname: in.O.Hostname, VhostsDir: in.L.NginxVhosts, Stock: nginxStock()})
-	if err := in.writeFile("/etc/nginx/conf.d/xpanel.conf", conf, 0o644); err != nil {
-		return err
-	}
 	if err := os.MkdirAll("/etc/nginx/xpanel-apps.d", 0o755); err != nil {
 		return err
 	}
-	if err := in.sh(ctx, "nginx", "-t"); err != nil {
+	if _, err := os.Stat("/etc/nginx/nginx.conf"); os.IsNotExist(err) {
+		return nil
+	}
+	if err := os.MkdirAll("/var/cache/nginx/xpanel", 0o755); err != nil {
 		return err
 	}
-	if err := in.systemctl(ctx, "enable", "--now", "nginx"); err != nil {
-		return err
-	}
-	return in.systemctl(ctx, "reload", "nginx")
+	conf := NginxBase(NginxBaseOpts{Hostname: in.O.Hostname, VhostsDir: in.L.NginxVhosts, Stock: nginxStock()})
+	return in.writeFile("/etc/nginx/conf.d/xpanel.conf", conf, 0o644)
 }
 
 func (in *Installer) cfgApache(ctx context.Context) error {
@@ -225,8 +235,10 @@ func (in *Installer) cfgApache(ctx context.Context) error {
 				}
 			}
 		}
-		if err := in.writeFile(in.L.ApacheDir+"/conf.d/xpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
-			return err
+		if !in.L.EA4 { // ea4.Configure has written it
+			if err := in.writeFile(in.L.ApacheDir+"/conf.d/xpanel.conf", ApacheBase(in.L.ApacheVhosts), 0o644); err != nil {
+				return err
+			}
 		}
 		if err := agent.EnsureApacheModSecBase(); err != nil {
 			return err

@@ -710,6 +710,9 @@ func (a *Agent) finishRelocation(ctx context.Context, r relocation) []string {
 		}
 	}
 	for _, unit := range []string{a.L.ApacheUnit, a.L.NginxUnit} {
+		if unit == a.L.NginxUnit && !a.nginxFront() {
+			continue
+		}
 		if err := a.configTest(ctx, unit); err != nil {
 			warn("web_config_test", err)
 		} else if err := a.systemctl(ctx, "reload", unit); err != nil {
@@ -858,7 +861,7 @@ func replacePath(b []byte, old, new string) []byte {
 }
 
 func (a *Agent) configRoots() []string {
-	return []string{a.L.NginxVhosts, a.L.ApacheVhosts, appxNginxDir, webxNginxDir, a.dovecotPasswd(), a.L.FTPPasswd,
+	return []string{a.L.NginxVhosts, a.L.ApacheVhosts, a.L.DirectVhosts(), a.apacheWebxDir(), appxNginxDir, webxNginxDir, a.dovecotPasswd(), a.L.FTPPasswd,
 		appxStateDir, appxEnvDir, webxStateDir}
 }
 

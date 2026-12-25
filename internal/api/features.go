@@ -41,6 +41,7 @@ func (s *Server) features() map[string]bool {
 	for _, f := range []string{"mailing_lists", "spam_filter", "greylisting"} {
 		out[f] = out[f] && out["mail"]
 	}
+	out["nginx"] = nginxFront()
 	out["calendars"] = out["calendars"] && out["mail"]
 	return out
 }
@@ -50,6 +51,8 @@ func (s *Server) features() map[string]bool {
 // which every profile provides.
 func featureOf(method, path string) []string {
 	switch {
+	case strings.HasPrefix(path, "/user/web-cache"):
+		return []string{"nginx"}
 	case strings.HasPrefix(path, "/user/dns/"):
 		return []string{"dns"}
 	case strings.HasPrefix(path, "/user/email/routing"):

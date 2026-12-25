@@ -200,6 +200,7 @@ type AccountQuotaBatchResult struct {
 
 // Vhost describes one site (a domain plus its aliases) for Nginx/Apache.
 type Vhost struct {
+	Later      bool     `json:"later,omitempty"` // written only; web.reload follows
 	User       string   `json:"user"`
 	Domain     string   `json:"domain"`
 	Aliases    []string `json:"aliases"`

@@ -53,9 +53,9 @@ func userdirApache(sites []userdirSite) string {
 		b.WriteString(`
 Alias "/~` + s.user + `" "` + s.dir + `"
 <Directory "` + s.dir + `">
-    Options -Indexes +SymLinksIfOwnerMatch
+    Options +Indexes +SymLinksIfOwnerMatch
     AllowOverride AuthConfig FileInfo Indexes Limit Options=Indexes,MultiViews,SymLinksIfOwnerMatch
-    Require all granted
+    Require all granted` + s.ls + `
 </Directory>
 <LocationMatch "^/~` + s.user + `(/|$)">
     <RequireAll>
@@ -73,8 +73,16 @@ Alias "/~` + s.user + `" "` + s.dir + `"
 
 type userdirSite struct {
 	user, dir, sock string
+	ls              string // LiteSpeed: which PHP
 	any             bool
 	hosts           []string
+}
+
+func (a *Agent) userdirLS(version string) string {
+	if !a.L.EA4 {
+		return ""
+	}
+	return "\n    <IfModule LiteSpeed>\n        AddHandler application/x-httpd-" + distro.EAName(version) + " .php .phtml\n    </IfModule>"
 }
 
 func okDocRoot(p string) bool { _, err := validate.DocRoot(p); return err == nil }
@@ -118,7 +126,7 @@ func (a *Agent) userdirSet(ctx context.Context, p rpc.UserdirSetParams) (rpc.Use
 				return r, errf("bad_params", "host name")
 			}
 		}
-		sites = append(sites, userdirSite{user: x.User, dir: filepath.Join(e.home, x.DocRoot), sock: a.L.PHPFor(x.PHPVersion).Socket(x.User), any: x.Any, hosts: x.Hosts})
+		sites = append(sites, userdirSite{user: x.User, dir: filepath.Join(e.home, x.DocRoot), sock: a.L.PHPFor(x.PHPVersion).Socket(x.User), any: x.Any, hosts: x.Hosts, ls: a.userdirLS(x.PHPVersion)})
 	}
 	slices.SortFunc(sites, func(x, y userdirSite) int { return strings.Compare(x.user, y.user) })
 	defer a.lock("web")()

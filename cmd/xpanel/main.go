@@ -126,6 +126,8 @@ func main() {
 		os.Exit(ea4Rebuild())
 	case "ea4-apply": // started by the agent in a unit of its own
 		os.Exit(ea4Apply())
+	case "web-front": // started by the agent in a unit of its own
+		os.Exit(webFront(args))
 	case "quota-setup": // called by the agent (Initial Quota Setup)
 		if os.Geteuid() != 0 {
 			fmt.Fprintln(os.Stderr, "only root can do this")

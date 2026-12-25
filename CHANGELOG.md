@@ -2,6 +2,27 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.0 — 2026-12-25 (unsigned test release)
+
+### Added
+- NGINX Manager installs and removes NGINX on AlmaLinux, with a live log; also `xpanel web-front nginx|apache`. When the
+  web server does not start or a site does not answer, the change is taken back.
+- CGI programs in `cgi-bin`, run as the account.
+- LiteSpeed: PHP runs as the account with the PHP settings of the account.
+- Web Template Editor: the pages can name the provider and link to its support page (Customization).
+
+### Changed
+- New servers with AlmaLinux get Apache on ports 80 and 443, without NGINX. Existing servers keep NGINX until it is removed.
+- A website without files shows the list of its folder ("Index of /") instead of a page of the panel. The old page is
+  removed on the upgrade where nobody changed it.
+- New design of the pages for suspended accounts, used up traffic and domains without a website. Changed pages stay.
+- The entries of the menus are links: Ctrl+click opens a new tab, a click on the open page or the logo loads it again.
+- "Rebuild Config for All Users" and upgrades load the web server once at the end instead of once per domain.
+
+### Fixed
+- phpMyAdmin and webmail answered "415 Unsupported Media Type" to every form, also to SQL queries.
+- Softaculous found no licence: `cpanel -S` did not answer with the number of the server.
+
 ## 1.3.3 — 2026-12-25 (unsigned test release)
 
 ### Added

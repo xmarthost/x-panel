@@ -2,13 +2,25 @@ import { api } from './api.js';
 import { get } from 'svelte/store';
 import { meta } from './stores.js';
 import { showErr } from './util.js';
-import { goto, u } from './nav.js';
+import { u } from './nav.js';
+
+/**
+ * Attributes of the element that opens a tool: a real link (Ctrl+click and the
+ * middle button open it in a new tab) or a button for a tool that is an action.
+ * Use with <svelte:element this={toolTag(t)} {...toolProps(t)}>.
+ */
+export const toolTag = (tool) => (tool.href || tool.to ? 'a' : 'button');
+export function toolProps(tool) {
+	if (toolTag(tool) === 'button') return { type: 'button', onclick: () => openTool(tool) };
+	const p = { href: tool.href || u(tool.to) };
+	return tool.href || tool.tab ? { ...p, target: '_blank', rel: 'noopener' } : p;
+}
 
 /** Open a tool: navigate, open a link, or run an action. */
 export async function openTool(tool) {
 	if (tool.href) return window.open(tool.href, '_blank', 'noopener');
 	if (tool.tab) return window.open(u(tool.to), '_blank', 'noopener');
-	if (tool.to) return goto(tool.to);
+	if (tool.to) return location.assign(u(tool.to));
 	try {
 		if (tool.action === 'webmail') {
 			// opened before the request, or the browser takes it for a pop-up

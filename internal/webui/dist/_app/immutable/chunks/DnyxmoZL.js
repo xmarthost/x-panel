@@ -1,0 +1,1 @@
+import"./2_zXSikm.js";import{b as s,r as p}from"./p07yXQ6a.js";import{I as a}from"./DQzxjL9J.js";var n=new Set(["$$slots","$$events","$$legacy"]);function $(e,o){let r=p(o,n);const t={name:"power",size:24,node:[["path",{d:"M12 2v10"}],["path",{d:"M18.4 6.6a9 9 0 1 1-12.77.04"}]]};a(e,s(()=>r,{get icon(){return t}}))}export{$ as P};

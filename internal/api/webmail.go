@@ -21,6 +21,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/fcgi"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
@@ -313,6 +314,10 @@ func (s *Server) webmailTokenExchange(w http.ResponseWriter, r *http.Request) {
 // roundcubeProxy passes Roundcube on; it has a session of its own, which only
 // webmailInbox can start.
 func (s *Server) roundcubeProxy() http.Handler {
+	if s.Cfg.AppsSocket != "" {
+		return &fcgi.App{Prefix: "/3rdparty/roundcube/", Dir: "/usr/share/xpanel/roundcube", Socket: s.Cfg.AppsSocket, Port: s.Cfg.WebmailPort,
+			Deny: reRCDeny, Client: s.clientIP, Max: 64 << 20}
+	}
 	u, err := url.Parse(s.Cfg.RoundcubeUpstream)
 	if err != nil || s.Cfg.RoundcubeUpstream == "" {
 		return http.NotFoundHandler()

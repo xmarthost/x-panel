@@ -77,7 +77,7 @@ func (a *Agent) webxFor(d vhostData) (ng, ap []byte, err error) {
 	if ng, err = webx.RenderNginx(&c, rc); err != nil {
 		return nil, nil, errf("webx_invalid", "%v", err)
 	}
-	if d.Mode == "nginx-apache" {
+	if d.Mode == "nginx-apache" || a.L.EA4 {
 		if ap, err = webx.RenderApache(&c, rc); err != nil {
 			return nil, nil, errf("webx_invalid", "%v", err)
 		}

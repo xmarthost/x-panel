@@ -22,9 +22,10 @@ import (
 // Version 7: index files, protocols and time limits stand once for all sites
 // in conf.d/xpanel-tuning.conf (internal/svcconf).
 // Version 9: the cache of the NGINX Manager.
-const Version = 9
+// Version 10: Apache on the public ports, lists of files, CGI, LiteSpeed.
+const Version = 10
 
-//go:embed nginx apache php-fpm pages/*.html
+//go:embed nginx apache php-fpm pages/*.html pages/index.css
 var FS embed.FS
 
 // safe refuses any value that could break out of a configuration token
@@ -39,7 +40,7 @@ func safe(v any) (string, error) {
 	return s, nil
 }
 
-var tpl = template.Must(template.New("").Funcs(template.FuncMap{"safe": safe, "redirects": redirects}).
+var tpl = template.Must(template.New("").Funcs(template.FuncMap{"safe": safe, "redirects": redirects, "aredirects": aredirects, "pct": pct}).
 	ParseFS(FS, "nginx/*.tmpl", "apache/*.tmpl", "php-fpm/*.tmpl"))
 
 // Render executes the named template (file base name) with data.

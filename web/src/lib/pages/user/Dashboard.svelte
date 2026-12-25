@@ -6,7 +6,7 @@
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { visibleGroups } from '$lib/tools.js';
 	import { session, pageTitle, applyTheme } from '$lib/stores.js';
-	import { openTool } from '$lib/actions.js';
+	import { toolTag, toolProps } from '$lib/actions.js';
 	import { isUnlimited } from '$lib/limits.js';
 	import { showErr } from '$lib/util.js';
 	import ToolIcon from '$lib/components/ToolIcon.svelte';
@@ -51,11 +51,7 @@
 				{#if open}
 					<div class="tools">
 						{#each g.tools as tool}
-							{#if tool.to}
-								<a class="tool" href={u(tool.to)} target={tool.tab ? '_blank' : undefined} rel={tool.tab ? 'noopener' : undefined}>{@render label(tool)}</a>
-							{:else}
-								<button class="tool" onclick={() => openTool(tool)}>{@render label(tool)}</button>
-							{/if}
+							<svelte:element this={toolTag(tool)} {...toolProps(tool)} class="tool">{@render label(tool)}</svelte:element>
 						{/each}
 					</div>
 				{/if}
