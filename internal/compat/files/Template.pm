@@ -20,7 +20,7 @@ sub process_template {
             PLUGINS      => { Whostmgr => 'Cpanel::Template::XPanelFiles', JSON => 'Cpanel::Template::XPanelJSON' },
         ) or die Template->error() . "\n";
         my %v = ( locale => bless( {}, 'Cpanel::Template::XPanelLocale' ), %{ $in->{data} || {} } );
-        $t->process( $in->{template_file}, { %$in, %v }, \$out ) or die $t->error() . "\n";
+        $t->process( $in->{template_file}, { cp_security_token => $ENV{cp_security_token} || '', %$in, %v }, \$out ) or die $t->error() . "\n";
         1;
     };
     if ( !$ok ) {
@@ -39,6 +39,7 @@ package Cpanel::Template::XPanelLocale;
 
 sub get_html_dir_attr { return 'ltr' }
 sub get_language_tag  { return 'en' }
+sub get_language_tag_character_orientation { return 'left-to-right' }
 
 # maketext fills [_1], [_2] ... and leaves the rest of the text as it is.
 sub maketext {

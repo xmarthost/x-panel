@@ -295,7 +295,7 @@
 					<td class="tg"><button type="button" class="pm" aria-expanded={openId === a.id} aria-label={$t(openId === a.id ? 'acc.collapse' : 'acc.expand', { user: a.username })} onclick={() => toggle(a)}>{#if openId === a.id}<Minus size={10} strokeWidth={3} />{:else}<Plus size={10} strokeWidth={3} />{/if}</button></td>
 					<td class="c">{#if a.primary_domain}<a href={'http://' + a.primary_domain} target="_blank" rel="noopener noreferrer">{a.primary_domain}</a>{/if}</td>
 					<td class="c"><button type="button" class="ql" disabled={!a.system_user || moving} onclick={() => loginAs(a)} title={$t('acc.login_as')} aria-label={$t('acc.login_as_named', { user: a.username })}><Logo word={false} size={24} /></button></td>
-					<td class="c"><a href={'http://' + a.ip} target="_blank" rel="noopener noreferrer">{a.ip}</a></td>
+					<td class="c"><a href={'http://' + a.ip + (a.system_user ? '/~' + a.username + '/' : '')} title={$t('acc.preview')} target="_blank" rel="noopener noreferrer">{a.ip}</a></td>
 					<td class="c">{a.username}{#if a.role === 'reseller'} <span class="badge teal">{$t('acc.role_reseller')}</span>{/if}</td>
 					<td class="c">{#if a.email}<a href={'mailto:' + a.email}>{a.email}</a>{/if}</td>
 					<td class="c">{stamp(a.created_at)}</td>

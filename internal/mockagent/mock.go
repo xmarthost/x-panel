@@ -157,7 +157,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		}
 		out = r
 	case rpc.MPanelUpState:
-		out = rpc.PanelUpState{Installer: true, Key: true, Version: "1.3.2"}
+		out = rpc.PanelUpState{Installer: true, Key: true, Version: "1.3.3"}
 	case rpc.MPanelUpStart:
 	case rpc.MStatsHave:
 		out = rpc.StatsHave{Programs: []string{"awstats", "webalizer"}}
@@ -431,7 +431,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 				Paths: []string{"/" + db + ".sql"}, Tags: []string{"db", db}}}, m.snaps[p.User]...)
 		}
 		out = rpc.BackupRunResult{SnapshotIDs: []string{id}}
-	case rpc.MBackupCopy, rpc.MBackupProbe, rpc.MCompatSync, rpc.MCompatHook, rpc.MCompatSet, rpc.MCompatUnhook, rpc.MAccessRevoke:
+	case rpc.MBackupCopy, rpc.MBackupProbe, rpc.MCompatSync, rpc.MCompatHook, rpc.MCompatMod, rpc.MCompatWrap, rpc.MCompatSet, rpc.MCompatUnhook, rpc.MAccessRevoke:
 		return nil
 	case rpc.MCompatInfo:
 		out = rpc.CompatInfo{Installed: true, Version: compat.Version, Events: compat.HookEvents, Log: "on\nCOMPLETED\n",

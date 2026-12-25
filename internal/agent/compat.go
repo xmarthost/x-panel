@@ -18,6 +18,7 @@ import (
 	"net/textproto"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -35,10 +36,13 @@ func init() {
 	gateExempt[rpc.MCompatSync] = "server (fixed files, written from the panel's database)"
 	gateExempt[rpc.MCompatHook] = "server (commands root has registered; the caller only names the event)"
 	gateExempt[rpc.MCompatRun] = "root plugins: only registered by root; account plugins: run as the account"
+	gateExempt[rpc.MCompatMod] = "runs as the account; the file belongs to root"
+	gateExempt[rpc.MCompatWrap] = "server (programs root has installed in bin/admin; the caller only names function and data)"
 }
 
 func (a *Agent) compatRoutes() map[string]handler {
-	return map[string]handler{rpc.MCompatSync: bind(a.compatSync), rpc.MCompatRun: bind(a.compatRun), rpc.MCompatHook: bind(a.compatHook)}
+	return map[string]handler{rpc.MCompatSync: bind(a.compatSync), rpc.MCompatRun: bind(a.compatRun), rpc.MCompatHook: bind(a.compatHook),
+		rpc.MCompatMod: bind(a.compatMod), rpc.MCompatWrap: bind(a.compatWrap)}
 }
 
 func (a *Agent) compatSync(_ context.Context, in rpc.CompatSync) (any, error) {
@@ -132,6 +136,7 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	template := in.User != "" && strings.HasSuffix(file, ".html.tt")
 	if in.User == "" && info == "" && in.Method != "POST" && compat.Static(file) { // some plugins make all their files readable for root only
 		fi, err := os.Stat(file)
 		if err != nil || fi.Size() > compatMaxPage {
@@ -148,10 +153,12 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 		return rpc.CompatPage{Status: 200, Header: [][2]string{{"Content-Type", t}, {"Cache-Control", "private, max-age=3600"}}, Body: b}, nil
 	}
 	argv := []string{compat.Base + "/3rdparty/bin/php-cgi"}
-	switch filepath.Ext(file) {
-	case ".php":
-	case ".cgi", ".pl":
+	switch ext := filepath.Ext(file); {
+	case ext == ".php":
+	case ext == ".cgi" || ext == ".pl":
 		argv = []string{file}
+	case template:
+		argv = []string{"/usr/bin/perl", "-I" + compat.Root + compat.Base, compat.Root + compat.ModuleRunner, "page", file}
 	default:
 		return nil, errf("invalid_params", "not a script")
 	}
@@ -162,6 +169,9 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	env := map[string]string{"PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C.UTF-8", "HOME": home, "GATEWAY_INTERFACE": "CGI/1.1", "SERVER_PROTOCOL": "HTTP/1.1", "SERVER_SOFTWARE": "xPanel", "REDIRECT_STATUS": "200", "HTTPS": "on",
 		"REQUEST_METHOD": in.Method, "QUERY_STRING": in.Query, "SCRIPT_FILENAME": file, "SCRIPT_NAME": in.Token + strings.TrimSuffix(in.Path, info), "PATH_INFO": info, "DOCUMENT_ROOT": filepath.Dir(dir), "REQUEST_URI": in.Token + in.Path,
 		"REMOTE_ADDR": in.IP, "REMOTE_USER": in.Remote, "cp_security_token": in.Token, "CONTENT_LENGTH": strconv.Itoa(len(in.Body)), "WHM50": "1"}
+	if u, err := user.Lookup(in.Remote); err == nil { // plugins that serve several people ask for the number
+		env["CURRENT_USER_UID"] = u.Uid
+	}
 	if in.User != "" {
 		delete(env, "WHM50")
 		env["USER"], env["CPANEL"] = in.User, "active"
@@ -202,6 +212,73 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	return compatAnswer(cmd)
 }
 
+var reCompatFunc = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,80}$`)
+
+// compatMod calls a function of a plugin as the account.
+func (a *Agent) compatMod(ctx context.Context, in rpc.CompatMod) (any, error) {
+	file := compat.ModuleFile(in.Module)
+	if !compat.Active() || file == "" || !reCompatFunc.MatchString(in.Func) {
+		return nil, errf("not_found", "function")
+	}
+	for _, f := range []string{file, compat.Root + compat.ModuleRunner} {
+		if err := compatTrusted(f); err != nil {
+			return nil, err
+		}
+	}
+	e, err := a.managedHome(in.User)
+	if err != nil {
+		return nil, err
+	}
+	if in.Args == nil {
+		in.Args = map[string][]string{}
+	}
+	body, err := json.Marshal(in.Args)
+	if err != nil {
+		return nil, err
+	}
+	off := strings.Join(in.Off, ",")
+	if strings.ContainsAny(off, "\x00\n") {
+		return nil, errf("invalid_params", "features")
+	}
+	cmd := userCmd(ctx, e, "/usr/bin/perl", "-I"+compat.Root+compat.Base, compat.Root+compat.ModuleRunner, "call", in.Module, in.Func)
+	cmd.Env = append(cmd.Env, "USER="+in.User, "XPANEL_OFF="+off)
+	out, errb := &compatBuf{max: compatMaxPage}, &compatBuf{max: 8 << 10}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(body), out, errb
+	runErr := cmd.Run()
+	var r rpc.CompatModResult
+	if out.full || json.Unmarshal(out.b.Bytes(), &r) != nil {
+		return nil, errf("action_failed", "the function of the plugin gave no answer: %v: %s", runErr, strings.TrimSpace(errb.b.String()))
+	}
+	return r, nil
+}
+
+// compatWrap starts a program that root has put into bin/admin. It gets the
+// number of the account as its argument and "function data" on its input.
+func (a *Agent) compatWrap(ctx context.Context, in rpc.CompatWrap) (any, error) {
+	file := compat.WrapFile(in.Name)
+	if !compat.Active() || file == "" || !reCompatFunc.MatchString(in.Func) || strings.ContainsAny(in.Data, "\x00\r\n") {
+		return nil, errf("not_found", "function")
+	}
+	if err := compatTrusted(file); err != nil {
+		return nil, err
+	}
+	e, err := a.managedHome(in.User)
+	if err != nil {
+		return nil, err
+	}
+	env := []string{"PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "LANG=C.UTF-8", "HOME=/root", "REMOTE_USER=" + in.User}
+	cmd, err := compatRoot(ctx, []string{file, strconv.Itoa(e.uid)}, env, filepath.Dir(file))
+	if err != nil {
+		return nil, err
+	}
+	out, errb := &compatBuf{max: compatMaxPage}, &compatBuf{max: 8 << 10}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(in.Func+" "+in.Data+"\n"), out, errb
+	if err := cmd.Run(); err != nil || out.full {
+		return nil, errf("action_failed", "the plugin did not answer: %v: %s", err, strings.TrimSpace(errb.b.String()))
+	}
+	return out.b.Bytes(), nil
+}
+
 // compatRoot starts a plugin outside the restrictions of the agent. The
 // values go through a file only root can read, not through the command line.
 var compatRoot = func(ctx context.Context, argv, env []string, dir string) (*exec.Cmd, error) {
@@ -222,7 +299,8 @@ var compatRoot = func(ctx context.Context, argv, env []string, dir string) (*exe
 		return nil, err
 	}
 	context.AfterFunc(ctx, func() { _ = os.Remove(name) }) // the call is over
-	return exec.CommandContext(ctx, "systemd-run", append([]string{"--quiet", "--pipe", "--wait", "--collect", "-p", "EnvironmentFile=" + name, "-p", "WorkingDirectory=" + dir, "-p", "RuntimeMaxSec=600"}, argv...)...), nil
+	return exec.CommandContext(ctx, "systemd-run", append([]string{"--quiet", "--pipe", "--wait", "--collect", "-p", "EnvironmentFile=" + name, "-p", "WorkingDirectory=" + dir, "-p", "RuntimeMaxSec=600",
+		"/bin/sh", "-c", `exec "$0" "$@"`}, argv...)...), nil // the shell first: SELinux lets systemd not start files labelled as website scripts
 }
 
 func compatAnswer(cmd *exec.Cmd) (rpc.CompatPage, error) {

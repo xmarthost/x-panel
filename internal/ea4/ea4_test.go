@@ -1,6 +1,7 @@
 package ea4
 
 import (
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -52,6 +53,34 @@ func TestProfiles(t *testing.T) {
 	}
 	if DeleteProfile("../../etc/passwd") == nil {
 		t.Fatal("deleted outside")
+	}
+}
+
+func TestUnit(t *testing.T) {
+	old := root
+	root = t.TempDir()
+	defer func() { root = old }()
+	if _, err := write(root+oldDropIn, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeUnit(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(root + oldDropIn); err == nil || Replaced() {
+		t.Error("the old drop-in stays, or a file counts as a link")
+	}
+	if b, _ := os.ReadFile(root + Unit); string(b) != UnitText {
+		t.Error("no unit")
+	}
+	// as LiteSpeed does it
+	if err := errors.Join(os.Rename(root+Unit, root+Unit+".ls_bak"), os.WriteFile(root+Unit+".ls_bak", []byte("old"), 0o644), os.Symlink("lshttpd.service", root+Unit)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeUnit(); err != nil || !Replaced() {
+		t.Error("the link of LiteSpeed was replaced", err)
+	}
+	if b, _ := os.ReadFile(root + Unit + ".ls_bak"); string(b) != UnitText {
+		t.Error("the waiting unit was not renewed")
 	}
 }
 

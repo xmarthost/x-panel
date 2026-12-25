@@ -2,6 +2,23 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.3.3
+
+Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation.
+
+| Check | Result | Notes |
+|---|---|---|
+| Root terminal after a login with the root password, also after a restart of both services | PASS | A login without the ticket is still asked (409) |
+| Website of an account on the address of the server (`/~user/`) | PASS | Static page, PHP with the number of the account, unknown account 404, not on the domain of another account |
+| Page of a plugin as high as its content | PASS | Real browser, LiteSpeed and JetBackup 5 pages |
+| JetBackup 5.4.3: service, page of the administration | PASS | Up to its licence agreement, which the owner has to accept |
+| JetBackup 5.4.3: page and API of an account | PASS | Requests like those of a browser |
+| Backups and restores with JetBackup | NOT RUN | Needs the accepted agreement and a licence |
+| Another web server takes the place of Apache and gives it back | PASS | With a stand-in service, in the steps of LiteSpeed's own script; EasyApache 4 rebuild in between |
+| Apache that runs outside of its service | PASS | The service ends it and takes over |
+| LiteSpeed itself switched on | NOT RUN | Follows on the test server |
+| CloudLinux | NOT RUN | Needs the key of the owner |
+
 ## 1.3.2
 
 | Check | Result | Notes |

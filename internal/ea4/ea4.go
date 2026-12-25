@@ -28,18 +28,21 @@ const (
 	KeyFPR  = "7FB69A062F334F2510CCDFFE2378B5957E931C7C"
 	KeyFile = "/etc/pki/rpm-gpg/RPM-GPG-KEY-ea4"
 
-	RepoFile = "/etc/yum.repos.d/EA4.repo"
-	Dir      = "/etc/cpanel/ea4"
-	HTTPConf = "/etc/apache2/conf/httpd.conf"
-	JobFile  = "/var/lib/xpanel/ea4/job.json"
-	JobLog   = "/var/lib/xpanel/ea4/job.log"
-	JobMark  = "== EasyApache: "
-	Unit     = "/etc/systemd/system/httpd.service.d/xpanel.conf"
-	Action   = "/etc/dnf/plugins/post-transaction-actions.d/xpanel-ea4.action"
+	RepoFile  = "/etc/yum.repos.d/EA4.repo"
+	Dir       = "/etc/cpanel/ea4"
+	HTTPConf  = "/etc/apache2/conf/httpd.conf"
+	JobFile   = "/var/lib/xpanel/ea4/job.json"
+	JobLog    = "/var/lib/xpanel/ea4/job.log"
+	JobMark   = "== EasyApache: "
+	Unit      = "/etc/systemd/system/httpd.service"
+	oldDropIn = "/etc/systemd/system/httpd.service.d/xpanel.conf" // until 1.3.2
+	Action    = "/etc/dnf/plugins/post-transaction-actions.d/xpanel-ea4.action"
 	// the Apache package restarts the server itself unless this file exists;
 	// Rebuild does it instead, after a check
 	NoRestart = "/etc/sysconfig/httpd-disable-posttrans"
 )
+
+var root = "" // tests change it
 
 // RPM is xpanel-ea4-config, see rpm/xpanel-ea4-config.spec.
 //
@@ -137,24 +140,53 @@ IncludeOptional conf.d/*.conf
 IncludeOptional conf.d/includes/post_virtualhost_global.conf
 `
 
-// UnitDropIn starts Apache directly; the packaged unit calls a program of
-// another panel.
-const UnitDropIn = `# Managed by xPanel
+// UnitText replaces the packaged unit, which calls a program of another panel.
+// It is a whole unit, not a drop-in: LiteSpeed puts its own unit at this name
+// while it takes the place of Apache, and a drop-in would still start Apache.
+const UnitText = `# Managed by xPanel
+[Unit]
+Description=Apache web server (EasyApache 4)
+Documentation=man:httpd(8)
+After=network-online.target remote-fs.target nss-lookup.target
+Wants=network-online.target
+
 [Service]
 Type=notify
-ExecStart=
+# an Apache that was started without this service would keep the port
+ExecStartPre=-/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do l=$$(ss -ltnpH "sport = :8080" | grep -o "httpd.,pid=[0-9]*" | cut -d= -f2); [ -n "$$l" ] || exit 0; kill $$l; sleep 0.5; done'
 ExecStart=/usr/sbin/httpd -DFOREGROUND
-ExecStop=
 ExecStop=/bin/kill -WINCH ${MAINPID}
-ExecReload=
 ExecReload=/usr/sbin/httpd -t
 ExecReload=/usr/sbin/httpd -k graceful
 KillMode=mixed
-PIDFile=
 PrivateTmp=true
 RuntimeDirectory=apache2
 RuntimeDirectoryMode=0710
+
+[Install]
+WantedBy=multi-user.target
 `
+
+// Replaced reports whether another web server stands in for Apache: its unit
+// is linked at the name of Apache's, which waits next to it.
+func Replaced() bool {
+	fi, err := os.Lstat(root + Unit)
+	return err == nil && fi.Mode()&os.ModeSymlink != 0
+}
+
+func writeUnit() error {
+	f := Unit
+	if Replaced() {
+		f += ".ls_bak" // comes back with the switch to Apache
+	}
+	if _, err := write(root+f, UnitText); err != nil {
+		return err
+	}
+	if err := os.Remove(root + oldDropIn); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
 
 // PHPUnitDropIn gives every PHP-FPM master its own /tmp, separate from the
 // host and from other services. Per-account isolation inside FPM comes from
@@ -254,10 +286,13 @@ func write(path, body string) (bool, error) {
 
 // Prepare writes the files that must be there before the packages.
 func Prepare() error {
-	for p, c := range map[string]string{RepoFile: Repo, distro.EA4Paths: Paths, Unit: UnitDropIn, Action: actionFile, NoRestart: ""} {
+	for p, c := range map[string]string{RepoFile: Repo, distro.EA4Paths: Paths, Action: actionFile, NoRestart: ""} {
 		if _, err := write(p, c); err != nil {
 			return err
 		}
+	}
+	if err := writeUnit(); err != nil {
+		return err
 	}
 	if _, err := os.Stat(distro.EA4PHP); err != nil {
 		if _, err := write(distro.EA4PHP, "default: ea-php83\n"); err != nil {
@@ -289,6 +324,9 @@ func link(target, path string) error {
 // Configure writes the files around the installed packages.
 func Configure() error {
 	if _, err := write(HTTPConf, HTTPD); err != nil {
+		return err
+	}
+	if err := writeUnit(); err != nil { // Prepare has done it, except on an update from an older version
 		return err
 	}
 	for _, f := range emptied {
@@ -380,8 +418,10 @@ func Rebuild(ctx context.Context, l *distro.Layout) error {
 		units = append(units, n+"-php-fpm")
 	}
 	for _, u := range units {
-		if out, err := run(ctx, "systemctl", "enable", u); err != nil {
-			return errors.New(out)
+		if u != "httpd" || !Replaced() { // the name of a unit that is linked cannot be enabled
+			if out, err := run(ctx, "systemctl", "enable", u); err != nil {
+				return errors.New(out)
+			}
 		}
 		if out, err := run(ctx, "systemctl", "restart", u); err != nil {
 			return fmt.Errorf("%s: %s", u, out)

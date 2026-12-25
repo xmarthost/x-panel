@@ -235,6 +235,9 @@ func (in *Installer) cfgApache(ctx context.Context) error {
 			return err
 		}
 	}
+	if in.L.EA4 && ea4.Replaced() { // LiteSpeed: its own unit is enabled, a link cannot be
+		return in.systemctl(ctx, "start", in.L.ApacheUnit)
+	}
 	return in.systemctl(ctx, "enable", "--now", in.L.ApacheUnit)
 }
 

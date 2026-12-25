@@ -19,10 +19,31 @@
 		}, 100);
 		return () => clearInterval(id);
 	});
+	// The frame is as high as its page, so only the browser scrolls. A page that always
+	// fills its window would grow without end: after some steps it keeps the usual height.
+	let high = $state(0), ro, tid;
+	function fit() {
+		busy = false; high = 0; ro?.disconnect(); clearInterval(tid);
+		const d = frame?.contentDocument;
+		if (!d?.body) return;
+		let grown = 0, last = 0;
+		const set = () => {
+			if (!frame?.contentDocument || grown > 12) return;
+			const e = d.documentElement, over = e.scrollHeight - e.clientHeight;
+			if (over > 0) {
+				grown = Math.abs(over - last) < 4 ? grown + 1 : 0; last = over;
+				if (grown > 12) high = 0; else high = Math.min(e.scrollHeight, 30000);
+			} else if (high && d.body.offsetTop + d.body.scrollHeight < high - 40) high = d.body.offsetTop + d.body.scrollHeight + 20;
+		};
+		ro = new ResizeObserver(set); ro.observe(d.body); ro.observe(d.documentElement);
+		tid = setInterval(set, 700); // menus and boxes that change no size of the body
+		set();
+	}
+	$effect(() => () => { ro?.disconnect(); clearInterval(tid); });
 </script>
 
 {#if item}
-	<iframe bind:this={frame} class="plg" title={item.title} src={(base ? '/cpsess' + base : '') + item.entry} aria-busy={busy} onload={() => (busy = false)}></iframe>
+	<iframe bind:this={frame} class="plg" title={item.title} src={(base ? '/cpsess' + base : '') + item.entry} aria-busy={busy} style:height={high ? high + 'px' : null} onload={fit}></iframe>
 	{#if busy}<p class="wait" role="status">{$t('common.loading')}</p>{/if}
 {:else}
 	<NotFound />

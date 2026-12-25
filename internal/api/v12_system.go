@@ -34,7 +34,7 @@ type RootTerminalReq struct {
 
 func (s *Server) mountV12System(r chi.Router) {
 	s.opPermReauth(r, rbac.RootAccess, "POST", "/admin/root-password", "server", "Change Root Password (of the server itself)", RootPasswordReq{}, s.h(s.rootPasswordSet))
-	s.opPerm(r, rbac.RootAccess, "POST", "/admin/terminal", "server", "Terminal: open a root shell (the root password is asked every time)", RootTerminalReq{}, s.h(s.rootTerminalOpen))
+	s.opPerm(r, rbac.RootAccess, "POST", "/admin/terminal", "server", "Terminal: open a root shell (with the ticket of the login as root, or the root password)", RootTerminalReq{}, s.h(s.rootTerminalOpen))
 	s.opPerm(r, rbac.RootAccess, "GET", "/admin/terminal/ws", "server", "Terminal: WebSocket of an open root shell (?id=)", nil, s.rootTerminalWS)
 
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/time", "server", "Server Time: time zone and clock state", nil, agentGet[rpc.TimeInfo](s, rpc.MTimeGet))
@@ -161,7 +161,7 @@ func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, 
 	}
 	ip := s.clientIP(r)
 	if in.Password == "" { // the login with the root password is enough
-		t := s.tickets.get(ss.IDHash)
+		t := rootTicket(r)
 		if t == "" {
 			return nil, conflict("root_password_needed")
 		}
@@ -169,9 +169,6 @@ func (s *Server) rootTerminalOpen(w http.ResponseWriter, r *http.Request) (any, 
 		err := s.Agent.Call(r.Context(), rpc.MTermRootOpen, rpc.TermRootOpen{Ticket: t, Cols: in.Cols, Rows: in.Rows}, &out)
 		s.audit(r, "terminal.open", rootUser, agentCode(err), err == nil)
 		if err != nil {
-			if agentCode(err) == "root_password_needed" {
-				s.tickets.drop(ss.IDHash)
-			}
 			return nil, err
 		}
 		return s.keepRootTerm(out, ss.IDHash), nil

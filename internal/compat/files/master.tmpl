@@ -9,7 +9,8 @@
 [% FOREACH s IN stylesheets; NEXT IF !s; IF s.match('^/') && !xf.find_file_url(s); NEXT; END %]<link rel="stylesheet" href="[% s | html %]">
 [% END -%]
 <style>
-body { font: 13px/1.5 "Open Sans", "Helvetica Neue", Arial, sans-serif; color: #333; margin: 0; padding: 15px; }
+body { font: 13px/1.5 "Open Sans", "Helvetica Neue", Arial, sans-serif; color: #333; margin: 0; }
+#contentContainer { padding: 15px; }
 a { color: #2f74b0; }
 [% extrastyle %]
 </style>
@@ -17,7 +18,9 @@ a { color: #2f74b0; }
 [% END -%]
 </head>
 <body>
-[% UNLESS skipheader %]<h1>[% header | html %]</h1>[% END %]
+<div id="contentContainer">
+[% UNLESS skipheader %]<h1 class="pageTitle">[% header | html %]</h1>[% END %]
 [% content %]
+</div>
 </body>
 </html>

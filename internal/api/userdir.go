@@ -26,7 +26,8 @@ type Userdir struct {
 const userdirDefault = "DefaultHost" // the server's own name and addresses
 
 func (s *Server) userdir() Userdir {
-	d := Userdir{Protect: true, Exclude: []string{}, Users: map[string][]string{}}
+	// never set: every account can be looked at on the address of the server, before its domain points here
+	d := Userdir{On: true, Protect: true, Exclude: []string{userdirDefault}, Users: map[string][]string{}}
 	_ = json.Unmarshal([]byte(s.Store.Get("userdir", "{}")), &d)
 	if d.Exclude == nil {
 		d.Exclude = []string{}

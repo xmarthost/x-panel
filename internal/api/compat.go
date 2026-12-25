@@ -30,6 +30,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/auth"
 	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/store"
@@ -272,9 +273,12 @@ func (c *compatCall) uapi(module, fn string) map[string]any {
 	var data any
 	f, ok := uapiFuncs[module+"::"+fn]
 	err := error(nil)
+	var mod *rpc.CompatModResult
 	switch {
 	case c.user == nil || !c.user.SystemUser:
 		err = compatErr("The account does not exist or has no hosting.")
+	case !ok && compat.Active() && isFile(compat.ModuleFile(module)): // a plugin has brought it
+		mod, err = c.plugin(module, fn)
 	case !ok:
 		err = compatErr("The function “" + module + "::" + fn + "” does not exist on this server.")
 	default:
@@ -282,10 +286,36 @@ func (c *compatCall) uapi(module, fn string) map[string]any {
 	}
 	c.log("uapi", module+"::"+fn, err)
 	out := map[string]any{"data": data, "status": 1, "errors": nil, "messages": nil, "warnings": nil, "metadata": map[string]any{}}
+	if mod != nil && err == nil {
+		out["data"], out["status"] = mod.Data, mod.Status
+		for k, l := range map[string][]string{"errors": mod.Errors, "messages": mod.Messages, "warnings": mod.Warnings} {
+			if len(l) > 0 {
+				out[k] = l
+			}
+		}
+		if len(mod.Metadata) > 0 {
+			out["metadata"] = mod.Metadata
+		}
+	}
 	if err != nil {
 		out["data"], out["status"], out["errors"] = nil, 0, []string{compatReason(err)}
 	}
 	return out
+}
+
+func isFile(name string) bool {
+	fi, err := os.Stat(name)
+	return name != "" && err == nil && fi.Mode().IsRegular()
+}
+
+// plugin calls a function of a plugin; it runs as the account.
+func (c *compatCall) plugin(module, fn string) (*rpc.CompatModResult, error) {
+	off, err := c.s.offOf(c.r.Context(), c.user)
+	if err != nil {
+		return nil, err
+	}
+	r := &rpc.CompatModResult{}
+	return r, c.s.Agent.Call(c.r.Context(), rpc.MCompatMod, rpc.CompatMod{User: c.user.Username, Module: module, Func: fn, Args: c.args, Off: off}, r)
 }
 
 func (c *compatCall) api2(module, fn string) map[string]any {
@@ -516,6 +546,21 @@ func (s *Server) compatLocal(w http.ResponseWriter, r *http.Request) {
 		c.user = &u
 	} else if a, err := s.compatAccount(c, in.User); err == nil {
 		c.user = a
+	}
+	if in.API == "wrap" { // the root part of a plugin, for the account on the other side only
+		var out []byte
+		err := error(compatErr("The account does not exist or has no hosting."))
+		if uid != 0 {
+			err = s.Agent.Call(r.Context(), rpc.MCompatWrap, rpc.CompatWrap{User: u.Username, Name: in.Module, Func: in.Func, Data: in.Args.Get("data")}, &out)
+		}
+		c.args = nil // may hold secrets of the plugin
+		c.log("wrap", in.Module+"::"+in.Func, err)
+		if err != nil {
+			writeJSON(w, 200, map[string]string{"error": compatReason(err)})
+			return
+		}
+		writeJSON(w, 200, map[string]string{"data": string(out)})
+		return
 	}
 	if in.API == "api2" {
 		writeJSON(w, 200, c.api2(in.Module, in.Func))

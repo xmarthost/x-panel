@@ -63,7 +63,7 @@ var tools = map[string][]string{
 	"restartsrv_apache_php_fpm": {Base + "/scripts/restartsrv_apache_php_fpm"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
 }
 
-var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/Whostmgr", Templates, Templates + "/master_templates", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Icons, Theme, Items, Theme + "/branding",
+var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/Cpanel/Config/Httpd", Base + "/Whostmgr", Templates, Templates + "/master_templates", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Icons, Theme, Items, Theme + "/branding",
 	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata"}
 
 func Active() bool { _, err := os.Stat(p(Marker)); return err == nil }
@@ -94,6 +94,31 @@ func envType() string {
 	}
 }
 
+// ModuleRunner runs, as an account, what plugins bring for accounts.
+const ModuleRunner = Base + "/bin/xpanel-module.pl"
+
+var (
+	reModule = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,60}$`)
+	reWrap   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,60}/[A-Za-z][A-Za-z0-9_]{0,60}$`)
+)
+
+// ModuleFile is the file with the functions of a plugin for accounts, "" for
+// a name that is none.
+func ModuleFile(module string) string {
+	if !reModule.MatchString(module) {
+		return ""
+	}
+	return Root + Base + "/Cpanel/API/" + module + ".pm"
+}
+
+// WrapFile is the part of a plugin that needs root, by its name "Vendor/Program".
+func WrapFile(name string) string {
+	if !reWrap.MatchString(name) {
+		return ""
+	}
+	return Root + Base + "/bin/admin/" + name
+}
+
 func content() map[string][]byte {
 	m := map[string][]byte{Base + "/version": []byte(Version + "\n"), Var + "/envtype": []byte(envType())}
 	for name, at := range tools {
@@ -101,8 +126,8 @@ func content() map[string][]byte {
 			m[f] = fmt.Appendf(nil, tool, name)
 		}
 	}
-	for src, dst := range map[string]string{"cpanel.php": Base + "/php/cpanel.php", "WHM.php": Base + "/php/WHM.php", "php.sh": Base + "/3rdparty/bin/php", "php-cgi.sh": Base + "/3rdparty/bin/php-cgi", "perl.sh": Base + "/3rdparty/bin/perl", "Httpd.pm": Base + "/Cpanel/Config/Httpd.pm",
-		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "master.tmpl": Templates + "/master_templates/master.tmpl"} {
+	for src, dst := range map[string]string{"cpanel.php": Base + "/php/cpanel.php", "WHM.php": Base + "/php/WHM.php", "php.sh": Base + "/3rdparty/bin/php", "php-cgi.sh": Base + "/3rdparty/bin/php-cgi", "perl.sh": Base + "/3rdparty/bin/perl", "Httpd.pm": Base + "/Cpanel/Config/Httpd.pm", "Perms.pm": Base + "/Cpanel/Config/Httpd/Perms.pm",
+		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "module.pl": ModuleRunner, "master.tmpl": Templates + "/master_templates/master.tmpl"} {
 		b, err := files.ReadFile("files/" + src)
 		if err != nil {
 			panic(err)
@@ -112,16 +137,33 @@ func content() map[string][]byte {
 	return m
 }
 
-// TemplateInstall is the command that installs what Template.pm needs, nil when
-// it is there.
-func TemplateInstall() []string {
-	if exec.Command("/usr/bin/perl", "-MTemplate", "-MJSON::PP", "-e", "1").Run() == nil {
+// MissingInstall is the command that installs what plugins expect on a server,
+// nil when it is there: the Perl Template Toolkit for their pages, and the
+// commands "service" and "chkconfig" (LiteSpeed switches the web server with them).
+func MissingInstall() []string {
+	_, dnf := exec.LookPath("dnf")
+	var pk []string
+	if exec.Command("/usr/bin/perl", "-MTemplate", "-MJSON::PP", "-e", "1").Run() != nil {
+		if dnf != nil {
+			pk = append(pk, "libtemplate-perl")
+		} else {
+			pk = append(pk, "perl-Template-Toolkit", "perl-JSON-PP")
+		}
+	}
+	if dnf == nil {
+		for cmd, name := range map[string]string{"service": "initscripts-service", "chkconfig": "chkconfig"} {
+			if _, err := exec.LookPath(cmd); err != nil {
+				pk = append(pk, name)
+			}
+		}
+	}
+	if pk == nil {
 		return nil
 	}
-	if _, err := exec.LookPath("dnf"); err == nil {
-		return []string{"dnf", "-y", "-q", "install", "perl-Template-Toolkit", "perl-JSON-PP"}
+	if dnf == nil {
+		return append([]string{"dnf", "-y", "-q", "install"}, pk...)
 	}
-	return []string{"apt-get", "-y", "-q", "install", "libtemplate-perl"}
+	return append([]string{"apt-get", "-y", "-q", "install"}, pk...)
 }
 
 // On writes the files. Files of others with the same name are not replaced.
@@ -373,6 +415,18 @@ func Static(name string) bool {
 		return true
 	}
 	return false
+}
+
+// TemplatePath is the address of the files next to the templates of a plugin.
+const TemplatePath = "/templates"
+
+// TemplateFile gives the file of such an address, "" when it is none.
+func TemplateFile(path string) string {
+	parts := strings.Split(path, "/")
+	if filepath.Clean(path) != path || !strings.HasPrefix(path, TemplatePath+"/") || len(parts) < 4 || parts[2] == "master_templates" || !Static(path) && filepath.Ext(path) != ".json" {
+		return ""
+	}
+	return Root + Templates + strings.TrimPrefix(path, TemplatePath)
 }
 
 // ThemePath is the address of the plugins of accounts.

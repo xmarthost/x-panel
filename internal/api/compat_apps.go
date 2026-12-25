@@ -7,8 +7,10 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -138,7 +140,7 @@ func (s *Server) compatAllowed(r *http.Request, a compat.App) bool {
 }
 
 func pluginPath(p string) bool {
-	return strings.HasPrefix(p, compat.CGIPath+"/") || strings.HasPrefix(p, compat.ThemePath+"/") || strings.HasPrefix(p, compat.IconPath+"/")
+	return strings.HasPrefix(p, compat.CGIPath+"/") || strings.HasPrefix(p, compat.TemplatePath+"/") || strings.HasPrefix(p, compat.ThemePath+"/") || strings.HasPrefix(p, compat.IconPath+"/")
 }
 
 // mountPlugins serves the pages of plugins at the addresses they expect.
@@ -157,10 +159,37 @@ func (s *Server) mountPlugins(r chi.Router, realm string) {
 			http.ServeFile(w, r, f)
 		})
 	}
+	if realm == RealmAdmin { // pictures, scripts and texts next to the templates of a registered plugin
+		r.Get(compat.TemplatePath+"/*", func(w http.ResponseWriter, r *http.Request) {
+			f, ok := compat.TemplateFile(r.URL.Path), false
+			if userOf(r) == nil && f != "" { // pages name these files without the token: it is in the address of the page
+				if u, err := url.Parse(r.Referer()); err == nil && u.Host == r.Host {
+					if m := reCompatPage.FindString(u.Path); m != "" {
+						http.Redirect(w, r, m+r.URL.RequestURI(), http.StatusFound)
+						return
+					}
+				}
+			}
+			if u := userOf(r); u != nil && f != "" && compat.Active() {
+				dir := "/" + strings.Split(r.URL.Path, "/")[2] + "/"
+				for _, a := range compat.Registered("whostmgr") {
+					ok = ok || s.compatAllowed(r, a) && slices.ContainsFunc(a.URLs, func(x string) bool { return strings.Contains(x+"/", dir) })
+				}
+			}
+			if fi, err := os.Stat(f); !ok || err != nil || !fi.Mode().IsRegular() {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Cache-Control", "private, max-age=3600")
+			http.ServeFile(w, r, f)
+		})
+	}
 	for _, m := range []string{"GET", "HEAD", "POST"} {
 		r.MethodFunc(m, at+"/*", h)
 	}
 }
+
+var reCompatPage = regexp.MustCompile(`^/cpsess[0-9]{10}`)
 
 var compatPass = []string{"Accept", "Accept-Language", "Content-Type", "User-Agent", "Referer", "X-Requested-With", "Origin"}
 
@@ -201,6 +230,13 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 		}
 	}
 	script := false
+	if base, ok := strings.CutSuffix(file, ".html"); ok && realm == RealmUser && !isFile(file) && isFile(file+".tt") {
+		if isFile(base + ".live.php") { // the same page without the frame of the other panel
+			http.Redirect(w, r, compatTokenPath(ss)+strings.TrimSuffix(in.Path, ".html")+".live.php", http.StatusSeeOther)
+			return
+		}
+		in.Path, file, script = in.Path+".tt", file+".tt", true
+	}
 	for _, part := range strings.Split(in.Path, "/") {
 		if e := filepath.Ext(part); e == ".php" || e == ".cgi" || e == ".pl" {
 			script = true

@@ -18,7 +18,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"sync"
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
@@ -96,35 +95,23 @@ func (s *Server) verifyRoot(ctx context.Context, pw string) (bool, string, error
 
 type rootTicketKey struct{}
 
-// rootTicketMem holds the tickets by session, in memory only: after a restart
-// of the panel the terminal asks for the password once.
-type rootTicketMem struct {
-	mu sync.Mutex
-	m  map[string]string
+// rootTicketCookie holds the ticket in the browser that logged in, for the
+// address of the terminal only. The panel keeps no copy: the database alone
+// opens no shell.
+const rootTicketCookie = "xp_rt"
+
+var reRootTicket = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func (s *Server) setRootTicket(w http.ResponseWriter, sessionPath, ticket string, life int) {
+	http.SetCookie(w, &http.Cookie{Name: rootTicketCookie, Value: ticket, Path: sessionPath + "/api/v1/admin/terminal", HttpOnly: true,
+		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
 }
 
-func (t *rootTicketMem) put(session, ticket string) {
-	if session == "" || ticket == "" {
-		return
+func rootTicket(r *http.Request) string {
+	if c, err := r.Cookie(rootTicketCookie); err == nil && reRootTicket.MatchString(c.Value) {
+		return c.Value
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.m == nil || len(t.m) > 1000 {
-		t.m = map[string]string{}
-	}
-	t.m[session] = ticket
-}
-
-func (t *rootTicketMem) get(session string) string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.m[session]
-}
-
-func (t *rootTicketMem) drop(session string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	delete(t.m, session)
+	return ""
 }
 
 // EnsureRoot adds the administrator "root". It has no password of its own.

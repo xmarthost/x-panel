@@ -183,3 +183,12 @@ func TestHooks(t *testing.T) {
 		t.Error(Hooks())
 	}
 }
+
+func TestTemplateFile(t *testing.T) {
+	for in, ok := range map[string]bool{"/templates/jb/libraries/main.js": true, "/templates/jb/app/lang/en/a.json": true, "/templates/jb/index.tmpl": false, "/templates/a.js": false,
+		"/templates/jb/../../x.js": false, "/templates/master_templates/x.js": false, "/templates/jb/.x.js": false, "/other/jb/x.js": false, "": false} {
+		if f := TemplateFile(in); (f != "") != ok {
+			t.Errorf("%s: %q", in, f)
+		}
+	}
+}

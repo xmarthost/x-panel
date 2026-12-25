@@ -13,8 +13,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -97,16 +100,59 @@ func (a *Agent) rootPassword(ctx context.Context, p rpc.RootPasswordParams) (rpc
 // user. term.open is not one of them: it stays for hosting accounts.
 var rootTermIO = map[string]bool{rpc.MTermRead: true, rpc.MTermWrite: true, rpc.MTermResize: true, rpc.MTermClose: true}
 
-// ticketStore keeps hashes of the tickets that rootVerify gave out.
+// ticketStore keeps hashes of the tickets that rootVerify gave out, also in a
+// file only root can reach: an update or a restart must not end them.
 type ticketStore struct {
-	mu sync.Mutex
-	m  map[[32]byte]time.Time
+	mu   sync.Mutex
+	m    map[[32]byte]time.Time
+	read bool
+}
+
+var rootTicketFile = "/var/lib/xpanel-root/tickets.json" // tests change it
+
+// load and save are called with the lock held.
+func (t *ticketStore) load() {
+	if t.read {
+		return
+	}
+	t.read = true
+	if t.m == nil {
+		t.m = map[[32]byte]time.Time{}
+	}
+	b, err := os.ReadFile(rootTicketFile)
+	if err != nil {
+		return
+	}
+	l := map[string]int64{}
+	if json.Unmarshal(b, &l) != nil {
+		return
+	}
+	for k, end := range l {
+		if h, err := hex.DecodeString(k); err == nil && len(h) == 32 {
+			t.m[[32]byte(h)] = time.Unix(end, 0)
+		}
+	}
+}
+
+func (t *ticketStore) save() {
+	l := map[string]int64{}
+	for k, end := range t.m {
+		l[hex.EncodeToString(k[:])] = end.Unix()
+	}
+	b, err := json.Marshal(l)
+	if err != nil || os.MkdirAll(filepath.Dir(rootTicketFile), 0o700) != nil {
+		return
+	}
+	tmp := rootTicketFile + ".new"
+	if os.WriteFile(tmp, b, 0o600) == nil {
+		_ = os.Rename(tmp, rootTicketFile)
+	}
 }
 
 var rootTickets ticketStore
 
 const (
-	rootTicketLife = 24 * time.Hour
+	rootTicketLife = 31 * 24 * time.Hour // like the longest login by default
 	rootTicketMax  = 200
 )
 
@@ -118,9 +164,7 @@ func (t *ticketStore) issue(now time.Time) string {
 	s := hex.EncodeToString(b)
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if t.m == nil {
-		t.m = map[[32]byte]time.Time{}
-	}
+	t.load()
 	var oldest [32]byte
 	for k, end := range t.m {
 		if now.After(end) {
@@ -133,12 +177,14 @@ func (t *ticketStore) issue(now time.Time) string {
 		delete(t.m, oldest)
 	}
 	t.m[sha256.Sum256([]byte(s))] = now.Add(rootTicketLife)
+	t.save()
 	return s
 }
 
 func (t *ticketStore) valid(s string, now time.Time) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	t.load()
 	end, ok := t.m[sha256.Sum256([]byte(s))]
 	return ok && now.Before(end)
 }
@@ -147,7 +193,8 @@ func (t *ticketStore) valid(s string, now time.Time) bool {
 func (t *ticketStore) clear() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.m = nil
+	t.read, t.m = true, map[[32]byte]time.Time{}
+	t.save()
 }
 
 // termRootOpen starts a login shell of root. systemd runs it outside the

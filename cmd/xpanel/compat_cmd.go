@@ -57,9 +57,9 @@ func compatCmd(args []string) int {
 				}
 			}
 		}
-		if argv := compat.TemplateInstall(); argv != nil {
+		if argv := compat.MissingInstall(); argv != nil {
 			if out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput(); err != nil {
-				fmt.Fprintf(os.Stderr, "warning: pages written for the Perl Template Toolkit will not open: %v %s\n", err, out)
+				fmt.Fprintf(os.Stderr, "warning: some plugins will not work: %v %s\n", err, out)
 			}
 		}
 		if err := compat.On(); err != nil {
@@ -251,6 +251,44 @@ func httpdUnit() string {
 	return "httpd"
 }
 
+// jsonArgs adds the arguments of a JSON object, for "--input=json". A list
+// becomes the same argument several times.
+func jsonArgs(r io.Reader, to url.Values) error {
+	d := json.NewDecoder(r)
+	d.UseNumber()
+	m := map[string]any{}
+	if err := d.Decode(&m); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil // nothing was sent
+		}
+		return err
+	}
+	for k, v := range m {
+		l, ok := v.([]any)
+		if !ok {
+			l = []any{v}
+		}
+		for _, x := range l {
+			switch x := x.(type) {
+			case nil:
+			case bool:
+				to.Add(k, map[bool]string{true: "1", false: "0"}[x])
+			case string:
+				to.Add(k, x)
+			case json.Number:
+				to.Add(k, x.String())
+			default:
+				b, err := json.Marshal(x)
+				if err != nil {
+					return err
+				}
+				to.Add(k, string(b))
+			}
+		}
+	}
+	return nil
+}
+
 func compatCall(name string, in []string) int {
 	format, user, words := "yaml", "", []string{}
 	args := url.Values{}
@@ -260,6 +298,11 @@ func compatCall(name string, in []string) int {
 			format = a[len("--output="):]
 		case strings.HasPrefix(a, "--user="):
 			user = a[len("--user="):]
+		case a == "--input=json":
+			if err := jsonArgs(io.LimitReader(os.Stdin, 32<<20), args); err != nil {
+				fmt.Fprintln(os.Stderr, "the input is not a JSON object:", err)
+				return 2
+			}
 		case strings.HasPrefix(a, "--"):
 			fmt.Fprintln(os.Stderr, "unknown option", a)
 			return 2

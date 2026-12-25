@@ -30,5 +30,5 @@
 <div class="tv" bind:this={el}></div>
 
 <style>
-	.tv { background: #0b0f14; height: 70vh; min-height: 22rem; padding: 8px; border-radius: var(--radius); overflow: hidden; }
+	.tv { background: #0b0f14; height: calc(100vh - 300px); min-height: 20rem; max-height: 46rem; padding: 8px; border-radius: var(--radius); overflow: hidden; }
 </style>

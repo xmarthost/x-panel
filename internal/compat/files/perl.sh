@@ -1,3 +1,4 @@
 #!/bin/sh
 # Installed by "xpanel compat on".
-exec /usr/bin/perl "$@"
+# scripts find the modules of this folder without naming it
+exec /usr/bin/perl -I/usr/local/cpanel "$@"

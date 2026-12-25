@@ -50,12 +50,22 @@ func TestRootPasswordValidation(t *testing.T) {
 	if _, err := a.termRootOpen(context.Background(), rpc.TermRootOpen{Password: "wrong"}); err == nil {
 		t.Fatal("root shell without the password")
 	}
+	swap(t, &rootTicketFile, t.TempDir()+"/d/tickets.json")
 	now := time.Now()
 	k := rootTickets.issue(now)
-	if !rootTickets.valid(k, now) || rootTickets.valid(k+"0", now) || rootTickets.valid(k, now.Add(25*time.Hour)) {
+	if again := (&ticketStore{}); !again.valid(k, now) || again.valid("x", now) {
+		t.Fatal("a ticket does not live through a restart")
+	}
+	if b, err := os.ReadFile(rootTicketFile); err != nil || strings.Contains(string(b), k) {
+		t.Fatal("the file must hold hashes only", err)
+	}
+	if !rootTickets.valid(k, now) || rootTickets.valid(k+"0", now) || rootTickets.valid(k, now.Add(32*24*time.Hour)) {
 		t.Fatal("ticket")
 	}
 	rootTickets.clear()
+	if (&ticketStore{}).valid(k, now) {
+		t.Fatal("cleared, but not in the file")
+	}
 	if _, err := a.termRootOpen(context.Background(), rpc.TermRootOpen{Ticket: k}); err == nil {
 		t.Fatal("a ticket from before the change of the password")
 	}

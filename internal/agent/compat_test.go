@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,5 +104,71 @@ func TestCompatAnswer(t *testing.T) {
 	}
 	if _, err := run("Fatal error"); err == nil {
 		t.Error("no page was accepted")
+	}
+}
+
+func TestCompatModule(t *testing.T) {
+	if _, err := exec.LookPath("/usr/bin/perl"); err != nil {
+		t.Skip("no perl")
+	}
+	e := newTestEnv(t)
+	swap(t, &compat.Root, t.TempDir())
+	swap(t, &compatOwner, func(uint32) bool { return false })
+	if err := os.MkdirAll(compat.Root+"/usr/local/bin", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := compat.On(); err != nil {
+		t.Fatal(err)
+	}
+	put := func(f, text string, mode os.FileMode) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(text), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(compat.ModuleFile("Demo"), `package Cpanel::API::Demo;
+use Cpanel::API (); use Cpanel::Locale (); use Cpanel::Logger (); use Cpanel::Wrap (); use Cpanel::JSON::XS;
+sub show { my ($a, $r) = @_; print "noise"; if (!main::hasfeature('demo')) { $r->error('No [_1]', 'demo'); return 0 }
+  $r->message('hello'); $r->data({ x => $a->get('x'), back => decode_json('{"k":1}')->{k} }); return 1 }
+1;`, 0o644)
+	call := func(p rpc.CompatMod) (rpc.CompatModResult, error) {
+		v, err := e.a.compatMod(t.Context(), p)
+		r, _ := v.(rpc.CompatModResult)
+		return r, err
+	}
+	r, err := call(rpc.CompatMod{User: "tenant", Module: "Demo", Func: "show", Args: map[string][]string{"x": {"é"}}})
+	if err != nil || r.Status != 1 || !strings.Contains(string(r.Data), `"back":1`) || !strings.Contains(string(r.Data), `\u00e9`) || len(r.Messages) != 1 {
+		t.Error(r, string(r.Data), err)
+	}
+	if r, err := call(rpc.CompatMod{User: "tenant", Module: "Demo", Func: "show", Off: []string{"demo"}}); err != nil || r.Status != 0 || r.Errors[0] != "No demo" {
+		t.Error("feature:", r, err)
+	}
+	if r, err := call(rpc.CompatMod{User: "tenant", Module: "Demo", Func: "none"}); err != nil || r.Status != 0 {
+		t.Error("a function that does not exist:", r, err)
+	}
+	for _, m := range []string{"../Demo", "None", "", "Demo.pm"} {
+		if _, err := call(rpc.CompatMod{User: "tenant", Module: m, Func: "show"}); err == nil {
+			t.Error("module", m)
+		}
+	}
+	put(compat.WrapFile("Vendor/Prog"), "#!/bin/sh\nread a b\necho \"$1 $a $b\"", 0o700)
+	swap(t, &compatRoot, func(ctx context.Context, argv, _ []string, _ string) (*exec.Cmd, error) {
+		return exec.CommandContext(ctx, argv[0], argv[1:]...), nil
+	})
+	v, err := e.a.compatWrap(t.Context(), rpc.CompatWrap{User: "tenant", Name: "Vendor/Prog", Func: "do", Data: "abc="})
+	if b, _ := v.([]byte); err != nil || !strings.HasSuffix(string(b), " do abc=\n") {
+		t.Error(string(b), err)
+	}
+	for _, p := range []rpc.CompatWrap{{Name: "Vendor/../x", Func: "do"}, {Name: "Prog", Func: "do"}, {Name: "Vendor/Prog", Func: "do it"}, {Name: "Vendor/Prog", Func: "do", Data: "a\nb"}, {Name: "Vendor/None", Func: "do"}} {
+		p.User = "tenant"
+		if _, err := e.a.compatWrap(t.Context(), p); err == nil {
+			t.Error("started", p)
+		}
+	}
+	if _, err := e.a.compatWrap(t.Context(), rpc.CompatWrap{User: "root", Name: "Vendor/Prog", Func: "do"}); err == nil {
+		t.Error("for root")
 	}
 }

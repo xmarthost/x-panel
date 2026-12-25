@@ -1597,7 +1597,8 @@
 		"move_help": "The files are copied while the website keeps running. The account stops only for the short final step. If anything fails, it stays where it is.",
 		"partition_only": "This server has one home partition. Mount another disk at /home2 (or /home3, …) to see it here.",
 		"moved": "{user} was moved to {to}.",
-		"move_failed": "{user} was not moved and is unchanged: {error}"
+		"move_failed": "{user} was not moved and is unchanged: {error}",
+		"preview": "Look at the website on the address of the server"
 	},
 	"newacc": {
 		"desc": "One step creates the Linux user, home directory, quota, PHP-FPM pool, Nginx/Apache site, DNS zone, mail domain and DKIM key.",

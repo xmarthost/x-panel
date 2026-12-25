@@ -2,6 +2,28 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.3.3 — 2026-12-25 (unsigned test release)
+
+### Added
+- List Accounts: the IP address of an account opens its website as `http://ADDRESS/~user/`, also before the domain points here.
+- `whmapi1`: `--input=json`, `listresellers`, `configureservice`.
+- Plugins that bring functions for accounts (`Cpanel/API/*.pm`), a part that needs root (`bin/admin/VENDOR/PROGRAM`) or
+  Template Toolkit pages for accounts work. The functions and pages run as the account.
+- Files next to the templates of a plugin are served; plugins get the number of the user who is logged in.
+
+### Changed
+- `/~user` works on the server's own address for every account unless it was set otherwise in "Apache mod_userdir".
+  On the domains of other accounts it stays off.
+- The Terminal of the server administration does not ask for the root password again after a login with it. The proof stays in the browser that
+  logged in, ends with the login or a new root password, and the panel keeps no copy. Logins without the root password are still asked.
+- Pages of plugins are as high as their content, so only the browser scrolls. The Terminal stays inside its box.
+
+### Fixed
+- LiteSpeed could not take the place of Apache: a setting of the panel for the service `httpd` started Apache again,
+  and the command `service` was missing. Changes of EasyApache 4 work while LiteSpeed is active,
+  and the service ends an Apache that was left running outside of it.
+- JetBackup 5: "exit status 203" instead of its page (SELinux), and its service ended every few seconds.
+
 ## 1.3.2 — 2026-12-25 (unsigned test release)
 
 ### Added

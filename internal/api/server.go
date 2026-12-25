@@ -87,7 +87,6 @@ type Server struct {
 	routers   map[string]http.Handler // compat.go: the routers, for requests of the compatibility functions
 	mail      mailConfState           // mailconf.go
 	svc       svcState                // svcconf.go
-	tickets   rootTicketMem           // v12_session.go
 	ext       extState                // logins on their way to an external provider
 	ssl       autoSSLState            // autossl.go
 	geo       geoDB                   // bruteforce.go
@@ -899,6 +898,9 @@ func (s *Server) housekeeping(ctx context.Context) {
 	}
 	s.svcStart(ctx)
 	s.mailTick(ctx)
+	if err := s.userdirSync(ctx); err != nil {
+		s.Log.Warn("user directories", "err", err)
+	}
 	watch := time.NewTicker(svcWatchEvery)
 	defer watch.Stop()
 	for {

@@ -39,6 +39,8 @@ func init() {
 		"php_set_vhost_versions":         whmPHPSet,
 		"listips":                        whmListIPs,
 		"sync_files":                     func(c *compatCall) (any, error) { return nil, c.s.compatFiles(c.r.Context(), true) },
+		"listresellers":                  whmListResellers,
+		"configureservice":               whmConfigureService,
 		"systemloadavg":                  whmLoad,
 	}
 }
@@ -102,6 +104,39 @@ func lim(n int64, unit string) string {
 		return "unlimited"
 	}
 	return strconv.FormatInt(n, 10) + unit
+}
+
+func whmListResellers(c *compatCall) (any, error) {
+	var all []compatAcct
+	if err := c.call("GET", "/admin/accounts?limit=100000", nil, &all); err != nil {
+		return nil, err
+	}
+	l := []string{}
+	for _, a := range all {
+		if a.Role == "reseller" {
+			l = append(l, a.Username)
+		}
+	}
+	sort.Strings(l)
+	return map[string]any{"reseller": l}, nil
+}
+
+// whmConfigureService: the services of this server are always on and watched,
+// so only a request that says the same succeeds.
+func whmConfigureService(c *compatCall) (any, error) {
+	name := c.arg("service")
+	if name == "" {
+		return nil, needArg("service")
+	}
+	if !slices.Contains([]string{"httpd", "exim", "named", "mysql", "imap", "pop", "ftpd", "sshd", "crond", "apache_php_fpm"}, name) {
+		return nil, compatErr("The service “" + name + "” does not exist.")
+	}
+	for _, k := range []string{"enabled", "monitored"} {
+		if v := c.arg(k); v != "" && v != "1" {
+			return nil, compatErr("The service “" + name + "” cannot be switched off with this function.")
+		}
+	}
+	return nil, nil
 }
 
 func whmVersion(*compatCall) (any, error) { return map[string]any{"version": CompatVersion}, nil }

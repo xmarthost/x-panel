@@ -305,8 +305,8 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 	if err != nil {
 		return nil, err
 	}
-	if t, ok := r.Context().Value(rootTicketKey{}).(string); ok && impersonator == 0 {
-		s.tickets.put(auth.SHA256Hex(tok), t)
+	if t, ok := r.Context().Value(rootTicketKey{}).(string); ok && t != "" && impersonator == 0 {
+		s.setRootTicket(w, sessPrefix+urlTok, t, life)
 	}
 	if impersonator == 0 && box == "" {
 		if _, err := s.Store.DB.Exec(`UPDATE users SET last_login_at=?, last_login_ip=? WHERE id=?`, now, s.clientIP(r), u.ID); err != nil {

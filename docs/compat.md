@@ -19,6 +19,9 @@ with the EasyApache 4 packages, so plugins that need it require a server with Ea
 | `/usr/local/cpanel/php/cpanel.php`, `WHM.php` | Our classes for pages of plugins |
 | `bin/register_appconfig`, `unregister_appconfig`, `show_appconfig`, `is_registered_with_appconfig` | Plugins of the server administration |
 | `scripts/install_plugin`, `uninstall_plugin`, `bin/register_cpanelplugin`, `unregister_cpanelplugin` | Entries on the tools page of the accounts, with their own groups |
+| `Cpanel/API/NAME.pm` of a plugin | Called for `NAME::function` of the account API. It runs as the account; `bin/xpanel-module.pl` holds our answers to the few modules it may use |
+| `bin/admin/VENDOR/PROGRAM` of a plugin | The part that needs root. Started by the agent with the number of the account that asks; only files root alone can change |
+| `/templates/PLUGIN/...` | Pictures, scripts and texts next to the templates of a registered plugin |
 | `bin/manage_hooks` | Commands that run when something happens (below) |
 | `scripts/rebuildhttpdconf`, `restartsrv_httpd`, `restartsrv_apache_php_fpm`, `update_apachectl`, `bin/rebuild_phpconf` | Our own generator and service actions |
 | `whmapi1`, `uapi`, `cpapi2` | API functions on the command line, YAML or JSON |

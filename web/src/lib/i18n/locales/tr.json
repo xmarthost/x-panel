@@ -1597,7 +1597,8 @@
 		"move_help": "Dosyalar web sitesi çalışırken kopyalanır. Hesap yalnızca kısa son adımda durur. Bir hata olursa hesap olduğu yerde kalır.",
 		"partition_only": "Bu sunucuda tek ana dizin bölümü var. Burada görmek için /home2 (veya /home3, …) konumuna başka bir disk bağlayın.",
 		"moved": "{user}, {to} bölümüne taşındı.",
-		"move_failed": "{user} taşınmadı ve değişmedi: {error}"
+		"move_failed": "{user} taşınmadı ve değişmedi: {error}",
+		"preview": "Siteye sunucunun adresinden bak"
 	},
 	"newacc": {
 		"desc": "Tek adımda Linux kullanıcısı, ana dizin, kota, PHP-FPM havuzu, Nginx/Apache sitesi, DNS bölgesi, e-posta alanı ve DKIM anahtarı oluşturulur.",
