@@ -800,7 +800,7 @@
       "name": "Apache-2.0"
     },
     "title": "xPanel API",
-    "version": "1.4.11"
+    "version": "1.4.12"
   },
   "openapi": "3.1.0",
   "paths": {

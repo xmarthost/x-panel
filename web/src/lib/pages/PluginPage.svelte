@@ -35,7 +35,7 @@
 			const e = d.documentElement, over = e.scrollHeight - e.clientHeight;
 			if (over > 0) {
 				grown = Math.abs(over - last) < 4 ? grown + 1 : 0; last = over;
-				if (grown > 12) high = 0; else high = Math.min(e.scrollHeight + 1, 30000); // + 1: the height is rounded, and half a pixel is enough for a second scroll bar
+				if (grown > 12) high = 0; else high = Math.min(e.scrollHeight + (d.defaultView.innerHeight - e.clientHeight) + 1, 30000); // with the bar at the bottom of a page that is too wide; + 1: the height is rounded, and half a pixel is enough for a second scroll bar
 			} else if (high && d.body.offsetTop + d.body.scrollHeight < high - 40) high = d.body.offsetTop + d.body.scrollHeight + 20;
 		};
 		// Not at every picture: a box that opens slowly must not look like a page without end.

@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.12 — 2026-12-25 (unsigned test release)
+
+### Fixed
+- The second scroll bar came back on a plugin page that became too wide, such as with the list of CloudLinux's setup wizard open.
+
 ## 1.4.11 — 2026-12-25 (unsigned test release)
 
 ### Added

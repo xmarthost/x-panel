@@ -2,6 +2,13 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.12
+
+| Check | Result | Notes |
+|---|---|---|
+| Second scroll bar with the list of the setup wizard open, with 1.4.11 | FAIL | Test VPS: the page is 15 pixels too wide, and its bar at the bottom was not counted. Fixed in 1.4.12 |
+| The same height as 1.4.12 calculates it | PASS | Test VPS, set by hand on the open page: the bar at the side is gone |
+
 ## 1.4.11
 
 | Check | Result | Notes |
@@ -10,6 +17,8 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Hooks for a new and a removed database user, map of database users | PASS | VM: both commands ran, the user is in the account's file and gone again |
 | `configureservice` with `monitored=0` and `1` | PASS | VM: MariaDB is taken off the list of the Service Manager and put back |
 | Address of an installed package | PASS | VM: x86_64 and noarch; the first form gave the i686 package |
+| MySQL Governor through the wizard, "retry" after the upgrade to 1.4.11 | PASS | Test VPS: MariaDB 10.11.19 became 10.11.20-cll-lve in about 14 minutes, the database server was away for 4 of them; tables and users are the same as before, all tables OK, sites answer 200 |
+| Direct download of CloudLinux's own packages from the address given | FAIL, no effect | Their mirror answers 403 without the licence; the installer then takes the same packages with `yum` |
 
 ## 1.4.10
 
