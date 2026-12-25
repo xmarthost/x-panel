@@ -310,6 +310,21 @@ func TestCompatPlugins(t *testing.T) {
 	if w := get(e.user, s, "/frontend/jupiter/hi/index.live.php"); w.Code != 303 {
 		t.Errorf("without the token in the address: %d", w.Code)
 	}
+	for _, x := range []struct{ path, referer, to string }{
+		{"/3rdparty/x/en.json", "http://example.com" + cp + "/frontend/jupiter/hi/index.live.php", cp + "/3rdparty/x/en.json"},
+		{"/3rdparty/x/en.json", "http://evil.e2e.test" + cp + "/a", "/login"}, {"/3rdparty/x/en.json", "http://example.com/login", "/login"},
+		{"/3rdparty/x/a.cgi", "http://example.com" + cp + "/a", "/login"}, {"/3rdparty/x/en.json", "", "/login"},
+	} { // a text that the page names without its token
+		r := httptest.NewRequest("GET", x.path, nil)
+		r.AddCookie(s.cookie)
+		r.RemoteAddr = s.ip + ":9"
+		r.Header.Set("Referer", x.referer)
+		w := httptest.NewRecorder()
+		e.user.ServeHTTP(w, r)
+		if l := w.Header().Get("Location"); l != x.to {
+			t.Errorf("%+v: %d %q", x, w.Code, l)
+		}
+	}
 	if w := get(e.user, s, s.base+"/frontend/jupiter/dynamicui/dynamicui_hi.conf"); w.Code != 404 {
 		t.Errorf("conf: %d", w.Code)
 	}

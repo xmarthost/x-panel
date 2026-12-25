@@ -300,12 +300,35 @@ func Prepare() error {
 	if err := writeUnit(); err != nil {
 		return err
 	}
-	if _, err := os.Stat(distro.EA4PHP); err != nil {
-		if _, err := write(distro.EA4PHP, "default: ea-php83\n"); err != nil {
-			return err
+	old, _ := os.ReadFile(distro.EA4PHP) //nolint:errcheck // not there on a new server
+	_, err := write(distro.EA4PHP, phpConf(string(old), PHPInstalled()))
+	return err
+}
+
+// phpConf lists the default version and the installed ones with their handler,
+// as "ea-php83: none"; other software learns from it which there are. "none":
+// PHP-FPM or LiteSpeed runs the scripts, not a handler of Apache.
+func phpConf(old string, installed []string) string {
+	def, had := "ea-php83", map[string]string{}
+	for _, l := range strings.Split(old, "\n") {
+		k, v, ok := strings.Cut(l, ":")
+		if k, v = strings.TrimSpace(k), strings.Trim(v, " '\"\t\r"); !ok || v == "" {
+			continue
+		} else if k == "default" {
+			def = v
+		} else {
+			had[k] = v
 		}
 	}
-	return nil
+	b := "default: " + def + "\n"
+	for _, n := range installed {
+		h := had[n]
+		if h == "" {
+			h = "none"
+		}
+		b += n + ": " + h + "\n"
+	}
+	return b
 }
 
 // link makes path a symbolic link; anything else that is there stays.

@@ -2,6 +2,20 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.6
+
+Test VPS: CloudLinux 9.9 Shared Pro (converted from AlmaLinux 9.9) with LiteSpeed, JetBackup 5 and Softaculous. Two test accounts.
+
+| Check | Result | Notes |
+|---|---|---|
+| CloudLinux Manager in xPanel WHM: wizard, Dashboard, Users with their limits | PASS | In the browser. Found and fixed: the page was missing after an update of the package |
+| `cldiag --all` | PASS | 0 errors |
+| New accounts get limits by themselves | PASS | `lvectl list-user` |
+| CPU limit: three busy PHP processes under LiteSpeed share one core; memory limit: a script that wants 1.3 GB with 1 GB is stopped | PASS | |
+| CageFS: an account sees only its own folder in `/home` and cannot open a file of the other, in the shell and as PHP of its website | PASS | Found and fixed: `php.conf` had no list of the PHP versions, so the first setup failed |
+| PHP Selector: one account from 8.3 to 7.4, the other stays | PASS | With `selectorctl` |
+| Pages of CloudLinux for accounts | FAIL in 1.4.5 | "Session expired"; fixed in this version |
+
 ## 1.4.5
 
 Test VPS: AlmaLinux 9.9 with LiteSpeed, EasyApache 4 packages, JetBackup 5 and Softaculous. Virtual machine: AlmaLinux 9.9.
@@ -11,7 +25,7 @@ Test VPS: AlmaLinux 9.9 with LiteSpeed, EasyApache 4 packages, JetBackup 5 and S
 | Conversion of the VPS to CloudLinux 9 Shared Pro with its own script, licence, restart | PASS | Kernel module loaded; websites, mail, DNS, databases and the panel run as before |
 | The Perl modules, hooks with a weight, account lists, `--output json` | PASS | Virtual machine |
 | A plugin with `.html.tt`, `.live.pl`, shared files and a CGI program for accounts; webmail programs and paths outside stay closed | PASS | Virtual machine |
-| CloudLinux Manager in xPanel WHM and for accounts, LVE limits, CageFS, PHP Selector | NOT RUN | On the VPS after this release |
+| CloudLinux Manager in xPanel WHM and for accounts, LVE limits, CageFS, PHP Selector | See 1.4.6 | |
 
 ## 1.4.4
 

@@ -354,18 +354,23 @@ func whmListPkgs(c *compatCall) (any, error) {
 		return nil, err
 	}
 	out := []map[string]any{}
+	for _, p := range l {
+		out = append(out, compatPackage(p))
+	}
+	return map[string]any{"pkg": out}, nil
+}
+
+// compatPackage names the limits of a package as plugins know them.
+func compatPackage(p store.Package) map[string]any {
 	yesno := func(b bool) string {
 		if b {
 			return "y"
 		}
 		return "n"
 	}
-	for _, p := range l {
-		out = append(out, map[string]any{"name": p.Name, "QUOTA": lim(p.DiskMB, ""), "BWLIMIT": lim(p.BandwidthMB, ""), "MAXADDON": lim(p.MaxDomains, ""), "MAXSUB": lim(p.MaxSubdomains, ""), "MAXPARK": lim(p.MaxAliases, ""),
-			"MAXPOP": lim(p.MaxEmail, ""), "MAXSQL": lim(p.MaxDB, ""), "MAXFTP": lim(p.MaxFTP, ""), "MAXLST": lim(p.MaxLists, ""), "MAX_EMAILACCT_QUOTA": lim(p.MailQuotaMB, ""), "MAX_EMAIL_PER_HOUR": lim(p.HourlyMail, ""),
-			"HASSHELL": yesno(p.Shell == "jailed" || p.Shell == "normal"), "IP": yesno(p.DedicatedIP), "CGI": "n", "CPMOD": "jupiter", "LANG": cmpOr(p.Lang, "en"), "FEATURELIST": cmpOr(p.FeatureList, "default")})
-	}
-	return map[string]any{"pkg": out}, nil
+	return map[string]any{"name": p.Name, "QUOTA": lim(p.DiskMB, ""), "BWLIMIT": lim(p.BandwidthMB, ""), "MAXADDON": lim(p.MaxDomains, ""), "MAXSUB": lim(p.MaxSubdomains, ""), "MAXPARK": lim(p.MaxAliases, ""),
+		"MAXPOP": lim(p.MaxEmail, ""), "MAXSQL": lim(p.MaxDB, ""), "MAXFTP": lim(p.MaxFTP, ""), "MAXLST": lim(p.MaxLists, ""), "MAX_EMAILACCT_QUOTA": lim(p.MailQuotaMB, ""), "MAX_EMAIL_PER_HOUR": lim(p.HourlyMail, ""),
+		"HASSHELL": yesno(p.Shell == "jailed" || p.Shell == "normal"), "IP": yesno(p.DedicatedIP), "CGI": "n", "CPMOD": "jupiter", "LANG": cmpOr(p.Lang, "en"), "FEATURELIST": cmpOr(p.FeatureList, "default")}
 }
 
 func whmPkgInfo(c *compatCall) (any, error) {

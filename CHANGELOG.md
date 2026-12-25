@@ -2,6 +2,21 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.6 — 2026-12-25 (unsigned test release)
+
+### Added
+- `/var/cpanel/packages/NAME` for every package; lines that plugins add (the limits of CloudLinux) stay.
+- `/etc/cpanel/ea4/php.conf` lists the installed PHP versions: CageFS needs them.
+
+### Changed
+- "Resource Usage" of CloudLinux takes the place of our own where it is installed.
+
+### Fixed
+- `unregister_appconfig` with the file of a plugin: CloudLinux Manager could stay in the menu without its page after an update.
+- Pages of plugins for accounts: texts that they ask for without the token of the session led to the login page. The pages of
+  CloudLinux said that the session had expired.
+- The parent of a subdomain in `/etc/userdatadomains`.
+
 ## 1.4.5 — 2026-12-25 (unsigned test release)
 
 ### Added

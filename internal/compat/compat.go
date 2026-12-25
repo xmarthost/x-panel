@@ -266,6 +266,9 @@ func Off() error {
 	}
 	clean(Var+"/users", nil)
 	clean(Var+"/suspended", nil)
+	if err := writePackages(nil); err != nil {
+		return err
+	}
 	clean(Var+"/userdata", nil)
 	if err := os.Remove(p(Marker)); err != nil {
 		return err
@@ -603,6 +606,11 @@ func Tool(name string, args []string, out io.Writer) (code int, handled bool) {
 			n = args[0]
 		case 2:
 			svc, n = args[0], args[1]
+		}
+		if b, err := os.ReadFile(n); err == nil && strings.Contains(n, "/") { // the file it was registered with
+			if a, err := ParseApp(b); err == nil && a.Name != "" {
+				n = a.Name
+			}
 		}
 		n = strings.TrimSuffix(filepath.Base(n), ".conf")
 		if !reAppName.MatchString(n) {

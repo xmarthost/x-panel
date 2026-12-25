@@ -447,8 +447,9 @@ export function visibleGroups(realm, role, features) {
 		names['groups.' + id] = title;
 		return { id, icon: PlugZap, tools: [] };
 	});
+	const lve = extra.some((x) => x.id === 'x:lveresusage'); // CloudLinux limits the accounts and shows their use itself
 	return [...groups, ...own]
-		.map((g) => ({ ...g, tools: [...g.tools.filter((x) => (realm !== 'admin' || canSee(g, x, role)) && installed(x, features)), ...extra.filter((x) => x.in === g.id)] }))
+		.map((g) => ({ ...g, tools: [...g.tools.filter((x) => !(lve && x.id === 'resource_usage') && (realm !== 'admin' || canSee(g, x, role)) && installed(x, features)), ...extra.filter((x) => x.in === g.id)] }))
 		.filter((g) => g.tools.length);
 }
 

@@ -110,3 +110,12 @@ func TestKeepGlueOut(t *testing.T) {
 		t.Error(string(b))
 	}
 }
+
+func TestPHPConf(t *testing.T) {
+	if s := phpConf("", nil); s != "default: ea-php83\n" {
+		t.Error(s)
+	}
+	if s := phpConf("---\ndefault: 'ea-php84'\nea-php81: cgi\nea-php84: lsapi\n", []string{"ea-php83", "ea-php84"}); s != "default: ea-php84\nea-php83: none\nea-php84: lsapi\n" {
+		t.Error(s)
+	}
+}

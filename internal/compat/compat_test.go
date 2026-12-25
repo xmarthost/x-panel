@@ -84,6 +84,8 @@ func TestApps(t *testing.T) {
 	}
 	run(1, "is_registered_with_appconfig", "whostmgr", "hello")
 	run(0, "register_appconfig", f)
+	run(0, "unregister_appconfig", f) // by the file, whatever its name is
+	run(0, "register_appconfig", f)
 	run(0, "is_registered_with_appconfig", "whostmgr", "hello")
 	if s := run(0, "show_appconfig"); !strings.Contains(s, "Hello World") {
 		t.Error(s)
@@ -254,5 +256,31 @@ func TestHookList(t *testing.T) {
 	var m map[string]map[string][]map[string]any
 	if _, _ = Tool("manage_hooks", []string{"list", "--output=JSON"}, b); json.Unmarshal([]byte(b.String()), &m) != nil || len(m["Whostmgr"]["Accounts::Create"]) != 2 {
 		t.Error(b)
+	}
+}
+
+func TestPackageFiles(t *testing.T) {
+	at(t)
+	f := func(n string) string { return p(Var + "/packages/" + n) }
+	if err := WriteServer(Server{Packages: map[string]map[string]string{"small plan": {"QUOTA": "10"}, "../x": {"QUOTA": "1"}}}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(f("small plan"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(f("small plan"), append(b, "lve_cpu=50\n"...), 0o644)
+	_ = os.WriteFile(f("foreign"), []byte("QUOTA=1\n"), 0o644)
+	if err := WriteServer(Server{Packages: map[string]map[string]string{"small plan": {"QUOTA": "20"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(f("small plan")); string(b) != "QUOTA=20\n_XPANEL=1\nlve_cpu=50\n" {
+		t.Errorf("%s", b)
+	}
+	if err := WriteServer(Server{}); err != nil {
+		t.Fatal(err)
+	}
+	if have(Var+"/packages/small plan") || !have(Var+"/packages/foreign") || have(Var+"/x") {
+		t.Error("wrong files removed or written")
 	}
 }

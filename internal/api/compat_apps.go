@@ -39,6 +39,10 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 	if err != nil {
 		return out, err
 	}
+	names := map[int64]string{}
+	for _, d := range doms {
+		names[d.ID] = d.Name
+	}
 	boxes, err := store.Select[store.Mailbox](ctx, s.Store.R, `SELECT * FROM mailboxes WHERE out_mode<>'allow' ORDER BY email`)
 	if err != nil {
 		return out, err
@@ -63,7 +67,10 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 			if d.UserID != u.ID {
 				continue
 			}
-			x := compat.Domain{Name: d.Name, Kind: d.Kind, Parent: d.ParentName, DocRoot: c.docroot(d)}
+			x := compat.Domain{Name: d.Name, Kind: d.Kind, DocRoot: c.docroot(d)}
+			if d.ParentID != nil {
+				x.Parent = names[*d.ParentID]
+			}
 			if v := s.phpFor(u, d); v != "" {
 				x.PHP = eaPHP(v)
 			}
@@ -72,6 +79,16 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 		out.Accounts = append(out.Accounts, a)
 	}
 	out.Server = compat.Server{Hostname: s.Cfg.Hostname, IP: s.serverIP(), Email: s.Store.Get("contact_email", ""), Nameservers: s.nameservers()}
+	out.Server.Packages = map[string]map[string]string{}
+	for _, p := range pk {
+		kv := map[string]string{}
+		for k, v := range compatPackage(p) {
+			if k != "name" {
+				kv[k] = fmt.Sprint(v)
+			}
+		}
+		out.Server.Packages[p.Name] = kv
+	}
 	return out, nil
 }
 
@@ -175,13 +192,8 @@ func (s *Server) mountPlugins(r chi.Router, realm string) {
 	if realm == RealmAdmin { // pictures, scripts and texts next to the templates of a registered plugin
 		r.Get(compat.TemplatePath+"/*", func(w http.ResponseWriter, r *http.Request) {
 			f, ok := compat.TemplateFile(r.URL.Path), false
-			if userOf(r) == nil && f != "" { // pages name these files without the token: it is in the address of the page
-				if u, err := url.Parse(r.Referer()); err == nil && u.Host == r.Host {
-					if m := reCompatPage.FindString(u.Path); m != "" {
-						http.Redirect(w, r, m+r.URL.RequestURI(), http.StatusFound)
-						return
-					}
-				}
+			if userOf(r) == nil && f != "" && compatOwnToken(w, r) {
+				return
 			}
 			if u := userOf(r); u != nil && f != "" && compat.Active() {
 				dir := "/" + strings.Split(r.URL.Path, "/")[2] + "/"
@@ -207,10 +219,28 @@ func (s *Server) mountPlugins(r chi.Router, realm string) {
 
 var reCompatPage = regexp.MustCompile(`^/cpsess[0-9]{10}`)
 
+// compatOwnToken: pages of plugins name some pictures, scripts and texts
+// without the token. It is in the address of the page that asks.
+func compatOwnToken(w http.ResponseWriter, r *http.Request) bool {
+	u, err := url.Parse(r.Referer())
+	if err != nil || u.Host != r.Host || r.Method != "GET" && r.Method != "HEAD" || !strings.HasPrefix(r.URL.Path, "/") || strings.HasPrefix(r.URL.Path, "//") {
+		return false
+	}
+	m := reCompatPage.FindString(u.Path)
+	if m == "" || reCompatPage.MatchString(r.URL.Path) {
+		return false
+	}
+	http.Redirect(w, r, m+r.URL.RequestURI(), http.StatusFound)
+	return true
+}
+
 var compatPass = []string{"Accept", "Accept-Language", "Content-Type", "User-Agent", "Referer", "X-Requested-With", "Origin", "X-Csrftoken"}
 
 func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string) {
 	u, ss := userOf(r), sessionOf(r)
+	if u == nil && (compat.Static(r.URL.Path) || strings.HasSuffix(r.URL.Path, ".json")) && compatOwnToken(w, r) {
+		return
+	}
 	if u == nil || ss == nil || r.Context().Value(kToken) != nil { // people only, with the token in the address
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return

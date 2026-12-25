@@ -263,12 +263,65 @@ func clean(dir string, keep []string) {
 	}
 }
 
+const oursPackage = "_XPANEL=1"
+
+var reKey = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,40}$`)
+
+// writePackages writes /var/cpanel/packages/NAME. Plugins add lines of their
+// own to these files (CloudLinux its limits: lve_cpu=...), which stay.
+func writePackages(l map[string]map[string]string) error {
+	dir := Var + "/packages"
+	for name, kv := range l {
+		if name == "" || name == "extensions" || len(name) > 200 || strings.HasPrefix(name, ".") || strings.ContainsAny(name, "/\x00\r\n") {
+			continue
+		}
+		old, err := os.ReadFile(p(dir + "/" + name))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		lines := []string{oursPackage}
+		for _, o := range strings.Split(string(old), "\n") {
+			k, _, ok := strings.Cut(o, "=")
+			if _, mine := kv[k]; ok && !mine && o != oursPackage {
+				lines = append(lines, o)
+			}
+		}
+		for k, v := range kv {
+			if !reKey.MatchString(k) {
+				return fmt.Errorf("package %q: key %q", name, k)
+			}
+			lines = append(lines, k+"="+clean1(v))
+		}
+		slices.Sort(lines)
+		if t := strings.Join(lines, "\n") + "\n"; t != string(old) { // its time tells plugins that it was changed
+			if err := write(dir+"/"+name, []byte(t), 0o644); err != nil {
+				return err
+			}
+		}
+	}
+	have, _ := os.ReadDir(p(dir)) //nolint:errcheck // not there: nothing to remove
+	for _, e := range have {
+		if _, ok := l[e.Name()]; ok || !e.Type().IsRegular() {
+			continue
+		}
+		f := p(dir + "/" + e.Name())
+		if b, err := os.ReadFile(f); err == nil && slices.Contains(strings.Split(string(b), "\n"), oursPackage) {
+			if err := os.Remove(f); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // Server is what /etc/wwwacct.conf says.
 type Server struct {
 	Hostname    string   `json:"hostname"`
 	IP          string   `json:"ip"`
 	Email       string   `json:"email"`
 	Nameservers []string `json:"nameservers"`
+
+	Packages map[string]map[string]string `json:"packages"` // name: QUOTA, MAXPOP ...
 }
 
 const (
@@ -278,6 +331,9 @@ const (
 
 // WriteServer renews /etc/wwwacct.conf unless somebody else wrote it.
 func WriteServer(v Server) error {
+	if err := writePackages(v.Packages); err != nil {
+		return err
+	}
 	if b, err := os.ReadFile(p(wwwacct)); err == nil && !strings.HasPrefix(string(b), oursHead) {
 		return nil
 	}
