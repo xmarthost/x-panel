@@ -1,6 +1,6 @@
 # Built with internal/ea4/rpm/build.sh; the result is embedded in the binaries.
 Name:           xpanel-ea4-config
-Version:        1.0
+Version:        1.1
 Release:        1
 Summary:        Connects the EasyApache 4 packages with xPanel
 License:        Apache-2.0
@@ -13,6 +13,8 @@ Provides:       ea-webserver
 Provides:       ea-apache24-mod_bwlimited = 1000.0
 Provides:       ea-php-cli = 1000.0
 Provides:       ea-php-cli-lsphp = 1000.0
+# Passenger itself is free software; it asks for this one by name only.
+Provides:       ea-passenger-runtime = 1000.0
 # Statistics programs of the distribution ask for a web server of this name.
 Provides:       httpd = 2.4.1000
 Provides:       webserver

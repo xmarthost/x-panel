@@ -166,7 +166,7 @@ func uapiPHPVhosts(c *compatCall) (any, error) {
 	out := []any{}
 	for _, d := range l {
 		if d.Kind != "alias" {
-			out = append(out, map[string]any{"account": c.user.Username, "vhost": d.Name, "version": eaPHP(c.s.phpFor(c.user, d)), "documentroot": c.docroot(d), "homedir": c.user.Home, "main_domain": yn(d.Kind == "main"), "php_fpm": 1})
+			out = append(out, map[string]any{"account": c.user.Username, "vhost": d.Name, "version": eaPHP(c.s.phpFor(c.user, d)), "documentroot": c.docroot(d), "homedir": c.user.Home, "main_domain": yn(d.Kind == "main"), "php_fpm": phpFPM()})
 		}
 	}
 	return out, nil

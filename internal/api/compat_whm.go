@@ -10,6 +10,7 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/store"
 )
 
@@ -561,6 +562,10 @@ func whmPHPVhosts(c *compatCall) (any, error) {
 	return map[string]any{"versions": out}, nil
 }
 
+// phpFPM: Apache hands the scripts to PHP-FPM, LiteSpeed runs them itself. The
+// PHP Selector of CloudLinux works only for sites without PHP-FPM.
+func phpFPM() int { return yn(!ea4.Replaced()) }
+
 func vhostPHP(d compatDom, def string) map[string]any {
 	src := map[string]any{"domain": d.Name}
 	v := cmpOr(d.PHPVersion, d.acct.PHPVersion)
@@ -568,7 +573,7 @@ func vhostPHP(d compatDom, def string) map[string]any {
 		v, src = def, map[string]any{"system_default": 1}
 	}
 	return map[string]any{"account": d.acct.Username, "account_owner": d.acct.OwnerName, "vhost": d.Name, "version": eaPHP(v), "documentroot": d.root(), "homedir": d.home(), "main_domain": yn(d.Kind == "main"),
-		"is_suspended": yn(d.acct.Status == "suspended"), "php_fpm": 1, "php_fpm_pool_parms": map[string]any{}, "phpversion_source": src}
+		"is_suspended": yn(d.acct.Status == "suspended"), "php_fpm": phpFPM(), "php_fpm_pool_parms": map[string]any{}, "phpversion_source": src}
 }
 
 func parseEAPHP(v string) string {
