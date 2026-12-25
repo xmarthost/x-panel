@@ -65,11 +65,13 @@ var tools = map[string][]string{
 	"rebuild_phpconf":         {Base + "/bin/rebuild_phpconf"},
 	"rebuildhttpdconf":        {Base + "/scripts/rebuildhttpdconf"}, "restartsrv_httpd": {Base + "/scripts/restartsrv_httpd"},
 	"restartsrv_apache_php_fpm": {Base + "/scripts/restartsrv_apache_php_fpm"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
+	"restartsrv_mysql": {Base + "/scripts/restartsrv_mysql"}, "rebuild_dbmap": {Base + "/scripts/rebuild_dbmap"},
+	"update_local_rpm_versions": {Base + "/scripts/update_local_rpm_versions"}, "register_hooks": {Base + "/bin/register_hooks"},
 	"startcpsrvd": {Base + "/etc/init/startcpsrvd"}, "distro_changed_hook": {Base + "/scripts/distro_changed_hook"},
 }
 
 var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/Cpanel/Config/Httpd", Base + "/Whostmgr", Templates, Templates + "/master_templates", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Icons, Theme, Items, Theme + "/branding",
-	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata", Var + "/suspended", Base + "/base/3rdparty", WebReg}
+	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata", Var + "/suspended", dbMaps, rpmVersions, Base + "/base/3rdparty", WebReg}
 
 func Active() bool { _, err := os.Stat(p(Marker)); return err == nil }
 
@@ -270,6 +272,10 @@ func Off() error {
 		return err
 	}
 	clean(Var+"/userdata", nil)
+	cleanMaps(nil)
+	if b, err := os.ReadFile(p(cpConfig)); err == nil && strings.HasPrefix(string(b), oursLine) {
+		_ = os.Remove(p(cpConfig))
+	}
 	if err := os.Remove(p(Marker)); err != nil {
 		return err
 	}

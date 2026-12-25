@@ -2,7 +2,9 @@ package compat
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -184,6 +186,80 @@ func TestHooks(t *testing.T) {
 	run(1, "delete", "script", "/bin/true --x")
 	if len(Hooks()) != 1 {
 		t.Error(Hooks())
+	}
+}
+
+func TestDatabaseFiles(t *testing.T) {
+	root := at(t)
+	if err := On(); err != nil {
+		t.Fatal(err)
+	}
+	a := Account{User: "alice", Domain: "alice.e2e.test", DBs: []string{"alice_shop"}, DBUsers: map[string][]string{"alice_web": {"alice_shop"}, "alice_new": nil}}
+	if err := Write([]Account{a, {User: "bob", Domain: "bob.e2e.test"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := WriteServer(Server{DB: "10.11"}); err != nil {
+		t.Fatal(err)
+	}
+	if have(dbMaps + "/bob.json") {
+		t.Error("an account without databases has a file")
+	}
+	if b, _ := os.ReadFile(p(cpConfig)); !strings.Contains(string(b), "\nmysql-version=10.11\n") {
+		t.Errorf("%s", b)
+	}
+	if perl, err := exec.LookPath("perl"); err == nil { // the modules plugins use, on these files
+		ours := map[string]string{"/var/cpanel": root + "/var/cpanel"}
+		inc := t.TempDir()
+		err := filepath.WalkDir("files/perl", func(f string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, err := os.ReadFile(f)
+			if err != nil {
+				return err
+			}
+			s := string(b)
+			for k, v := range ours {
+				s = strings.ReplaceAll(s, k, v)
+			}
+			to := filepath.Join(inc, strings.TrimPrefix(filepath.ToSlash(f), "files/perl"))
+			if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+				return err
+			}
+			return os.WriteFile(to, []byte(s), 0o644)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command(perl, "-I"+inc, "-e", `use strict; use warnings;
+			use Cpanel::CleanINC (); use Cpanel::Usage (); use Cpanel::Update::Logger (); use Cpanel::RPM::Versions::File (); use Cpanel::Sys::Hostname ();
+			use Cpanel::TempFile (); use Cpanel::SysPkgs (); use Cpanel::OSSys (); use Cpanel::Config::LoadCpConf (); use Cpanel::Config::Users (); use Cpanel::DB (); use Cpanel::DB::Map (); use Whostmgr::Mysql::Upgrade ();
+			my %c = Cpanel::Config::LoadCpConf::loadcpconf();
+			my $m = Cpanel::DB::get_map( { cpuser => 'alice' } );
+			my $none = Cpanel::DB::Map->new( { cpuser => 'bob', db => 'MYSQL' } );
+			Cpanel::Update::Logger->new( { stdout => 1, log_level => 'info' } )->debug('hidden');
+			print join ' ', $c{'mysql-version'}, sort( keys %{ $m->{stash}{MYSQL}{dbusers} } ), scalar $none->get_databases, Cpanel::RPM::Versions::File->new( {} )->url( 'a;b', 1 ) eq '' ? 'none' : 'bad';`).CombinedOutput()
+		if err != nil || string(out) != "10.11 alice_new alice_web 0 none" {
+			t.Errorf("%v %s", err, out)
+		}
+	}
+	if err := Write([]Account{{User: "alice", Domain: "alice.e2e.test"}}); err != nil || have(dbMaps+"/alice.json") {
+		t.Error("the list of removed databases stays", err)
+	}
+	b := &strings.Builder{}
+	for _, x := range [][]string{{"--edit", "target_settings.MariaDB106", "installed"}, {"--edit", "target_settings.MySQL80", "unmanaged"}, {"--del", "target_settings.MySQL80"}, {"--del", "target_settings.MySQL57"}} {
+		if c, _ := Tool("update_local_rpm_versions", x, b); c != 0 {
+			t.Error(x, b)
+		}
+	}
+	if c, _ := Tool("update_local_rpm_versions", []string{"--edit", "x", "y"}, b); c == 0 {
+		t.Error("a wrong name is accepted")
+	}
+	if s, _ := os.ReadFile(p(rpmLocal)); !strings.HasSuffix(string(s), "target_settings:\n  MariaDB106: installed\n") {
+		t.Errorf("%s", s)
+	}
+	if err := Off(); err != nil || have(cpConfig) {
+		t.Error("settings stay", err)
 	}
 }
 

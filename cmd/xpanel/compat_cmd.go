@@ -191,6 +191,12 @@ func compatTool(args []string) int {
 		return sys("systemctl", "reload", httpdUnit())
 	case "restartsrv_httpd":
 		return sys("systemctl", "restart", httpdUnit())
+	case "restartsrv_mysql":
+		l, err := distro.Detect()
+		if err != nil {
+			return fail(err)
+		}
+		return sys("systemctl", "restart", l.MariaDBUnit)
 	case "restartsrv_apache_php_fpm":
 		out, err := exec.Command("systemctl", "list-units", "--plain", "--no-legend", "--state=active", "*php*fpm*").Output()
 		if err != nil {

@@ -125,22 +125,49 @@ func whmListResellers(c *compatCall) (any, error) {
 	return map[string]any{"reseller": l}, nil
 }
 
-// whmConfigureService: the services of this server are always on and watched,
-// so only a request that says the same succeeds.
+// whmServices are the names of the interface and what the services are called here.
+var whmServices = map[string][]string{"httpd": {"Apache", "Nginx", "LiteSpeed"}, "exim": {"Postfix"}, "named": {"PowerDNS"}, "mysql": {"MariaDB", "MySQL"}, "imap": {"Dovecot"}, "pop": {"Dovecot"},
+	"ftpd": {"Pure-FTPd"}, "sshd": {"OpenSSH"}, "crond": {"Cron"}, "apache_php_fpm": nil}
+
+// whmConfigureService: "monitored" is the same switch as in the Service
+// Manager. The services cannot be turned off here.
 func whmConfigureService(c *compatCall) (any, error) {
 	name := c.arg("service")
 	if name == "" {
 		return nil, needArg("service")
 	}
-	if !slices.Contains([]string{"httpd", "exim", "named", "mysql", "imap", "pop", "ftpd", "sshd", "crond", "apache_php_fpm"}, name) {
+	titles, ok := whmServices[name]
+	if !ok {
 		return nil, compatErr("The service “" + name + "” does not exist.")
 	}
-	for _, k := range []string{"enabled", "monitored"} {
-		if v := c.arg(k); v != "" && v != "1" {
-			return nil, compatErr("The service “" + name + "” cannot be switched off with this function.")
+	if v := c.arg("enabled"); v != "" && v != "1" {
+		return nil, compatErr("The service “" + name + "” cannot be switched off with this function.")
+	}
+	want := c.arg("monitored")
+	if want == "" || titles == nil && want == "1" {
+		return nil, nil
+	}
+	if want != "0" && want != "1" {
+		return nil, compatErr("The parameter “monitored” must be 0 or 1.")
+	}
+	now, err := c.s.svcManagerRows(c.r.Context())
+	if err != nil {
+		return nil, err
+	}
+	items := []SvcManagerItem{}
+	for _, x := range now {
+		if slices.Contains(titles, x.Name) {
+			x.Monitor = want == "1"
+			items = append(items, x.SvcManagerItem)
 		}
 	}
-	return nil, nil
+	if len(items) == 0 {
+		if want == "1" {
+			return nil, nil
+		}
+		return nil, compatErr("The service “" + name + "” is not monitored here.")
+	}
+	return nil, c.s.svcManagerSet(c.r, items)
 }
 
 func whmVersion(*compatCall) (any, error) { return map[string]any{"version": CompatVersion}, nil }

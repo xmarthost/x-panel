@@ -325,6 +325,16 @@ func (in *Installer) missingPackages(list []string) []string {
 	return miss
 }
 
+// withoutDB leaves the database server out when one is installed: it may come
+// from another maker (MySQL, or CloudLinux with MySQL Governor), and then the
+// distribution's packages would replace it.
+func withoutDB(pkgs []string) []string {
+	if !slices.ContainsFunc([]string{"/usr/sbin/mariadbd", "/usr/libexec/mariadbd", "/usr/sbin/mysqld", "/usr/libexec/mysqld"}, func(f string) bool { _, err := os.Stat(f); return err == nil }) {
+		return pkgs
+	}
+	return slices.DeleteFunc(slices.Clone(pkgs), func(p string) bool { return p == "mariadb-server" || p == "mariadb-client" || p == "mariadb" })
+}
+
 // upgradePackages installs only the packages a newer release added (for
 // example openssh-server in 0.3); installed packages are not upgraded here.
 func (in *Installer) upgradePackages(ctx context.Context) error {
@@ -336,7 +346,7 @@ func (in *Installer) upgradePackages(ctx context.Context) error {
 			return err
 		}
 	}
-	want := append(in.packageList(), V04Packages(in.L, in.O.Profile)...) // v0.4 instx
+	want := append(withoutDB(in.packageList()), V04Packages(in.L, in.O.Profile)...) // v0.4 instx
 	miss := in.missingPackages(want)
 	in.S.Packages = appendUnique(in.S.Packages, want...)
 	defer in.v04Optional(ctx) // v0.4 instx: optional packages, warnings only

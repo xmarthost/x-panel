@@ -407,6 +407,9 @@ func (s *Server) audit(r *http.Request, action, target, detail string, ok bool) 
 	}
 	if ok && strings.HasPrefix(action, "db.") {
 		defer s.dbxAfterDBChange(r, action) // v0.4 dbx.go: keep remote mirrors / limits in step
+		if u := userOf(r); u != nil {
+			defer s.compatDBEvent(u.Username, action, target, detail)
+		}
 	}
 	actorID, actor := int64(0), ""
 	if u := userOf(r); u != nil {

@@ -2,6 +2,15 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.11
+
+| Check | Result | Notes |
+|---|---|---|
+| MySQL Governor through the wizard, with 1.4.10 | FAIL | Test VPS: `Cpanel/CleanINC.pm` is missing; also the version of the server was given as MySQL 5.5. Fixed in 1.4.11 |
+| Hooks for a new and a removed database user, map of database users | PASS | VM: both commands ran, the user is in the account's file and gone again |
+| `configureservice` with `monitored=0` and `1` | PASS | VM: MariaDB is taken off the list of the Service Manager and put back |
+| Address of an installed package | PASS | VM: x86_64 and noarch; the first form gave the i686 package |
+
 ## 1.4.10
 
 | Check | Result | Notes |

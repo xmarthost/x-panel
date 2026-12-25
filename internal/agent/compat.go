@@ -130,7 +130,7 @@ func (a *Agent) compatRoutes() map[string]handler {
 		rpc.MCompatMod: bind(a.compatMod), rpc.MCompatWrap: bind(a.compatWrap)}
 }
 
-func (a *Agent) compatSync(_ context.Context, in rpc.CompatSync) (any, error) {
+func (a *Agent) compatSync(ctx context.Context, in rpc.CompatSync) (any, error) {
 	defer a.lock("compat")()
 	if !compat.Active() {
 		return rpc.Empty{}, nil
@@ -138,6 +138,7 @@ func (a *Agent) compatSync(_ context.Context, in rpc.CompatSync) (any, error) {
 	if err := compat.Write(in.Accounts); err != nil {
 		return nil, errf("action_failed", "%v", err)
 	}
+	in.Server.DB = dbVersion(ctx)
 	if err := compat.WriteServer(in.Server); err != nil {
 		return nil, errf("action_failed", "%v", err)
 	}
@@ -148,6 +149,23 @@ var (
 	reCompatHeader = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,60}$`)
 	reCompatToken  = regexp.MustCompile(`^(/cpsess[0-9]{10})?$`)
 )
+
+var reDBServer = regexp.MustCompile(`Ver (\d+\.\d+)\.\d+`)
+
+// dbVersion asks the program of the database server, so it also answers while
+// the server is stopped.
+func dbVersion(ctx context.Context) string {
+	for _, bin := range []string{"/usr/sbin/mariadbd", "/usr/libexec/mariadbd", "/usr/sbin/mysqld", "/usr/libexec/mysqld"} {
+		if _, err := os.Stat(bin); err != nil {
+			continue
+		}
+		out, err := run(ctx, nil, bin, "--no-defaults", "--version")
+		if m := reDBServer.FindStringSubmatch(string(out)); err == nil && m != nil {
+			return m[1]
+		}
+	}
+	return ""
+}
 
 // compatScript finds the file of an address; the rest is the path info.
 func compatScript(path, prefix, dir string) (file, info string, err error) {

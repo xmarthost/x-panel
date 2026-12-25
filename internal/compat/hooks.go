@@ -30,7 +30,9 @@ const hookFile = Var + "/hooks/xpanel.json"
 var HookEvents = []string{"System upcp pre", "System upcp post", "Whostmgr Accounts::Create post", "Whostmgr Accounts::Remove post", "Whostmgr Accounts::Modify post",
 	"Whostmgr Accounts::suspendacct post", "Whostmgr Accounts::unsuspendacct post", "Whostmgr Accounts::change_package post",
 	"Whostmgr Accounts::Remove pre", "Whostmgr Accounts::Modify pre", "PkgAcct Restore post", "Whostmgr Domain::delsubdomain post", "Whostmgr Domain::unpark post",
-	"Cpanel Api2::AddonDomain::addaddondomain post", "Cpanel Api2::SubDomain::addsubdomain post", "Cpanel Api2::SubDomain::changedocroot pre", "Cpanel Api2::SubDomain::changedocroot post"}
+	"Cpanel Api2::AddonDomain::addaddondomain post", "Cpanel Api2::SubDomain::addsubdomain post", "Cpanel Api2::SubDomain::changedocroot pre", "Cpanel Api2::SubDomain::changedocroot post",
+	"Cpanel UAPI::Mysql::create_user post", "Cpanel UAPI::Mysql::rename_user post", "Cpanel UAPI::Mysql::delete_user post",
+	"Cpanel UAPI::Mysql::create_database post", "Cpanel UAPI::Mysql::rename_database post", "Cpanel UAPI::Mysql::delete_database post"}
 
 func Hooks() []Hook {
 	var l []Hook
@@ -87,6 +89,9 @@ func manageHooks(args []string, out io.Writer) error {
 			fmt.Fprintf(out, "%s %s %s: %s\n", h.Category, h.Event, h.Stage, h.Command)
 		}
 		return nil
+	}
+	if len(words) > 0 && words[0] == "del" {
+		words[0] = "delete"
 	}
 	if len(words) != 3 || words[0] != "add" && words[0] != "delete" {
 		return usage

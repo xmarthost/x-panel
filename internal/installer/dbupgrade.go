@@ -3,6 +3,7 @@ package installer
 import (
 	"compress/gzip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -29,6 +30,9 @@ var dbPkgRE = regexp.MustCompile(`^(?i:mariadb)(-(client|client-compat|server|se
 func (in *Installer) UpgradeDB(ctx context.Context, to string, dump bool) error {
 	step := func(s string) { fmt.Fprintf(in.out, "== %s\n", s) }
 	in.log = io.MultiWriter(in.log, in.out)
+	if out, _ := exec.CommandContext(ctx, "rpm", "-qa", "cl-MariaDB*-server", "cl-MySQL*-server", "cl-Percona*-server").Output(); len(strings.TrimSpace(string(out))) > 0 { //nolint:errcheck // no rpm: not such a server
+		return errors.New("MySQL Governor looks after the database server; change its version with /usr/share/lve/dbgovernor/mysqlgovernor.py")
+	}
 	version, err := dbAsk(ctx, "SELECT VERSION()")
 	if err != nil {
 		return err

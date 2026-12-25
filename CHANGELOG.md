@@ -2,6 +2,18 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.11 — 2026-12-25 (unsigned test release)
+
+### Added
+- MySQL Governor of CloudLinux installs, also from the setup wizard: the Perl modules, commands and files it asks a panel for, among
+  them the version of the database server (`/var/cpanel/cpanel.config`) and the account of every database user (`/var/cpanel/databases`).
+- Plugins hear about new, renamed and removed databases and database users.
+
+### Fixed
+- `whmapi1 configureservice` switches the monitoring of a service off and on; it refused to before.
+- An upgrade leaves a database server of another maker alone (MySQL, or CloudLinux's with MySQL Governor).
+- A test measured the speed of the machine.
+
 ## 1.4.10 — 2026-12-25 (unsigned test release)
 
 ### Fixed

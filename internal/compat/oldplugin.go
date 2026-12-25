@@ -17,7 +17,11 @@ import (
 var more map[string]func([]string, io.Writer) error
 
 func init() {
-	more = map[string]func([]string, io.Writer) error{"manage_hooks": manageHooks,
+	more = map[string]func([]string, io.Writer) error{"manage_hooks": manageHooks, "register_hooks": registerHooks, "update_local_rpm_versions": rpmTargets,
+		"rebuild_dbmap": func(_ []string, out io.Writer) error {
+			fmt.Fprintln(out, "The panel writes the lists of databases itself, within a minute after a change.")
+			return nil
+		},
 		"rebuild_sprites": func(_ []string, out io.Writer) error {
 			fmt.Fprintln(out, "Every icon is a file of its own here; there is nothing to rebuild.")
 			return nil

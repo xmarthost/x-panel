@@ -46,6 +46,9 @@ type Account struct {
 	Resells bool              `json:"resells,omitempty"`  // may have accounts of its own
 	OutStop []string          `json:"out_stop,omitempty"` // mailboxes that may not send
 	OutHold []string          `json:"out_hold,omitempty"` // mailboxes whose mail waits
+	DBs     []string          `json:"dbs,omitempty"`
+	// DBUsers: the databases each database user may open
+	DBUsers map[string][]string `json:"db_users,omitempty"`
 }
 
 var (
@@ -70,7 +73,7 @@ func Write(l []Account) error {
 		}
 	}
 	all, main, owners, plans, data, res := []string{}, []string{}, []string{}, []string{}, []string{}, []string{}
-	keep, off, stop, hold := []string{}, []string{}, []string{}, []string{}
+	keep, off, stop, hold, maps := []string{}, []string{}, []string{}, []string{}, []string{}
 	for _, a := range l {
 		keep = append(keep, a.User)
 		stop, hold = append(stop, a.OutStop...), append(hold, a.OutHold...)
@@ -93,6 +96,12 @@ func Write(l []Account) error {
 		if err := writeAccount(a); err != nil {
 			return err
 		}
+		if len(a.DBs)+len(a.DBUsers) > 0 {
+			maps = append(maps, a.User+".json")
+			if err := writeMap(a); err != nil {
+				return err
+			}
+		}
 	}
 	for f, x := range map[string][]string{"/etc/userdomains": append(all, "*: nobody"), "/etc/trueuserdomains": main, "/etc/trueuserowners": owners, outSuspended: stop, outHold: hold} {
 		sort.Strings(x)
@@ -109,6 +118,7 @@ func Write(l []Account) error {
 	clean(Var+"/users", keep)
 	clean(Var+"/suspended", off)
 	clean(Var+"/userdata", keep)
+	cleanMaps(maps)
 	return nil
 }
 
@@ -322,6 +332,7 @@ type Server struct {
 	Nameservers []string `json:"nameservers"`
 
 	Packages map[string]map[string]string `json:"packages"` // name: QUOTA, MAXPOP ...
+	DB       string                       `json:"-"`        // version of the database server, e.g. 10.11; filled in by the agent
 }
 
 const (
@@ -332,6 +343,9 @@ const (
 // WriteServer renews /etc/wwwacct.conf unless somebody else wrote it.
 func WriteServer(v Server) error {
 	if err := writePackages(v.Packages); err != nil {
+		return err
+	}
+	if err := writeConfig(v.DB); err != nil {
 		return err
 	}
 	if b, err := os.ReadFile(p(wwwacct)); err == nil && !strings.HasPrefix(string(b), oursHead) {

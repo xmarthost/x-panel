@@ -47,6 +47,19 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 	if err != nil {
 		return out, err
 	}
+	type dbRow struct {
+		UserID int64  `db:"user_id"`
+		Name   string `db:"name"`
+		DB     string `db:"db"`
+	}
+	dbs, err := store.Select[dbRow](ctx, s.Store.R, `SELECT user_id, '' AS name, name AS db FROM databases ORDER BY name`)
+	if err != nil {
+		return out, err
+	}
+	dbu, err := store.Select[dbRow](ctx, s.Store.R, `SELECT u.user_id, u.name, COALESCE(d.name,'') AS db FROM db_users u LEFT JOIN db_grants g ON g.dbuser_id=u.id LEFT JOIN databases d ON d.id=g.db_id ORDER BY u.name, d.name`)
+	if err != nil {
+		return out, err
+	}
 	for i := range l {
 		u := &l[i]
 		a := compat.Account{User: u.Username, Owner: u.OwnerName, Domain: u.PrimaryDomain, IP: s.accountIP(ctx, u.ID), Home: u.Home, Email: u.Email, Plan: u.PackageName, Lang: u.Lang, Created: u.CreatedAt, Status: u.Status, Resells: u.Role == "reseller", Limits: map[string]string{}}
@@ -61,6 +74,24 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 			} else if b.UserID == u.ID {
 				a.OutStop = append(a.OutStop, b.Email)
 			}
+		}
+		for _, d := range dbs {
+			if d.UserID == u.ID {
+				a.DBs = append(a.DBs, d.DB)
+			}
+		}
+		for _, d := range dbu {
+			if d.UserID != u.ID {
+				continue
+			}
+			if a.DBUsers == nil {
+				a.DBUsers = map[string][]string{}
+			}
+			l := a.DBUsers[d.Name]
+			if d.DB != "" {
+				l = append(l, d.DB)
+			}
+			a.DBUsers[d.Name] = l // also without a database
 		}
 		c := compatCall{s: s, user: u}
 		for _, d := range doms {
@@ -115,9 +146,12 @@ func (s *Server) compatFiles(ctx context.Context, force bool) error {
 }
 
 func (s *Server) compatLoop(ctx context.Context) {
-	force := true
+	force, full := true, time.Now()
 	for {
 		s.compatDaily(ctx)
+		if time.Since(full) > time.Hour { // the version of the database server may be another one
+			force, full = true, time.Now()
+		}
 		if err := s.compatFiles(ctx, force); err != nil && ctx.Err() == nil {
 			s.Log.Warn("compatibility files", "err", err)
 		} else {
@@ -419,6 +453,34 @@ func (s *Server) compatEvent(action, account string) {
 			s.Log.Warn("compatibility files", "err", err)
 		}
 		s.compatSend(ctx, "Whostmgr", "Accounts::"+ev, "post", s.compatAbout(ctx, account))
+	}()
+}
+
+var compatDBEvents = map[string][]string{"db.create": {"create_database"}, "db.delete": {"delete_database"}, "db.rename": {"rename_database"}, "db.adopt": {"create_database"},
+	"db.user_create": {"create_user"}, "db.user_delete": {"delete_user"}, "db.user_rename": {"rename_user"}, "db.wizard": {"create_database", "create_user"}}
+
+// compatDBEvent tells plugins about a finished change of databases and their users.
+func (s *Server) compatDBEvent(account, action, name, other string) {
+	evs := compatDBEvents[action]
+	if evs == nil || !compat.Active() {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		if err := s.compatFiles(ctx, false); err != nil { // they read the files
+			s.Log.Warn("compatibility files", "err", err)
+		}
+		for _, ev := range evs {
+			args := map[string]string{"name": name}
+			switch {
+			case strings.HasPrefix(ev, "rename_"):
+				args = map[string]string{"oldname": name, "newname": other}
+			case action == "db.wizard" && ev == "create_user":
+				args["name"] = other
+			}
+			s.compatSend(ctx, "Cpanel", "UAPI::Mysql::"+ev, "post", map[string]any{"user": account, "args": args})
+		}
 	}()
 }
 
