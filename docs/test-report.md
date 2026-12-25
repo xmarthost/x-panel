@@ -13,6 +13,8 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | MultiPHP Manager of the account, handler changed in the one of the server | PASS | Test VPS |
 | Review of a change in EasyApache 4 on CloudLinux, with 1.5.0 | FAIL | Variables of the package sources were not read. Fixed in 1.5.1 |
 | The same with the script of 1.5.1 | PASS | Test VPS: 7 seconds |
+| Upgrade to 1.5.1; `alt-php84-phpiredis` installed through the wizard, Review to Provision | PASS | Test VPS: only this package, configuration tested and loaded, MariaDB of CloudLinux stays |
+| A whole profile of CloudLinux provisioned, `mod_lsapi` with Apache, a new server with CloudLinux | NOT RUN | |
 
 ## 1.5.0
 
