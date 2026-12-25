@@ -38,7 +38,7 @@ type QueueConfig struct {
 	Backoff       time.Duration // base backoff, doubled per attempt (default 1s)
 	StatePath     string        // JSON persistence of pending items ("" = none)
 	SaveInterval  time.Duration // periodic persistence (default 2s)
-	Poll          time.Duration // idle worker poll (default 20ms)
+	Poll          time.Duration // longest sleep of an idle worker (default 5s); new items wake it
 }
 
 // QueueStats are the queue metrics.
@@ -106,7 +106,7 @@ func NewQueue(cfg QueueConfig, h QueueHandler) (*Queue, error) {
 		cfg.SaveInterval = 2 * time.Second
 	}
 	if cfg.Poll <= 0 {
-		cfg.Poll = 20 * time.Millisecond
+		cfg.Poll = 5 * time.Second
 	}
 	q := &Queue{cfg: cfg, handler: h, perAcct: map[string][]*QueueItem{}, pending: map[string]*QueueItem{},
 		inflight: map[string]*QueueItem{}, redo: map[string]bool{}, wake: make(chan struct{}, 1),
@@ -153,18 +153,24 @@ func (q *Queue) insertLocked(it *QueueItem) error {
 	q.perAcct[it.Account] = append(q.perAcct[it.Account], it)
 	q.pending[it.key()] = it
 	q.dirty = true
+	q.signal()
+	return nil
+}
+
+// signal wakes one idle worker.
+func (q *Queue) signal() {
 	select {
 	case q.wake <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
 // next picks the next ready item round-robin across accounts.
-func (q *Queue) next() *QueueItem {
+// Without one it returns how long the caller can sleep.
+func (q *Queue) next() (*QueueItem, time.Duration) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	now := q.now()
+	now, wait := q.now(), q.cfg.Poll
 	n := len(q.accounts)
 	for i := 0; i < n; i++ {
 		idx := (q.rr + i) % n
@@ -176,7 +182,8 @@ func (q *Queue) next() *QueueItem {
 		}
 		for j := 0; j < lim; j++ {
 			it := list[j]
-			if it.NotBefore.After(now) {
+			if d := it.NotBefore.Sub(now); d > 0 {
+				wait = min(wait, d)
 				continue
 			}
 			if j == 0 {
@@ -199,10 +206,13 @@ func (q *Queue) next() *QueueItem {
 				q.rr = 0
 			}
 			q.dirty = true
-			return it
+			if len(q.pending) > 0 { // the next one is for another worker
+				q.signal()
+			}
+			return it, 0
 		}
 	}
-	return nil
+	return nil, wait
 }
 
 // Start launches the worker pool.
@@ -267,14 +277,16 @@ func (q *Queue) worker() {
 			return
 		default:
 		}
-		it := q.next()
+		it, wait := q.next()
 		if it == nil {
+			t := time.NewTimer(wait)
 			select {
 			case <-q.stop:
 				return
 			case <-q.wake:
-			case <-time.After(q.cfg.Poll):
+			case <-t.C:
 			}
+			t.Stop()
 			continue
 		}
 		err := q.run(it)

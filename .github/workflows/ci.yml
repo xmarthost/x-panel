@@ -23,7 +23,13 @@ jobs:
       - name: go build
         run: go build ./... && go build -tags dev ./...
       - name: go test
-        run: go test ./...
+        run: |
+          set -o pipefail
+          go test ./... 2>&1 | tee /tmp/test.log || {
+            # the names of the failed tests, readable without signing in
+            grep -E -A3 '^\s*--- FAIL|^panic:' /tmp/test.log | grep -v '^{' | head -30 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: install.sh signature tests
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq minisign

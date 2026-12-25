@@ -2,6 +2,17 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.8
+
+| Check | Result | Notes |
+|---|---|---|
+| Agent without work | PASS | VM: 865 ticks in 20 s before, 94 after. VPS before: about 10 % of a processor |
+| Malware scanner still sees new files at once | PASS | VM: test string and a PHP backdoor quarantined 2 s after they were written |
+| CloudLinux Manager: Packages, Options, Statistics | PASS | On the VPS with 1.4.7; the packages of the panel are in the list |
+| Python Selector: app made on the page of the account, opened as website | PASS | LiteSpeed needs `alt-python311-wsgi-lsapi` for it |
+| Node.js and Python apps, PHP Selector under Apache instead of LiteSpeed | NOT RUN | |
+| `go test` in CI | FAIL once in 1.4.7 | Not seen again in 13 runs of the API tests and 4 of the others here; CI now names the failed test |
+
 ## 1.4.7
 
 On the same VPS, after the upgrade to 1.4.6.

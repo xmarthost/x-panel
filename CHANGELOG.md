@@ -2,6 +2,12 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.8 — 2026-12-25 (unsigned test release)
+
+### Fixed
+- The agent used about 10 % of a processor without any work: the idle workers of the malware scanner woke up 200 times a second.
+  They sleep now until a file changes.
+
 ## 1.4.7 — 2026-12-25 (unsigned test release)
 
 ### Added

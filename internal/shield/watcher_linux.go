@@ -42,6 +42,7 @@ type Watcher struct {
 	stop     chan struct{}
 	done     chan struct{}
 	stopOnce sync.Once
+	wakeup   [2]int // a pipe: Close ends the wait for events with it
 }
 
 const watchMask = unix.IN_CLOSE_WRITE | unix.IN_MOVED_TO | unix.IN_CREATE | unix.IN_DELETE_SELF | unix.IN_MOVE_SELF
@@ -53,7 +54,12 @@ func NewWatcher(roots []string, account func(path string) string, onEvent func(F
 	if err != nil {
 		return nil, fmt.Errorf("inotify_init1: %w", err)
 	}
-	w := &Watcher{fd: fd, OnEvent: onEvent, Account: account, wds: map[int]string{}, byPath: map[string]int{},
+	var wakeup [2]int
+	if err := unix.Pipe2(wakeup[:], unix.O_CLOEXEC|unix.O_NONBLOCK); err != nil {
+		_ = unix.Close(fd)
+		return nil, fmt.Errorf("pipe: %w", err)
+	}
+	w := &Watcher{fd: fd, wakeup: wakeup, OnEvent: onEvent, Account: account, wds: map[int]string{}, byPath: map[string]int{},
 		stop: make(chan struct{}), done: make(chan struct{})}
 	w.cov.Mode = "inotify"
 	w.cov.MaxUserWatches = readProcInt("/proc/sys/fs/inotify/max_user_watches")
@@ -168,12 +174,12 @@ func (w *Watcher) loop() {
 			return
 		default:
 		}
-		fds := []unix.PollFd{{Fd: int32(w.fd), Events: unix.POLLIN}}
-		n, err := unix.Poll(fds, 200)
+		fds := []unix.PollFd{{Fd: int32(w.fd), Events: unix.POLLIN}, {Fd: int32(w.wakeup[0]), Events: unix.POLLIN}}
+		n, err := unix.Poll(fds, -1)
 		if err != nil && !errors.Is(err, unix.EINTR) {
 			return
 		}
-		if n <= 0 {
+		if n <= 0 || fds[0].Revents == 0 {
 			continue
 		}
 		rn, err := unix.Read(w.fd, buf)
@@ -244,8 +250,11 @@ func (w *Watcher) Close() error {
 	var err error
 	w.stopOnce.Do(func() {
 		close(w.stop)
+		_, _ = unix.Write(w.wakeup[1], []byte{0})
 		<-w.done
 		err = unix.Close(w.fd)
+		_ = unix.Close(w.wakeup[0])
+		_ = unix.Close(w.wakeup[1])
 	})
 	return err
 }

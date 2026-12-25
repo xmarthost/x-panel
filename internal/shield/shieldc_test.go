@@ -520,3 +520,33 @@ func TestFanotifyProbe(t *testing.T) {
 		t.Log("fanotify usable without root (CAP_SYS_ADMIN present)")
 	}
 }
+
+// Idle workers must sleep until there is something to do, without missing it,
+// and work side by side: each job here waits until all four are running.
+func TestQueueSleepsWhenIdle(t *testing.T) {
+	var all sync.WaitGroup
+	all.Add(4)
+	q, err := NewQueue(QueueConfig{Workers: 4, Debounce: 50 * time.Millisecond, Poll: time.Hour}, func(context.Context, QueueItem) error {
+		all.Done()
+		all.Wait()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.Start()
+	time.Sleep(20 * time.Millisecond)
+	for _, p := range []string{"/a", "/b", "/c", "/d"} {
+		if err := q.Enqueue("acct", p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	done := make(chan struct{})
+	go func() { all.Wait(); close(done) }()
+	select {
+	case <-done:
+		_ = q.Stop()
+	case <-time.After(10 * time.Second):
+		t.Fatal("an item was left waiting", q.Stats().Pending)
+	}
+}
