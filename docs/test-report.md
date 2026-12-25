@@ -2,6 +2,18 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.4
+
+Virtual machine: AlmaLinux 9.9, in the browser at 1440 by 800.
+
+| Check | Result | Notes |
+|---|---|---|
+| File Manager: height of bars, rows and tree, sizes of text and icons, widths of columns | PASS | Measured in the browser and compared with the reference |
+| A folder opened in the list and in the tree shows the sign of loading, then its contents | PASS | |
+| New folder, delete to the trash, restore, Back, search | PASS | After a change the rows stay while the list is read again |
+| Menu of the right mouse button for a file and for a folder; Leech Protection opens for that folder | PASS | |
+| Dark mode; File Manager for an account inside the administration panel | PASS | |
+
 ## 1.4.3
 
 | Check | Result | Notes |

@@ -41,6 +41,12 @@ func TestFileOps(t *testing.T) {
 	if len(r.Entries) != 1 || r.Entries[0].Name != "x.php" {
 		t.Fatalf("list: %+v", r.Entries)
 	}
+	// "no folders in it" is only said when it is true
+	for _, e := range must(rpc.FileOp{Op: "list", Path: ""}).Entries {
+		if e.Name == "public_html" && e.NoDirs {
+			t.Fatal("public_html has a folder in it")
+		}
+	}
 	// escapes
 	if _, err := Exec(root, rpc.FileOp{Op: "read", Path: "../" + filepath.Base(outside) + "/secret"}); err == nil {
 		t.Fatal("dotdot escape allowed")

@@ -78,6 +78,10 @@ func Exec(root *os.Root, op rpc.FileOp) (rpc.FileResult, error) {
 					fe.IsDir = true
 				}
 			}
+			// a folder counts itself, "." and the ".." of each folder in it; some file systems always say 1
+			if st, ok := info.Sys().(*syscall.Stat_t); ok && info.IsDir() && st.Nlink == 2 {
+				fe.NoDirs = true
+			}
 			res.Entries = append(res.Entries, fe)
 		}
 		sort.Slice(res.Entries, func(i, j int) bool {

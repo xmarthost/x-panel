@@ -39,7 +39,7 @@
 #   XPANEL_ALLOW_UNSIGNED=1  install an unsigned test release (only its checksum is compared) or a local build
 set -euo pipefail
 
-XPANEL_DEFAULT_VERSION="1.4.3"
+XPANEL_DEFAULT_VERSION="1.4.4"
 # Release signing public key (minisign). Set by `make release-keygen`; the
 # private key never enters the repository. "UNSET" makes this script refuse
 # to install anything (fail closed).

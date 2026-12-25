@@ -595,6 +595,7 @@ type FileEntry struct {
 	Perm    uint32 `json:"perm"`
 	IsDir   bool   `json:"is_dir"`
 	IsLink  bool   `json:"is_link"`
+	NoDirs  bool   `json:"no_dirs,omitempty"` // a folder without folders in it
 	ModUnix int64  `json:"mod_unix"`
 }
 

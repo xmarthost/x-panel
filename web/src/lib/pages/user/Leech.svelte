@@ -5,13 +5,13 @@
 	import { u } from '$lib/nav.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok } from '$lib/util.js';
-	import { loadSites, showing, ruleOf, replaced } from '$lib/websites.js';
+	import { loadSites, showing, ruleOf, replaced, dirAsked } from '$lib/websites.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import FolderTable from '$lib/components/FolderTable.svelte';
 	import FolderMenu from '$lib/components/FolderMenu.svelte';
 	let sites = $state(null), path = $state(''), cur = $state(null), hidden = $state(false), busy = $state('');
 	let max = $state(4), url = $state(''), mail = $state(false), email = $state(''), off = $state(true);
-	loadSites().then((r) => (sites = r)).catch((e) => { sites = []; showErr(e); });
+	loadSites().then((r) => { sites = r; const dir = dirAsked(r); if (dir && !cur) edit({ path: dir }); }).catch((e) => { sites = []; showErr(e); });
 	const rule = (p) => ruleOf(sites, p, 'privacy');
 	const now = $derived(cur ? rule(cur.path) : null);
 	function edit(e) { cur = e; const r = rule(e.path); max = r?.leech_max || 4; url = r?.leech_url ?? ''; email = r?.leech_email ?? ''; mail = !!email; off = r?.leech_max ? r.leech_disable !== false : true; }

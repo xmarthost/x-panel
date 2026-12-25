@@ -968,7 +968,7 @@
 		"search_in": "Aranacak yer",
 		"search_for": "şunun için",
 		"go_search": "Git",
-		"scope_all": "Tüm dosyalarınız",
+		"scope_all": "Tüm Dosyalarınız",
 		"scope_web": "yalnızca public_html",
 		"scope_here": "geçerli klasör",
 		"settings": "Ayarlar",
@@ -1027,7 +1027,12 @@
 		"do_zip": "Dosyaları Sıkıştır",
 		"do_unzip": "Dosyaları Çıkar",
 		"do_chmod": "İzinleri Değiştir",
-		"do_delete": "Onayla"
+		"do_delete": "Onayla",
+		"fetching": "Klasörün içeriği yükleniyor…",
+		"n_bytes": "{n} bayt",
+		"protect": "Parolayla Koru",
+		"leech": "Sızıntı Koruması",
+		"indexes": "Dizin Listelemeyi Yönet"
 	},
 	"ftp": {
 		"title": "FTP Hesapları",

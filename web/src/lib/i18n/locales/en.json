@@ -968,7 +968,7 @@
 		"search_in": "Search in",
 		"search_for": "for",
 		"go_search": "Go",
-		"scope_all": "All your files",
+		"scope_all": "All Your Files",
 		"scope_web": "only public_html",
 		"scope_here": "current folder",
 		"settings": "Settings",
@@ -1027,7 +1027,12 @@
 		"do_zip": "Compress File(s)",
 		"do_unzip": "Extract File(s)",
 		"do_chmod": "Change Permissions",
-		"do_delete": "Confirm"
+		"do_delete": "Confirm",
+		"fetching": "Loading the contents of the folder…",
+		"n_bytes": "{n} bytes",
+		"protect": "Password Protect",
+		"leech": "Leech Protect",
+		"indexes": "Manage Indexes"
 	},
 	"ftp": {
 		"title": "FTP Accounts",

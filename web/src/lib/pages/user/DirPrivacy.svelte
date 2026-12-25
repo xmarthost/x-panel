@@ -7,11 +7,11 @@
 	import PageHead from '$lib/components/PageHead.svelte';
 	import FolderTable from '$lib/components/FolderTable.svelte';
 	import FolderMenu from '$lib/components/FolderMenu.svelte';
-	import { loadSites, showing, ruleOf, replaced } from '$lib/websites.js';
+	import { loadSites, showing, ruleOf, replaced, dirAsked } from '$lib/websites.js';
 	import PasswordPair from '$lib/components/PasswordPair.svelte';
 	let sites = $state(null), path = $state(''), cur = $state(null), hidden = $state(false), busy = $state(false);
 	let on = $state(false), realm = $state(''), user = $state(''), pw = $state('');
-	const load = () => loadSites().then((r) => (sites = r)).catch((e) => { sites = []; showErr(e); });
+	const load = () => loadSites().then((r) => { sites = r; const dir = dirAsked(r); if (dir && !cur) edit({ path: dir }); }).catch((e) => { sites = []; showErr(e); });
 	load();
 	const where = (p) => showing(sites, p), rule = (p) => ruleOf(sites, p, 'privacy');
 	const now = $derived(cur ? rule(cur.path) : null);

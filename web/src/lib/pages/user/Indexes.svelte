@@ -4,13 +4,13 @@
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok } from '$lib/util.js';
-	import { loadSites, showing, ruleOf, replaced } from '$lib/websites.js';
+	import { loadSites, showing, ruleOf, replaced, dirAsked } from '$lib/websites.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import FolderTable from '$lib/components/FolderTable.svelte';
 	import FolderMenu from '$lib/components/FolderMenu.svelte';
 	let sites = $state(null), path = $state(''), cur = $state(null), hidden = $state(false), busy = $state(false), mode = $state('');
 	const MODES = ['', 'off', 'names', 'on'];
-	loadSites().then((r) => (sites = r)).catch((e) => { sites = []; showErr(e); });
+	loadSites().then((r) => { sites = r; const dir = dirAsked(r); if (dir && !cur) edit({ path: dir }); }).catch((e) => { sites = []; showErr(e); });
 	const now = (p) => ruleOf(sites, p, 'indexes')?.mode ?? '';
 	function edit(e) { cur = e; mode = now(e.path); }
 	async function save(e) {

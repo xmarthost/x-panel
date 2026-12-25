@@ -2,6 +2,16 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.4 — 2026-12-25 (unsigned test release)
+
+### Added
+- File Manager: a sign of loading in the list and in the folder tree while a folder opens, and a menu for the right mouse button,
+  which also leads to Directory Privacy, Leech Protection and Indexes of the folder.
+
+### Changed
+- File Manager: larger options, icons, rows and folder tree; folders without folders in them have no plus; links come last and
+  carry a chain; sizes in bytes are written out.
+
 ## 1.4.3 — 2026-12-25 (unsigned test release)
 
 ### Fixed
