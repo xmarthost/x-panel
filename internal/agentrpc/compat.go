@@ -32,16 +32,18 @@ type CompatHook struct {
 
 // CompatRun asks for one plugin page.
 type CompatRun struct {
-	User   string            `json:"user"`   // the account; "" = administration plugin
-	Remote string            `json:"remote"` // who is signed in
-	Path   string            `json:"path"`   // /cgi/... or /frontend/jupiter/...
-	Method string            `json:"method"`
-	Query  string            `json:"query"`
-	Host   string            `json:"host"`
-	IP     string            `json:"ip"`
-	Token  string            `json:"token"` // first part of the address
-	Header map[string]string `json:"header"`
-	Body   []byte            `json:"body"`
+	User    string            `json:"user"`              // the account; "" = administration plugin
+	Remote  string            `json:"remote"`            // who is signed in
+	Mailbox string            `json:"mailbox,omitempty"` // a webmail program opens this mailbox of the account
+	Path    string            `json:"path"`              // /cgi/... or /frontend/jupiter/...
+	Method  string            `json:"method"`
+	Query   string            `json:"query"`
+	Host    string            `json:"host"`
+	IP      string            `json:"ip"`
+	Token   string            `json:"token"` // first part of the address
+	Header  map[string]string `json:"header"`
+	Body    []byte            `json:"body"`
+	Rest    string            `json:"rest,omitempty"` // fetches the next part of an earlier answer; needs only user and mailbox
 }
 
 // CompatMod calls a function a plugin has brought for accounts.
@@ -74,4 +76,5 @@ type CompatPage struct {
 	Status int         `json:"status"`
 	Header [][2]string `json:"header"`
 	Body   []byte      `json:"body"`
+	Rest   string      `json:"rest,omitempty"` // more follows, see CompatRun.Rest
 }

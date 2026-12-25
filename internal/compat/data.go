@@ -43,6 +43,8 @@ type Account struct {
 	Status  string            `json:"status"`
 	Limits  map[string]string `json:"limits"` // MAXPOP and so on
 	Domains []Domain          `json:"domains"`
+	OutStop []string          `json:"out_stop,omitempty"` // mailboxes that may not send
+	OutHold []string          `json:"out_hold,omitempty"` // mailboxes whose mail waits
 }
 
 var (
@@ -67,9 +69,16 @@ func Write(l []Account) error {
 		}
 	}
 	all, main, owners := []string{}, []string{}, []string{}
-	keep := []string{}
+	keep, off, stop, hold := []string{}, []string{}, []string{}, []string{}
 	for _, a := range l {
 		keep = append(keep, a.User)
+		stop, hold = append(stop, a.OutStop...), append(hold, a.OutHold...)
+		if a.Status == "suspended" { // jobs of plugins wait
+			off = append(off, a.User)
+			if err := write(Var+"/suspended/"+a.User, []byte("# Written by xPanel.\n"), 0o644); err != nil {
+				return err
+			}
+		}
 		main = append(main, a.Domain+": "+a.User)
 		owners = append(owners, a.User+": "+orS(a.Owner, "root"))
 		for _, d := range a.Domains {
@@ -79,13 +88,14 @@ func Write(l []Account) error {
 			return err
 		}
 	}
-	for f, x := range map[string][]string{"/etc/userdomains": append(all, "*: nobody"), "/etc/trueuserdomains": main, "/etc/trueuserowners": owners} {
+	for f, x := range map[string][]string{"/etc/userdomains": append(all, "*: nobody"), "/etc/trueuserdomains": main, "/etc/trueuserowners": owners, outSuspended: stop, outHold: hold} {
 		sort.Strings(x)
 		if err := writeFor(f, []byte(Header+strings.Join(x, "\n")+"\n"), "mail"); err != nil {
 			return err
 		}
 	}
 	clean(Var+"/users", keep)
+	clean(Var+"/suspended", off)
 	clean(Var+"/userdata", keep)
 	return nil
 }
@@ -104,6 +114,12 @@ func writeFor(name string, b []byte, group string) error {
 	}
 	return nil
 }
+
+// mailboxes whose outgoing mail is stopped or held
+const (
+	outSuspended = "/etc/outgoing_mail_suspended_users"
+	outHold      = "/etc/outgoing_mail_hold_users"
+)
 
 func writeAccount(a Account) error {
 	kv := map[string]string{"USER": a.User, "OWNER": orS(a.Owner, "root"), "DNS": a.Domain, "IP": a.IP, "CONTACTEMAIL": a.Email, "PLAN": orS(a.Plan, "undefined"), "LOCALE": orS(a.Lang, "en"), "RS": "jupiter", "STARTDATE": strconv.FormatInt(a.Created, 10), "HASCGI": "0"}

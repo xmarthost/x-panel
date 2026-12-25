@@ -48,7 +48,7 @@ func newURLToken() (string, error) {
 }
 
 // panelHome are the addresses plugins use for "back to the panel".
-var panelHome = []string{"", "/scripts/command", "/frontend/jupiter", "/frontend/jupiter/index.html"}
+var panelHome = []string{"", "/scripts/command", "/frontend/jupiter", "/frontend/jupiter/index.html", "/webmail/jupiter", "/webmail/jupiter/index.html"}
 
 // sessionPath removes the token from the address and keeps it in the context.
 type sessionPath struct{ next http.Handler }
@@ -69,6 +69,10 @@ func (h sessionPath) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if strings.HasPrefix(r.URL.Path, compatPrefix) && slices.Contains(panelHome, strings.TrimSuffix(m[2], "/")) {
 		http.Redirect(w, r, sessPrefix+m[1]+"/", http.StatusSeeOther)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, compatPrefix) && strings.TrimSuffix(m[2], "/") == "/logout" && r.Method == http.MethodGet {
+		http.Redirect(w, r, sessPrefix+m[1]+"/logout", http.StatusSeeOther)
 		return
 	}
 	r2 := r.WithContext(context.WithValue(r.Context(), urlTokenKey{}, m[1]))

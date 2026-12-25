@@ -68,7 +68,7 @@ var tools = map[string][]string{
 }
 
 var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/Cpanel/Config/Httpd", Base + "/Whostmgr", Templates, Templates + "/master_templates", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Icons, Theme, Items, Theme + "/branding",
-	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata"}
+	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata", Var + "/suspended", Base + "/base/3rdparty", WebReg}
 
 func Active() bool { _, err := os.Stat(p(Marker)); return err == nil }
 
@@ -228,7 +228,7 @@ func Off() error {
 			return err
 		}
 	}
-	for _, f := range []string{"/etc/userdomains", "/etc/trueuserdomains", "/etc/trueuserowners"} {
+	for _, f := range []string{"/etc/userdomains", "/etc/trueuserdomains", "/etc/trueuserowners", outSuspended, outHold} {
 		if b, err := os.ReadFile(p(f)); err == nil && strings.HasPrefix(string(b), Header) {
 			_ = os.Remove(p(f))
 		}
@@ -237,6 +237,7 @@ func Off() error {
 		_ = os.Remove(p(wwwacct))
 	}
 	clean(Var+"/users", nil)
+	clean(Var+"/suspended", nil)
 	clean(Var+"/userdata", nil)
 	if err := os.Remove(p(Marker)); err != nil {
 		return err

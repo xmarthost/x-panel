@@ -74,6 +74,7 @@ var tweakCatalogue = func() []tweak {
 		num("logging", "events_retention_days", "90", "days", "", 1, 3650),
 		num("logging", "obsx_ret_incidents_days", "365", "days", "", 7, 3650),
 
+		tweak{Key: "webmail_app", Kind: "enum", Default: "installed", Options: []string{"installed", roundcubeID}, Group: "mail"},
 		num("mail", "mailbox_quota_default", "", "mb", "package", 1, 1<<30),
 		num("mail", "mail_queue_page_size", "500", "", "", 50, 5000),
 		num("mail", "mail_hourly_domain", "", "", "unlimited", 1, 1000000),

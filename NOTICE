@@ -80,6 +80,10 @@ full licence texts ship with the respective source distributions.
   @fontsource-variable/inter bundles the Inter font, SIL Open Font
   License 1.1, Copyright The Inter Project Authors.
 
+   The WordPress mark in the menu is from Simple Icons (CC0-1.0,
+   https://simpleicons.org/). WordPress is a trademark of the WordPress
+   Foundation; the mark only names the program it opens.
+
 ------------------------------------------------------------------------
 3. Downloaded by the installer at install time (not redistributed in the
    release archives; pinned by SHA-256)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -38,12 +39,23 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 	if err != nil {
 		return out, err
 	}
+	boxes, err := store.Select[store.Mailbox](ctx, s.Store.R, `SELECT * FROM mailboxes WHERE out_mode<>'allow' ORDER BY email`)
+	if err != nil {
+		return out, err
+	}
 	for i := range l {
 		u := &l[i]
 		a := compat.Account{User: u.Username, Owner: u.OwnerName, Domain: u.PrimaryDomain, IP: s.accountIP(ctx, u.ID), Home: u.Home, Email: u.Email, Plan: u.PackageName, Lang: u.Lang, Created: u.CreatedAt, Status: u.Status, Limits: map[string]string{}}
 		for _, p := range pk {
 			if u.PackageID != nil && p.ID == *u.PackageID {
 				a.Limits = map[string]string{"MAXPOP": lim(p.MaxEmail, ""), "MAXSQL": lim(p.MaxDB, ""), "MAXFTP": lim(p.MaxFTP, ""), "MAXSUB": lim(p.MaxSubdomains, ""), "MAXPARK": lim(p.MaxAliases, ""), "MAXADDON": lim(p.MaxDomains, ""), "MAXLST": lim(p.MaxLists, ""), "BWLIMIT": lim(p.BandwidthMB, "")}
+			}
+		}
+		for _, b := range boxes {
+			if b.UserID == u.ID && b.OutMode == "hold" {
+				a.OutHold = append(a.OutHold, b.Email)
+			} else if b.UserID == u.ID {
+				a.OutStop = append(a.OutStop, b.Email)
 			}
 		}
 		c := compatCall{s: s, user: u}
@@ -140,13 +152,14 @@ func (s *Server) compatAllowed(r *http.Request, a compat.App) bool {
 }
 
 func pluginPath(p string) bool {
-	return strings.HasPrefix(p, compat.CGIPath+"/") || strings.HasPrefix(p, compat.TemplatePath+"/") || strings.HasPrefix(p, compat.ThemePath+"/") || strings.HasPrefix(p, compat.IconPath+"/")
+	return strings.HasPrefix(p, compat.CGIPath+"/") || strings.HasPrefix(p, compat.TemplatePath+"/") || strings.HasPrefix(p, compat.ThemePath+"/") || strings.HasPrefix(p, compat.IconPath+"/") ||
+		strings.HasPrefix(p, compat.WebPath+"/") && !appPath(p) // webmail programs
 }
 
 // mountPlugins serves the pages of plugins at the addresses they expect.
 func (s *Server) mountPlugins(r chi.Router, realm string) {
 	h := func(w http.ResponseWriter, r *http.Request) { s.compatPage(w, r, realm) }
-	at := map[string]string{RealmAdmin: compat.CGIPath, RealmUser: compat.ThemePath}[realm]
+	at := map[string]string{RealmAdmin: compat.CGIPath, RealmUser: compat.ThemePath, RealmWebmail: compat.WebPath}[realm]
 	if realm == RealmAdmin {
 		r.Get(compat.IconPath+"/{name}", func(w http.ResponseWriter, r *http.Request) {
 			n := chi.URLParam(r, "name")
@@ -204,9 +217,15 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 		http.NotFound(w, r)
 		return
 	}
-	in := rpc.CompatRun{Remote: u.Username, Path: p}
+	in, most := rpc.CompatRun{Remote: u.Username, Path: p}, int64(16<<20)
 	dir, at := compat.Root+compat.CGI, compat.CGIPath
-	if realm == RealmUser {
+	if realm == RealmWebmail {
+		if _, ok := compat.WebmailFor(p); !ok || !u.SystemUser || ss.Mailbox == "" {
+			http.NotFound(w, r)
+			return
+		}
+		in.User, in.Remote, in.Mailbox, dir, at, most = u.Username, ss.Mailbox, ss.Mailbox, compat.Root+compat.Web, compat.WebPath, 22<<20 // attachments; the agent takes 32 MB as base64
+	} else if realm == RealmUser {
 		if !u.SystemUser {
 			http.NotFound(w, r)
 			return
@@ -261,9 +280,9 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 			http.Error(w, "The request comes from another site.", http.StatusForbidden)
 			return
 		}
-		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<20))
+		b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, most))
 		if err != nil {
-			http.Error(w, "The request is larger than 16 MB.", http.StatusRequestEntityTooLarge)
+			http.Error(w, fmt.Sprintf("The request is larger than %d MB.", most>>20), http.StatusRequestEntityTooLarge)
 			return
 		}
 		in.Body = b
@@ -273,6 +292,13 @@ func (s *Server) compatPage(w http.ResponseWriter, r *http.Request, realm string
 	for _, k := range compatPass {
 		if v := r.Header.Get(k); v != "" {
 			in.Header[k] = v
+		}
+	}
+	if realm == RealmWebmail { // these programs name their own requests with a header
+		for k, v := range r.Header {
+			if k == "Accept-Encoding" || strings.HasPrefix(k, "X-") && !strings.HasPrefix(k, "X-Forwarded") && !strings.HasPrefix(k, "X-Xpanel") && k != "X-Real-Ip" && k != "X-Csrf-Token" {
+				in.Header[k] = v[0]
+			}
 		}
 	}
 	cookies := []string{}
@@ -315,7 +341,18 @@ func (s *Server) compatRun(w http.ResponseWriter, r *http.Request, in rpc.Compat
 	}
 	w.WriteHeader(page.Status)
 	if r.Method != "HEAD" {
-		_, _ = w.Write(page.Body)
+		_ = http.NewResponseController(w).SetWriteDeadline(s.Now().Add(30 * time.Minute))
+		_, err := w.Write(page.Body)
+		for err == nil && page.Rest != "" {
+			id := page.Rest
+			page = rpc.CompatPage{}
+			if err = s.Agent.Call(r.Context(), rpc.MCompatRun, rpc.CompatRun{User: in.User, Mailbox: in.Mailbox, Rest: id}, &page); err == nil {
+				_, err = w.Write(page.Body)
+			}
+		}
+		if err != nil {
+			panic(http.ErrAbortHandler) // headers are out: the browser must not take it for a whole file
+		}
 	}
 }
 

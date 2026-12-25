@@ -604,7 +604,10 @@
 		"ssl_none": "Güvenilir değil",
 		"ssl_add": "SSL Sertifikası Ekle",
 		"ssl_risk": "Ziyaretçiler uyarı görür",
-		"ssl_risk_text": "Ana alan adının tarayıcıların kabul ettiği bir sertifikası yok."
+		"ssl_risk_text": "Ana alan adının tarayıcıların kabul ettiği bir sertifikası yok.",
+		"soft_scripts": "Betikler:",
+		"scroll_left": "Sola kaydır",
+		"scroll_right": "Sağa kaydır"
 	},
 	"domains": {
 		"title": "Alan Adları",
@@ -5580,7 +5583,9 @@
 		"password_text": "Bu posta kutusunun parolasını değiştirin. Posta programları ve telefonlar sonra yenisini ister.",
 		"password_saved": "Parola değiştirildi.",
 		"contact_text": "Parolayı unutursanız oturum açma sayfasındaki “Parolayı Sıfırla” bu adrese bir bağlantı gönderir.",
-		"contact": "İletişim E-posta Adresi"
+		"contact": "İletişim E-posta Adresi",
+		"choose": "Webmail programı",
+		"default": "Varsayılan"
 	},
 	"rdr": {
 		"lead": "Bir alan adının veya tek bir sayfanın ziyaretçilerini başka bir adrese gönderin. Örneğin www.example.com ziyaretçileri www.example.net adresine gidebilir.",
@@ -7073,6 +7078,10 @@
 		"o_root_owner_user": "Root, hesabın sahibi ve hesabın kendisi",
 		"o_owner_user": "Hesabın sahibi ve hesabın kendisi",
 		"o_user": "Yalnızca hesabın kendisi",
+		"o_installed": "Kurulu program, yoksa Roundcube",
+		"o_roundcube": "Roundcube",
+		"n_webmail_app": "Varsayılan webmail",
+		"h_webmail_app": "X Mail gibi sonradan kurulan webmail programı önce açılır. Roundcube webmail sayfasında kullanılabilir kalır.",
 		"n_accounts_per_page": "\"Hesapları Listele\" sayfasında sayfa başına hesap sayısı",
 		"h_accounts_per_page": "Liste bu kadar satırla başlar. Sayı sayfada yine değiştirilebilir.",
 		"n_default_lang": "Varsayılan dil",

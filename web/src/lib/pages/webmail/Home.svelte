@@ -10,8 +10,11 @@
 	import { openInbox, webbox } from '$lib/stores.js';
 	let f = $state({ device: 'apple', to: '', email: true, calendar: true, contacts: true });
 	let busy = $state(false), opening = $state(false);
+	let picked = $state('');
+	let apps = $derived($webbox?.apps ?? []); // the first one is the default
+	let app = $derived(apps.find((a) => a.id === picked) ?? apps[0]);
 	let system = $derived($webbox && !$webbox.id);
-	async function go() { opening = true; try { await openInbox(); } catch (e) { showErr(e); opening = false; } }
+	async function go() { opening = true; try { await openInbox(app?.id); } catch (e) { showErr(e); opening = false; } }
 	async function setOpen(e) {
 		const on = e.currentTarget.checked;
 		try { await api.put('/webmail/settings', { open_inbox: on }); webbox.update((b) => ({ ...b, open_inbox: on })); ok('common.saved'); } catch (err) { showErr(err); }
@@ -23,11 +26,14 @@
 	}
 </script>
 
+{#snippet logo(a)}<span class="logo">{#if a.icon}<img src={a.icon} alt={a.id === 'roundcube' ? '' : a.name} />{/if}{#if a.id === 'roundcube' || !a.icon}<span class="rc">{a.id === 'roundcube' ? 'roundcube' : a.name}</span>{/if}</span>{/snippet}
+
 <div class="top">
 	<section>
 		<h2>{$t('wm.open_title')}</h2>
 		<div class="open">
-			<button class="pic" onclick={go} aria-label={$t('wm.open')}><span class="rc">Roundcube</span><small>{$t('wm.rc_text')}</small></button>
+			<button class="pic" onclick={go} aria-label={$t('wm.open')}>{#if app}{@render logo(app)}{/if}{#if app?.id === 'roundcube'}<small>{$t('wm.rc_text')}</small>{/if}</button>
+			{#if apps.length > 1}<div class="pk" role="group" aria-label={$t('wm.choose')}>{#each apps as a, i (a.id)}<button class:on={a.id === app.id} aria-pressed={a.id === app.id} onclick={() => (picked = a.id)}>{@render logo(a)}<small>{i === 0 ? $t('wm.default') : a.name}</small></button>{/each}</div>{/if}
 			<div class="bar"><button class="btn primary sh" disabled={opening} onclick={go}>{$t('wm.open')}</button>
 				{#if $webbox && !system}<label><input type="checkbox" checked={$webbox.open_inbox} onchange={setOpen} /> <b>{$t('wm.auto_open')}</b></label>{/if}</div>
 		</div>
@@ -56,7 +62,8 @@
 <style>
 	h2 { font-size: 24px; font-weight: 400; margin: 12px 0 10px; }
 	.top { display: grid; grid-template-columns: 449px 400px 325px; gap: 54px; margin-bottom: 40px; }
-	.open { border: 1px solid #ddd; background: var(--card); } .pic { display: grid; place-content: center; gap: 4px; width: 100%; height: 188px; border: 0; background: var(--card); color: var(--text); cursor: pointer; } .rc { font-size: 50px; font-weight: 300; letter-spacing: -1px; } .pic small { font-size: 14px; }
+	.open { border: 1px solid #ddd; background: var(--card); } .pic { display: grid; place-content: center; gap: 4px; width: 100%; height: 188px; border: 0; background: #fff; color: #37474f; cursor: pointer; } .logo { display: inline-flex; align-items: center; justify-content: center; gap: .24em; font-size: 50px; } .logo img { height: 1.5em; max-width: 6.6em; } .rc { color: #37474f; font-weight: 600; letter-spacing: -.02em; }
+	.pk { display: flex; border-top: 1px solid #ddd; background: #fff; } .pk button { flex: 1; display: grid; justify-items: center; gap: 2px; padding: 9px 6px 7px; border: 0; border-bottom: 3px solid transparent; background: none; color: #555; cursor: pointer; } .pk button + button { border-left: 1px solid #ddd; } .pk button:hover { background: #f5f7fa; } .pk .on { border-bottom-color: #179bd7; } .pk .logo { font-size: 17px; } .pic small { font-size: 14px; }
 	.bar { display: flex; align-items: center; gap: 13px; background: var(--card-2); padding: 11px 15px 14px; } .bar label { display: flex; gap: 6px; }
 	form { display: grid; justify-items: start; } form > label { margin-bottom: 8px; } select, input[type='email'] { width: 100%; height: 34px; margin-bottom: 22px; } fieldset { border: 0; padding: 0; margin: 0 0 10px; display: flex; gap: 11px; } legend { font-weight: 600; margin-bottom: 9px; padding: 0; } fieldset label { display: flex; gap: 4px; align-items: center; } form p { margin: 24px 0 0; }
 	aside { border: 1px solid #ddd; border-radius: 4px; background: var(--card); align-self: start; padding: 16px 0 4px; } aside h3 { font-size: 14px; font-weight: 600; margin: 0 22px 14px; } dl { margin: 0 24px 10px; } dt { font-weight: 600; color: var(--muted); font-size: 13px; } dd { margin: 4px 0; overflow-wrap: anywhere; }

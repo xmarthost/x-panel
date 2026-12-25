@@ -2,6 +2,21 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.2
+
+Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation.
+
+| Check | Result | Notes |
+|---|---|---|
+| X Mail 1.0.4 with its own, unchanged installer; `xmail status` | PASS | Every line "ok" |
+| X Mail is the default on the webmail page, opens, lists the mailbox, sends and receives with a 12 MB file | PASS | In the browser |
+| Attachment of 24 MB downloaded in X Mail, checksum compared | PASS | Sent in parts by the agent |
+| "webmail tools" and "Sign out" of X Mail lead to the webmail page and to the login page | PASS | In the browser |
+| Scheduled and snoozed mail of X Mail | NOT RUN | The cron job is installed |
+| Webmail page with the logos of X Mail and Roundcube, all icons | PASS | In the browser |
+| Softaculous on the start page: scripts and categories in two rows | PASS | Compared with screenshots |
+| CloudLinux | NOT RUN | Needs the key of the owner |
+
 ## 1.4.1
 
 | Check | Result | Notes |

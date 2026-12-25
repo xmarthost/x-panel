@@ -27,7 +27,7 @@ on a fresh AlmaLinux 9 server:
 make web embed && make release-unsigned ARCHES=amd64 ALLOW_DIRTY=1
 ```
 
-Copy `dist/xpanel-1.4.1-linux-amd64.tar.gz` to the server, unpack it and run as root:
+Copy `dist/xpanel-1.4.2-linux-amd64.tar.gz` to the server, unpack it and run as root:
 
 ```bash
 XPANEL_ALLOW_UNSIGNED=1 ./install.sh --hostname panel.example.com --email admin@example.com --profile full

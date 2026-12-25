@@ -28,6 +28,16 @@ with the EasyApache 4 packages, so plugins that need it require a server with Ea
 | `:2087/json-api/FUNCTION`, `:2083/execute/MODULE/FUNCTION` | The same over HTTPS with an API token |
 | `/etc/userdomains`, `/etc/trueuserdomains`, `/etc/trueuserowners`, `/etc/wwwacct.conf`, `/var/cpanel/users`, `/var/cpanel/userdata` | Written from the panel's database, never read back. Accounts cannot read the lists of the server |
 
+## Webmail programs
+
+A webmail program such as X Mail puts its pages into `/usr/local/cpanel/base/3rdparty/NAME` and names itself in
+`/var/cpanel/webmail/webmail_NAME.yaml` (`displayname`, `icon`, `url`). It then appears on the webmail page and is the
+default; Tweak Settings, Mail, "Default webmail" goes back to Roundcube. Its pages are at `/cpsessN/3rdparty/NAME/` on the
+webmail port. They run as the account that owns the mailbox, with the address in `REMOTE_USER` and a login in
+`REMOTE_PASSWORD` that the mail server accepts only from this server. The agent makes that login; neither the API nor the
+browser sees it. `/var/cpanel/suspended`, `/etc/outgoing_mail_suspended_users` and `/etc/outgoing_mail_hold_users` tell their
+background jobs which accounts and mailboxes to leave alone.
+
 ## Who runs what
 
 - An administration plugin runs as root, and only when root registered it and its files belong to root. Resellers see it when

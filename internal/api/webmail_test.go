@@ -5,8 +5,14 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/compat"
 )
 
 // A webmail session is for one mailbox: the other mailboxes of the account
@@ -109,5 +115,86 @@ func TestWebmailSessionLimits(t *testing.T) {
 	}
 	if code, _ := s.call("GET", "/api/v1/webmail", nil); code == 200 {
 		t.Error("session outlived its mailbox")
+	}
+}
+
+// An installed webmail program is the default; it runs for the mailbox of the
+// session only, and its requests keep their own headers.
+func TestWebmailPrograms(t *testing.T) {
+	e := newEnv(t)
+	old := compat.Root
+	compat.Root = t.TempDir()
+	t.Cleanup(func() { compat.Root = old })
+	put := func(f, s string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(compat.Root+f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(compat.Root+f, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("/usr/local/bin/x", "")
+	e.tenant("bob", "bob.test")
+	if err := compat.On(); err != nil {
+		t.Fatal(err)
+	}
+	put(compat.Web+"/m1/index.php", "<?php")
+	put(compat.Web+"/m1/logo.svg", "<svg/>")
+	put(compat.Web+"/m2/index.php", "<?php")
+	put(compat.WebReg+"/webmail_m1.yaml", "---\ndisplayname: \"Mail One\"\nicon: /3rdparty/m1/logo.svg\nurl: /3rdparty/m1/index.php\n")
+	e.ag.result = map[string]any{rpc.MCompatRun: rpc.CompatPage{Status: 200, Header: [][2]string{{"Content-Type", "text/html"}}, Body: []byte("page")}}
+
+	bs := mustLogin(t, e, e.user, "bob", "")
+	if code, m := bs.call("POST", "/api/v1/user/email/accounts", map[string]any{"local": "info", "domain": "bob.test", "password": tPW, "quota_mb": 100}); code != 200 {
+		t.Fatalf("mailbox: %d %v", code, m)
+	}
+	_, m := bs.call("POST", "/api/v1/user/webmail", map[string]any{"email": "info@bob.test"})
+	tok := strings.TrimPrefix(m["path"].(string), "/login/once/")
+	web := e.srv.Handler(RealmWebmail)
+	w := e.do(web, req{method: "POST", path: "/api/v1/auth/once", body: map[string]string{"token": tok}}, nil)
+	if w.Code != 200 {
+		t.Fatalf("once: %d %s", w.Code, w.Body)
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &m)
+	s := &sess{e: e, h: web, csrf: m["csrf"].(string), ip: "198.51.100.7", base: m["session_path"].(string), cookie: w.Result().Cookies()[0]}
+	at := strings.Replace(s.base, "/xpsess", "/cpsess", 1) + "/3rdparty/m1/"
+
+	if code, m := s.call("GET", "/api/v1/webmail", nil); code != 200 || dig(m, "apps", 0, "name") != "Mail One" || dig(m, "apps", 0, "icon") != at+"logo.svg" || dig(m, "apps", 1, "id") != roundcubeID {
+		t.Errorf("programs: %d %v", code, m["apps"])
+	}
+	if code, m := s.call("POST", "/api/v1/webmail/inbox", map[string]any{}); code != 200 || m["url"] != at+"index.php" {
+		t.Errorf("default: %d %v", code, m)
+	}
+	if code, m := s.call("POST", "/api/v1/webmail/inbox", map[string]any{"app": "none"}); code != 400 && code != 422 {
+		t.Errorf("unknown program: %d %v", code, m)
+	}
+	hit := func(s *sess, method, path string) int {
+		r := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		r.AddCookie(s.cookie)
+		r.RemoteAddr = s.ip + ":9"
+		r.Header.Set("X-App", "1")
+		r.Header.Set("X-Forwarded-For", "192.0.2.7")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		s.h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if c := hit(s, "POST", at+"index.php?a=1"); c != 200 {
+		t.Fatalf("page: %d", c)
+	}
+	var run rpc.CompatRun
+	_ = json.Unmarshal(e.ag.find(rpc.MCompatRun)[0].Params, &run)
+	if run.User != "bob" || run.Mailbox != "info@bob.test" || run.Header["X-App"] != "1" || run.Header["X-Forwarded-For"] != "" {
+		t.Errorf("request: %+v", run)
+	}
+	if c := hit(s, "GET", at+"logo.svg"); c != 200 {
+		t.Errorf("picture: %d", c)
+	}
+	if c := hit(s, "GET", strings.Replace(at, "/m1/", "/m2/", 1)+"index.php"); c != 404 {
+		t.Errorf("not registered: %d", c)
+	}
+	if c := hit(bs, "GET", strings.Replace(bs.base, "/xpsess", "/cpsess", 1)+"/3rdparty/m1/index.php"); c == 200 {
+		t.Error("opened with a login of the account panel")
 	}
 }

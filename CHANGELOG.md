@@ -2,6 +2,23 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.2 — 2026-12-25 (unsigned test release)
+
+### Added
+- Webmail programs of others: they register in `/var/cpanel/webmail`, appear on the webmail page and run as the account that owns
+  the mailbox. X Mail installs with its own installer. An installed program is the default; "Default webmail" in Tweak Settings
+  changes that.
+- `/var/cpanel/suspended`, `/etc/outgoing_mail_suspended_users` and `/etc/outgoing_mail_hold_users` for jobs of plugins.
+
+### Changed
+- Softaculous on the start page: its scripts and categories in two rows that scroll, read from Softaculous itself, so the choice
+  of the administrator there counts.
+- Hosting panel: larger icons on the start page, the WordPress mark at the side, colours of links.
+- Webmail page: the logo of each program.
+
+### Fixed
+- Webmail page: "Configure Mail Client" had no icon.
+
 ## 1.4.1 — 2026-12-25 (unsigned test release)
 
 ### Added

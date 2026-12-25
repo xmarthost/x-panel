@@ -29,6 +29,7 @@ export const DRAW = {
 	server: r(4, 5, 30, 10) + r(4, 15, 30, 10) + r(4, 25, 30, 10) + 'M9 10h2M9 20h2M9 30h2M17 10h12M17 20h12',
 	clock: 'M8 9A15.500 15.500 0 1 0 19 4.500M8 3v7h7M19 12v9l6 4',
 	watch: c(19, 20, 15.5) + 'M19 10v10l7 4',
+	tiles: r(4, 5, 11, 11) + r(4, 23, 11, 11) + r(22, 23, 11, 11),
 	git: c(10, 8, 4) + c(10, 32, 4) + c(29, 13, 4) + 'M10 12v16M29 17c0 7-10 6-17 11',
 	table: r(3, 6, 32, 28) + 'M3 14h32M3 21h32M3 28h32M14 6v28M25 6v28',
 	database: 'M5 9c0-6 28-6 28 0v22c0 6-28 6-28 0zM5 9c0 6 28 6 28 0M5 20c0 6 28 6 28 0',
@@ -82,12 +83,12 @@ export const MARK = {
 
 // tool id (or "g:" + group id) -> drawing+mark
 const T = `
-email_accounts person+letter|forwarders forward+letter|email_routing branch+letter|autoresponders reply|default_address at|mailing_lists list+letter|track_delivery pin+letter|global_filters globe+funnel|email_filters funnel|deliverability mailbox|address_importer person+plus|greylisting clock+letter|calendars_sharing calendar+right|calendars_manage calendar+gear|spam_filters funnel+warn|encryption lockbox|boxtrapper trap|wm_password lockbox|wm_contact person|wm_client app|calendars calendar+person|email_disk_usage disk+pie|webmail inbox+letter
+email_accounts person+letter|forwarders forward+letter|email_routing branch+letter|autoresponders reply|default_address at|mailing_lists list+letter|track_delivery pin+letter|global_filters globe+funnel|email_filters funnel|deliverability mailbox|address_importer person+plus|greylisting clock+letter|calendars_sharing calendar+right|calendars_manage calendar+gear|spam_filters funnel+warn|encryption lockbox|boxtrapper trap|wm_password lockbox|wm_contact person|calendars calendar+person|email_disk_usage disk+pie|webmail inbox+letter
 file_manager folder+pencil|images picture|directory_privacy eye+folder|disk_usage disk+pie|ftp_accounts person+ftp|ftp_connections branch+ftp|backups clock|web_disk disk+branch|backup_wizard clock|git git|file_restore clock+folder
 phpmyadmin table+wand|mysql_databases database+gear|db_wizard database+wand|remote_mysql database+globe|postgresql database+star|pg_browser table+eye|db_processes database+pulse
 wordpress layout+wand|site_publisher layout+pencil|domains globe|subdomains globe+plus|aliases link|redirects swap+globe|zone_editor globe+pencil|dynamic_dns cycle+globe|dns_tools globe+gear|cloudflare cloud+globe
 visitors people+eye|errors page+warn|bandwidth chart+pulse|raw_access page+down|awstats chart+eye|traffic_summary chart+globe|webalizer chart+gear|webalizer_ftp chart+ftp|metrics_editor chart+pencil|resource_usage gauge
-ssh_access screen+key|ssh_keys key|ip_blocker globe+stop|ssl_status shield+lock|api_tokens key+code|hotlink link+stop|leech_protection people+stop|modsecurity shield+gear|two_factor phone+lock
+ssh_access screen+key|ssh_keys key|ip_blocker globe+stop|ssl_status shield+lock|api_tokens key+code|hotlink link+stop|leech_protection people+stop|modsecurity shield+gear|two_factor phone+lock|wm_client phone+gear
 pear php+plus|perl_modules cube+code|nginx_caching gauge+cycle|optimize gauge+up|multiphp php+gear|php_ini php+pencil|app_installer cube+down|nodejs stack+code
 terminal screen|cron_jobs watch+gear|track_dns lens+globe|directory_indexes tree|error_pages layout+warn|apache_handlers cog|mime_types page+gear|malware_scans bug+check
 account_prefs person+gear|password_security key+lock|change_language speech|contact_info card+letter|user_manager people+gear|theme palette
@@ -120,5 +121,9 @@ export const GROUPS = {
 	themes: ['palette', c(12, 14, 3) + c(21, 11, 3) + c(28, 17, 3) + c(10, 23, 3)], packages: ['box', 'M4 12l6-8h18l6 8z'], dns_functions: ['globe', r(6, 15, 26, 10)],
 	database_services: ['database', 'M5 9c0-6 28-6 28 0s-28 6-28 0z'], ip_group: ['globe', c(29, 29, 6.5)], software_group: ['screen', r(3, 6, 32, 7)], mail_admin: ['letter', 'M3 9l16 12L35 9z'],
 	system_health: ['health', c(30, 16, 5)], panel_group: ['layout', r(3, 5, 32, 7)], ssl_group: ['page', c(31, 31, 6)], restart_group: ['cycle', c(19, 20, 5)], development: ['chip', r(13, 14, 12, 12)],
+	// the groups of accounts: thinner lines
+	email: ['letter', 'M3 9l16 12L35 9z', 1.6], files: ['folder', 'M3 16V7h12l4 5h16v4z', 1.6], databases: ['database', 'M5 9c0-6 28-6 28 0s-28 6-28 0z', 1.6], domains: ['globe', r(6, 15, 26, 10), 1.6],
+	metrics: ['chart', r(15, 16, 4, 14) + r(29, 10, 4, 20), 1.6], security: ['shield', c(19, 18, 5.5), 1.6], software: ['cube', 'M19 4l15 8-15 8L4 12z', 1.6], advanced: ['cog', cog, 1.6],
+	preferences: ['sliders', c(21, 9, 4) + c(12, 20, 4) + c(24, 31, 4), 1.6], soft_div: ['tiles', 'M27.500 2.500l8 8-8 8-8-8z', 1.6],
 	plugins_group: ['plug', 'M8 12h22v6a11 11 0 0 1-22 0z']
 };

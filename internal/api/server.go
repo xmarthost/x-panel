@@ -691,9 +691,9 @@ func (s *Server) Handler(realm string) http.Handler {
 		r.Get("/metrics", s.obsxMetrics) // v0.4 obsx.go (admin token or loopback)
 	}
 	if realm != RealmWebmail {
-		s.mountCompat(r, realm)  // compat.go: functions for installers and plugins
-		s.mountPlugins(r, realm) // compat_apps.go: their pages
+		s.mountCompat(r, realm) // compat.go: functions for installers and plugins
 	}
+	s.mountPlugins(r, realm) // compat_apps.go: their pages
 	if s.routers == nil {
 		s.routers = map[string]http.Handler{}
 	}

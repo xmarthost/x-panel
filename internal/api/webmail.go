@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -21,6 +22,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/auth"
+	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/fcgi"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/internal/validate"
@@ -49,6 +51,24 @@ type WebmailOpenReq struct {
 	Email string `json:"email"`
 }
 
+// WebmailInboxReq: the program to open, "" = the default of the server.
+type WebmailInboxReq struct {
+	App string `json:"app,omitempty"`
+}
+
+// WebmailApp is a program that can open the mailbox; the first one is the default.
+type WebmailApp struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Icon string `json:"icon"`
+	url  string
+}
+
+type WebmailHome struct {
+	store.Mailbox
+	Apps []WebmailApp `json:"apps"`
+}
+
 type WebmailSettingsReq struct {
 	OpenInbox *bool   `json:"open_inbox,omitempty"`
 	Contact   *string `json:"contact,omitempty"`
@@ -65,7 +85,7 @@ type DeviceMailReq struct {
 func (s *Server) webmailRoutes(r chi.Router) {
 	s.op(r, "GET", "/webmail", "webmail", "Webmail page: the signed-in address, its storage and settings", nil, s.h(s.webmailHome))
 	s.op(r, "PUT", "/webmail/settings", "webmail", "Open the inbox after signing in; contact address for a new password", WebmailSettingsReq{}, s.h(s.webmailSettings))
-	s.op(r, "POST", "/webmail/inbox", "webmail", "One-time address that opens the inbox in Roundcube", nil, s.h(s.webmailInbox))
+	s.op(r, "POST", "/webmail/inbox", "webmail", "Address that opens the inbox in a webmail program", WebmailInboxReq{}, s.h(s.webmailInbox))
 	s.op(r, "POST", "/webmail/password", "webmail", "Change the password of the signed-in mailbox", PasswordChangeReq{}, s.h(s.webmailPassword))
 	s.op(r, "GET", "/user/email/accounts", "email", "List email accounts", nil, s.h(s.webmailAccounts))
 	s.op(r, "GET", "/user/email/forwarders", "email", "List forwarders and catch-alls", nil, s.h(s.listForwarders))
@@ -199,7 +219,7 @@ func (s *Server) webmailHome(w http.ResponseWriter, r *http.Request) (any, error
 		s.Log.Info("mail usage", "err", err)
 	}
 	m.UsedBytes = usage.Bytes[m.Email]
-	return m, nil
+	return WebmailHome{Mailbox: m, Apps: s.webmailApps(r)}, nil
 }
 
 func (s *Server) webmailAccounts(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -284,12 +304,45 @@ func (s *Server) endBoxSessions(email, keep string) {
 
 // ---- Roundcube ---------------------------------------------------------------------------
 
+const roundcubeID = "roundcube"
+
+func (s *Server) webmailApps(r *http.Request) []WebmailApp {
+	at := compatTokenPath(sessionOf(r))
+	own := []WebmailApp{}
+	for _, a := range compat.WebmailApps() {
+		x := WebmailApp{ID: a.ID, Name: a.Name, url: at + a.URL}
+		if a.Icon != "" {
+			x.Icon = at + a.Icon
+		}
+		own = append(own, x)
+	}
+	rc := WebmailApp{ID: roundcubeID, Name: "Roundcube", Icon: "/3rdparty/roundcube/skins/elastic/images/logo.svg"}
+	if s.tweakStr("webmail_app") == roundcubeID {
+		return append([]WebmailApp{rc}, own...)
+	}
+	return append(own, rc)
+}
+
 const webmailTokenPrefix = "webmail:" // in pma_tokens.db_user
 
 func (s *Server) webmailInbox(w http.ResponseWriter, r *http.Request) (any, error) {
 	u, box := userOf(r), webBox(r.Context())
 	if box == "" {
 		return nil, notFound()
+	}
+	var in WebmailInboxReq
+	if err := decode(r, &in); err != nil && !errors.Is(err, io.EOF) && r.ContentLength != 0 {
+		return nil, err
+	}
+	apps := s.webmailApps(r)
+	i := 0
+	if in.App != "" {
+		if i = slices.IndexFunc(apps, func(a WebmailApp) bool { return a.ID == in.App }); i < 0 {
+			return nil, badField("invalid_value", "app")
+		}
+	}
+	if apps[i].ID != roundcubeID {
+		return map[string]string{"url": apps[i].url}, nil
 	}
 	var l rpc.WebmailLogin
 	if err := s.agentCall(r, rpc.MWebmailLogin, rpc.MailboxRef{User: u.Username, Email: box}, &l); err != nil {

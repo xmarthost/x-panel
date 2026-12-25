@@ -24,7 +24,7 @@
 		{#if $webbox}<span><PieChart size={15} /> {size($webbox)}</span>{/if}
 		<button aria-expanded={menu} class:on={menu} onclick={(e) => { e.stopPropagation(); menu = !menu; }}><UserRound size={14} fill="currentColor" /> {$session.user.username} <ChevronDown size={13} /></button>
 		<button onclick={out}><LogOut size={14} /> {$t('shell.logout')}</button>
-		{#if menu}<div class="mn"><button onclick={() => openInbox().catch(showErr)}>Roundcube</button><hr />
+		{#if menu}<div class="mn">{#each $webbox?.apps ?? [] as a (a.id)}<button onclick={() => openInbox(a.id).catch(showErr)}>{a.name}</button>{/each}<hr />
 			{#each webmailGroups.flatMap((g) => g.tools).filter((x) => $webbox?.id || x.system) as x}<a href={u(x.to)}>{$t('tools.' + x.id)}</a>{/each}
 			{#if $session.from_panel}<hr /><a href={`${location.protocol}//${location.hostname}:${panelPort()}/`}>{$t('wm.return', { name: BRAND })}</a>{/if}</div>{/if}
 	</nav>

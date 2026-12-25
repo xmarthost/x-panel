@@ -93,7 +93,7 @@ func TestCompatRunRefuses(t *testing.T) {
 
 func TestCompatAnswer(t *testing.T) {
 	run := func(out string) (rpc.CompatPage, error) {
-		return compatAnswer(exec.Command("printf", out))
+		return compatAnswer(exec.Command("printf", out), 1<<10)
 	}
 	p, err := run("Status: 404 Not Found\\r\\nContent-Type: text/html\\r\\n\\r\\nhello")
 	if err != nil || p.Status != 404 || string(p.Body) != "hello" {
@@ -104,6 +104,34 @@ func TestCompatAnswer(t *testing.T) {
 	}
 	if _, err := run("Fatal error"); err == nil {
 		t.Error("no page was accepted")
+	}
+}
+
+func TestCompatRest(t *testing.T) {
+	b := make([]byte, compatPart+5)
+	b[compatPart] = 7
+	id, err := compatKeep("bob", "a@bob.test", b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := rpc.CompatRun{User: "bob", Mailbox: "a@bob.test", Rest: id}
+	p, err := compatNext(in)
+	if err != nil || len(p.Body) != compatPart || p.Rest == "" || p.Rest == id {
+		t.Fatal(len(p.Body), p.Rest, err)
+	}
+	in.Rest = p.Rest
+	if p, err = compatNext(in); err != nil || len(p.Body) != 5 || p.Body[0] != 7 || p.Rest != "" {
+		t.Error(len(p.Body), p.Rest, err)
+	}
+	if _, err := compatNext(in); code(err) != "not_found" {
+		t.Error("the same part twice:", err)
+	}
+	in.Rest, _ = compatKeep("bob", "b@bob.test", b)
+	if _, err := compatNext(in); code(err) != "forbidden" {
+		t.Error("the part of another mailbox:", err)
+	}
+	if len(compatRests) != 0 {
+		t.Error("left:", len(compatRests))
 	}
 }
 

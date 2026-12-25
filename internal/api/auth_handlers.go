@@ -316,7 +316,7 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 	// the path keeps the logins of several tabs apart: a second login does not end the first
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: sessPrefix + urlTok, HttpOnly: true,
 		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
-	if realm != RealmWebmail && compat.Active() { // plugins are opened at /cpsess...
+	if compat.Active() { // plugins are opened at /cpsess...
 		http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: compatPrefix + urlTok, HttpOnly: true,
 			Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
 	}

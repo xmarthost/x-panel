@@ -604,7 +604,10 @@
 		"ssl_none": "Not trusted",
 		"ssl_add": "Add SSL Certificate",
 		"ssl_risk": "Visitors see a warning",
-		"ssl_risk_text": "The main domain has no certificate that browsers accept."
+		"ssl_risk_text": "The main domain has no certificate that browsers accept.",
+		"soft_scripts": "Scripts:",
+		"scroll_left": "Scroll to the left",
+		"scroll_right": "Scroll to the right"
 	},
 	"domains": {
 		"title": "Domains",
@@ -5580,7 +5583,9 @@
 		"password_text": "Change the password of this mailbox. Mail programs and phones need the new one afterwards.",
 		"password_saved": "The password was changed.",
 		"contact_text": "When you forget the password, “Reset Password” on the login page sends a link to this address.",
-		"contact": "Contact Email Address"
+		"contact": "Contact Email Address",
+		"choose": "Webmail program",
+		"default": "Default"
 	},
 	"rdr": {
 		"lead": "Send the visitors of a domain, or of a single page, to another address. Visitors of www.example.com can end up on www.example.net, for example.",
@@ -7073,6 +7078,10 @@
 		"o_root_owner_user": "Root, the account's owner and the account itself",
 		"o_owner_user": "The account's owner and the account itself",
 		"o_user": "Only the account itself",
+		"o_installed": "The installed program, otherwise Roundcube",
+		"o_roundcube": "Roundcube",
+		"n_webmail_app": "Default webmail",
+		"h_webmail_app": "A webmail program that was installed later, such as X Mail, opens first. Roundcube stays available on the webmail page.",
 		"n_accounts_per_page": "Number of accounts per page in \"List Accounts\"",
 		"h_accounts_per_page": "The list starts with this many rows. The number can still be changed on the page.",
 		"n_default_lang": "Default language",

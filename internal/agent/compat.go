@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,13 +25,97 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/compat"
 )
 
-const compatMaxPage = 20 << 20
+const (
+	compatMaxPage = 20 << 20
+	compatMaxMail = 64 << 20 // webmail programs: attachments, sent in parts
+	compatPart    = 16 << 20
+)
+
+// compatRest is what is still to be sent of a large answer. The file has no
+// name any more, so it is gone when it is closed.
+type compatRest struct {
+	f             *os.File
+	user, mailbox string
+}
+
+var (
+	compatRestMu   sync.Mutex
+	compatRests    = map[string]compatRest{}
+	compatRestLife = 2 * time.Minute
+)
+
+// compatKeep keeps b for later calls and returns its number, "" when b is empty.
+func compatKeep(user, mailbox string, b []byte) (string, error) {
+	if len(b) == 0 {
+		return "", nil
+	}
+	f, err := os.CreateTemp("", "xpanel-part-*")
+	if err != nil {
+		return "", err
+	}
+	_ = os.Remove(f.Name())
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		return "", err
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		f.Close()
+		return "", err
+	}
+	return compatPut(compatRest{f, user, mailbox})
+}
+
+func compatPut(x compatRest) (string, error) {
+	compatRestMu.Lock()
+	defer compatRestMu.Unlock()
+	if len(compatRests) >= 32 {
+		x.f.Close()
+		return "", errf("action_failed", "too many large files are being opened, try again in a moment")
+	}
+	id := rand.Text()
+	compatRests[id] = x
+	time.AfterFunc(compatRestLife, func() { // nobody came for it
+		if x, ok := compatTake(id); ok {
+			x.f.Close()
+		}
+	})
+	return id, nil
+}
+
+func compatTake(id string) (compatRest, bool) {
+	compatRestMu.Lock()
+	defer compatRestMu.Unlock()
+	x, ok := compatRests[id]
+	delete(compatRests, id)
+	return x, ok
+}
+
+// compatNext sends the next part. Every part has a new number.
+func compatNext(in rpc.CompatRun) (rpc.CompatPage, error) {
+	x, ok := compatTake(in.Rest)
+	if !ok {
+		return rpc.CompatPage{}, errf("not_found", "part")
+	}
+	if x.user != in.User || x.mailbox != in.Mailbox {
+		x.f.Close()
+		return rpc.CompatPage{}, errf("forbidden", "part")
+	}
+	b, err := io.ReadAll(io.LimitReader(x.f, compatPart))
+	if err != nil || len(b) < compatPart {
+		x.f.Close()
+		return rpc.CompatPage{Body: b}, err
+	}
+	id, err := compatPut(x)
+	return rpc.CompatPage{Body: b, Rest: id}, err
+}
 
 func init() {
 	gateExempt[rpc.MCompatSync] = "server (fixed files, written from the panel's database)"
@@ -118,6 +203,9 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	if !compat.Active() {
 		return nil, errf("not_found", "plugin")
 	}
+	if in.Rest != "" {
+		return compatNext(in)
+	}
 	if !slices.Contains([]string{"GET", "POST", "HEAD"}, in.Method) || !reCompatToken.MatchString(in.Token) {
 		return nil, errf("invalid_params", "request")
 	}
@@ -129,14 +217,20 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 		if e, err = a.managedHome(in.User); err != nil {
 			return nil, err
 		}
-	} else if _, ok := compat.AppFor("whostmgr", in.Path); !ok {
+		if in.Mailbox != "" {
+			if _, ok := compat.WebmailFor(in.Path); !ok {
+				return nil, errf("forbidden", "not registered")
+			}
+			prefix, dir = compat.WebPath, compat.Web
+		}
+	} else if _, ok := compat.AppFor("whostmgr", in.Path); !ok || in.Mailbox != "" {
 		return nil, errf("forbidden", "not registered")
 	}
 	file, info, err := compatScript(in.Path, prefix, dir)
 	if err != nil {
 		return nil, err
 	}
-	template := in.User != "" && strings.HasSuffix(file, ".html.tt")
+	template := in.User != "" && in.Mailbox == "" && strings.HasSuffix(file, ".html.tt")
 	if in.User == "" && info == "" && in.Method != "POST" && compat.Static(file) { // some plugins make all their files readable for root only
 		fi, err := os.Stat(file)
 		if err != nil || fi.Size() > compatMaxPage {
@@ -154,6 +248,8 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	}
 	argv := []string{compat.Base + "/3rdparty/bin/php-cgi"}
 	switch ext := filepath.Ext(file); {
+	case ext == ".php" && in.Mailbox != "": // attachments
+		argv = append(argv, "-d", "memory_limit=512M", "-d", "post_max_size=64M", "-d", "upload_max_filesize=64M")
 	case ext == ".php":
 	case ext == ".cgi" || ext == ".pl":
 		argv = []string{file}
@@ -175,6 +271,14 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 	if in.User != "" {
 		delete(env, "WHM50")
 		env["USER"], env["CPANEL"] = in.User, "active"
+	}
+	if in.Mailbox != "" {
+		// refuses a mailbox of somebody else and one that may not sign in
+		l, err := a.webmailLogin(ctx, rpc.MailboxRef{User: in.User, Email: in.Mailbox})
+		if err != nil {
+			return nil, err
+		}
+		env["REMOTE_USER"], env["REMOTE_PASSWORD"] = in.Mailbox, l.Password
 	}
 	if in.Query != "" {
 		env["REQUEST_URI"] += "?" + in.Query
@@ -212,7 +316,15 @@ func (a *Agent) compatRun(ctx context.Context, in rpc.CompatRun) (any, error) {
 		return nil, err
 	}
 	cmd.Stdin = bytes.NewReader(in.Body)
-	return compatAnswer(cmd)
+	if in.Mailbox == "" {
+		return compatAnswer(cmd, compatMaxPage)
+	}
+	page, err := compatAnswer(cmd, compatMaxMail)
+	if err == nil && len(page.Body) > compatPart {
+		page.Rest, err = compatKeep(in.User, in.Mailbox, page.Body[compatPart:])
+		page.Body = page.Body[:compatPart]
+	}
+	return page, err
 }
 
 var reCompatFunc = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,80}$`)
@@ -306,12 +418,12 @@ var compatRoot = func(ctx context.Context, argv, env []string, dir string) (*exe
 		"/bin/sh", "-c", `exec "$0" "$@"`}, argv...)...), nil // the shell first: SELinux lets systemd not start files labelled as website scripts
 }
 
-func compatAnswer(cmd *exec.Cmd) (rpc.CompatPage, error) {
-	out, errb := &compatBuf{max: compatMaxPage}, &compatBuf{max: 8 << 10}
+func compatAnswer(cmd *exec.Cmd, most int) (rpc.CompatPage, error) {
+	out, errb := &compatBuf{max: most}, &compatBuf{max: 8 << 10}
 	cmd.Stdout, cmd.Stderr = out, errb
 	runErr := cmd.Run()
 	if out.full {
-		return rpc.CompatPage{}, errf("action_failed", "the page of the plugin is larger than 20 MB")
+		return rpc.CompatPage{}, errf("action_failed", "the page of the plugin is larger than %d MB", most>>20)
 	}
 	page := rpc.CompatPage{Status: 200}
 	r := bufio.NewReader(bytes.NewReader(out.b.Bytes()))

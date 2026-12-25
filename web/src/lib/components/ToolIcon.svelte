@@ -11,7 +11,7 @@
 </script>
 
 {#if grp}
-	<svg class="xi" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><path class="part" d={grp[1]} /><path class="thick" d={DRAW[grp[0]]} /></svg>
+	<svg class="xi" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true"><path class="part" d={grp[1]} /><path class="thick" style:stroke-width={grp[2]} d={DRAW[grp[0]]} /></svg>
 {:else if g}
 	<svg class="xi" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
 		<path class:cut={g[1]} d={DRAW[g[0]]} />
@@ -25,7 +25,7 @@
 
 <style>
 	.xi { flex: none; overflow: visible; }
-	.xi path { fill: none; stroke: var(--text); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+	.xi path { fill: none; stroke: var(--icon, var(--text)); stroke-width: 1.35; stroke-linejoin: round; stroke-linecap: round; }
 	.xi .cut { clip-path: path(evenodd, 'M-2 -2H42V42H-2zM23.500 23.500H42V42H23.500z'); }
 	.xi .mark { stroke: #ef6820; stroke-width: 1.3; }
 	.xi .part { fill: #ff6c2c; stroke: none; }

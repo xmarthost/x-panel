@@ -10,6 +10,7 @@
 	import { isUnlimited } from '$lib/limits.js';
 	import { showErr } from '$lib/util.js';
 	import ToolIcon from '$lib/components/ToolIcon.svelte';
+	import SoftApps from '$lib/components/SoftApps.svelte';
 
 	$effect(() => { pageTitle.set($t('dash.tools')); return () => pageTitle.set(''); });
 	// R2-SYS-16: tools of features this server does not run (mail, DNS, FTP) are not shown
@@ -33,7 +34,7 @@
 </script>
 
 {#snippet label(tool)}
-	<ToolIcon icon={tool.icon} id={tool.id} size={34} /><span>{$t('tools.' + tool.id)}</span>
+	<ToolIcon icon={tool.icon} id={tool.id} size={44} /><span>{$t('tools.' + tool.id)}</span>
 {/snippet}
 
 <h1 class="title">{$t('dash.tools')}</h1>
@@ -44,11 +45,13 @@
 			{@const open = !collapsed.includes(g.id)}
 			<section class="box">
 				<button class="gh" aria-expanded={open} onclick={() => toggle(g.id)}>
-					<ToolIcon icon={g.icon} id={'g:' + g.id} size={26} />
+					<ToolIcon icon={g.icon} id={'g:' + g.id} size={35} />
 					<h2>{$t('groups.' + g.id)}</h2>
 					{#if open}<ChevronUp size={18} />{:else}<ChevronDown size={18} />{/if}
 				</button>
-				{#if open}
+				{#if open && g.id === 'soft_div'}
+					<SoftApps tools={g.tools} />
+				{:else if open}
 					<div class="tools">
 						{#each g.tools as tool}
 							<svelte:element this={toolTag(tool)} {...toolProps(tool)} class="tool">{@render label(tool)}</svelte:element>
@@ -100,13 +103,15 @@
 	.title { margin-bottom: 28px; }
 	.layout { display: grid; grid-template-columns: minmax(0, 1fr) 278px; gap: 14px; align-items: start; }
 	.groups { display: flex; flex-direction: column; gap: 15px; }
+	.groups { --icon: #111; }
+	:global([data-theme='dark']) .groups { --icon: var(--text); --strip: var(--card-2); }
 	.box { background: var(--card); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
-	.gh { display: flex; align-items: center; gap: 11px; width: 100%; height: 64px; padding: 0 17px; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+	.gh { display: flex; align-items: center; gap: 9px; width: 100%; height: 63px; padding: 0 17px 0 14px; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
 	.gh h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 400; }
 	.gh > :global(svg:last-child) { color: var(--muted); }
 	.gh[aria-expanded='false'] { border-bottom: 0; }
 	.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 250px)); padding: 10px 17px; }
-	.tool { display: flex; align-items: center; gap: 12px; padding: 0 10px 0 1px; min-height: 58px; background: none; border: 0; color: var(--link); font: inherit; font-size: 14px; line-height: 18px; text-align: left; cursor: pointer; }
+	.tool { display: flex; align-items: center; gap: 11px; padding: 0 10px 0 1px; min-height: 58px; background: none; border: 0; color: var(--link); font: inherit; font-size: 14px; line-height: 18px; text-align: left; cursor: pointer; }
 	.tool > :global(:first-child) { flex: none; }
 	.tool:hover span { text-decoration: underline; }
 	.side { display: flex; flex-direction: column; gap: 14px; }

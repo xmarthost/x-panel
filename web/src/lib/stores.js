@@ -75,4 +75,5 @@ export async function logout() {
 /** The mailbox of a webmail session (GET /webmail). */
 export const webbox = writable(null);
 export async function loadWebbox() { const b = await api.get('/webmail'); webbox.set(b); return b; }
-export async function openInbox() { location.href = (await api.post('/webmail/inbox')).url; }
+/** Opens the mailbox in a webmail program; without an id in the default one. */
+export async function openInbox(app = '') { location.href = (await api.post('/webmail/inbox', { app })).url; }
