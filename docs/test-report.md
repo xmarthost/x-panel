@@ -2,6 +2,18 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.5.1
+
+| Check | Result | Notes |
+|---|---|---|
+| Upgrade to 1.5.0 with CloudLinux and LiteSpeed | PASS | Test VPS: `php.conf` lists 3 `ea` and 17 `alt` versions, self-test passes, no new failed service |
+| Profiles of CloudLinux | PASS | Test VPS: their package installed by itself when EasyApache 4 was opened; 10 profiles with the packages that are left out |
+| EasyApache 4 wizard: 30 PHP versions, 3316 extensions | PASS | Test VPS |
+| PHP version of a website through `whmapi1 php_set_vhost_versions` | PASS | Test VPS, LiteSpeed: `alt-php52`, `56`, `74`, `84`, `85` and `ea-php85` |
+| MultiPHP Manager of the account, handler changed in the one of the server | PASS | Test VPS |
+| Review of a change in EasyApache 4 on CloudLinux, with 1.5.0 | FAIL | Variables of the package sources were not read. Fixed in 1.5.1 |
+| The same with the script of 1.5.1 | PASS | Test VPS: 7 seconds |
+
 ## 1.5.0
 
 | Check | Result | Notes |

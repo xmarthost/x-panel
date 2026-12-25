@@ -1,11 +1,11 @@
 # Upgrading
 
-## 1.3.0 → 1.5.0
+## 1.3.0 → 1.5.1
 
 No database change. On servers with SELinux the upgrade loads a small policy module, which takes a minute or two.
 
 ```sh
-cd /root && curl -fsSLo latest https://github.com/xmarthost/x-panel/releases/download/v1.5.0/install.sh && XPANEL_ALLOW_UNSIGNED=1 bash latest upgrade --yes
+cd /root && curl -fsSLo latest https://github.com/xmarthost/x-panel/releases/download/v1.5.1/install.sh && XPANEL_ALLOW_UNSIGNED=1 bash latest upgrade --yes
 ```
 
 ## 1.2.1 → 1.3.0

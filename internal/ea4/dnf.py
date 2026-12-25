@@ -24,6 +24,8 @@ def more():
 def base(all_repos):
     b = dnf.Base()
     b.conf.read()
+    # /etc/dnf/vars: CloudLinux's sources have $almalinux_releasever in their address
+    b.conf.substitutions.update_from_etc(b.conf.installroot, b.conf.varsdir)
     b.conf.assumeyes = True
     b.conf.best = False
     b.conf.install_weak_deps = False

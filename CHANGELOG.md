@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.5.1 — 2026-12-26 (unsigned test release)
+
+### Fixed
+- EasyApache 4 on CloudLinux: a change ended with "The EasyApache package source could not be read".
+
 ## 1.5.0 — 2026-12-26 (unsigned test release)
 
 ### Added
