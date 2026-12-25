@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.3 — 2026-12-25 (unsigned test release)
+
+### Fixed
+- Webmail and plugins: a login from before the upgrade could not open them and showed no logo of X Mail.
+
 ## 1.4.2 — 2026-12-25 (unsigned test release)
 
 ### Added

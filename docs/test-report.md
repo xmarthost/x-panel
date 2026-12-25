@@ -2,6 +2,12 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.3
+
+| Check | Result | Notes |
+|---|---|---|
+| A login without the cookie for plugins gets it with the next page | PASS | Go test |
+
 ## 1.4.2
 
 Virtual machine: AlmaLinux 9.9, SELinux enforcing, EasyApache 4 packages, software emulation.

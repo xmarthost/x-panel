@@ -316,10 +316,7 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 	// the path keeps the logins of several tabs apart: a second login does not end the first
 	http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: sessPrefix + urlTok, HttpOnly: true,
 		Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
-	if compat.Active() { // plugins are opened at /cpsess...
-		http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: compatPrefix + urlTok, HttpOnly: true,
-			Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
-	}
+	s.setPluginCookie(w, realm, urlTok, tok, life)
 	ctx := context.WithValue(r.Context(), kUser, u)
 	who := u.Username
 	if box != "" {
@@ -392,10 +389,26 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) (any, error) {
 	return map[string]string{"url": s.tweakStr("logout_url")}, nil
 }
 
+// setPluginCookie: plugins are opened at /cpsess..., which needs a cookie of its own.
+func (s *Server) setPluginCookie(w http.ResponseWriter, realm, urlTok, tok string, life int) {
+	if compat.Active() {
+		http.SetCookie(w, &http.Cookie{Name: s.cookieName(realm), Value: tok, Path: compatPrefix + urlTok, HttpOnly: true,
+			Secure: !s.Cfg.PlainHTTP, SameSite: http.SameSiteStrictMode, MaxAge: life})
+	}
+}
+
 func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
 	if u == nil {
 		return nil, &apiError{Status: 401, Code: "unauthenticated"}
+	}
+	// a login from before an upgrade, or from before plugins were switched on, has no cookie for them
+	if ss := sessionOf(r); ss != nil && ss.URLToken != "" {
+		if c, err := r.Cookie(s.cookieName(realmOf(r))); err == nil && auth.SHA256Hex(c.Value) == ss.IDHash {
+			if left := ss.ExpiresAt - time.Now().Unix(); left > 0 {
+				s.setPluginCookie(w, realmOf(r), ss.URLToken, c.Value, int(left))
+			}
+		}
 	}
 	if realmOf(r) == RealmWebmail {
 		return s.webmailMe(r), nil

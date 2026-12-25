@@ -163,6 +163,10 @@ func TestWebmailPrograms(t *testing.T) {
 	if code, m := s.call("GET", "/api/v1/webmail", nil); code != 200 || dig(m, "apps", 0, "name") != "Mail One" || dig(m, "apps", 0, "icon") != at+"logo.svg" || dig(m, "apps", 1, "id") != roundcubeID {
 		t.Errorf("programs: %d %v", code, m["apps"])
 	}
+	// a login without the cookie for plugins gets it with the next page
+	if l := e.do(web, req{method: "GET", path: "/api/v1/auth/me"}, s).Result().Cookies(); len(l) != 1 || l[0].Value != s.cookie.Value || l[0].Path != strings.Replace(s.base, "/xpsess", "/cpsess", 1) || !l[0].HttpOnly || l[0].MaxAge <= 0 {
+		t.Errorf("cookie for plugins: %v", l)
+	}
 	if code, m := s.call("POST", "/api/v1/webmail/inbox", map[string]any{}); code != 200 || m["url"] != at+"index.php" {
 		t.Errorf("default: %d %v", code, m)
 	}
