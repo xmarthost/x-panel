@@ -331,6 +331,11 @@ func (in *Installer) upgradePackages(ctx context.Context) error {
 	if err := in.settleFront(); err != nil {
 		return err
 	}
+	if in.L.EA4 {
+		if err := in.ea4Package(ctx); err != nil {
+			return err
+		}
+	}
 	want := append(in.packageList(), V04Packages(in.L, in.O.Profile)...) // v0.4 instx
 	miss := in.missingPackages(want)
 	in.S.Packages = appendUnique(in.S.Packages, want...)

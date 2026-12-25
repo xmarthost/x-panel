@@ -2,6 +2,15 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.4.7 — 2026-12-25 (unsigned test release)
+
+### Added
+- Passenger (`ea-apache24-mod-passenger` of CloudLinux) can be installed: the Node.js and Python selectors need it. Our package
+  `xpanel-ea4-config` 1.1 stands in for `ea-passenger-runtime`, which is licensed for another panel. Upgrades install it.
+
+### Fixed
+- Sites under LiteSpeed were shown to plugins as sites with PHP-FPM; the PHP Selector said that it does not apply to them.
+
 ## 1.4.6 — 2026-12-25 (unsigned test release)
 
 ### Added

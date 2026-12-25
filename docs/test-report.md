@@ -2,6 +2,17 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.4.7
+
+On the same VPS, after the upgrade to 1.4.6.
+
+| Check | Result | Notes |
+|---|---|---|
+| Plugin of CloudLinux: unregister and register with its own script | PASS | Entry and page are back |
+| Account pages of CloudLinux: PHP Selector, Resource Usage | PASS | In the browser |
+| Node.js Selector: app made on the page of the account, opened as website | PASS | Needs Passenger. Found and fixed: it could not be installed without a package that is licensed for another panel |
+| PHP Selector says "PHP-FPM is on" under LiteSpeed | FAIL in 1.4.6 | Fixed in this version |
+
 ## 1.4.6
 
 Test VPS: CloudLinux 9.9 Shared Pro (converted from AlmaLinux 9.9) with LiteSpeed, JetBackup 5 and Softaculous. Two test accounts.

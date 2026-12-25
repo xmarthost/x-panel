@@ -353,11 +353,7 @@ gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-rspamd
 		if err := ea4.Prepare(); err != nil {
 			return err
 		}
-		rpm := filepath.Join(CacheDir, "xpanel-ea4-config.rpm")
-		if err := os.WriteFile(rpm, ea4.RPM, 0o644); err != nil {
-			return err
-		}
-		if err := in.sh(ctx, "dnf", "-y", "install", rpm); err != nil {
+		if err := in.ea4Package(ctx); err != nil {
 			return err
 		}
 		in.S.Repos = appendUnique(in.S.Repos, "EA4")
@@ -373,6 +369,18 @@ gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-rspamd
 		in.S.Repos = appendUnique(in.S.Repos, "remi")
 	}
 	return nil
+}
+
+// ea4Package installs our xpanel-ea4-config, or its newer version.
+func (in *Installer) ea4Package(ctx context.Context) error {
+	if err := os.MkdirAll(CacheDir, 0o755); err != nil {
+		return err
+	}
+	rpm := filepath.Join(CacheDir, "xpanel-ea4-config.rpm")
+	if err := os.WriteFile(rpm, ea4.RPM, 0o644); err != nil {
+		return err
+	}
+	return in.sh(ctx, "dnf", "-y", "install", rpm)
 }
 
 // PackageList returns the packages for a profile (exported for tests/docs).
