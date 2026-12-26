@@ -8,7 +8,7 @@
 	import PageHead from '$lib/components/PageHead.svelte';
 	import NotFound from '$lib/pages/NotFound.svelte';
 	let { params } = $props();
-	const IS = { db: /mariadb|mysql/i, dns: /powerdns|bind|named/i, ftp: /ftpd/i, http: /^(nginx|apache|litespeed|openlitespeed)$/i, imap: /dovecot/i, mail: /^(postfix|exim)$/i, php: /^PHP .*FPM$/i, ssh: /openssh/i, nginx: /^nginx$/i, spam: /^(rspamd|redis)$/i, virus: /clamav/i, cron: /^cron$/i };
+	const IS = { db: /mariadb|mysql/i, pgsql: /postgresql/i, dns: /powerdns|bind|named/i, ftp: /ftpd/i, http: /^(nginx|apache|litespeed|openlitespeed)$/i, imap: /dovecot/i, mail: /^(postfix|exim)$/i, php: /^PHP .*FPM$/i, ssh: /openssh/i, nginx: /^nginx$/i, spam: /^(rspamd|redis)$/i, virus: /clamav/i, cron: /^cron$/i };
 	const re = $derived(IS[params.service]);
 	let list = $state(null), busy = $state(''), res = $state(null);
 	const load = () => api.get('/admin/services').then((l) => (list = l)).catch((e) => { list = []; showErr(e); });

@@ -44,6 +44,10 @@ func (s *Server) mountUsagexAdmin(r chi.Router) {
 	const tg = "usage"
 	s.mountV12PHPAdmin(r)
 	s.mountBandwidth(r)
+	s.mountLVE(r)
+	s.mountEnhancements(r)
+	s.mountConfCluster(r)
+	s.mountVirusConf(r)
 	s.mountBrute(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/bandwidth", tg, "Bandwidth per account and domain for a month (?month=YYYY-MM; resellers see own accounts)", nil, s.h(s.adminBandwidth))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/bandwidth/collect", tg, "Parse new domain-log lines now", nil, s.h(s.bandwidthCollectNow))

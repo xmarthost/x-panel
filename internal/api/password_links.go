@@ -244,6 +244,7 @@ func (s *Server) setByPasswordLink(w http.ResponseWriter, r *http.Request) (any,
 	}); err != nil {
 		return nil, err
 	}
+	s.digestFollow(ctx, u.Username, hash, in.Password)
 	s.audit(r, "account.password", u.Username, "by link", true)
 	s.noticePassword(r, &u)
 	return map[string]any{"name": u.Username, "mailbox": false}, nil

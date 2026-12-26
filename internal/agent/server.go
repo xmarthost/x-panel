@@ -201,6 +201,7 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.obsxRoutes())                                                                                       // v0.4 obsx (obsx.go)
 	mergeRoutes(a.routes, a.rootKeyRoutes())
 	mergeRoutes(a.routes, map[string]handler{rpc.MHardware: bind(a.hardware)})
+	mergeRoutes(a.routes, a.lveRoutes())      // lve.go
 	mergeRoutes(a.routes, a.ea4Routes())      // ea4x.go
 	mergeRoutes(a.routes, a.frontRoutes())    // front.go
 	mergeRoutes(a.routes, a.supportRoutes())  // support.go
@@ -305,7 +306,8 @@ func (a *Agent) register() map[string]handler {
 		rpc.MBackupRestore:     bind(a.backupRestore),
 		rpc.MBackupVerify:      bind(a.backupVerify),                                                                              // v0.4 backup_verify.go
 		rpc.MDBXRemoteSync:     bind(a.dbxRemoteSync), rpc.MDBXProcessList: bind(a.dbxProcessList), rpc.MDBXKill: bind(a.dbxKill), // v0.4 dbx.go
-		rpc.MPGStatus: bind(a.pgStatus), rpc.MPGCreate: bind(a.pgCreate), rpc.MPGDrop: bind(a.pgDrop), rpc.MPGPassword: bind(a.pgPassword), rpc.MPGLimit: bind(a.pgLimit), rpc.MPGSizes: bind(a.pgSizes), // v0.4 pg.go
+		rpc.MPGStatus: bind(a.pgStatus), rpc.MPGCreate: bind(a.pgCreate), rpc.MPGDrop: bind(a.pgDrop), rpc.MPGPassword: bind(a.pgPassword), rpc.MPGLimit: bind(a.pgLimit), rpc.MPGSizes: bind(a.pgSizes),
+		rpc.MPGUser: bind(a.pgUser), rpc.MPGUserDrop: bind(a.pgUserDrop), rpc.MPGGrant: bind(a.pgGrant), rpc.MPGRename: bind(a.pgRename), rpc.MPGPurge: bind(a.pgPurge), rpc.MPGServer: bind(a.pgServer), // v0.4 pg.go
 		rpc.MBackupDelete:      bind(a.backupDelete),
 		rpc.MBackupCredsExport: bind(a.backupCredsExport), // v0.4 backup_creds.go
 		rpc.MBackupCredsLoad:   bind(a.backupCredsLoad),

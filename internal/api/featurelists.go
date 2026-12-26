@@ -69,7 +69,7 @@ var panelFeatures = []panelFeature{
 	{ID: "mysql_databases", Tools: []string{"db_wizard"}, Paths: []string{"w:databases", "db-grants", "w:db-users", "db-wizard"}},
 	{ID: "remote_mysql", Paths: []string{"databases/remote"}},
 	{ID: "db_processes", Paths: []string{"databases/processes"}},
-	{ID: "postgresql", Paths: []string{"w:postgresql"}},
+	{ID: "postgresql", Tools: []string{"pg_wizard"}, Paths: []string{"w:postgresql"}},
 	{ID: "pg_browser", Paths: []string{"postgresql/browser"}},
 
 	{ID: "wordpress", Paths: []string{"wordpress"}},
@@ -172,18 +172,26 @@ func (s *Server) offOf(ctx context.Context, u *store.User) ([]string, error) {
 		}
 	}
 	type row struct {
-		Off string `db:"off"`
+		Name string `db:"name"`
+		Off  string `db:"off"`
 	}
-	rows, err := store.Select[row](ctx, s.Store.R, `SELECT off FROM feature_lists WHERE name=?1 OR name='disabled'
+	rows, err := store.Select[row](ctx, s.Store.R, `SELECT name, off FROM feature_lists WHERE name=?1 OR name='disabled'
 		OR (name='default' AND NOT EXISTS(SELECT 1 FROM feature_lists WHERE name=?1))`, name)
 	if err != nil {
 		return nil, err
 	}
-	out := []string{}
+	out, never := []string{}, []string{} // never: off for everybody, on top of what an account gets
 	for _, x := range rows {
+		if x.Name == listDisabled {
+			never = append(never, asStrings(x.Off)...)
+			continue
+		}
 		out = append(out, asStrings(x.Off)...)
 	}
-	return out, nil
+	if out, err = s.enhanced(ctx, u, out); err != nil {
+		return nil, err
+	}
+	return append(out, never...), nil
 }
 
 // mayUse is asked before every request for a function that can be off.

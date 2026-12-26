@@ -90,7 +90,7 @@ func TestPGCreateUsesVariablesNotInterpolation(t *testing.T) {
 	a := &Agent{}
 	ctx := context.Background()
 	pw := "S3cret-pass'; DROP ROLE x; --"
-	if _, err := a.pgCreate(ctx, rpc.PGDB{Owner: "alice", Name: "alice_app", Password: pw, MaxConn: 5}); err != nil {
+	if _, err := a.pgUser(ctx, rpc.PGDB{Owner: "alice", Name: "alice_app", Password: pw, MaxConn: 5}); err != nil {
 		t.Fatal(err)
 	}
 	c := (*calls)[0]
@@ -98,7 +98,7 @@ func TestPGCreateUsesVariablesNotInterpolation(t *testing.T) {
 	if strings.Contains(all, pw) || strings.Contains(all, "S3cret") {
 		t.Fatal("clear-text password reached psql")
 	}
-	if c.stdin != pgCreateScript || strings.Contains(c.stdin, "alice_app") {
+	if c.stdin != pgUserScript || strings.Contains(c.stdin, "alice_app") {
 		t.Fatalf("script is not the constant: %q", c.stdin)
 	}
 	want := []string{"-u", "postgres", "--", "/usr/lib/postgresql/16/bin/psql", "-X"}
@@ -108,12 +108,12 @@ func TestPGCreateUsesVariablesNotInterpolation(t *testing.T) {
 		}
 	}
 	joined := strings.Join(c.args, "\x00")
-	for _, w := range []string{"ON_ERROR_STOP=1", "db=alice_app", "role=alice_app", "connlimit=5"} {
+	for _, w := range []string{"ON_ERROR_STOP=1", "role=alice_app", "connlimit=5"} {
 		if !strings.Contains(joined, w) {
 			t.Errorf("missing %s in %v", w, c.args)
 		}
 	}
-	if !strings.Contains(c.stdin, `REVOKE ALL ON DATABASE :"db" FROM PUBLIC`) || !strings.Contains(c.stdin, "NOSUPERUSER") {
+	if !strings.Contains(pgCreateScript, `REVOKE ALL ON DATABASE :"db" FROM PUBLIC`) || !strings.Contains(c.stdin, "NOSUPERUSER") {
 		t.Error("least-privilege statements missing")
 	}
 	// injection / foreign names refused before psql runs
@@ -125,11 +125,20 @@ func TestPGCreateUsesVariablesNotInterpolation(t *testing.T) {
 		if _, err := a.pgDrop(ctx, rpc.PGDB{Owner: "alice", Name: name}); err == nil {
 			t.Errorf("drop %q accepted", name)
 		}
+		if _, err := a.pgGrant(ctx, rpc.PGGrant{Owner: "alice", User: name, DBs: []string{"alice_app"}}); err == nil {
+			t.Errorf("grant to %q accepted", name)
+		}
+		if _, err := a.pgUserDrop(ctx, rpc.PGGrant{Owner: "alice", User: "alice_app", DBs: []string{name}}); err == nil {
+			t.Errorf("login drop with %q accepted", name)
+		}
+		if _, err := a.pgRename(ctx, rpc.PGRename{Owner: "alice", Name: "alice_app", To: name}); err == nil {
+			t.Errorf("rename to %q accepted", name)
+		}
 	}
-	if _, err := a.pgCreate(ctx, rpc.PGDB{Owner: "alice", Name: "alice_b", Password: "short"}); err == nil {
+	if _, err := a.pgUser(ctx, rpc.PGDB{Owner: "alice", Name: "alice_b", Password: "short"}); err == nil {
 		t.Error("short password accepted")
 	}
-	if _, err := a.pgCreate(ctx, rpc.PGDB{Owner: "alice", Name: "alice_b", Password: "pässwörd-long"}); err == nil {
+	if _, err := a.pgUser(ctx, rpc.PGDB{Owner: "alice", Name: "alice_b", Password: "pässwörd-long"}); err == nil {
 		t.Error("non-ascii password accepted")
 	}
 	if len(*calls) != n {

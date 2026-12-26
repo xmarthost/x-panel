@@ -34,6 +34,7 @@ type PackageReq struct {
 	MaxDB         Limit  `json:"max_db"`
 	MaxFTP        Limit  `json:"max_ftp"`
 	MaxLists      Limit  `json:"max_lists"`
+	MaxTeam       Limit  `json:"max_team"` // team users; 7 when left out
 	MailQuotaMB   Limit  `json:"mail_quota_mb"`
 	HourlyMail    Limit  `json:"hourly_mail"` // messages per domain and hour; -1 = the server's setting
 	CPUPercent    Limit  `json:"cpu_percent"`
@@ -193,7 +194,7 @@ func (in *PackageReq) asPackage() store.Package {
 	return store.Package{Name: in.Name, DiskMB: in.DiskMB.or(u), BandwidthMB: in.BandwidthMB.or(u), MaxDomains: in.MaxDomains.or(u),
 		MaxSubdomains: in.MaxSubdomains.or(u), MaxAliases: in.MaxAliases.or(u), MaxEmail: in.MaxEmail.or(u), MaxDB: in.MaxDB.or(u),
 		MaxFTP: in.MaxFTP.or(u), MailQuotaMB: in.MailQuotaMB.or(u), HourlyMail: in.HourlyMail.or(u), CPUPercent: in.CPUPercent.or(u), MemoryMB: in.MemoryMB.or(u),
-		MaxTasks: in.MaxTasks.or(u), PHPVersion: in.PHPVersion, MaxLists: in.MaxLists.or(u), Shell: in.Shell, DedicatedIP: in.DedicatedIP, Lang: in.Lang, FeatureList: in.FeatureList}
+		MaxTasks: in.MaxTasks.or(u), PHPVersion: in.PHPVersion, MaxLists: in.MaxLists.or(u), MaxTeam: in.MaxTeam.or(7), Shell: in.Shell, DedicatedIP: in.DedicatedIP, Lang: in.Lang, FeatureList: in.FeatureList}
 }
 
 // validate checks the name (UX-40: a real pattern, trimmed, never cut) and
@@ -211,7 +212,7 @@ func (in *PackageReq) validate() error {
 		k string
 		v int64
 	}{{"max_domains", p.MaxDomains}, {"max_subdomains", p.MaxSubdomains}, {"max_aliases", p.MaxAliases},
-		{"max_email", p.MaxEmail}, {"max_db", p.MaxDB}, {"max_ftp", p.MaxFTP}, {"max_lists", p.MaxLists}} {
+		{"max_email", p.MaxEmail}, {"max_db", p.MaxDB}, {"max_ftp", p.MaxFTP}, {"max_lists", p.MaxLists}, {"max_team", p.MaxTeam}} {
 		if err := checkCount(c.k, c.v); err != nil {
 			return err
 		}
@@ -311,9 +312,9 @@ func (s *Server) createPackage(w http.ResponseWriter, r *http.Request) (any, err
 	if err := s.checkFeatureList(r, &p); err != nil {
 		return nil, err
 	}
-	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,max_lists,shell,dedicated_ip,lang,hourly_mail,feature_list,created_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
-		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, p.MaxLists, p.Shell, p.DedicatedIP, p.Lang, p.HourlyMail, p.FeatureList, time.Now().Unix())
+	res, err := s.Store.DB.Exec(`INSERT INTO packages(name,owner_id,disk_mb,bandwidth_mb,max_domains,max_subdomains,max_aliases,max_email,max_db,max_ftp,mail_quota_mb,cpu_percent,memory_mb,max_tasks,php_version,max_lists,shell,dedicated_ip,lang,hourly_mail,feature_list,max_team,created_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, name, owner, p.DiskMB, p.BandwidthMB, p.MaxDomains, p.MaxSubdomains, p.MaxAliases,
+		p.MaxEmail, p.MaxDB, p.MaxFTP, p.MailQuotaMB, p.CPUPercent, p.MemoryMB, p.MaxTasks, p.PHPVersion, p.MaxLists, p.Shell, p.DedicatedIP, p.Lang, p.HourlyMail, p.FeatureList, p.MaxTeam, time.Now().Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -380,8 +381,8 @@ func (s *Server) updatePackage(w http.ResponseWriter, r *http.Request) (any, err
 		}
 	}
 	guard, gargs := versionGuard(r, in.Version)
-	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,max_lists=?,shell=?,dedicated_ip=?,lang=?,hourly_mail=?,feature_list=?,version=version+1 WHERE id=?`+guard,
-		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, np.MaxLists, np.Shell, np.DedicatedIP, np.Lang, np.HourlyMail, np.FeatureList, p.ID}, gargs...)...)
+	res, err := s.Store.DB.Exec(`UPDATE packages SET disk_mb=?,bandwidth_mb=?,max_domains=?,max_subdomains=?,max_aliases=?,max_email=?,max_db=?,max_ftp=?,mail_quota_mb=?,cpu_percent=?,memory_mb=?,max_tasks=?,php_version=?,max_lists=?,shell=?,dedicated_ip=?,lang=?,hourly_mail=?,feature_list=?,max_team=?,version=version+1 WHERE id=?`+guard,
+		append([]any{np.DiskMB, np.BandwidthMB, np.MaxDomains, np.MaxSubdomains, np.MaxAliases, np.MaxEmail, np.MaxDB, np.MaxFTP, np.MailQuotaMB, np.CPUPercent, np.MemoryMB, np.MaxTasks, np.PHPVersion, np.MaxLists, np.Shell, np.DedicatedIP, np.Lang, np.HourlyMail, np.FeatureList, np.MaxTeam, p.ID}, gargs...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -633,6 +634,7 @@ func (s *Server) setAccountPassword(w http.ResponseWriter, r *http.Request) (any
 	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE users SET password_hash=?, version=version+1 WHERE id=?`, h, u.ID); err != nil {
 		return nil, err
 	}
+	s.digestFollow(r.Context(), u.Username, h, in.Password)
 	if _, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM sessions WHERE user_id=?`, u.ID); err != nil {
 		return nil, err
 	}

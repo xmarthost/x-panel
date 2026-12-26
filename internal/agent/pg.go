@@ -10,6 +10,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
+	"errors"
 	"os"
 	"os/exec"
 	"os/user"
@@ -20,6 +22,7 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/distro"
 )
 
 // v0.4 dbx: optional PostgreSQL engine (PostgreSQL License, run as an
@@ -162,17 +165,70 @@ func (a *Agent) pgStatus(ctx context.Context, _ rpc.Empty) (rpc.PGStatus, error)
 	return rpc.PGStatus{Status: "ok", Version: strings.TrimSpace(strings.Trim(out, pgRec+"\n"))}, nil
 }
 
-const pgCreateScript = `SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L', :'role', :'verifier') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') \gexec
-ALTER ROLE :"role" PASSWORD :'verifier';
-ALTER ROLE :"role" CONNECTION LIMIT :connlimit;
-SELECT format('CREATE DATABASE %I OWNER %I ENCODING %L TEMPLATE template0', :'db', :'role', 'UTF8') WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db') \gexec
+// Every database belongs to a role of its own that cannot log in (xpg_...).
+// The login roles of the account become members of it, and their sessions in
+// that database work as this role, so several users share what is in there.
+// Databases made before v1.6 belong to a login role with the same name; the
+// first change of their users moves them over (pgOwnScript).
+const pgCreateScript = `SELECT format('CREATE ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', :'group') \gexec
+SELECT format('CREATE DATABASE %I OWNER %I ENCODING %L TEMPLATE template0', :'db', :'group', 'UTF8') \gexec
 REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
-GRANT CONNECT, TEMPORARY ON DATABASE :"db" TO :"role";
 `
 
-const pgDropScript = `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'db' AND pid <> pg_backend_pid();
+const pgUserScript = `SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD %L', :'role', :'verifier') WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'role') \gexec
+ALTER ROLE :"role" PASSWORD :'verifier';
+ALTER ROLE :"role" CONNECTION LIMIT :connlimit;
+`
+
+// pgOwnScript leaves the owner role of the database in :grp; the script that follows runs inside the database.
+const pgOwnScript = `SELECT EXISTS (SELECT 1 FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = :'db' AND r.rolcanlogin) AS legacy \gset
+SELECT r.rolname AS grp FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = :'db' \gset
+\connect :"db"
+\if :legacy
+CREATE ROLE :"group" NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+REASSIGN OWNED BY :"grp" TO :"group";
+ALTER DATABASE :"db" OWNER TO :"group";
+GRANT :"group" TO :"grp";
+ALTER ROLE :"grp" IN DATABASE :"db" SET role = :'group';
+\set grp :group
+\endif
+`
+
+const pgGrantScript = `GRANT :"grp" TO :"role";
+ALTER ROLE :"role" IN DATABASE :"db" SET role = :'grp';
+`
+
+const pgRevokeScript = `ALTER ROLE :"role" IN DATABASE :"db" RESET ALL;
+REASSIGN OWNED BY :"role" TO :"grp";
+DROP OWNED BY :"role";
+REVOKE :"grp" FROM :"role";
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'db' AND usename = :'role' AND pid <> pg_backend_pid();
+`
+
+const pgUserDropScript = `DROP ROLE IF EXISTS :"role";
+`
+
+// pgDropScript: the owner goes with the database, unless it is a login role (that one is a user of the account).
+const pgDropScript = `SELECT COALESCE((SELECT r.rolname FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = :'db' AND NOT r.rolcanlogin AND r.rolname LIKE 'xpg\_%'), '') AS grp \gset
+SELECT :'grp' <> '' AS own \gset
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'db' AND pid <> pg_backend_pid();
 DROP DATABASE IF EXISTS :"db";
-DROP ROLE IF EXISTS :"role";
+\if :own
+DROP ROLE :"grp";
+\endif
+`
+
+const pgRenameDBScript = `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :'db' AND pid <> pg_backend_pid();
+ALTER DATABASE :"db" RENAME TO :"to";
+`
+
+const pgRenameUserScript = `ALTER ROLE :"role" RENAME TO :"to";
+`
+
+const pgNamesScript = `SELECT 'd', datname FROM pg_database WHERE datname LIKE :'pat' UNION ALL SELECT 'u', rolname FROM pg_roles WHERE rolcanlogin AND rolname LIKE :'pat' ORDER BY 1, 2;
+`
+
+const pgOwnerScript = `SELECT r.rolname FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba WHERE d.datname = :'db';
 `
 
 const pgPasswordScript = `ALTER ROLE :"role" PASSWORD :'verifier';
@@ -192,7 +248,28 @@ const pgProcsScript = `SELECT pid, usename, COALESCE(client_addr::text,''), COAL
 const pgKillScript = `SELECT pg_cancel_backend(pid) FROM pg_stat_activity WHERE pid = :'pid'::int AND usename LIKE :'pat';
 `
 
+// pgGroup is a new name for the owner role of a database.
+func pgGroup() (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return "xpg_" + hex.EncodeToString(b), nil
+}
+
 func (a *Agent) pgCreate(ctx context.Context, p rpc.PGDB) (rpc.Empty, error) {
+	if err := pgName(p.Owner, p.Name); err != nil {
+		return rpc.Empty{}, err
+	}
+	grp, err := pgGroup()
+	if err != nil {
+		return rpc.Empty{}, err
+	}
+	_, err = psql(ctx, [][2]string{{"db", p.Name}, {"group", grp}}, pgCreateScript)
+	return rpc.Empty{}, err
+}
+
+func (a *Agent) pgUser(ctx context.Context, p rpc.PGDB) (rpc.Empty, error) {
 	if err := pgName(p.Owner, p.Name); err != nil {
 		return rpc.Empty{}, err
 	}
@@ -204,15 +281,160 @@ func (a *Agent) pgCreate(ctx context.Context, p rpc.PGDB) (rpc.Empty, error) {
 	if err != nil {
 		return rpc.Empty{}, err
 	}
-	_, err = psql(ctx, [][2]string{{"db", p.Name}, {"role", p.Name}, {"verifier", v}, {"connlimit", lim}}, pgCreateScript)
+	_, err = psql(ctx, [][2]string{{"role", p.Name}, {"verifier", v}, {"connlimit", lim}}, pgUserScript)
 	return rpc.Empty{}, err
+}
+
+func (a *Agent) pgGrant(ctx context.Context, p rpc.PGGrant) (rpc.Empty, error) {
+	if err := pgName(p.Owner, p.User); err != nil {
+		return rpc.Empty{}, err
+	}
+	for _, db := range p.DBs {
+		if err := pgName(p.Owner, db); err != nil {
+			return rpc.Empty{}, err
+		}
+	}
+	script := pgGrantScript
+	if p.Revoke {
+		script = pgRevokeScript
+	}
+	for _, db := range p.DBs {
+		grp, err := pgGroup()
+		if err != nil {
+			return rpc.Empty{}, err
+		}
+		if _, err := psql(ctx, [][2]string{{"db", db}, {"role", p.User}, {"group", grp}}, pgOwnScript+script); err != nil {
+			return rpc.Empty{}, err
+		}
+	}
+	return rpc.Empty{}, nil
+}
+
+// pgUserDrop takes the role out of its databases (p.DBs) first: PostgreSQL keeps a role that still owns something.
+func (a *Agent) pgUserDrop(ctx context.Context, p rpc.PGGrant) (rpc.Empty, error) {
+	p.Revoke = true
+	if _, err := a.pgGrant(ctx, p); err != nil {
+		return rpc.Empty{}, err
+	}
+	_, err := psql(ctx, [][2]string{{"role", p.User}}, pgUserDropScript)
+	return rpc.Empty{}, err
+}
+
+func (a *Agent) pgRename(ctx context.Context, p rpc.PGRename) (rpc.Empty, error) {
+	for _, n := range []string{p.Name, p.To} {
+		if err := pgName(p.Owner, n); err != nil {
+			return rpc.Empty{}, err
+		}
+	}
+	var err error
+	if p.IsUser {
+		_, err = psql(ctx, [][2]string{{"role", p.Name}, {"to", p.To}}, pgRenameUserScript)
+	} else {
+		_, err = psql(ctx, [][2]string{{"db", p.Name}, {"to", p.To}}, pgRenameDBScript)
+	}
+	return rpc.Empty{}, err
+}
+
+// pgPurge removes the databases and login roles of an account.
+func (a *Agent) pgPurge(ctx context.Context, p rpc.PGSizesReq) (rpc.Empty, error) {
+	if err := dbxOwner(p.Owner); err != nil {
+		return rpc.Empty{}, err
+	}
+	if pgFind("psql") == "" {
+		return rpc.Empty{}, nil
+	}
+	for _, name := range ownerNames(p.Owner) {
+		out, err := psql(ctx, [][2]string{{"pat", likePrefix(name)}}, pgNamesScript)
+		if err != nil {
+			return rpc.Empty{}, err
+		}
+		for _, r := range pgRecords(out) { // databases come first
+			if len(r) != 2 || !ownsPrefix(p.Owner, r[1]) {
+				continue
+			}
+			if r[0] == "d" {
+				_, err = psql(ctx, [][2]string{{"db", r[1]}}, pgDropScript)
+			} else {
+				_, err = psql(ctx, [][2]string{{"role", r[1]}}, pgUserDropScript)
+			}
+			if err != nil {
+				return rpc.Empty{}, err
+			}
+		}
+	}
+	return rpc.Empty{}, nil
+}
+
+// pgServer is "Configure PostgreSQL" of the administrator.
+func (a *Agent) pgServer(ctx context.Context, p rpc.PGServer) (rpc.PGStatus, error) {
+	switch p.Op {
+	case "install":
+		r, err := a.pkgInstall(ctx, rpc.PkgInstallParams{Names: distro.PostgresPackages(a.L)})
+		if err != nil {
+			return rpc.PGStatus{}, err
+		}
+		if r.Status != "ok" {
+			return rpc.PGStatus{}, errf("pg_failed", "%s", lastLines(r.Output, 5))
+		}
+		if err := a.pgAccess(ctx); err != nil {
+			return rpc.PGStatus{}, err
+		}
+	case "access":
+		if pgFind("psql") == "" {
+			return rpc.PGStatus{}, errf("pg_not_installed", "")
+		}
+		if err := a.pgAccess(ctx); err != nil {
+			return rpc.PGStatus{}, err
+		}
+	case "password":
+		v, err := scramVerifier(p.Password)
+		if err != nil {
+			return rpc.PGStatus{}, err
+		}
+		if _, err := psql(ctx, [][2]string{{"role", "postgres"}, {"verifier", v}}, pgPasswordScript); err != nil {
+			return rpc.PGStatus{}, err
+		}
+	default:
+		return rpc.PGStatus{}, errf("bad_params", "%s", p.Op)
+	}
+	return a.pgStatus(ctx, rpc.Empty{})
+}
+
+// pgAccess creates the data directory when there is none, lets the logins in
+// with their password over TCP, and starts the server.
+func (a *Agent) pgAccess(ctx context.Context) error {
+	if a.L.Family != distro.Debian { // Debian's package does all of this itself
+		if !fileExists(filepath.Join(filepath.Dir(distro.PgHBA), "PG_VERSION")) {
+			if _, err := run(ctx, nil, "postgresql-setup", "--initdb"); err != nil {
+				return errf("pg_failed", "%v", err)
+			}
+		}
+		b, err := os.ReadFile(distro.PgHBA)
+		if err != nil {
+			return errf("pg_failed", "%v", err)
+		}
+		if fixed := distro.PgHBAPasswords(string(b)); fixed != string(b) {
+			f, err := os.OpenFile(distro.PgHBA, os.O_WRONLY|os.O_TRUNC, 0) // keeps owner, mode and label
+			if err != nil {
+				return errf("pg_failed", "%v", err)
+			}
+			_, err = f.WriteString(fixed)
+			if err := errors.Join(err, f.Close()); err != nil {
+				return errf("pg_failed", "%v", err)
+			}
+		}
+	}
+	if err := a.systemctl(ctx, "enable", "postgresql"); err != nil {
+		return err
+	}
+	return a.systemctl(ctx, "reload-or-restart", "postgresql")
 }
 
 func (a *Agent) pgDrop(ctx context.Context, p rpc.PGDB) (rpc.Empty, error) {
 	if err := pgName(p.Owner, p.Name); err != nil {
 		return rpc.Empty{}, err
 	}
-	_, err := psql(ctx, [][2]string{{"db", p.Name}, {"role", p.Name}}, pgDropScript)
+	_, err := psql(ctx, [][2]string{{"db", p.Name}}, pgDropScript)
 	return rpc.Empty{}, err
 }
 
@@ -349,7 +571,7 @@ func (a *Agent) pgBackup(ctx context.Context, env []string, user string, res *rp
 }
 
 // restorePG replays /pg_<db>.dump of a snapshot into the existing database
-// with pg_restore --role=<db role>, so the archive runs with the tenant
+// with pg_restore --role=<owner of the database>, so the archive runs with that
 // role's rights only, never as superuser.
 func (a *Agent) restorePG(ctx context.Context, env []string, p rpc.BackupRestore, db string) (rpc.BackupRestoreResult, error) {
 	var res rpc.BackupRestoreResult
@@ -364,10 +586,18 @@ func (a *Agent) restorePG(ctx context.Context, env []string, p rpc.BackupRestore
 	if out, err := a.restic(ctx, env, "ls", "--json", p.Snapshot, file); err != nil || !strings.Contains(out, `"`+file+`"`) {
 		return res, errf("snapshot_kind_mismatch", "snapshot %s holds no dump of %s", p.Snapshot, db)
 	}
+	own, err := psql(ctx, [][2]string{{"db", db}}, pgOwnerScript)
+	if err != nil {
+		return res, err
+	}
+	role := strings.TrimSpace(strings.Trim(own, pgRec+"\n"))
+	if role == "" || role == "postgres" {
+		return res, errf("pg_failed", "%s has no owner of its own", db)
+	}
 	dump := exec.CommandContext(ctx, a.Cfg.ResticBin, "dump", p.Snapshot, file)
 	dump.Env = env
 	imp := exec.CommandContext(ctx, runuserBin(), "-u", "postgres", "--", bin, "--clean", "--if-exists", "--no-owner", "--no-privileges",
-		"--exit-on-error", "--single-transaction", "--role="+db, "-d", db)
+		"--exit-on-error", "--single-transaction", "--role="+role, "-d", db)
 	imp.Dir = "/"
 	imp.Env = []string{"PATH=/usr/bin:/bin", "HOME=/nonexistent"}
 	var ierr bytes.Buffer

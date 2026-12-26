@@ -70,6 +70,9 @@ func (s *Server) accountFlag(r *http.Request, u *store.User) string {
 		return ""
 	}
 	p := strings.TrimPrefix(r.URL.Path, "/api/v1")
+	if teamOf(r) != nil && !u.Demo { // the owner has to do these things
+		return ""
+	}
 	switch s.mustDo(r, u) {
 	case "two_factor":
 		if !strings.HasPrefix(p, "/account/totp/") && !strings.HasPrefix(p, "/account/preferences") && p != "/account/reauth" {

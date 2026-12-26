@@ -45,28 +45,17 @@ type DBXLimitReq struct {
 	MaxUserConnections int `json:"max_user_connections"`
 }
 
-type PGCreateReq struct {
-	Name     string `json:"name"`
-	Password string `json:"password"`
-}
-
-type PGPasswordReq struct {
-	Password string `json:"password"`
-}
-
 func (s *Server) mountDbx(r chi.Router) {
 	s.op(r, "GET", "/user/databases/remote", "databases", "Remote MySQL: allowed hosts of the own account", nil, s.h(s.listRemoteHosts))
 	s.op(r, "POST", "/user/databases/remote", "databases", "Remote MySQL: allow a host (IP, IPv4 CIDR or hostname)", RemoteHostReq{}, s.h(s.addRemoteHost))
 	s.op(r, "DELETE", "/user/databases/remote/{id}", "databases", "Remote MySQL: remove an allowed host", nil, s.h(s.deleteRemoteHost))
 	s.op(r, "GET", "/user/databases/processes", "databases", "Running queries of the own database users (MariaDB + PostgreSQL)", nil, s.h(s.listDBProcesses))
 	s.op(r, "POST", "/user/databases/processes/kill", "databases", "Cancel one running query of the own database users", DBXKillReq{}, s.h(s.killDBProcess))
-	s.op(r, "GET", "/user/postgresql", "databases", "PostgreSQL status and own databases", nil, s.h(s.listPG))
-	s.op(r, "POST", "/user/postgresql", "databases", "Create a PostgreSQL database with its login role (name prefixed with the username)", PGCreateReq{}, s.h(s.createPG))
-	s.op(r, "DELETE", "/user/postgresql/{id}", "databases", "Delete a PostgreSQL database and its role", nil, s.h(s.deletePG))
-	s.op(r, "PUT", "/user/postgresql/{id}/password", "databases", "Change the password of a PostgreSQL role", PGPasswordReq{}, s.h(s.passwordPG))
+	s.mountPG(r)
 }
 
 func (s *Server) mountDbxAdmin(r chi.Router) {
+	s.mountPGAdmin(r)
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/dbx/settings", "databases", "Database engine settings (remote MySQL switch, PostgreSQL status)", nil, s.h(s.getDBXSettings))
 	s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/dbx/settings", "databases", "Allow or forbid remote MySQL server-wide (port 3306 is opened separately by a firewall rule)", DBXSettingsReq{}, s.h(s.putDBXSettings))
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/accounts/{id}/db-limits", "databases", "Database connection limit of an account", nil, s.h(s.getDBXLimit))
@@ -277,142 +266,6 @@ func (s *Server) killDBProcess(w http.ResponseWriter, r *http.Request) (any, err
 	return nil, nil
 }
 
-// ---- PostgreSQL ------------------------------------------------------------------------
-
-type pgRow struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	Role      string `json:"role"`
-	SizeBytes int64  `json:"size_bytes"`
-	CreatedAt int64  `json:"created_at"`
-}
-
-func (s *Server) pgStatus(r *http.Request) rpc.PGStatus {
-	var st rpc.PGStatus
-	if err := s.agentCall(r, rpc.MPGStatus, rpc.Empty{}, &st); err != nil {
-		return rpc.PGStatus{Status: "unreachable", Reason: "agent"}
-	}
-	return st
-}
-
-func (s *Server) requirePG(r *http.Request) error {
-	switch st := s.pgStatus(r); st.Status {
-	case "ok":
-		return nil
-	case "not_installed":
-		return &apiError{Status: 422, Code: "pg_not_installed", Message: st.Reason}
-	default:
-		return &apiError{Status: 503, Code: "pg_unreachable"}
-	}
-}
-
-func (s *Server) listPG(w http.ResponseWriter, r *http.Request) (any, error) {
-	u := userOf(r)
-	st := s.pgStatus(r)
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT id, name, created_at FROM pg_databases WHERE user_id=? ORDER BY name`, u.ID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	dbs := []pgRow{}
-	for rows.Next() {
-		var x pgRow
-		if err := rows.Scan(&x.ID, &x.Name, &x.CreatedAt); err != nil {
-			return nil, err
-		}
-		x.Role = x.Name
-		dbs = append(dbs, x)
-	}
-	if st.Status == "ok" && len(dbs) > 0 {
-		var sz rpc.DBSizes
-		if err := s.agentCall(r, rpc.MPGSizes, rpc.PGSizesReq{Owner: u.Username}, &sz); err == nil {
-			for i := range dbs {
-				dbs[i].SizeBytes = sz.Sizes[dbs[i].Name]
-			}
-		}
-	}
-	return map[string]any{"status": st, "databases": dbs, "prefix": u.Username + "_", "port": 5432}, nil
-}
-
-func (s *Server) ownPG(r *http.Request) (int64, string, error) {
-	var name string
-	id := idParam(r, "id")
-	if err := s.Store.DB.QueryRowContext(r.Context(), `SELECT name FROM pg_databases WHERE id=? AND user_id=?`, id, userOf(r).ID).Scan(&name); err != nil {
-		return 0, "", notFound()
-	}
-	return id, name, nil
-}
-
-func (s *Server) createPG(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in PGCreateReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	u := userOf(r)
-	name := s.prefixed(u, in.Name)
-	if len(name) > 63 {
-		return nil, tooLong("name", 63-len(u.Username)-1)
-	}
-	if err := validate.DBName(u.Username, name); err != nil {
-		return nil, badField(err.Error(), "name")
-	}
-	if err := s.passwordErr("postgres", in.Password, "password"); err != nil {
-		return nil, err
-	}
-	if err := s.requirePG(r); err != nil {
-		return nil, err
-	}
-	res, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO pg_databases(user_id,name,created_at) VALUES(?,?,?)`, u.ID, name, s.Now().Unix())
-	if err != nil {
-		return nil, err
-	}
-	id, _ := res.LastInsertId()
-	if err := s.agentCall(r, rpc.MPGCreate, rpc.PGDB{Owner: u.Username, Name: name, Password: in.Password, MaxConn: s.dbxMaxConn(r.Context(), u.ID)}, nil); err != nil {
-		s.deleteRow(r.Context(), "pg_databases", id)
-		return nil, err
-	}
-	s.audit(r, "pg.create", name, "", true)
-	return map[string]any{"id": id, "name": name, "role": name}, nil
-}
-
-func (s *Server) deletePG(w http.ResponseWriter, r *http.Request) (any, error) {
-	id, name, err := s.ownPG(r)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.requirePG(r); err != nil {
-		return nil, err
-	}
-	if err := s.agentCall(r, rpc.MPGDrop, rpc.PGDB{Owner: userOf(r).Username, Name: name}, nil); err != nil {
-		return nil, err
-	}
-	s.deleteRow(r.Context(), "pg_databases", id)
-	s.audit(r, "pg.delete", name, "", true)
-	return nil, nil
-}
-
-func (s *Server) passwordPG(w http.ResponseWriter, r *http.Request) (any, error) {
-	var in PGPasswordReq
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	_, name, err := s.ownPG(r)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.passwordErr("postgres", in.Password, "password"); err != nil {
-		return nil, err
-	}
-	if err := s.requirePG(r); err != nil {
-		return nil, err
-	}
-	if err := s.agentCall(r, rpc.MPGPassword, rpc.PGDB{Owner: userOf(r).Username, Name: name, Password: in.Password}, nil); err != nil {
-		return nil, err
-	}
-	s.audit(r, "pg.password", name, "", true)
-	return nil, nil
-}
-
 // ---- admin ---------------------------------------------------------------------------
 
 func (s *Server) getDBXSettings(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -481,7 +334,7 @@ func (s *Server) putDBXLimit(w http.ResponseWriter, r *http.Request) (any, error
 		return nil, err
 	}
 	var names []string
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT name FROM pg_databases WHERE user_id=?`, u.ID)
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT name FROM pg_users WHERE user_id=?`, u.ID)
 	if err == nil {
 		for rows.Next() {
 			var n string

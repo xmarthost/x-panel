@@ -190,7 +190,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 		w.Header().Set("Retry-After", "10")
 		return nil, &apiError{Status: 429, Code: "rate_limited"}
 	}
-	if len(in.Username) > 254 || len(in.Username) > 64 && realmOf(r) != RealmWebmail || len(in.Password) > 1024 {
+	if len(in.Username) > 254 || len(in.Username) > 64 && realmOf(r) == RealmAdmin || len(in.Password) > 1024 {
 		return nil, &apiError{Status: 401, Code: "invalid_credentials"}
 	}
 	byUser, err := s.loginGate(r.Context(), ip, in.Username)
@@ -204,6 +204,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) (any, error) {
 	softDelay(byUser)
 	if realmOf(r) == RealmWebmail {
 		return s.webmailLogin(w, r, in, ip)
+	}
+	if realmOf(r) == RealmUser && strings.Contains(in.Username, "@") {
+		return s.teamLogin(w, r, in, ip)
 	}
 	u, err := s.userByName(r.Context(), in.Username)
 	hash := u.PasswordHash
@@ -300,15 +303,19 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 	now := time.Now().Unix()
 	life := s.tweakInt("session_max_days", 30) * 86400
 	realm := realmOf(r)
-	_, err = s.Store.DB.Exec(`INSERT INTO sessions(id_hash,user_id,impersonator_id,realm,csrf,ip,user_agent,created_at,expires_at,last_seen,url_token,mailbox) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+int64(life), now, urlTok, box)
+	team, teamID := teamOf(r), int64(0)
+	if team != nil {
+		teamID = team.ID
+	}
+	_, err = s.Store.DB.Exec(`INSERT INTO sessions(id_hash,user_id,impersonator_id,realm,csrf,ip,user_agent,created_at,expires_at,last_seen,url_token,mailbox,team_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		auth.SHA256Hex(tok), u.ID, impersonator, realm, csrf, s.clientIP(r), r.UserAgent(), now, now+int64(life), now, urlTok, box, teamID)
 	if err != nil {
 		return nil, err
 	}
 	if t, ok := r.Context().Value(rootTicketKey{}).(string); ok && t != "" && impersonator == 0 {
 		s.setRootTicket(w, sessPrefix+urlTok, t, life)
 	}
-	if impersonator == 0 && box == "" {
+	if impersonator == 0 && box == "" && team == nil {
 		if _, err := s.Store.DB.Exec(`UPDATE users SET last_login_at=?, last_login_ip=? WHERE id=?`, now, s.clientIP(r), u.ID); err != nil {
 			s.Log.Warn("last login update", "err", err)
 		}
@@ -322,11 +329,14 @@ func (s *Server) startBoxSession(w http.ResponseWriter, r *http.Request, u *stor
 	if box != "" {
 		who = box
 	}
+	if team != nil {
+		who = team.Login
+	}
 	s.audit(r.WithContext(ctx), "auth.login", who, "", true)
 	if impersonator == 0 && u.Username == rootUser {
 		go s.bruteRootLogin(s.clientIP(r))
 	}
-	if impersonator == 0 && box == "" && u.SystemUser {
+	if impersonator == 0 && box == "" && team == nil && u.SystemUser {
 		c := *u
 		go s.noticeLogin(&c, s.clientIP(r))
 	}
@@ -427,12 +437,22 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	out["news"] = s.newsFor(r.Context(), u, realmOf(r))
 	out["must"] = s.mustDo(r, u)
 	out["toast"] = s.contactOf(r.Context(), u.ID).Toast
+	t := teamOf(r)
+	if t != nil {
+		out["team"] = map[string]any{"login": t.Login, "name": t.FullName, "roles": strings.Fields(t.Roles)}
+		if !t.is("admin") {
+			out["plugins"] = []any{}
+		}
+	}
 	if u.Role != "admin" {
 		f := out["features"].(map[string]bool)
 		f["terminal"] = u.Shell != "none" // shown once the administrator allows a shell
 		if realmOf(r) == RealmUser {
 			for _, x := range s.toolsOff(r.Context(), u) {
 				f["tool:"+x] = false
+			}
+			if t != nil {
+				t.hide(f)
 			}
 		}
 	}
@@ -450,6 +470,12 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 		return nil, err
 	}
 	u := userOf(r)
+	if t := teamOf(r); t != nil {
+		if in.New == "" {
+			return nil, bad("bad_params")
+		}
+		return nil, s.teamPassword(r, t, in.Current, in.New, "current")
+	}
 	if len(in.Current) > 1024 {
 		return nil, &apiError{Status: 400, Code: "wrong_current_password", Field: "current"}
 	}
@@ -498,6 +524,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) (any, er
 		}
 		return nil, err
 	}
+	s.digestFollow(r.Context(), u.Username, h, in.New)
 	// end other sessions
 	if _, err := s.Store.DB.Exec(`DELETE FROM sessions WHERE user_id=? AND id_hash<>?`, u.ID, sessionOf(r).IDHash); err != nil {
 		s.Log.Warn("end other sessions", "err", err)

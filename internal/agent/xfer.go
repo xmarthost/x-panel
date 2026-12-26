@@ -36,6 +36,9 @@ import (
 // xferDir holds archives (root-owned 0700). Variable for tests.
 var xferDir = "/var/lib/xpanel/xfer"
 
+// xferRelease is a release of this panel somebody downloaded, not an account
+var xferRelease = regexp.MustCompile(`^xpanel-\d+\.\d+\.\d+[A-Za-z0-9.-]*-linux-[a-z0-9]+\.tar\.gz$`)
+
 var xferNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`)
 
 // Archives that an administrator put into these directories are found too, as
@@ -100,7 +103,7 @@ func (a *Agent) xferList(ctx context.Context, _ rpc.Empty) (rpc.XferArchiveList,
 			continue
 		}
 		for _, e := range ents {
-			if !e.Type().IsRegular() || !xferNameRe.MatchString(e.Name()) || seen[e.Name()] || d != xferDir && !xferFound.MatchString(e.Name()) {
+			if !e.Type().IsRegular() || xferRelease.MatchString(e.Name()) || !xferNameRe.MatchString(e.Name()) || seen[e.Name()] || d != xferDir && !xferFound.MatchString(e.Name()) {
 				continue
 			}
 			if fi, err := e.Info(); err == nil && (d == xferDir || rootOwned(fi)) {

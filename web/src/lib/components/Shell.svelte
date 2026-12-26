@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { bare, toLogin, u } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
-	import { LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound, UserPlus } from '@lucide/svelte';
+	import { LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound, Users, UserPlus } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
 	import ToolIcon from './ToolIcon.svelte';
 	import { t, fmt, languages, locale, setLocale } from '$lib/i18n/index.js';
@@ -132,7 +132,7 @@
 	}
 	async function doLogout() {
 		const url = await logout();
-		if (url) location.href = url; else toLogin();
+		if (url) location.href = url; else toLogin('', 'logged_out');
 	}
 	function closeAll() { userMenu = false; notifOpen = false; }
 	function onKey(e) {
@@ -265,6 +265,7 @@
 	</aside>
 
 	<div class="main">
+		<div class="head">
 		{#if realm === 'admin'}
 			<div class="metastrip" role="region" aria-label={$t('shell.server_strip')}>
 				<span><em>{$t('shell.username')}</em> {me?.username}</span>
@@ -342,10 +343,11 @@
 				{#if userMenu}
 					<div class="menu card" class:um2={realm === 'user'} role="menu" tabindex="-1" onkeydown={menuKey} onclick={(e) => e.stopPropagation()} use:focusFirstItem>
 						{#if realm === 'user'}
-							<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><SlidersHorizontal size={18} /> {$t('shell.account_prefs')}</a>
+							{#if $session?.team}<b class="tm">{$session.team.login}</b>{:else}<a href={u('/preferences')} role="menuitem" onclick={() => (userMenu = false)}><SlidersHorizontal size={18} /> {$t('shell.account_prefs')}</a>{/if}
 							<a href={u('/security')} role="menuitem" onclick={() => (userMenu = false)}><Lock size={18} /> {$t('nav.security')}</a>
-							<a href={u('/language')} role="menuitem" onclick={() => (userMenu = false)}><Languages size={18} /> {$t('tools.change_language')}</a>
+							{#if !$session?.team}<a href={u('/language')} role="menuitem" onclick={() => (userMenu = false)}><Languages size={18} /> {$t('tools.change_language')}</a>
 							<a href={u('/contact')} role="menuitem" onclick={() => (userMenu = false)}><Contact size={18} /> {$t('tools.contact_info')}</a>
+							<a href={u('/team')} role="menuitem" onclick={() => (userMenu = false)}><Users size={18} /> {$t('tools.manage_team')}</a>{/if}
 							<button role="menuitem" onclick={resetPages}><RefreshCw size={18} /> {$t('shell.reset_pages')}</button>
 							<button role="menuitem" class="out" onclick={doLogout}><LogOut size={18} /> {$t('shell.logout')}</button>
 						{:else}
@@ -361,6 +363,7 @@
 				{/if}
 			</div>
 		</header>
+		</div>
 		{#if userMenu && realm === 'user'}<div class="veil" aria-hidden="true"></div>{/if}
 		<main class="content" id="main-content" tabindex="-1">
 			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
@@ -371,6 +374,7 @@
 </div>
 
 <style>
+	.tm { display: block; padding: 8px 14px; overflow-wrap: anywhere; }
 	.skip { position: absolute; left: 8px; top: -60px; z-index: 100; background: var(--primary); color: #fff; padding: 8px 14px; border-radius: var(--radius); font-weight: 600; }
 	.skip:focus { top: 8px; text-decoration: none; color: #fff; }
 	.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; background: linear-gradient(to right, var(--sidebar) 240px, transparent 240px); }
@@ -404,6 +408,7 @@
 	.cat-l:hover { color: #fff; text-decoration: none; background: var(--sidebar-2); }
 	.cat-l.active { color: #fff; background: var(--sidebar-active); box-shadow: inset 2px 0 0 var(--accent); }
 	.main { min-width: 0; display: flex; flex-direction: column; }
+	.head { position: sticky; top: 0; z-index: 20; }
 	.metastrip { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 0 24px; min-height: 39px; align-items: center; font-size: 13.5px; line-height: 18px; background: var(--card); border-bottom: 1px solid var(--border); color: var(--text); }
 	.metastrip em { display: block; font-style: normal; font-size: 11px; line-height: 14px; color: var(--muted); }
 	.metastrip .push em { text-align: right; }
@@ -411,7 +416,7 @@
 	.metastrip a.load { color: inherit; text-decoration: none; } .metastrip a.load:hover { color: var(--link); }
 	.load .tr { display: inline-flex; vertical-align: -2px; margin-right: 4px; color: #1b8bc0; } .load .tr.up { color: var(--red); } .load .tr.down { color: var(--green); }
 	.imp { display: flex; align-items: center; gap: 8px; padding: 7px 24px; background: var(--amber-soft); color: var(--text); border-bottom: 1px solid var(--border); font-size: 13px; flex-wrap: wrap; }
-	.topbar { display: flex; align-items: center; gap: 8px; height: 61px; padding: 0 28px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); position: sticky; top: 0; z-index: 20; }
+	.topbar { display: flex; align-items: center; gap: 8px; height: 61px; padding: 0 28px; background: var(--card); border-bottom: 1px solid var(--border); box-shadow: var(--shadow); }
 	.burger, .mlogo, .msearch, .show-xs { display: none !important; }
 	.search { position: relative; display: flex; align-items: center; gap: 8px; flex: 0 1 388px; min-width: 0; margin-right: 6px; border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0 10px; color: var(--muted); background: var(--card); }
 	.search input { border: 0; padding: 4px 0; min-height: 30px; font-size: 16px; background: transparent; min-width: 0; }
@@ -482,7 +487,7 @@
 		.dotn { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 	}
 	@media print {
-		aside, .topbar, .metastrip, .imp, .skip, .drawer-backdrop { display: none !important; }
+		aside, .head, .skip, .drawer-backdrop { display: none !important; }
 		.shell, .shell.admin { display: block; background: none; }
 		.content { padding: 0; max-width: none; }
 	}

@@ -13,7 +13,7 @@
 	import PasswordPair from '$lib/components/PasswordPair.svelte';
 
 	let data = $state(null), domains = $state([]), busy = $state(false), typed = $state(''), search = $state('');
-	let f = $state({ login: '', domain: '', password: '', dir: '', touched: false, readonly: false });
+	let f = $state({ login: '', domain: '', password: '', dir: '', touched: false, readonly: false, digest: false });
 	let open = $state({ id: 0, what: '' }), e1 = $state({ pw: '', dir: '', files: false }), client = $state('');
 	let os = $state(/Mac/.test(navigator.platform) ? 'mac' : /Linux/.test(navigator.platform) ? 'linux' : 'windows');
 	const bad = (d) => (d ? relPathProblem(d, { allowHome: true }) : null);
@@ -31,11 +31,14 @@
 	async function run(fn, done, args) { busy = true; try { await fn(); ok(done, args); shut(); await load(); return true; } catch (e) { showErr(e); return false; } finally { busy = false; } }
 	async function create(e) {
 		e.preventDefault(); if (dirProblem) return;
-		if (await run(() => api.post('/user/webdisk', { login: f.login.trim(), domain: f.domain, password: f.password, dir: f.dir.trim().replace(/^\/+/, ''), readonly: f.readonly }), 'wdk.created', { login: f.login.trim().toLowerCase() + '@' + f.domain }))
+		if (await run(() => api.post('/user/webdisk', { login: f.login.trim(), domain: f.domain, password: f.password, dir: f.dir.trim().replace(/^\/+/, ''), readonly: f.readonly, digest: f.digest }), 'wdk.created', { login: f.login.trim().toLowerCase() + '@' + f.domain }))
 			f = { ...f, login: '', password: '', dir: '', touched: false, readonly: false };
 	}
 	function show(a, what) { open = open.id === a.id && open.what === what ? { id: 0, what: '' } : { id: a.id, what }; e1 = { pw: '', dir: a.dir, files: false }; }
 	const change = (a, body) => run(() => api.put('/user/webdisk/' + a.id, body), 'common.saved');
+	// for the port without SSL; the server has to see the password once to switch it on
+	const digest = (id, body) => run(() => api.put(`/user/webdisk/${id}/digest`, body), 'common.saved');
+	const main = $derived({ id: 'main', digest: data?.main_digest, dir: '' });
 	const del = (e, a) => { e.preventDefault(); run(() => api.del('/user/webdisk/' + a.id + (e1.files ? '?files=1' : '')), 'wdk.deleted', { login: a.login }); };
 	// a small Windows script that connects the drive; the person types the password there
 	function script() {
@@ -46,6 +49,8 @@
 	const n = $derived(client ? encodeURIComponent(client) + '@' : '');
 </script>
 
+{#snippet dgb(a)}<button class="linkbtn" disabled={busy} onclick={() => (a.digest ? digest(a.id, { enabled: false }) : show(a, 'digest'))}><KeyRound size={13} /> {$t(a.digest ? 'wdk.digest_off' : 'wdk.digest_on')}</button>{/snippet}
+{#snippet dgf(a)}<form onsubmit={(e) => { e.preventDefault(); digest(a.id, { enabled: true, password: e1.pw }); }}><p>{$t('wdk.digest_text', { port: data.http_port })}</p><label for="dgp"><b>{$t('wdk.digest_pw')}</b></label><input id="dgp" class="w gap" type="password" autocomplete="current-password" required maxlength="1024" bind:value={e1.pw} /><button class="btn primary sh" disabled={busy}>{$t('wdk.digest_on')}</button> <button type="button" class="linkbtn" onclick={shut}>{$t('common.cancel')}</button></form>{/snippet}
 <PageHead title={$t('tools.web_disk')} icon={HardDrive} />
 <div class="cl">
 {#if client}
@@ -67,7 +72,7 @@
 	<h2>{$t('wdk.main')}</h2>
 	<p>{$t('wdk.main_text')}</p>
 	<div class="tw"><table class="ct"><thead><tr><th style="width:30%">{$t('common.username')}</th><th style="width:30%">{$t('ftp.directory')}</th><th>{$t('common.actions')}</th></tr></thead>
-		<tbody>{#if data?.main}<tr><td>{data.main}</td><td>{data.home}</td><td><button class="linkbtn" onclick={() => (client = data.main)}><Settings size={13} /> {$t('wdk.client')}</button></td></tr>{:else}<tr><td colspan="3" class="none">{$t('common.loading')}</td></tr>{/if}</tbody></table></div>
+		<tbody>{#if data?.main}<tr><td>{data.main}</td><td>{data.home}</td><td><button class="linkbtn" onclick={() => (client = data.main)}><Settings size={13} /> {$t('wdk.client')}</button> {@render dgb(main)}</td></tr>{#if open.id === 'main'}<tr class="sub"><td colspan="3">{@render dgf(main)}</td></tr>{/if}{:else}<tr><td colspan="3" class="none">{$t('common.loading')}</td></tr>{/if}</tbody></table></div>
 
 	<h2>{$t('wdk.add')}</h2>
 	<form onsubmit={create}>
@@ -82,6 +87,7 @@
 		<div><b>{$t('wdk.perm')}</b></div>
 		<label class="q"><input type="radio" name="wm" checked={!f.readonly} onchange={() => (f.readonly = false)} /> {$t('wdk.rw')}</label>
 		<label class="q"><input type="radio" name="wm" checked={f.readonly} onchange={() => (f.readonly = true)} /> {$t('wdk.ro')}</label>
+		<label class="q"><input type="checkbox" bind:checked={f.digest} /> {$t('wdk.digest_on')}</label><p class="hint">{$t('wdk.digest_text', { port: data?.http_port ?? 2077 })}</p>
 		<button class="btn primary sh go" disabled={busy || !f.domain} aria-busy={busy && !open.id}>{$t('common.create')}</button>
 	</form>
 
@@ -90,10 +96,11 @@
 	<div class="tw"><table class="ct"><thead><tr><SortTh {tbl} key="login" label={$t('common.username')} style="width:20%" /><SortTh {tbl} key="dir" label={$t('ftp.directory')} style="width:22%" /><th style="width:11%">{$t('wdk.perm')}</th><th>{$t('common.actions')}</th></tr></thead>
 		<tbody>{#each tbl.page as a (a.id)}
 			<tr><td>{a.login}{#if !a.enabled} <span class="badge amber">{$t('wdk.disabled')}</span>{/if}</td><td>{data.home}/{a.dir}</td><td>{$t(a.readonly ? 'wdk.ro' : 'wdk.rw')}</td>
-				<td class="ac"><button class="linkbtn" onclick={() => show(a, 'pw')}><KeyRound size={13} /> {$t('ftp.change_pw')}</button><button class="linkbtn" disabled={busy} onclick={() => change(a, { readonly: !a.readonly })}><LockKeyhole size={13} /> {$t(a.readonly ? 'wdk.set_rw' : 'wdk.set_ro')}</button><button class="linkbtn" onclick={() => show(a, 'dir')}><FolderPen size={13} /> {$t('wdk.change_dir')}</button><button class="linkbtn" disabled={busy} onclick={() => change(a, { enabled: !a.enabled })}><Power size={13} /> {$t(a.enabled ? 'wdk.disable' : 'wdk.enable')}</button><button class="linkbtn" onclick={() => show(a, 'del')} aria-label={$t('common.delete') + ' ' + a.login}><Trash2 size={13} /> {$t('common.delete')}</button><button class="linkbtn" onclick={() => (client = a.login)}><Settings size={13} /> {$t('wdk.client')}</button></td></tr>
+				<td class="ac">{@render dgb(a)}<button class="linkbtn" onclick={() => show(a, 'pw')}><KeyRound size={13} /> {$t('ftp.change_pw')}</button><button class="linkbtn" disabled={busy} onclick={() => change(a, { readonly: !a.readonly })}><LockKeyhole size={13} /> {$t(a.readonly ? 'wdk.set_rw' : 'wdk.set_ro')}</button><button class="linkbtn" onclick={() => show(a, 'dir')}><FolderPen size={13} /> {$t('wdk.change_dir')}</button><button class="linkbtn" disabled={busy} onclick={() => change(a, { enabled: !a.enabled })}><Power size={13} /> {$t(a.enabled ? 'wdk.disable' : 'wdk.enable')}</button><button class="linkbtn" onclick={() => show(a, 'del')} aria-label={$t('common.delete') + ' ' + a.login}><Trash2 size={13} /> {$t('common.delete')}</button><button class="linkbtn" onclick={() => (client = a.login)}><Settings size={13} /> {$t('wdk.client')}</button></td></tr>
 			{#if open.id === a.id}<tr class="sub"><td colspan="4">
 				{#if open.what === 'pw'}<form onsubmit={(e) => { e.preventDefault(); change(a, { password: e1.pw }); }}><PasswordPair bind:value={e1.pw} id="wp2" /><button class="btn primary sh" disabled={busy}>{$t('ftp.change_pw')}</button> <button type="button" class="linkbtn" onclick={shut}>{$t('common.cancel')}</button></form>
 				{:else if open.what === 'dir'}<form onsubmit={(e) => { e.preventDefault(); if (!dirProblem2) change(a, { dir: e1.dir.trim().replace(/^\/+/, '') }); }}><label for="wr2"><b>{$t('ftp.directory')}</b></label><div class="ig w g"><span>{data.home}/</span><input id="wr2" bind:value={e1.dir} use:customValidity={dirProblem2} autocapitalize="off" spellcheck="false" /></div><button class="btn primary sh" disabled={busy}>{$t('common.save')}</button> <button type="button" class="linkbtn" onclick={shut}>{$t('common.cancel')}</button></form>
+				{:else if open.what === 'digest'}{@render dgf(a)}
 				{:else}<form onsubmit={(e) => del(e, a)}><p>{$t('wdk.delete_q', { login: a.login })}</p><label class="q"><input type="checkbox" bind:checked={e1.files} /> {$t('ftp.del_files', { dir: data.home + '/' + a.dir })}</label><button class="btn primary sh" disabled={busy}>{$t('common.delete')}</button> <button type="button" class="linkbtn" onclick={shut}>{$t('common.cancel')}</button></form>{/if}
 			</td></tr>{/if}
 		{:else}<tr><td colspan="4" class="none">{$t(data ? 'wdk.none' : 'common.loading')}</td></tr>{/each}</tbody></table></div>

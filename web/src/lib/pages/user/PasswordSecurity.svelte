@@ -27,7 +27,7 @@
 		<PasswordPair bind:value={pw} id="np" label={$t('pws.new')} again_label={$t('pws.again')} />
 		<button class="btn primary sh" disabled={busy} aria-busy={busy}>{$t('pws.change_now')}</button>
 	</form>
-	{#if $meta?.external?.length}<h2>{$t('ext.mine')}</h2><p>{$t('ext.mine_text')}</p><p><a href={u('/external-login')}>{$t('ext.manage')}</a></p>{/if}
+	{#if $meta?.external?.length && !$session?.team}<h2>{$t('ext.mine')}</h2><p>{$t('ext.mine_text')}</p><p><a href={u('/external-login')}>{$t('ext.manage')}</a></p>{/if}
 	<h2>{$t('pws.protect')}</h2>
 	<p>{$t('pws.protect_text')}</p>
 	<h2>{$t('pws.hard')}</h2>

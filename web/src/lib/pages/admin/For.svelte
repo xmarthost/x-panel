@@ -25,6 +25,7 @@
 		ssl: [() => import('../user/SSL.svelte'), 'tools.ssl_hosts'],
 		databases: [() => import('../user/Databases.svelte'), 'tools.manage_databases'],
 		access: [() => import('../user/RawAccess.svelte'), 'tools.raw_apache_log'],
+		nginx: [() => import('../user/RawAccess.svelte'), 'tools.raw_nginx_log'],
 		files: [() => import('../user/FileManager.svelte'), 'tools.file_manager'],
 		disk: [() => import('../user/Disk.svelte'), 'tools.disk_usage'],
 		ini: [() => import('../user/PHPIni.svelte'), 'tools.php_ini_editor'],

@@ -1,9 +1,9 @@
 <script>
-	import { bare, enter, setSessionBase, toLogin } from '$lib/nav.js';
+	import { bare, enter, loginNotice, setSessionBase, toLogin } from '$lib/nav.js';
 	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { ShieldCheck, Loader2, UserRound, Lock, CircleAlert } from '@lucide/svelte';
+	import { ShieldCheck, Loader2, UserRound, Lock, CircleAlert, CircleCheck, Info } from '@lucide/svelte';
 	import { api, setCSRF } from '$lib/api.js';
 	import { loadSession, meta, loadWebbox, openInbox } from '$lib/stores.js';
 	import { t, te, languages, locale, setLocale } from '$lib/i18n/index.js';
@@ -21,6 +21,7 @@
 	let needTotp = $state(false);
 	let questions = $state([]), answers = $state([]); // asked at an address that is not known yet
 	let busy = $state(false);
+	let passed = $state(false); // signed in, the panel is about to open
 	let error = $state(null); // ApiError; rendered through $te so it follows the language switch
 	// R2-UX-06: link to the other panel (2083 <-> 2087), built from /meta.ports
 	let otherPanel = $derived.by(() => {
@@ -64,7 +65,7 @@
 			else if (res.totp_required) needTotp = true;
 			else if (res.questions) { questions = res.questions; answers = questions.map(() => ''); }
 			else return await finish(res);
-		} catch (err) { error = err; if (err?.code === 'ext_expired') { ext = ''; needTotp = false; questions = []; } }
+		} catch (err) { error = err; passed = false; if (err?.code === 'ext_expired') { ext = ''; needTotp = false; questions = []; } }
 		busy = false;
 	}
 	const EXT_ERRORS = ['ext_provider_off', 'ext_provider_failed', 'ext_refused', 'ext_expired', 'rate_limited'];
@@ -72,6 +73,8 @@
 	async function finish(res) {
 		setCSRF(res.csrf);
 		setSessionBase(res.session_path);
+		error = null; $loginNotice = ''; passed = true;
+		await new Promise((r) => setTimeout(r, 600)); // long enough to read the message: loading the session opens the panel
 		await loadSession();
 		if (realm === 'webmail' && (await loadWebbox().catch(() => null))?.open_inbox && !once) { try { return await openInbox(); } catch { /* the page itself still opens */ } }
 		enter(page.url.searchParams.get('next'));
@@ -85,14 +88,14 @@
 		if (m) {
 			busy = once = true;
 			try { await finish(await api.post('/auth/once', { token: m[1] })); }
-			catch (e) { error = e; busy = false; toLogin(); }
+			catch (e) { error = e; busy = passed = false; toLogin(); }
 		}
 	});
 
 	async function submit(e) {
 		e.preventDefault();
 		if (ext && !extWho) return external({ totp: needTotp ? totp : undefined, answers: questions.length ? answers : undefined });
-		error = null;
+		error = null; $loginNotice = '';
 		busy = true;
 		try {
 			const res = await api.post('/auth/login', { username, password, totp: needTotp ? totp : undefined, answers: questions.length ? answers : undefined, ext: extWho ? ext : undefined }, { noRedirect: true });
@@ -100,18 +103,23 @@
 			if (res.questions) { questions = res.questions; answers = questions.map(() => ''); busy = false; return; }
 			await finish(res);
 		} catch (err) {
-			error = err;
+			error = err; passed = false;
 		}
 		busy = false;
 	}
 </script>
 
 <div class="wrap" class:admin={realm === 'admin'}>
-	<main>
+	<div class="slot">
+		{#if passed}<div class="note ok" role="status"><CircleCheck size={27} strokeWidth={1.75} /><div>{$t('login.passed')}</div></div>
+		{:else if error}<div class="note bad" role="alert"><CircleAlert size={27} strokeWidth={1.75} /><div>{view === 'login' ? $te(error.code) : errText(error)}
+			{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>
+		{:else if $loginNotice && view === 'login'}<div class="note" role="status"><Info size={27} strokeWidth={1.75} /><div>{$t('login.' + $loginNotice)}</div></div>{/if}
+	</div>
+	<main class:passed inert={passed}>
 		<div class="logo">{#if realm === 'webmail'}<b class="wmn">Webmail</b>{:else}<Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={44} light={realm === 'admin'} />{/if}</div>
 		{#if view === 'reset'}
 			<form onsubmit={reset} aria-label={$t('login.reset')}>
-				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{errText(error)}</div></div>{/if}
 				{#if done}<div class="msg" role="status"><CircleAlert size={18} /><div>{$t('login.reset_sent')}</div></div>
 				{:else}
 					<p class="say">{$t('login.reset_text')}</p>
@@ -123,7 +131,6 @@
 			<button type="button" class="rl" onclick={() => show('/login')}>{$t('login.back')}</button>
 		{:else if view === 'set'}
 			<form onsubmit={choose} aria-label={$t('login.set_title')}>
-				{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{errText(error)}</div></div>{/if}
 				{#if done}<div class="msg" role="status"><ShieldCheck size={18} /><div>{$t(link?.mailbox ? 'login.set_done_mail' : 'login.set_done', { name: link?.name })}</div></div>
 				{:else if link}
 					<p class="say">{$t('login.set_text', { name: link.name })}</p>
@@ -134,8 +141,6 @@
 			{#if !link?.mailbox}<button type="button" class="rl" onclick={() => show('/login')}>{$t('login.back')}</button>{/if}
 		{:else}
 		<form onsubmit={submit} aria-label={$t('login.submit')}>
-			{#if error}<div class="msg bad" role="alert"><CircleAlert size={18} /><div>{$te(error.code)}
-				{#if error.code === 'wrong_panel' && otherPanel}<div><a href={otherPanel}>{$t('login.open_other_panel')}</a></div>{/if}</div></div>{/if}
 			{#if extWho && !needTotp && !questions.length}<div class="msg"><ShieldCheck size={18} /><div>{$t('ext.link_login', { provider: extWho.provider, name: extWho.name })} <button type="button" class="il" onclick={() => { ext = ''; extWho = null; }}>{$t('common.cancel')}</button></div></div>{/if}
 			{#if questions.length}
 				<div class="msg"><ShieldCheck size={18} /><div>{$t('sq.login')}</div></div>
@@ -163,9 +168,14 @@
 </div>
 
 <style>
-	.wrap { --fg: #2d3a4a; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 134px 16px 40px; background: #efefef; color: var(--fg); font-size: 13px; }
+	.wrap { --fg: #2d3a4a; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 60px 16px 40px; background: #efefef; color: var(--fg); font-size: 13px; }
 	.wrap.admin { --fg: #fff; background: #2d3a4a; }
-	main { width: 100%; max-width: 286px; }
+	.slot { width: 100%; max-width: 365px; min-height: 74px; margin-bottom: 24px; }
+	.note { display: flex; gap: 12px; align-items: center; min-height: 50px; padding: 8px 12px; border-radius: 4px; background: #009cde; color: #fff; font-size: 13px; line-height: 18px; }
+	.note.ok { background: #67ba5b; } .note.bad { background: #d35351; }
+	.note :global(svg) { flex: none; } .note a { color: #fff; text-decoration: underline; }
+	main { width: 100%; max-width: 286px; transition: opacity 0.2s; }
+	main.passed form { opacity: 0.5; }
 	.wmn { font-size: 40px; font-style: italic; }
 	.logo { display: flex; justify-content: center; margin-bottom: 36px; }
 	.wrap:not(.admin) .logo { --text: #2d3a4a; }
@@ -185,13 +195,10 @@
 	.il { background: none; border: 0; padding: 0; color: #1f5f90; font: inherit; text-decoration: underline; cursor: pointer; }
 	.go:disabled { opacity: 0.7; cursor: default; }
 	.msg { display: flex; gap: 10px; align-items: flex-start; background: #fff; color: #333; border-left: 4px solid #2a78b3; padding: 10px 12px; margin-bottom: 22px; border-radius: 2px; }
-	.msg.bad { border-color: #c33; }
 	.msg :global(svg) { flex: none; color: #2a78b3; }
-	.msg.bad :global(svg) { color: #c33; }
-	.msg a { color: #1f5f90; text-decoration: underline; }
 	.langs { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 38px; margin: 62px 0 0; padding: 0; }
 	.langs button { background: none; border: 0; color: var(--fg); font: inherit; font-size: 12.5px; cursor: pointer; padding: 4px; }
 	.langs button:hover, .langs button[aria-current] { text-decoration: underline; }
 	footer { margin-top: 70px; display: grid; gap: 4px; justify-items: center; font-size: 11px; text-align: center; }
-	@media (max-height: 700px) { .wrap { padding-top: 48px; } .langs, footer { margin-top: 34px; } }
+	@media (max-height: 700px) { .wrap { padding-top: 16px; } .slot { margin-bottom: 12px; } .langs, footer { margin-top: 34px; } }
 </style>

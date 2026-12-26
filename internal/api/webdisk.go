@@ -39,6 +39,7 @@ type WebDiskReq struct {
 	Password string `json:"password"`
 	Dir      string `json:"dir"`
 	ReadOnly bool   `json:"readonly"`
+	Digest   bool   `json:"digest"` // see webdigest.go
 }
 
 type WebDiskChange struct {
@@ -57,12 +58,15 @@ type webDisk struct {
 	Enabled  bool   `db:"enabled" json:"enabled"`
 	Hash     string `db:"hash" json:"-"`
 	Created  int64  `db:"created_at" json:"created_at"`
+	Digest   bool   `db:"-" json:"digest"`
 }
 
 func (s *Server) mountWebDisk(r chi.Router) {
 	s.op(r, "GET", "/user/webdisk", "files", "Web Disk: server address and the additional logins", nil, s.h(s.webDiskList))
 	s.op(r, "POST", "/user/webdisk", "files", "Create an additional Web Disk login for one folder", WebDiskReq{}, s.h(s.webDiskCreate))
 	s.op(r, "PUT", "/user/webdisk/{id}", "files", "Change password, folder, permission or state (omitted fields keep their value)", WebDiskChange{}, s.h(s.webDiskUpdate))
+	s.op(r, "PUT", "/user/webdisk/main/digest", "files", "Digest Authentication of the account itself (port without SSL)", WebDiskDigestReq{}, s.h(s.webDiskDigest))
+	s.op(r, "PUT", "/user/webdisk/{id}/digest", "files", "Digest Authentication of a login (port without SSL)", WebDiskDigestReq{}, s.h(s.webDiskDigest))
 	s.op(r, "DELETE", "/user/webdisk/{id}", "files", "Delete a Web Disk login (?files=1 also deletes its folder)", nil, s.h(s.webDiskDelete))
 }
 
@@ -83,7 +87,10 @@ func (s *Server) webDiskList(w http.ResponseWriter, r *http.Request) (any, error
 	if l == nil {
 		l = []webDisk{}
 	}
-	return map[string]any{"accounts": l, "main": u.Username, "home": u.Home, "server": s.Cfg.Hostname, "port": s.Cfg.WebDiskPort, "url": s.webDiskURL()}, nil
+	for i := range l {
+		l[i].Digest = s.digestOn(l[i].Login, l[i].Hash)
+	}
+	return map[string]any{"accounts": l, "main_digest": s.digestOn(u.Username, u.PasswordHash), "http_port": s.Cfg.WebDiskHTTPPort, "main": u.Username, "home": u.Home, "server": s.Cfg.Hostname, "port": s.Cfg.WebDiskPort, "url": s.webDiskURL()}, nil
 }
 
 func (s *Server) webDiskCreate(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -117,6 +124,11 @@ func (s *Server) webDiskCreate(w http.ResponseWriter, r *http.Request) (any, err
 	if dir != "" {
 		if err := s.agentCall(r, rpc.MFiles, rpc.FileOp{User: u.Username, Op: "mkdir", Path: dir}, nil); err != nil && agentCode(err) != "already_exists" {
 			s.deleteRow(r.Context(), "webdisk_accounts", id)
+			return nil, err
+		}
+	}
+	if in.Digest {
+		if err := s.digestSet(r.Context(), u.ID, login, hash, in.Password); err != nil {
 			return nil, err
 		}
 	}
@@ -190,6 +202,7 @@ func (s *Server) webDiskUpdate(w http.ResponseWriter, r *http.Request) (any, err
 	}
 	s.audit(r, "webdisk.update", x.Login, x.Dir, true)
 	if in.Password != nil {
+		s.digestFollow(r.Context(), x.Login, x.Hash, *in.Password)
 		if err := s.subFollows(r, x.Login, *in.Password); err != nil {
 			return nil, err
 		}
@@ -213,6 +226,9 @@ func (s *Server) webDiskDelete(w http.ResponseWriter, r *http.Request) (any, err
 	if _, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM webdisk_accounts WHERE id=?`, x.ID); err != nil {
 		return nil, err
 	}
+	if _, err := s.Store.DB.ExecContext(r.Context(), `DELETE FROM webdisk_digest WHERE login=?`, x.Login); err != nil {
+		return nil, err
+	}
 	s.audit(r, "webdisk.delete", x.Login, "", true)
 	if files {
 		return nil, s.agentCall(r, rpc.MFiles, rpc.FileOp{User: userOf(r).Username, Op: "delete", Path: x.Dir}, nil)
@@ -228,25 +244,30 @@ type webDiskLogin struct {
 	readonly bool
 }
 
+// webDiskLogin finds a login and its password hash.
+func (s *Server) webDiskLogin(ctx context.Context, name string) (*webDiskLogin, string, error) {
+	l := &webDiskLogin{}
+	var err error
+	if strings.Contains(name, "@") {
+		x, err := store.One[webDisk](ctx, s.Store.DB, `SELECT * FROM webdisk_accounts WHERE login=? AND enabled=1`, name)
+		if err != nil {
+			return l, "", err
+		}
+		l.dir, l.readonly = x.Dir, x.ReadOnly
+		l.u, err = s.userByID(ctx, x.UserID)
+		return l, x.Hash, err
+	}
+	if l.u, err = s.userByName(ctx, name); err == nil && !l.u.SystemUser {
+		err = errDavLogin
+	}
+	return l, l.u.PasswordHash, err
+}
+
 func (s *Server) webDiskAuth(r *http.Request, seen *davSeen, name, pw string) (*webDiskLogin, error) {
 	if name == "" || pw == "" || len(name) > 254 || len(pw) > 1024 {
 		return nil, errDavLogin
 	}
-	l := &webDiskLogin{}
-	var hash string
-	var err error
-	if strings.Contains(name, "@") {
-		var x webDisk
-		if x, err = store.One[webDisk](r.Context(), s.Store.DB, `SELECT * FROM webdisk_accounts WHERE login=? AND enabled=1`, name); err == nil {
-			hash, l.dir, l.readonly = x.Hash, x.Dir, x.ReadOnly
-			l.u, err = s.userByID(r.Context(), x.UserID)
-		}
-	} else if l.u, err = s.userByName(r.Context(), name); err == nil {
-		hash = l.u.PasswordHash
-		if !l.u.SystemUser {
-			err = errDavLogin
-		}
-	}
+	l, hash, err := s.webDiskLogin(r.Context(), name)
 	// the stored hash is part of the key: a new password counts at once
 	k := seen.key(name, hash+"\x00"+pw)
 	hit, known := seen.get(k)
@@ -281,15 +302,41 @@ func (s *Server) webDiskAuth(r *http.Request, seen *davSeen, name, pw string) (*
 }
 
 // WebDiskHandler serves port 2078.
-func (s *Server) WebDiskHandler() http.Handler {
+func (s *Server) WebDiskHandler() http.Handler { return s.webDiskHandler(nil) }
+
+// webDiskPlain serves port 2077: the logins with Digest Authentication; as
+// long as there is none it only shows the way to the port with SSL.
+func (s *Server) webDiskPlain() http.Handler {
+	disk, to := s.webDiskHandler(newDigests()), redirectHandler(s.Cfg.Hostname, s.Cfg.WebDiskPort)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.count(`SELECT COUNT(*) FROM webdisk_digest`) == 0 {
+			to.ServeHTTP(w, r)
+			return
+		}
+		disk.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) webDiskHandler(dg *digests) http.Handler {
 	seen := &davSeen{salt: auth.RandomToken(16), m: map[[32]byte]davHit{}}
 	var mu sync.Mutex
 	locks := map[string]webdav.LockSystem{}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "sandbox") // a page of the account must not run on the panel's host
-		name, pw, _ := r.BasicAuth()
-		l, err := s.webDiskAuth(r, seen, strings.ToLower(strings.TrimSpace(name)), pw)
+		var l *webDiskLogin
+		var err error
+		stale := false
+		if dg != nil {
+			l, stale, err = s.digestAuth(r, dg)
+		} else {
+			name, pw, _ := r.BasicAuth()
+			l, err = s.webDiskAuth(r, seen, strings.ToLower(strings.TrimSpace(name)), pw)
+		}
+		if err == errDavLogin && dg != nil {
+			dg.challenge(w, stale)
+			return
+		}
 		if err == errDavLogin {
 			w.Header().Set("WWW-Authenticate", `Basic realm="Web Disk", charset="UTF-8"`)
 			http.Error(w, "sign in", http.StatusUnauthorized)

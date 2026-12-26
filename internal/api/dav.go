@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -220,14 +221,23 @@ const davNS = ` xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="
 func (s *Server) davDo(ctx context.Context, name, secret, method, path, body string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, method, s.davUpstream()+path, strings.NewReader(body))
-	if err != nil {
-		return nil, err
+	var res *http.Response
+	var err error
+	// another request may just be adding a login: the service restarts then and
+	// needs some seconds until it listens again
+	for i := 0; i < 20; i++ {
+		var req *http.Request
+		if req, err = http.NewRequestWithContext(ctx, method, s.davUpstream()+path, strings.NewReader(body)); err != nil {
+			return nil, err
+		}
+		req.SetBasicAuth(name, secret)
+		req.Header.Set("Content-Type", "application/xml; charset=utf-8")
+		req.Header.Set("Depth", "1")
+		if res, err = http.DefaultClient.Do(req); !errors.Is(err, syscall.ECONNREFUSED) {
+			break
+		}
+		time.Sleep(500 * time.Millisecond)
 	}
-	req.SetBasicAuth(name, secret)
-	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
-	req.Header.Set("Depth", "1")
-	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		s.Log.Warn("calendars", "err", err)
 		return nil, &apiError{Status: 503, Code: "calendars_unavailable"}

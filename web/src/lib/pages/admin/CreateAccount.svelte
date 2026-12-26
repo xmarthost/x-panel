@@ -20,7 +20,7 @@
 	let isAdmin = $derived(me?.role === 'admin');
 	let feat = $derived($session?.features ?? {});
 	const wantReseller = qs('role') === 'reseller' && $session?.user?.role === 'admin'; // only the administrator creates resellers (R2-UX-02)
-	const blank = () => ({ domain: '', username: '', password: '', again: '', email: '', package_id: 0, lang: '', web_mode: '', manual: false, save_pkg: false, pkg_name: '', dedicated_ip: false, shell: 'none', spam: true, spam_box: true, routing: 'local', dmarc: $session?.ui?.new_dmarc ?? true, registrar_ns: false, replace_zone: false, reseller: wantReseller });
+	const blank = () => ({ domain: '', username: '', password: '', again: '', email: '', package_id: 0, lang: '', web_mode: '', manual: false, save_pkg: false, pkg_name: '', dedicated_ip: false, digest: false, shell: 'none', spam: true, spam_box: true, routing: 'local', dmarc: $session?.ui?.new_dmarc ?? true, registrar_ns: false, replace_zone: false, reseller: wantReseller });
 	let form = $state(blank());
 	let resLim = $state({ max_accounts: { unl: false, n: 10 }, reseller_disk_mb: { unl: false, n: 10240 } });
 	let show = $state({ mail: false, reseller: wantReseller, dns: false, pkg: false });
@@ -75,7 +75,7 @@
 		let made = null;
 		try {
 			const role = isAdmin && form.reseller ? 'reseller' : 'user';
-			const body = { domain: ascii, username: form.username, password: form.password, email: form.email, package_id: Number(form.package_id), role, lang: form.lang, web_mode: form.web_mode };
+			const body = { domain: ascii, username: form.username, password: form.password, email: form.email, package_id: Number(form.package_id), role, lang: form.lang, web_mode: form.web_mode, digest: form.digest };
 			if (form.manual) {
 				body.shell = form.shell;
 				body.dedicated_ip = form.dedicated_ip;
@@ -188,6 +188,8 @@
 	{/if}
 
 	<section class="wbox"><div>
+		{#snippet dg()}<input id="na-dg" type="checkbox" bind:checked={form.digest} />{/snippet}
+		{@render row($t('newacc.digest'), dg, 'na-dg')}
 		{#if form.manual}
 			{#snippet ip()}<input id="na-ip" type="checkbox" bind:checked={form.dedicated_ip} />{/snippet}
 			{@render row($t('pkgf.dedicated_ip'), ip, 'na-ip')}

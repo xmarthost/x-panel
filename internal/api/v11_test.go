@@ -139,6 +139,9 @@ func TestV11PGBrowser(t *testing.T) {
 	if _, err := e.srv.Store.DB.Exec(`INSERT INTO pg_databases(id,user_id,name,created_at) VALUES(7,?,'pgu_app',0),(8,?,'pgo_app',0)`, tu.ID, other.ID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.srv.Store.DB.Exec(`INSERT INTO pg_users(id,user_id,name,created_at) VALUES(3,?,'pgu_app',0); INSERT INTO pg_grants(db_id,pguser_id) VALUES(7,3)`, tu.ID); err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	script := filepath.Join(dir, "psql")
 	// fake psql: checks the password env and the role, prints CSV

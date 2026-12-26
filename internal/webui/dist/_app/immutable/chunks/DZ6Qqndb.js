@@ -1,0 +1,1 @@
+import"./VeVBQ5bG.js";import{b as t,r as p}from"./BEi7QU9g.js";import{I as n}from"./D7SQF9Me.js";var a=new Set(["$$slots","$$events","$$legacy"]);function $(e,o){let r=p(o,a);const s={name:"chevron-up",size:24,node:[["path",{d:"m18 15-6-6-6 6"}]]};n(e,t(()=>r,{get icon(){return s}}))}export{$ as C};

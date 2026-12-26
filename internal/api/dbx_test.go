@@ -111,14 +111,57 @@ func TestDbxPostgresOwnershipAndNotInstalled(t *testing.T) {
 		t.Fatalf("list: %d %v", code, m)
 	}
 	id := int64(dbs[0].(map[string]any)["id"].(float64))
+	uid := int64(m["users"].([]any)[0].(map[string]any)["id"].(float64))
+	if len(e.ag.find(rpc.MPGUser)) != 1 || len(e.ag.find(rpc.MPGGrant)) != 1 || dbs[0].(map[string]any)["users"] != "alice_app" {
+		t.Errorf("login and grant: %v", m)
+	}
 	if code, _ := ms.call("DELETE", fmt.Sprintf("/api/v1/user/postgresql/%d", id), nil); code != 404 {
 		t.Errorf("foreign delete: %d", code)
 	}
-	if code, _ := ms.call("PUT", fmt.Sprintf("/api/v1/user/postgresql/%d/password", id), map[string]any{"password": tPW}); code != 404 {
+	if code, _ := ms.call("PUT", fmt.Sprintf("/api/v1/user/postgresql/users/%d/password", uid), map[string]any{"password": tPW}); code != 404 {
 		t.Errorf("foreign password: %d", code)
 	}
-	if code, m := as.call("PUT", fmt.Sprintf("/api/v1/user/postgresql/%d/password", id), map[string]any{"password": tPW}); code != 200 {
+	if code, m := as.call("PUT", fmt.Sprintf("/api/v1/user/postgresql/users/%d/password", uid), map[string]any{"password": tPW}); code != 200 {
 		t.Errorf("own password: %d %v", code, m)
+	}
+	// a second login, renamed, granted, revoked and removed
+	_, m = as.call("POST", "/api/v1/user/postgresql/users", map[string]any{"name": "two", "password": tPW})
+	two := int64(m["id"].(float64))
+	g := map[string]any{"db_id": id, "user_id": two}
+	if code, _ := ms.call("POST", "/api/v1/user/postgresql/grants", g); code != 404 {
+		t.Errorf("foreign grant: %d", code)
+	}
+	if code, m := as.call("POST", "/api/v1/user/postgresql/grants", g); code != 200 {
+		t.Errorf("grant: %d %v", code, m)
+	}
+	if code, m := as.call("PUT", fmt.Sprintf("/api/v1/user/postgresql/users/%d/name", two), map[string]any{"name": "app"}); code != 409 {
+		t.Errorf("taken name: %d %v", code, m)
+	}
+	if code, m := as.call("PUT", fmt.Sprintf("/api/v1/user/postgresql/users/%d/name", two), map[string]any{"name": "three"}); code != 200 || m["name"] != "alice_three" {
+		t.Errorf("rename: %d %v", code, m)
+	}
+	if code, m := as.call("POST", "/api/v1/user/postgresql/sync", nil); code != 200 || m["grants"] != 2.0 {
+		t.Errorf("sync: %d %v", code, m)
+	}
+	if code, _ := as.call("DELETE", fmt.Sprintf("/api/v1/user/postgresql/grants/%d/%d", id, two), nil); code != 200 {
+		t.Errorf("revoke: %d", code)
+	}
+	if code, _ := as.call("DELETE", fmt.Sprintf("/api/v1/user/postgresql/users/%d", uid), nil); code != 200 {
+		t.Errorf("delete login: %d", code)
+	}
+	var drop rpc.PGGrant
+	_ = json.Unmarshal(e.ag.find(rpc.MPGUserDrop)[0].Params, &drop)
+	if drop.User != "alice_app" || len(drop.DBs) != 1 || drop.DBs[0] != "alice_app" {
+		t.Errorf("drop %+v", drop)
+	}
+	// the wizard takes its steps back
+	e.ag.fail[rpc.MPGGrant] = &rpc.Error{Code: "pg_failed"}
+	if code, _ := as.call("POST", "/api/v1/user/postgresql/wizard", map[string]any{"name": "w", "user": "w", "password": tPW}); code == 200 {
+		t.Error("wizard: failure not reported")
+	}
+	delete(e.ag.fail, rpc.MPGGrant)
+	if _, m := as.call("GET", "/api/v1/user/postgresql", nil); len(m["databases"].([]any)) != 1 || len(m["users"].([]any)) != 1 {
+		t.Errorf("wizard left something: %v", m)
 	}
 	if code, _ := as.call("DELETE", fmt.Sprintf("/api/v1/user/postgresql/%d", id), nil); code != 200 {
 		t.Errorf("own delete: %d", code)

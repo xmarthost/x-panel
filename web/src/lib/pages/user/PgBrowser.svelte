@@ -6,7 +6,9 @@
 	import { showErr } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	let info = $state(null);
-	let db = $state(null);
+	let db = $state(null), user = $state('');
+	const logins = $derived(info?.databases.find((d) => d.id === db)?.users ?? []);
+	$effect(() => { if (!logins.includes(user)) user = logins[0] ?? ''; });
 	let password = $state('');
 	let sql = $state('SELECT now();');
 	let tables = $state(null);
@@ -15,12 +17,12 @@
 	async function load() { try { info = await api.get('/user/postgresql/browser'); db = info.databases[0]?.id ?? null; } catch (e) { showErr(e); } }
 	async function listTables() {
 		busy = true;
-		try { tables = await api.post('/user/postgresql/browser/tables', { database_id: db, password }); } catch (e) { showErr(e); }
+		try { tables = await api.post('/user/postgresql/browser/tables', { database_id: db, user, password }); } catch (e) { showErr(e); }
 		busy = false;
 	}
 	async function run(e) {
 		e?.preventDefault(); busy = true;
-		try { res = await api.post('/user/postgresql/browser/query', { database_id: db, password, sql }); } catch (err) { showErr(err); }
+		try { res = await api.post('/user/postgresql/browser/query', { database_id: db, user, password, sql }); } catch (err) { showErr(err); }
 		busy = false;
 	}
 	function browse(r) { sql = `SELECT * FROM "${r[0].replaceAll('"', '""')}"."${r[1].replaceAll('"', '""')}" LIMIT 100;`; run(); }
@@ -34,8 +36,9 @@
 	<div class="stack">
 		<div><div class="row wraprow">
 			<label class="field"><span>{$t('v11.database')}</span><select bind:value={db} disabled={!info.databases.length}>{#each info.databases as d}<option value={d.id}>{d.name}</option>{/each}</select></label>
+			<label class="field"><span>{$t('db.user')}</span><select bind:value={user} disabled={!logins.length}>{#each logins as x}<option>{x}</option>{/each}</select></label>
 			<label class="field"><span>{$t('v11.db_password')}</span><input type="password" bind:value={password} autocomplete="current-password" maxlength="200" /></label>
-			<button class="btn" onclick={listTables} disabled={busy || !db || !password}>{$t('v11.tables')}</button>
+			<button class="btn" onclick={listTables} disabled={busy || !user || !password}>{$t('v11.tables')}</button>
 			{#if !info.databases.length}<span class="muted small">{$t('v11.pg_none')}</span>{/if}
 		</div></div>
 		{#if tables}
@@ -44,7 +47,7 @@
 		{/if}
 		<form class="sec" onsubmit={run}><div class="stack">
 			<label class="field"><span>SQL</span><textarea class="mono" rows="6" bind:value={sql} spellcheck="false" maxlength="65536"></textarea></label>
-			<div class="row"><button class="btn primary" disabled={busy || !db || !password}><Play size={14} /> {$t('v11.run')}</button><span class="muted small">{$t('v11.pg_help')}</span></div>
+			<div class="row"><button class="btn primary" disabled={busy || !user || !password}><Play size={14} /> {$t('v11.run')}</button><span class="muted small">{$t('v11.pg_help')}</span></div>
 		</div></form>
 		{#if res}
 			<div class="tw">

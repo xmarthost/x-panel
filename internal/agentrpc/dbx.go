@@ -10,11 +10,17 @@ const (
 	MDBXProcessList = "dbx.processlist" // running queries of the owner's DB users (MariaDB + PostgreSQL)
 	MDBXKill        = "dbx.kill"        // cancel one running query of the owner
 	MPGStatus       = "pg.status"       // PostgreSQL presence/version (server-level)
-	MPGCreate       = "pg.create"       // database + login role (same name), least privilege
+	MPGCreate       = "pg.create"       // database, owned by a role of its own nobody logs in as
 	MPGDrop         = "pg.drop"
 	MPGPassword     = "pg.password"
 	MPGLimit        = "pg.limit" // CONNECTION LIMIT of the owner's roles
 	MPGSizes        = "pg.sizes"
+	MPGUser         = "pg.user"      // create a login role
+	MPGUserDrop     = "pg.user_drop" // what it owns goes to the databases it was used in
+	MPGGrant        = "pg.grant"     // give a login role a database, or take it away
+	MPGRename       = "pg.rename"    // a database or a login role
+	MPGPurge        = "pg.purge"     // everything of an account that is removed
+	MPGServer       = "pg.server"    // install, access rules, password of the superuser
 )
 
 type DBXGrant struct {
@@ -84,7 +90,29 @@ type PGStatus struct {
 	Reason  string `json:"reason,omitempty"`
 }
 
-// PGDB names one database; its login role has the same name.
+// PGGrant is one login role and the databases it is about.
+type PGGrant struct {
+	Owner  string   `json:"owner"`
+	User   string   `json:"user"`
+	DBs    []string `json:"dbs"`
+	Revoke bool     `json:"revoke,omitempty"`
+}
+
+// PGRename changes the name of a database, or of a login role (IsUser).
+type PGRename struct {
+	Owner  string `json:"owner"`
+	Name   string `json:"name"`
+	To     string `json:"to"`
+	IsUser bool   `json:"is_user,omitempty"`
+}
+
+// PGServer: Op is install, access or password.
+type PGServer struct {
+	Op       string `json:"op"`
+	Password string `json:"password,omitempty"`
+}
+
+// PGDB names one database or one login role (Password and MaxConn).
 type PGDB struct {
 	Owner    string `json:"owner"`
 	Name     string `json:"name"`

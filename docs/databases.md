@@ -41,9 +41,9 @@ truncated to 300 chars. `dbx.kill` checks the owner of the id first, then `KILL 
   Stage `postgresql` is a no-op otherwise. Not part of any default profile.
 * Without PostgreSQL every endpoint answers `pg_not_installed` (422) / `pg_unreachable` (503); the
   UI shows the status and disables actions. No fake success.
-* One database + one LOGIN role with the same name `<owner>_<name>` (≤ 63 bytes, `[a-z0-9_]`).
-  Role: NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; database OWNER = role,
-  `REVOKE ALL ON DATABASE … FROM PUBLIC`, `GRANT CONNECT, TEMPORARY … TO role`.
+* Since 1.6.0 a database belongs to a role that cannot sign in (`xpg_<16 hex>`). Logins are roles of their own; granting a
+  login makes it a member of that role and sets it for the database, so everybody works on the same tables. Databases of
+  older versions are converted when their rights are changed for the first time.
 * Execution: `runuser -u postgres -- psql -X -q -A -t -v ON_ERROR_STOP=1 -d postgres -v k=v …`
   with a **constant** script on stdin. Values are psql variables (`:"ident"`, `:'literal'`, quoted
   by psql) or server-side `format('%I','%L')` via `\gexec`; names are validated on top. Passwords

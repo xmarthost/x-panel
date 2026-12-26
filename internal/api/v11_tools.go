@@ -51,6 +51,7 @@ type ImageReq struct {
 
 type PGQueryReq struct {
 	DatabaseID int64  `json:"database_id"`
+	User       string `json:"user,omitempty"` // login of the database; empty = the one with the name of the database
 	Password   string `json:"password"`
 	SQL        string `json:"sql"`
 }
@@ -214,7 +215,8 @@ var (
 )
 
 func (s *Server) pgBrowserInfo(w http.ResponseWriter, r *http.Request) (any, error) {
-	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT id, name FROM pg_databases WHERE user_id=? ORDER BY name`, userOf(r).ID)
+	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT d.id, d.name, COALESCE((SELECT group_concat(u.name, ',') FROM pg_grants g JOIN pg_users u ON u.id=g.pguser_id WHERE g.db_id=d.id),'')
+		FROM pg_databases d WHERE d.user_id=? ORDER BY d.name`, userOf(r).ID)
 	if err != nil {
 		return nil, err
 	}
@@ -222,9 +224,9 @@ func (s *Server) pgBrowserInfo(w http.ResponseWriter, r *http.Request) (any, err
 	dbs := []map[string]any{}
 	for rows.Next() {
 		var id int64
-		var n string
-		if rows.Scan(&id, &n) == nil {
-			dbs = append(dbs, map[string]any{"id": id, "name": n, "role": n})
+		var n, users string
+		if rows.Scan(&id, &n, &users) == nil {
+			dbs = append(dbs, map[string]any{"id": id, "name": n, "users": strings.FieldsFunc(users, func(c rune) bool { return c == ',' })})
 		}
 	}
 	_, lerr := exec.LookPath(psqlBin)
@@ -245,11 +247,20 @@ type PGResult struct {
 	Millis    int64      `json:"ms"`
 }
 
-func (s *Server) pgRun(ctx context.Context, uid int64, dbID int64, password, sql string) (PGResult, error) {
+func (s *Server) pgRun(ctx context.Context, uid, dbID int64, login, password, sql string) (PGResult, error) {
 	var res PGResult
 	var name string
 	if err := s.Store.DB.QueryRowContext(ctx, `SELECT name FROM pg_databases WHERE id=? AND user_id=?`, dbID, uid).Scan(&name); err != nil {
 		return res, notFound()
+	}
+	if login == "" {
+		login = name
+	}
+	var n int
+	if err := s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM pg_grants g JOIN pg_users u ON u.id=g.pguser_id WHERE g.db_id=? AND u.name=?`, dbID, login).Scan(&n); err != nil {
+		return res, err
+	} else if n == 0 {
+		return res, badField("pg_no_user", "user")
 	}
 	if password == "" || len(password) > 200 || strings.ContainsAny(password, "\x00\n") {
 		return res, badField("pg_password_required", "password")
@@ -266,7 +277,7 @@ func (s *Server) pgRun(ctx context.Context, uid int64, dbID int64, password, sql
 	}
 	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, bin, "-X", "-q", "--csv", "-v", "ON_ERROR_STOP=1", "-h", psqlHost, "-U", name, "-d", name, "-f", "-")
+	cmd := exec.CommandContext(cctx, bin, "-X", "-q", "--csv", "-v", "ON_ERROR_STOP=1", "-h", psqlHost, "-U", login, "-d", name, "-f", "-")
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8", "PGPASSWORD=" + password, "PGCONNECT_TIMEOUT=5",
 		"PGOPTIONS=-c statement_timeout=15000", "PGAPPNAME=xpanel-pg-ui", "HOME=" + os.TempDir()}
 	cmd.Stdin = strings.NewReader(sql)
@@ -279,7 +290,7 @@ func (s *Server) pgRun(ctx context.Context, uid int64, dbID int64, password, sql
 	if err != nil {
 		msg := strings.TrimSpace(errb.String())
 		if i := strings.Index(msg, "FATAL:"); i >= 0 && strings.Contains(msg, "password authentication failed") {
-			return res, badMsg("pg_auth_failed", "password authentication failed for role "+name)
+			return res, badMsg("pg_auth_failed", "password authentication failed for role "+login)
 		}
 		if msg == "" {
 			msg = "psql failed"
@@ -340,7 +351,7 @@ func (s *Server) pgBrowserTables(w http.ResponseWriter, r *http.Request) (any, e
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	res, err := s.pgRun(r.Context(), userOf(r).ID, in.DatabaseID, in.Password,
+	res, err := s.pgRun(r.Context(), userOf(r).ID, in.DatabaseID, in.User, in.Password,
 		`SELECT table_schema AS schema, table_name AS name, table_type AS type FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema') ORDER BY 1,2;`)
 	if err != nil {
 		return nil, err
@@ -353,7 +364,7 @@ func (s *Server) pgBrowserQuery(w http.ResponseWriter, r *http.Request) (any, er
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	res, err := s.pgRun(r.Context(), userOf(r).ID, in.DatabaseID, in.Password, in.SQL)
+	res, err := s.pgRun(r.Context(), userOf(r).ID, in.DatabaseID, in.User, in.Password, in.SQL)
 	ok := err == nil
 	s.audit(r, "postgresql.query", strconv.FormatInt(in.DatabaseID, 10), strconv.Itoa(len(in.SQL))+" bytes", ok)
 	if err != nil {

@@ -100,6 +100,11 @@ sub item { return $ENV{ $_[1] } }
 
 package XPanel::Api2;
 
+# "USE Api2" in pages
+BEGIN { $INC{'XPanel/Api2.pm'} = __FILE__ }
+sub load { return __PACKAGE__ }
+sub new  { return bless {}, __PACKAGE__ }
+
 # Api2.exec('Module', 'function', {...}) in pages: the function of a plugin
 # itself, else the panel's own.
 sub exec {
@@ -153,7 +158,7 @@ if ( $what eq 'page' ) {
     require Template;
     require Template::Plugin;
     my $out = '';
-    my $t = Template->new( ABSOLUTE => 1, ENCODING => 'utf8', INCLUDE_PATH => "$base/base/frontend/jupiter", PLUGIN_BASE => 'Cpanel::Template::Plugin' );
+    my $t = Template->new( ABSOLUTE => 1, ENCODING => 'utf8', INCLUDE_PATH => "$base/base/frontend/jupiter", PLUGIN_BASE => 'Cpanel::Template::Plugin', PLUGINS => { Api2 => 'XPanel::Api2' } );
     my %data;
     if ( open my $h, '<', "/var/cpanel/users/$Cpanel::user" ) {
         while (<$h>) { chomp; $data{$1} = $2 if /^([A-Z0-9_]+)=(.*)/ }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -69,11 +70,11 @@ func (s *Server) virusGet(w http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	if len(l) == 0 {
-		return map[string]any{"scan": nil, "found": []any{}}, nil
+		return map[string]any{"scan": nil, "found": []any{}, "scopes": s.virusScopes(userOf(r).Username)}, nil
 	}
 	found := []rpc.ShieldTreeFind{}
 	_ = json.Unmarshal([]byte(l[0].Found), &found)
-	return map[string]any{"scan": l[0], "found": found}, nil
+	return map[string]any{"scan": l[0], "found": found, "scopes": s.virusScopes(userOf(r).Username)}, nil
 }
 
 func (s *Server) virusDirs(ctx context.Context, u *store.User, scope string) ([]string, error) {
@@ -104,6 +105,9 @@ func (s *Server) virusStart(w http.ResponseWriter, r *http.Request) (any, error)
 	dirs, err := s.virusDirs(r.Context(), &u, in.Scope)
 	if err != nil {
 		return nil, err
+	}
+	if !slices.Contains(s.virusScopes(u.Username), in.Scope) {
+		return nil, &apiError{Status: 403, Code: "scan_not_allowed", Field: "scope"}
 	}
 	virus.Lock()
 	defer virus.Unlock()

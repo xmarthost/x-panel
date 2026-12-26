@@ -561,7 +561,7 @@ func (a *Agent) allowedUnits() map[string]string {
 	if !l.NginxFront() {
 		delete(m, l.NginxUnit)
 	}
-	for u, name := range map[string]string{"clamd@scan": "ClamAV", "clamav-daemon": "ClamAV", "rsyslog": "rsyslog", "fail2ban": "Fail2ban", "chronyd": "Chrony"} {
+	for u, name := range map[string]string{"clamd@scan": "ClamAV", "clamav-daemon": "ClamAV", "rsyslog": "rsyslog", "fail2ban": "Fail2ban", "chronyd": "Chrony", "postgresql": "PostgreSQL"} {
 		if unitFile(u) {
 			m[u] = name
 		}

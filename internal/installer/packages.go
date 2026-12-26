@@ -451,7 +451,7 @@ func (in *Installer) packages(ctx context.Context) error {
 	}
 	pkgs := in.dbPackages(in.packageList())
 	if in.O.PostgreSQL { // v0.4 dbx postgres.go
-		pkgs = append(pkgs, PostgresPackages(in.L)...)
+		pkgs = append(pkgs, distro.PostgresPackages(in.L)...)
 	}
 	pkgs = append(pkgs, V04Packages(in.L, in.O.Profile)...) // v0.4 instx
 	in.S.Packages = pkgs

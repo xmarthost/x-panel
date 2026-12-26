@@ -175,7 +175,10 @@
 		"set_text": "Choose a new password for {name}.",
 		"set_done": "The password of {name} was changed. You can log in with it now.",
 		"set_done_mail": "The password of {name} was set. Use it in webmail and in your mail program.",
-		"new_password": "New Password"
+		"new_password": "New Password",
+		"passed": "Login successful. Redirecting …",
+		"logged_out": "You have logged out.",
+		"session_over": "Your session has ended. Log in again."
 	},
 	"groups": {
 		"email": "Email",
@@ -296,7 +299,7 @@
 		"dns_cluster": "DNS Cluster",
 		"backup_config": "Backup Configuration",
 		"transfer_tool": "Transfer Tool",
-		"api_docs": "API Documentation",
+		"api_docs": "API Documentation (Administrators)",
 		"plugins": "Plugins",
 		"modify_account": "Modify an Account",
 		"change_contact_email": "Change Contact Email",
@@ -532,7 +535,16 @@
 		"quota_setup": "Initial Quota Setup",
 		"appconfig": "Apps Managed by AppConfig",
 		"plugin_file": "Plugin File Generator",
-		"manage_hooks": "Manage Hooks"
+		"manage_hooks": "Manage Hooks",
+		"pg_wizard": "PostgreSQL Database Wizard",
+		"pg_config": "Configure PostgreSQL",
+		"restart_pgsql": "SQL Server (PostgreSQL)",
+		"clamav_config": "Configure ClamAV Scanner",
+		"raw_nginx_log": "Raw NGINX Log Download",
+		"config_cluster": "Configuration Cluster",
+		"manage_team": "Manage Team",
+		"account_enhancements": "Manage Account Enhancements",
+		"api_docs_user": "API Documentation (Accounts)"
 	},
 	"tooldesc": {
 		"create_account": "Create a hosting account with its site, database access and mail.",
@@ -1703,7 +1715,8 @@
 		"log_routing": "Setting the mail routing...",
 		"log_end": "Account creation finished.",
 		"own_self": "The account owns itself, so the reseller can change it.",
-		"log_own_self": "Making the account its own owner..."
+		"log_own_self": "Making the account its own owner...",
+		"digest": "Digest Authentication for the Web Disk"
 	},
 	"pkg": {
 		"title": "Packages",
@@ -1899,6 +1912,8 @@
 		"minutes": "{m} min"
 	},
 	"audit_actions": {
+		"package_lve": "CloudLinux limits of a package changed",
+		"virus_scan_config": "Allowed virus scans changed",
 		"xfer_delete": "Transfer archive deleted",
 		"xfer_analyse": "Transfer archive analysed",
 		"xfer_fetch": "Transfer archive pulled from a remote server",
@@ -2255,7 +2270,18 @@
 		"compat_switch": "Compatibility layer switched",
 		"compat_unhook": "Hook removed",
 		"server_profile": "Server profile changed",
-		"server_quota": "Disk quotas set up"
+		"server_quota": "Disk quotas set up",
+		"config_cluster_save": "Server of the configuration cluster saved",
+		"config_cluster_delete": "Server removed from the configuration cluster",
+		"config_cluster_copy": "Settings copied to a server of the cluster",
+		"team_create": "Team user created",
+		"team_update": "Team user changed",
+		"team_delete": "Team user deleted",
+		"team_password": "Team user changed the own password",
+		"enhancement_save": "Account enhancement saved",
+		"enhancement_delete": "Account enhancement deleted",
+		"enhancement_accounts": "Accounts of an enhancement set",
+		"webdisk_digest": "Web Disk: Digest Authentication changed"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -3074,7 +3100,18 @@
 		"profile_accounts": "There are hosting accounts on this server, so it keeps the Standard profile.",
 		"compat_running": "The compatibility layer is being switched. Wait a moment.",
 		"compat_foreign": "Another control panel is installed on this server.",
-		"php_handler_invalid": "This handler does not work for that PHP version on this server."
+		"php_handler_invalid": "This handler does not work for that PHP version on this server.",
+		"pg_no_user": "This user has no rights in the database.",
+		"scan_not_allowed": "The administrator does not allow this scan.",
+		"lve_failed": "CloudLinux did not accept the limits.",
+		"lve_unavailable": "CloudLinux does not limit the accounts of this server.",
+		"cc_token": "Enter an API token of the other server (it starts with xpt_).",
+		"cc_user": "The token belongs to another user.",
+		"cc_unreachable": "The server could not be reached.",
+		"cc_refused": "The server refused the token. It needs all privileges.",
+		"cc_answer": "The server did not accept the settings.",
+		"enh_empty": "Choose at least one function.",
+		"team_role": "Your role does not include this function."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -3990,7 +4027,7 @@
 		"confirm_remove_host": "Remove remote access from {host}?",
 		"max_conn_info": "Connection limit per database user: {n}",
 		"unlimited": "unlimited",
-		"pg_desc": "Each database gets its own login role with the same name; other accounts cannot connect to it.",
+		"pg_desc": "Create PostgreSQL databases and users, and choose which user may work with which database. Other accounts cannot connect to them.",
 		"pg_not_installed": "PostgreSQL is not installed on this server.",
 		"pg_unreachable": "The PostgreSQL server is not answering.",
 		"pg_version": "PostgreSQL {v}",
@@ -4025,7 +4062,12 @@
 		"max_conn_help": "0 = unlimited. Applied as MAX_USER_CONNECTIONS (MariaDB) and CONNECTION LIMIT (PostgreSQL).",
 		"hosts": "Access Hosts",
 		"pg_new": "Create New Database",
-		"pg_list": "Current Databases"
+		"pg_list": "Current Databases",
+		"pg_connect": "Connect with host localhost, port {port}, and the full names shown below.",
+		"pg_grant_all": "The user gets every right in this database: tables, views, functions and data.",
+		"pg_sync": "Synchronize Grants",
+		"pg_sync_help": "Sets the rights of every user again, for example after a restore.",
+		"pg_synced": "Rights set again: {n}"
 	},
 	"msrv": {
 		"desc": "Enrol remote nodes, check their health and push configuration over mutually authenticated TLS (panel CA).",
@@ -5129,7 +5171,21 @@
 		"deleted": "The package “{name}” was deleted.",
 		"none": "There are no packages yet.",
 		"accounts": "{n} accounts",
-		"hourly": "Maximum Hourly Emails per Domain"
+		"hourly": "Maximum Hourly Emails per Domain",
+		"extensions": "Package Extensions",
+		"lve": "LVE Settings",
+		"lve_own": "Own CloudLinux limits for this package",
+		"lve_speed": "Speed (% of a CPU core)",
+		"lve_pmem": "Physical Memory (MB)",
+		"lve_vmem": "Virtual Memory (MB)",
+		"lve_ep": "Max Entry Processes",
+		"lve_nproc": "Number of Processes",
+		"lve_io": "IO (KB/s)",
+		"lve_iops": "IOPS",
+		"lve_isoft": "Inodes, Soft Limit",
+		"lve_ihard": "Inodes, Hard Limit",
+		"lve_help": "0 means unlimited, except for the speed. Without own limits the package uses the ones of the server from CloudLinux Manager.",
+		"team": "Max Team Users with Roles"
 	},
 	"side": {
 		"want": "I want to…",
@@ -6144,7 +6200,11 @@
 		"lin1": "GNOME Files: “Other Locations”, then enter",
 		"lin2": "KDE Dolphin: type in the address bar",
 		"mobile_text": "Use an app that supports WebDAV, with the server, the port and the login above and SSL switched on.",
-		"cert": "The connection is always encrypted. The server needs a valid certificate for its name, or your system may refuse to connect."
+		"cert": "The connection is always encrypted. The server needs a valid certificate for its name, or your system may refuse to connect.",
+		"digest_on": "Enable Digest Authentication",
+		"digest_off": "Disable Digest Authentication",
+		"digest_text": "Only for programs that cannot use SSL: they connect to port {port} without encryption. The password itself is never sent, but the files travel unprotected.",
+		"digest_pw": "Password of this login"
 	},
 	"zed": {
 		"domains": "Domains",
@@ -6708,7 +6768,12 @@
 		"clean": "No harmful files were found.",
 		"moved": "Moved to a safe place",
 		"reported": "Reported, still in its place",
-		"history": "All findings"
+		"history": "All findings",
+		"c_all": "Scans Allowed for All Accounts",
+		"c_all_desc": "The owner of an account can start these scans in the Virus Scanner.",
+		"c_user": "Scans of One Account",
+		"c_user_desc": "Choose an account to allow it other scans than the rest.",
+		"c_same": "Same as for all accounts"
 	},
 	"mod": {
 		"pear_title": "PHP Extensions and Applications Package Installer",
@@ -6926,7 +6991,20 @@
 		"up_go": "Start the Upgrade",
 		"up_running": "The upgrade is running. You may close this page; the work goes on.",
 		"up_ok": "Done. This server now runs {v}.",
-		"up_failed": "The upgrade did not finish. The last lines below show why."
+		"up_failed": "The upgrade did not finish. The last lines below show why.",
+		"pg_missing": "PostgreSQL is not installed on this server. It is free software from the packages of the operating system.",
+		"pg_install": "Install PostgreSQL",
+		"pg_installing": "Installing. This takes a few minutes.",
+		"pg_install_done": "PostgreSQL is installed and running.",
+		"pg_access": "Install Configuration",
+		"pg_access_desc": "Lets users log in with their password over the network of this server (SCRAM). The other lines of the access file stay as they are. PostgreSQL loads the file again.",
+		"pg_access_q": "Change the access file of PostgreSQL and load it again?",
+		"pg_access_done": "The access rules are set.",
+		"pg_users": "Synchronize Users",
+		"pg_users_desc": "Sets the database rights of the PostgreSQL users of every account again.",
+		"pg_users_done": "Rights set again: {n}",
+		"pg_password": "PostgreSQL Password",
+		"pg_password_desc": "The password of the administrator \"postgres\", for logins over the network. The panel itself does not need it."
 	},
 	"dbvar": {
 		"max_allowed_packet": "Largest single query or row, for example an image in a table.",
@@ -9372,5 +9450,83 @@
 		"parked": "{name} now shows {on}.",
 		"mx_lead": "Choose the domain whose mail routing you want to change.",
 		"ttl_default": "Default: {n}"
+	},
+	"cc": {
+		"intro": "Add other xPanel servers here. You can then copy the settings of this server to all of them, from this page or from the page of the settings.",
+		"add": "Add a Server",
+		"edit": "Edit the Server",
+		"server": "Server",
+		"user": "User",
+		"token": "API Token",
+		"token_keep": "Leave empty to keep the present token",
+		"token_help": "Create the token on the other server under Manage API Tokens with all privileges. The other server needs a valid certificate for its host name.",
+		"last": "Last Copy",
+		"none": "No server has been added yet.",
+		"del_q": "Remove {server} from the cluster? Its settings stay as they are.",
+		"copy": "Copy Settings",
+		"copy_desc": "The chosen settings of the other servers are replaced with the ones of this server. Passwords, host names and addresses are never copied.",
+		"copy_q": "Replace the settings on {n} server(s)?",
+		"what": "Settings",
+		"to": "Servers",
+		"done": "copied",
+		"same": "already the same",
+		"copied": "Copied to {n} server(s).",
+		"copy_here": "Copy to the servers of the cluster ({n})",
+		"copy_here_help": "Copies the saved settings of this page.",
+		"g_tweaks": "Tweak Settings",
+		"g_mail": "Mail Server Settings",
+		"g_greylisting": "Greylisting",
+		"g_brute": "Brute Force Protection",
+		"g_strength": "Password Strength",
+		"g_updates": "Update Preferences",
+		"g_backups": "Backup Schedule"
+	},
+	"team": {
+		"intro": "Team users sign in to this account with a login and a password of their own. Their roles decide which functions they see and may use.",
+		"add": "Create Team User",
+		"create": "Create",
+		"create_more": "Create and Add Another",
+		"login": "Login",
+		"name": "Username",
+		"full_name": "Full Name",
+		"contact": "Contact Email Address",
+		"roles": "Roles",
+		"r_admin": "Administrator",
+		"d_admin": "everything in the account except this page, the password of the account and its API tokens",
+		"r_database": "Database",
+		"d_database": "databases, database users, phpMyAdmin and PostgreSQL",
+		"r_email": "Email",
+		"d_email": "mailboxes, forwarders, filters, mailing lists and calendars",
+		"r_web": "Web",
+		"d_web": "files, domains, FTP, SSL, PHP and applications",
+		"no_roles": "No role yet",
+		"until": "Access Ends On",
+		"until_help": "Leave empty for no end. The user cannot sign in after this day.",
+		"notes": "Notes",
+		"suspend": "Suspend this user",
+		"suspend_now": "Suspend",
+		"unsuspend": "Unsuspend",
+		"pw_keep": "Leave the password empty to keep the present one.",
+		"used": "{n} of {max} team users",
+		"last": "Last Login",
+		"ends": "until {d}",
+		"s_active": "Active",
+		"s_suspended": "Suspended",
+		"s_expired": "Expired",
+		"none": "There are no team users yet.",
+		"del_q": "Delete the team user {login}?"
+	},
+	"enh": {
+		"intro": "An enhancement is a set of functions that single accounts get on top of their package. What the list \"disabled\" switches off stays off.",
+		"add": "Create an Enhancement",
+		"edit": "Edit the Enhancement",
+		"name": "Name",
+		"features": "Functions",
+		"features_help": "These functions are switched on for the accounts, even when their feature list switches them off.",
+		"accounts": "Accounts",
+		"accounts_of": "Accounts with {name}",
+		"assign": "Assign",
+		"none": "No enhancement has been created yet.",
+		"del_q": "Delete the enhancement {name}? The accounts lose its functions."
 	}
 }

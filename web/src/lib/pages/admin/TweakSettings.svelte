@@ -6,6 +6,7 @@
 	import { loadSession } from '$lib/stores.js';
 	import { showErr } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
+	import ClusterCopy from '$lib/components/ClusterCopy.svelte';
 	import SettingsForm from '$lib/components/SettingsForm.svelte';
 	let items = $state(null);
 	api.get('/admin/tweak-settings').then((r) => (items = r.settings)).catch(showErr);
@@ -21,6 +22,7 @@
 	<SettingsForm settings={items} {save} label={$t('tools.tweak_settings')}>
 		{#snippet notes()}<div class="notes"><b>{$t('tw.notes')}</b><ul><li>{$t('tw.note_stats')}</li><li>{$t('tw.note_off')}</li></ul></div>{/snippet}
 	</SettingsForm>
+	<ClusterCopy group="tweaks" />
 {:else}<p class="muted">{$t('common.loading')}</p>{/if}
 
 <style>

@@ -1,5 +1,6 @@
 // The panel address carries a security token of the session: /xpsess0123456789/accounts.
 // Pages and links use plain paths ("/accounts"); u() adds the token, bare() removes it.
+import { writable } from 'svelte/store';
 import { goto as kitGoto } from '$app/navigation';
 
 const RE = /^\/xpsess\d{10}(?=\/|$)/;
@@ -30,8 +31,11 @@ export function enter(next) {
 	const to = typeof next === 'string' && next.startsWith('/') && !next.startsWith('//') ? bare(next) : '/';
 	return kitGoto(base + to, { replaceState: true });
 }
+/** Why the login page is open: 'logged_out', 'session_over' or ''. */
+export const loginNotice = writable('');
 /** Leave the session: the login page has no token. */
-export function toLogin(next) {
+export function toLogin(next, why = '') {
 	base = '';
+	if (why) loginNotice.set(why);
 	return kitGoto('/login' + (next && next !== '/' ? '?next=' + encodeURIComponent(next) : ''), { replaceState: true });
 }

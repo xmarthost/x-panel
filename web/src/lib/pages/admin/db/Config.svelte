@@ -62,7 +62,7 @@
 {:else}<p class="muted">{$t('common.loading')}</p>{/if}
 
 <style>
-	.cols { display: grid; grid-template-columns: minmax(0, 1fr) 262px; gap: 30px; align-items: start; margin-top: 16px; } .aside { position: sticky; top: 90px; }
+	.cols { display: grid; grid-template-columns: minmax(0, 1fr) 262px; gap: 30px; align-items: start; margin-top: 16px; } .aside { position: sticky; top: 120px; }
 	@media (max-width: 1000px) { .cols { grid-template-columns: minmax(0, 1fr); } .aside { display: none; } }
 	.r { text-align: right; margin: 0; } .f { margin-top: 6px !important; }
 	.fld { margin-bottom: 18px; } .fld.ch { box-shadow: -3px 0 0 var(--primary); } .top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }

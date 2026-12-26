@@ -228,6 +228,19 @@ func (s *Server) reauth(w http.ResponseWriter, r *http.Request) (any, error) {
 	if ss == nil {
 		return nil, forbidden()
 	}
+	if t := teamOf(r); t != nil {
+		if in.Password == "" {
+			return nil, bad("bad_params")
+		}
+		if err := s.teamPassword(r, t, in.Password, "", "password"); err != nil {
+			return nil, err
+		}
+		now := time.Now().Unix()
+		if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE sessions SET reauth_at=? WHERE id_hash=?`, now, ss.IDHash); err != nil {
+			return nil, err
+		}
+		return map[string]any{"reauth_at": now, "window_seconds": int64(DefaultReauthWindow / time.Second)}, nil
+	}
 	// brute-force protection: same throttle and lockout as /auth/login
 	ip := s.clientIP(r)
 	if !s.loginIP.Allow(ip) {

@@ -76,7 +76,7 @@ func (s *Server) zoneTemplate(domain, dkim string) []rpc.DNSRecord {
 // zero Package would now mean "none" for every count limit).
 func unlimitedPackage() store.Package {
 	return store.Package{DiskMB: Unlimited, BandwidthMB: Unlimited, MaxDomains: Unlimited, MaxSubdomains: Unlimited,
-		MaxAliases: Unlimited, MaxEmail: Unlimited, MaxDB: Unlimited, MaxFTP: Unlimited, MaxLists: Unlimited, MailQuotaMB: Unlimited,
+		MaxAliases: Unlimited, MaxEmail: Unlimited, MaxDB: Unlimited, MaxFTP: Unlimited, MaxLists: Unlimited, MaxTeam: Unlimited, MailQuotaMB: Unlimited,
 		CPUPercent: Unlimited, MemoryMB: Unlimited, MaxTasks: Unlimited}
 }
 
@@ -259,6 +259,7 @@ type CreateAccountReq struct {
 	// absent: what the package says
 	Shell       string `json:"shell,omitempty"` // none | jailed | normal
 	DedicatedIP *bool  `json:"dedicated_ip,omitempty"`
+	Digest      bool   `json:"digest,omitempty"` // Web Disk: Digest Authentication (webdigest.go)
 	// custom limits instead of the package's (keys as in Modify Account)
 	Limits map[string]*int64 `json:"limits,omitempty"`
 	// DNS zone
@@ -825,6 +826,11 @@ func (s *Server) CreateAccount(ctx context.Context, owner *store.User, in Create
 			steps = append(steps, "shell")
 		}
 	}
+	if in.Digest {
+		if err := s.digestSet(ctx, uid, in.Username, hash, in.Password); err != nil {
+			s.Log.Warn("web disk: digest", "err", err)
+		}
+	}
 	u.Status, u.Steps, u.NS, u.Shell = "active", steps, ns, in.Shell
 	s.autoSSLSoon(ctx, uid)
 	return &u, warnings, nil
@@ -964,6 +970,7 @@ func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
 	for _, d := range dbu {
 		call(rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: d.Name})
 	}
+	call(rpc.MPGPurge, rpc.PGSizesReq{Owner: u.Username})
 	// phpMyAdmin SSO user (never in db_users) keeps grants otherwise
 	call(rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: pmaUserName(u.Username)})
 	call(rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: u.Username + "_" + rpc.DBLoaderSuffix})

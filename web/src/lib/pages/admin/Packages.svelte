@@ -2,7 +2,7 @@
 	// Add a Package (/packages/add), Edit a Package (/packages) and Delete a Package (/packages/delete).
 	import { Package, Info, Loader2 } from '@lucide/svelte';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { bare } from '$lib/nav.js';
 	import { api } from '$lib/api.js';
 	import { t, languages } from '$lib/i18n/index.js';
@@ -29,15 +29,33 @@
 	async function load() { try { all = await api.get('/admin/packages'); noteValues(all, KEYS); } catch (e) { showErr(e); } }
 	load();
 	const blank = () => ({ name: '', lim: startLimits(isAdmin, $session?.ui?.package), shell: 'none', dedicated_ip: false, lang: '', php_version: '', feature_list: 'default' });
+	// CloudLinux: its own limits instead of the ones of the panel
+	const LVE = [['speed', 'pkgf.lve_speed', 1, 25600], ['pmem_mb', 'pkgf.lve_pmem', 0, 1e7], ['vmem_mb', 'pkgf.lve_vmem', 0, 1e7], ['ep', 'pkgf.lve_ep', 0, 1e5], ['nproc', 'pkgf.lve_nproc', 0, 1e6], ['io', 'pkgf.lve_io', 0, 1e8], ['iops', 'pkgf.lve_iops', 0, 1e7], ['inodes_soft', 'pkgf.lve_isoft', 0, 1e9], ['inodes_hard', 'pkgf.lve_ihard', 0, 1e9]];
+	let lve = $state(null), lveOn = $state(false), lveV = $state({}), lveWas = '';
+	const lveKey = () => JSON.stringify(lveOn && lveV);
+	const loadLVE = () => isAdmin && api.get('/admin/lve/packages').then((r) => { lve = r; if (f) lveForm(f.id ? f.name : ''); }).catch(showErr);
+	function lveForm(name) {
+		if (!lve?.active) return;
+		const own = lve.packages[name];
+		lveOn = !!own && LVE.some(([k]) => own[k] !== lve.default[k]);
+		lveV = { ...(own ?? lve.default) }; lveWas = lveKey();
+	}
+	async function saveLVE(id) {
+		if (!lve?.active || lveKey() === lveWas) return;
+		await api.put('/admin/lve/packages/' + id, { limits: lveOn ? lveV : null });
+		lve = await api.get('/admin/lve/packages');
+	}
+	$effect(() => { if (me) untrack(loadLVE); });
 	let lists = $state([]);
 	api.get('/admin/feature-lists').then((r) => (lists = r.lists.filter((x) => x.name !== 'disabled'))).catch(showErr);
-	$effect(() => { const m = mode; done = ''; sel = 0; f = m === 'add' ? blank() : null; });
+	$effect(() => { const m = mode; done = ''; sel = 0; f = m === 'add' ? blank() : null; untrack(() => lveForm('')); });
 
 	function open() {
 		const p = list.find((x) => x.id == sel);
 		if (!p) return;
 		const start = startLimits(true);
 		done = '';
+		lveForm(p.name);
 		f = { id: p.id, name: p.name, version: p.version, php_version: p.php_version ?? '', shell: p.shell ?? 'none', dedicated_ip: !!p.dedicated_ip, lang: p.lang ?? '', feature_list: p.feature_list || 'default',
 			lim: Object.fromEntries(KEYS.map((k) => [k, isUnlimited(p[k]) ? { unl: true, n: start[k].n } : { unl: false, n: p[k] }])) };
 	}
@@ -52,8 +70,10 @@
 		try {
 			const r = await sendWithLimits((b) => (f.id ? api.put('/admin/packages/' + f.id, b) : api.post('/admin/packages', b)), body, KEYS);
 			showWarnings(r);
+			try { await saveLVE(f.id || r.id); } catch (x) { showErr(x); }
 			const text = $t(f.id ? 'pkgf.saved' : 'pkgf.added', { name: r?.name ?? body.name });
 			f = f.id ? null : blank();
+			lveForm('');
 			await load();
 			await say(text);
 		} catch (err) { showErr(err); }
@@ -94,9 +114,14 @@
 			<div class="wrow"><label class="l" for="pkg-fl">{$t('ftm.list')}</label><div><select id="pkg-fl" bind:value={f.feature_list}>{#each lists as l (l.name)}<option value={l.name}>{l.name}</option>{:else}<option value={f.feature_list}>{f.feature_list}</option>{/each}</select></div></div>
 			<div class="wrow"><label class="l" for="pkg-lang">{$t('newacc.locale')}</label><div><select id="pkg-lang" bind:value={f.lang}><option value="">{$t('newacc.server_default')}</option>{#each languages as l}<option value={l.code}>{l.name}</option>{/each}</select></div></div>
 		</div></section>
-		<section class="wbox"><div><h2 class="b">{$t('pkgf.process')}</h2>
-			{#each PROCESS as [k, l, min, , , max]}<LimitRow id={'pkg-' + k} label={$t(l)} {min} {max} wide bind:value={f.lim[k]} allowUnlimited={isAdmin} />{/each}
+		{#if lve?.active}<section class="wbox"><div><h2 class="b">{$t('pkgf.extensions')}</h2>
+			<div class="wrow"><div class="l">{$t('pkgf.lve')}</div><div class="opt"><label><input type="checkbox" bind:checked={lveOn} /> {$t('pkgf.lve_own')}</label></div></div>
+			{#each LVE as [k, l, min, max]}<div class="wrow"><label class="l" for="lve-{k}">{$t(l)}</label><div><input id="lve-{k}" type="number" {min} {max} step="1" required={lveOn} disabled={!lveOn} bind:value={lveV[k]} /></div></div>{/each}
+			<p class="small muted">{$t('pkgf.lve_help')}</p>
 		</div></section>
+		{:else}<section class="wbox"><div><h2 class="b">{$t('pkgf.process')}</h2>
+			{#each PROCESS as [k, l, min, , , max]}<LimitRow id={'pkg-' + k} label={$t(l)} {min} {max} wide bind:value={f.lim[k]} allowUnlimited={isAdmin} />{/each}
+		</div></section>{/if}
 		<button class="btn primary go" disabled={busy}>{#if busy}<Loader2 size={15} class="spin" />{/if} {$t(f.id ? 'common.save' : 'pkgf.add')}</button>
 		{#if f.id}<button type="button" class="btn" onclick={() => (f = null)}>{$t('common.cancel')}</button>{/if}
 	</form>

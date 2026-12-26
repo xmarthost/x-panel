@@ -2,6 +2,19 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.6.0
+
+| Check | Result | Notes |
+|---|---|---|
+| All unit tests, `go vet`, texts, icons | PASS | |
+| Login page: red for a wrong password, green after signing in; bar stays at the top | PASS | VM |
+| Team users: create, sign in, databases open, mail, files, team page and tokens closed, deleting ends the session | PASS | VM |
+| Account Enhancements, Configuration Cluster between two servers | PASS | Unit tests with two panels; not tried between two real servers |
+| Digest Authentication on port 2077 with `curl`: list, upload; wrong password and plain password refused | PASS | VM. Windows itself: NOT RUN |
+| PostgreSQL 13 installed from the panel, users, rights, renaming, foreign database refused | PASS | VM; the scripts also on PostgreSQL 16 |
+| Every page of the panel of the accounts opened (86) | PASS | VM: no error of a script; calendars gave 503 while their service started, fixed |
+| LVE Settings, Ruby Selector | NOT RUN | Need CloudLinux: see the next version |
+
 ## 1.5.1
 
 | Check | Result | Notes |

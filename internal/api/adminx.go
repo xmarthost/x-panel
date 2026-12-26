@@ -87,6 +87,7 @@ func (s *Server) mountAdminxUser(r chi.Router) {
 	s.modRoutes(r)
 	s.mountSoftwareUser(r)
 	s.subUserRoutes(r)
+	s.teamRoutes(r)
 }
 
 func (s *Server) accountDefaults(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -408,6 +409,10 @@ func (s *Server) putModifyAccount(w http.ResponseWriter, r *http.Request) (any, 
 				return err
 			} else if n, _ := res.RowsAffected(); n != 1 {
 				return &apiError{Status: 409, Code: "version_conflict"}
+			}
+			// the logins of the team carry the main domain; one that is taken keeps its name
+			if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE team_users SET login=substr(login,1,instr(login,'@'))||? WHERE user_id=?`, newPrimary, u.ID); err != nil {
+				return err
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE users SET primary_domain=? WHERE id=?`, newPrimary, u.ID); err != nil {
 				return err

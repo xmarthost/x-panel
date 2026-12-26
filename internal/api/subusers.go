@@ -431,6 +431,9 @@ func (s *Server) subPassword(ctx context.Context, u *store.User, login, pw strin
 		if err == nil {
 			_, err = s.Store.DB.ExecContext(ctx, `UPDATE webdisk_accounts SET hash=? WHERE id=?`, h, v.WebDisk.ID)
 		}
+		if err == nil {
+			s.digestFollow(ctx, login, h, pw)
+		}
 		if err != nil {
 			errs = append(errs, err)
 		}

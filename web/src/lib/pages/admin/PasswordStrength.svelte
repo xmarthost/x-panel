@@ -3,6 +3,7 @@
 	import { api } from '$lib/api.js';
 	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok } from '$lib/util.js';
+	import ClusterCopy from '$lib/components/ClusterCopy.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
 	let d = $state(null), busy = $state(false);
 	const take = (r) => { d = { def: r.default, rows: r.order.map((k) => ({ k, own: r.kinds[k] != null, n: r.kinds[k] ?? 0 })) }; };
@@ -26,7 +27,7 @@
 		<input class="n" type="number" min="0" max="100" required bind:value={r.n} oninput={() => (r.own = true)} aria-label={$t('spol.own')} />
 	</div>{/each}</div>
 	<p class="b"><button class="btn primary" disabled={busy} aria-busy={busy}>{$t('common.save')}</button></p>
-</form>{:else}<p class="muted">{$t('common.loading')}</p>{/if}
+</form><ClusterCopy group="strength" />{:else}<p class="muted">{$t('common.loading')}</p>{/if}
 
 <style>
 	form { max-width: 632px; margin: 32px 0 0 28px; font-size: 13px; }

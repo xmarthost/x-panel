@@ -2,6 +2,29 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.6.0 — 2026-12-26 (unsigned test release)
+
+### Added
+- Manage Team: people sign in to an account with a login and a password of their own (`name@domain`) and use the functions of
+  their roles: Administrator, Database, Email, Web. With an end date and suspension. Packages limit how many there are.
+- Manage Account Enhancements: functions that single accounts get on top of the feature list of their package.
+- Configuration Cluster: copy settings of this server to other xPanel servers.
+- PostgreSQL like MySQL: several users per database, a wizard, rights, renaming; "Configure PostgreSQL" installs it. Restart page.
+- LVE Settings in the packages of a CloudLinux server.
+- Configure ClamAV Scanner: which scans accounts may start.
+- Digest Authentication for the Web Disk, for programs that cannot use SSL (port 2077). Off until a login switches it on.
+- Raw NGINX logs of an account. The API documentation is divided into administrators and accounts.
+
+### Changed
+- The login page shows its messages above the logo: green after signing in, red for errors.
+- The bar with user, host name, system, version and load stays visible while scrolling.
+
+### Fixed
+- Ruby Selector of CloudLinux did not open.
+- Calendars showed an error when they were opened for the first time.
+- Deleting a PostgreSQL database that is gone already is no error.
+- Transfer or Restore an Account listed downloaded releases of xPanel as accounts.
+
 ## 1.5.1 — 2026-12-26 (unsigned test release)
 
 ### Fixed

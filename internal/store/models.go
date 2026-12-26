@@ -18,6 +18,7 @@ type Package struct {
 	MaxDB         int64  `db:"max_db" json:"max_db"`
 	MaxFTP        int64  `db:"max_ftp" json:"max_ftp"`
 	MaxLists      int64  `db:"max_lists" json:"max_lists"`
+	MaxTeam       int64  `db:"max_team" json:"max_team"`
 	MailQuotaMB   int64  `db:"mail_quota_mb" json:"mail_quota_mb"`
 	HourlyMail    int64  `db:"hourly_mail" json:"hourly_mail"` // -1 = the server's setting
 	CPUPercent    int64  `db:"cpu_percent" json:"cpu_percent"`
@@ -173,6 +174,7 @@ type Session struct {
 	ExpiresAt      int64  `db:"expires_at"`
 	LastSeen       int64  `db:"last_seen"`
 	ReauthAt       int64  `db:"reauth_at"` // v0.4 step-up auth
+	TeamID         int64  `db:"team_id"`   // team.go: a member of the team of the account
 	Mailbox        string `db:"mailbox"`   // webmail: the one address this session is for
 	URLToken       string `db:"url_token"` // v1.2: security token in the address
 }

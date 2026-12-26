@@ -279,6 +279,7 @@ var limitFields = []struct {
 	{"max_db", false, func(p *store.Package) *int64 { return &p.MaxDB }},
 	{"max_ftp", false, func(p *store.Package) *int64 { return &p.MaxFTP }},
 	{"max_lists", false, func(p *store.Package) *int64 { return &p.MaxLists }},
+	{"max_team", false, func(p *store.Package) *int64 { return &p.MaxTeam }},
 	{"mail_quota_mb", true, func(p *store.Package) *int64 { return &p.MailQuotaMB }},
 	{"hourly_mail", true, func(p *store.Package) *int64 { return &p.HourlyMail }},
 }

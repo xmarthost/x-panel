@@ -5,12 +5,12 @@
 	import { u } from '$lib/nav.js';
 	import { allAccounts } from '$lib/accounts.js';
 	import { t, fmt } from '$lib/i18n/index.js';
-	import { showErr, ok } from '$lib/util.js';
+	import { showErr, ok, ask } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import PasswordPair from '$lib/components/PasswordPair.svelte';
 	import NotFound from '$lib/pages/NotFound.svelte';
 	let { params } = $props();
-	const T = { 'root-password': 'db_root_password', 'user-password': 'db_user_password', map: 'db_map', hosts: 'db_hosts', phpmyadmin: 'admin_phpmyadmin', repair: 'db_repair', processes: 'admin_db_processes' };
+	const T = { 'root-password': 'db_root_password', 'user-password': 'db_user_password', map: 'db_map', hosts: 'db_hosts', phpmyadmin: 'admin_phpmyadmin', repair: 'db_repair', processes: 'admin_db_processes', postgresql: 'pg_config' };
 	const task = $derived(params.task);
 	let d = $state(null), accounts = $state([]), pick = $state(''), pw = $state(''), busy = $state(false), res = $state(null), hosts = $state(''), acc = $state(''), name = $state('');
 	async function load() {
@@ -18,6 +18,7 @@
 		try {
 			if (task === 'hosts') { const r = await api.get('/admin/db-hosts'); hosts = r.hosts.join('\n'); d = r; }
 			else if (task === 'processes') d = await api.get('/admin/db-processes');
+			else if (task === 'postgresql') d = (await api.get('/admin/dbx/settings')).postgresql;
 			else if (task !== 'phpmyadmin') { d = await api.get('/admin/databases'); if (task === 'map') accounts = (await allAccounts()).filter((a) => a.system_user !== false && a.role !== 'admin'); }
 		} catch (e) { showErr(e); }
 	}
@@ -33,6 +34,12 @@
 	const repair = () => run(async () => { const x = d.databases.find((v) => String(v.id) === pick); res = await api.post(`/admin/as/${x.account_id}/user/databases/${x.id}/repair`); });
 	const adopt = () => run(async () => { const r = await api.post('/admin/databases/adopt', { account_id: Number(acc), user: chosen.user, name: chosen.name, new_name: name }); ok('dbs.adopted', { name: r.name }); pick = ''; await load(); });
 	const saveHosts = () => run(async () => { const r = await api.put('/admin/db-hosts', { hosts: hosts.split(/\s+/).filter(Boolean) }); hosts = r.hosts.join('\n'); ok('dbs.hosts_done'); });
+	const pg = (op, extra) => run(async () => {
+		if (op === 'access' && !ask('dbs.pg_access_q')) return;
+		const r = await api.post('/admin/postgresql', { op, ...extra });
+		if (op === 'users') ok('dbs.pg_users_done', { n: r.grants }); else { d = r; pw = ''; ok(op === 'password' ? 'dbs.pw_done' : 'dbs.pg_' + op + '_done', { user: 'postgres' }); }
+		if (r.failed?.length) showErr({ code: 'pg_failed', message: r.failed.join(', ') });
+	});
 	const pma = () => run(async () => { const w = window.open('about:blank', '_blank'); try { const r = await api.post('/admin/phpmyadmin'); if (w) w.location.href = r.url; else location.href = r.url; } catch (e) { w?.close(); throw e; } });
 </script>
 
@@ -42,6 +49,17 @@
 {#if task === 'phpmyadmin'}
 	<p>{$t('dbs.pma_desc')}</p><button class="btn primary" onclick={pma} disabled={busy}>{$t('dbs.pma_open')} <ExternalLink size={14} /></button>
 {:else if !d}<p class="muted">{$t('common.loading')}</p>
+{:else if task === 'postgresql'}
+	{#if d.status === 'not_installed'}
+		<p>{$t('dbs.pg_missing')}</p><button class="btn primary" onclick={() => pg('install')} disabled={busy} aria-busy={busy}>{$t('dbs.pg_install')}</button>
+		{#if busy}<p role="status">{$t('dbs.pg_installing')}</p>{/if}
+	{:else}
+		<p>{d.status === 'ok' ? $t('dbx.pg_version', { v: d.version }) : $t('dbx.pg_unreachable')}</p>
+		<h2>{$t('dbs.pg_access')}</h2><p>{$t('dbs.pg_access_desc')}</p><button class="btn primary" onclick={() => pg('access')} disabled={busy}>{$t('dbs.pg_access')}</button>
+		<h2>{$t('dbs.pg_users')}</h2><p>{$t('dbs.pg_users_desc')}</p><button class="btn primary" onclick={() => pg('users')} disabled={busy || d.status !== 'ok'}>{$t('dbs.pg_users')}</button>
+		<h2>{$t('dbs.pg_password')}</h2><p>{$t('dbs.pg_password_desc')}</p>
+		<form onsubmit={(e) => { e.preventDefault(); pg('password', { password: pw }); }}><PasswordPair bind:value={pw} id="pgpw" /><button class="btn primary" disabled={busy || d.status !== 'ok'}>{$t('dbs.change_pw')}</button></form>
+	{/if}
 {:else if task === 'root-password'}
 	{#if d.engine === 'MySQL'}<div class="callout"><p>{$t('dbs.root_mysql')}</p></div>
 	{:else}<p>{$t('dbs.root_desc')}</p>

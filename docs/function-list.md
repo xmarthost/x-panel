@@ -8,9 +8,7 @@ privilege for it. The functions below exist in the panel; which of them were tri
 | Function | State | Reason |
 |---|---|---|
 | Mailbox format conversion | missing | Mailboxes are always Maildir. Quotas, virus scan, backups and the file manager rely on it. |
-| Configuration cluster | missing | Settings are not copied between servers. DNS clusters and "Servers" exist. |
-| Account enhancements, marketplace, certificate shop | missing | They need contracts with the companies that sell these products. |
-| Team users | missing | "User Manager" gives other people mail, FTP and Web Disk logins, not the panel. |
+| Marketplace, certificate shop | missing | They need contracts with the companies that sell these products. |
 | Passenger, mod_lsapi, suPHP, mod_ruid2 | missing | The packages are licensed for another panel, or unsafe. |
 | Website toolkits with a licence of their own | missing | The app installer covers installation, updates and removal. |
 | Copying mailing lists, mail filters, autoresponders, PostgreSQL from another server | missing | Transfers copy files, MariaDB/MySQL databases, mail, DNS, cron and certificates. |
@@ -145,6 +143,7 @@ privilege for it. The functions below exist in the panel; which of them were tri
 
 | Function | Page | Who |
 |---|---|---|
+| Configuration Cluster | `/config-cluster` | root |
 | DNS Cluster | `/dns-cluster` | root, reseller |
 
 ### System Reboot
@@ -169,6 +168,7 @@ privilege for it. The functions below exist in the panel; which of them were tri
 
 | Function | Page | Who |
 |---|---|---|
+| Manage Account Enhancements | `/account-enhancements` | root |
 | List Accounts | `/accounts` | root, reseller |
 | List Parked Domains | `/list/parked` | root, reseller |
 | List Subdomains | `/list/subdomains` | root, reseller |
@@ -369,7 +369,8 @@ privilege for it. The functions below exist in the panel; which of them were tri
 
 | Function | Page | Who |
 |---|---|---|
-| API Documentation | `/dev/api-docs` | root, reseller |
+| API Documentation (Administrators) | `/dev/api-docs` | root, reseller |
+| API Documentation (Accounts) | `/dev/api-docs?for=user` | root, reseller |
 | Apps Managed by AppConfig | `/dev/apps` | root |
 | Plugin File Generator | `/dev/plugin-file` | root |
 | Manage API Tokens | `/api-tokens` | root, reseller |
@@ -513,3 +514,4 @@ privilege for it. The functions below exist in the panel; which of them were tri
 | Change Language | `/language` | account |
 | Contact Information | `/contact` | account |
 | User Manager | `/user-manager` | account |
+| Manage Team | `/team` | account |

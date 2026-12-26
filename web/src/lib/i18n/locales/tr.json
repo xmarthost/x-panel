@@ -175,7 +175,10 @@
 		"set_text": "{name} için yeni bir parola seçin.",
 		"set_done": "{name} parolası değiştirildi. Artık bununla giriş yapabilirsiniz.",
 		"set_done_mail": "{name} parolası belirlendi. Web postada ve e-posta programınızda kullanın.",
-		"new_password": "Yeni Parola"
+		"new_password": "Yeni Parola",
+		"passed": "Giriş başarılı. Yönlendiriliyor …",
+		"logged_out": "Oturumu kapattınız.",
+		"session_over": "Oturumunuz sona erdi. Yeniden giriş yapın."
 	},
 	"groups": {
 		"email": "E-posta",
@@ -296,7 +299,7 @@
 		"dns_cluster": "DNS Kümesi",
 		"backup_config": "Yedekleme Yapılandırması",
 		"transfer_tool": "Aktarım Aracı",
-		"api_docs": "API Belgeleri",
+		"api_docs": "API Belgeleri (Yöneticiler)",
 		"plugins": "Eklentiler",
 		"modify_account": "Hesabı Değiştir",
 		"change_contact_email": "İletişim E-postasını Değiştir",
@@ -532,7 +535,16 @@
 		"quota_setup": "İlk Kota Kurulumu",
 		"appconfig": "AppConfig Uygulamaları",
 		"plugin_file": "Eklenti Dosyası Oluşturucu",
-		"manage_hooks": "Kancaları Yönet"
+		"manage_hooks": "Kancaları Yönet",
+		"pg_wizard": "PostgreSQL Veritabanı Sihirbazı",
+		"pg_config": "PostgreSQL Yapılandırması",
+		"restart_pgsql": "SQL Sunucusu (PostgreSQL)",
+		"clamav_config": "ClamAV Tarayıcı Yapılandırması",
+		"raw_nginx_log": "Ham NGINX Günlüğü İndir",
+		"config_cluster": "Yapılandırma Kümesi",
+		"manage_team": "Ekibi Yönet",
+		"account_enhancements": "Hesap Eklentilerini Yönet",
+		"api_docs_user": "API Belgeleri (Hesaplar)"
 	},
 	"tooldesc": {
 		"create_account": "Sitesi, veritabanı erişimi ve e-postasıyla bir barındırma hesabı oluşturun.",
@@ -1703,7 +1715,8 @@
 		"log_routing": "Posta yönlendirmesi ayarlanıyor...",
 		"log_end": "Hesap oluşturma tamamlandı.",
 		"own_self": "Hesap kendi kendisinin sahibi olur, böylece bayi onu değiştirebilir.",
-		"log_own_self": "Hesap kendi sahibi yapılıyor..."
+		"log_own_self": "Hesap kendi sahibi yapılıyor...",
+		"digest": "Web Disk için Özet Kimlik Doğrulama"
 	},
 	"pkg": {
 		"title": "Paketler",
@@ -1899,6 +1912,8 @@
 		"minutes": "{m} dk"
 	},
 	"audit_actions": {
+		"package_lve": "Paketin CloudLinux limitleri değişti",
+		"virus_scan_config": "İzin verilen virüs taramaları değişti",
 		"xfer_delete": "Aktarım arşivi silindi",
 		"xfer_analyse": "Aktarım arşivi çözümlendi",
 		"xfer_fetch": "Aktarım arşivi uzak sunucudan çekildi",
@@ -2255,7 +2270,18 @@
 		"compat_switch": "Uyumluluk katmanı değiştirildi",
 		"compat_unhook": "Kanca kaldırıldı",
 		"server_profile": "Sunucu profili değiştirildi",
-		"server_quota": "Disk kotaları kuruldu"
+		"server_quota": "Disk kotaları kuruldu",
+		"config_cluster_save": "Yapılandırma kümesi sunucusu kaydedildi",
+		"config_cluster_delete": "Sunucu yapılandırma kümesinden çıkarıldı",
+		"config_cluster_copy": "Ayarlar kümedeki bir sunucuya kopyalandı",
+		"team_create": "Ekip kullanıcısı oluşturuldu",
+		"team_update": "Ekip kullanıcısı değiştirildi",
+		"team_delete": "Ekip kullanıcısı silindi",
+		"team_password": "Ekip kullanıcısı parolasını değiştirdi",
+		"enhancement_save": "Hesap eklentisi kaydedildi",
+		"enhancement_delete": "Hesap eklentisi silindi",
+		"enhancement_accounts": "Eklentinin hesapları ayarlandı",
+		"webdisk_digest": "Web Disk: Özet kimlik doğrulama değiştirildi"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -3074,7 +3100,18 @@
 		"profile_accounts": "Bu sunucuda barındırma hesapları var, bu yüzden Standart profilde kalır.",
 		"compat_running": "Uyumluluk katmanı değiştiriliyor. Biraz bekleyin.",
 		"compat_foreign": "Bu sunucuda başka bir kontrol paneli kurulu.",
-		"php_handler_invalid": "Bu işleyici, bu sunucuda o PHP sürümüyle çalışmıyor."
+		"php_handler_invalid": "Bu işleyici, bu sunucuda o PHP sürümüyle çalışmıyor.",
+		"pg_no_user": "Bu kullanıcının veritabanında yetkisi yok.",
+		"scan_not_allowed": "Yönetici bu taramaya izin vermiyor.",
+		"lve_failed": "CloudLinux limitleri kabul etmedi.",
+		"lve_unavailable": "CloudLinux bu sunucunun hesaplarını sınırlamıyor.",
+		"cc_token": "Diğer sunucunun bir API belirtecini girin (xpt_ ile başlar).",
+		"cc_user": "Belirteç başka bir kullanıcıya ait.",
+		"cc_unreachable": "Sunucuya ulaşılamadı.",
+		"cc_refused": "Sunucu belirteci reddetti. Tüm yetkilere ihtiyacı var.",
+		"cc_answer": "Sunucu ayarları kabul etmedi.",
+		"enh_empty": "En az bir işlev seçin.",
+		"team_role": "Rolünüz bu işlevi içermiyor."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -3990,7 +4027,7 @@
 		"confirm_remove_host": "{host} için uzak erişim kaldırılsın mı?",
 		"max_conn_info": "Veritabanı kullanıcısı başına bağlantı limiti: {n}",
 		"unlimited": "sınırsız",
-		"pg_desc": "Her veritabanının aynı adda kendi giriş rolü olur; diğer hesaplar bağlanamaz.",
+		"pg_desc": "PostgreSQL veritabanları ve kullanıcıları oluşturun ve hangi kullanıcının hangi veritabanıyla çalışacağını seçin. Diğer hesaplar bunlara bağlanamaz.",
 		"pg_not_installed": "Bu sunucuda PostgreSQL kurulu değil.",
 		"pg_unreachable": "PostgreSQL sunucusu yanıt vermiyor.",
 		"pg_version": "PostgreSQL {v}",
@@ -4025,7 +4062,12 @@
 		"max_conn_help": "0 = sınırsız. MAX_USER_CONNECTIONS (MariaDB) ve CONNECTION LIMIT (PostgreSQL) olarak uygulanır.",
 		"hosts": "Erişim adresleri",
 		"pg_new": "Yeni veritabanı oluştur",
-		"pg_list": "Mevcut veritabanları"
+		"pg_list": "Mevcut veritabanları",
+		"pg_connect": "localhost sunucusu, {port} portu ve aşağıdaki tam adlarla bağlanın.",
+		"pg_grant_all": "Kullanıcı bu veritabanında tüm hakları alır: tablolar, görünümler, işlevler ve veriler.",
+		"pg_sync": "Yetkileri Eşitle",
+		"pg_sync_help": "Her kullanıcının yetkilerini yeniden ayarlar, örneğin bir geri yüklemeden sonra.",
+		"pg_synced": "Yeniden ayarlanan yetki: {n}"
 	},
 	"msrv": {
 		"desc": "Uzak sunucuları eşleştirin, sağlık durumlarını izleyin ve yapılandırmayı karşılıklı kimlik doğrulamalı TLS (panel CA) ile gönderin.",
@@ -5129,7 +5171,21 @@
 		"deleted": "“{name}” paketi silindi.",
 		"none": "Henüz paket yok.",
 		"accounts": "{n} hesap",
-		"hourly": "Alan Adı Başına Saatlik En Çok E-posta"
+		"hourly": "Alan Adı Başına Saatlik En Çok E-posta",
+		"extensions": "Paket Uzantıları",
+		"lve": "LVE Ayarları",
+		"lve_own": "Bu paket için ayrı CloudLinux limitleri",
+		"lve_speed": "Hız (CPU çekirdeğinin %'si)",
+		"lve_pmem": "Fiziksel Bellek (MB)",
+		"lve_vmem": "Sanal Bellek (MB)",
+		"lve_ep": "En Fazla Giriş Süreci",
+		"lve_nproc": "Süreç Sayısı",
+		"lve_io": "IO (KB/sn)",
+		"lve_iops": "IOPS",
+		"lve_isoft": "Inode, Yumuşak Limit",
+		"lve_ihard": "Inode, Kesin Limit",
+		"lve_help": "0 sınırsız demektir, hız hariç. Ayrı limit yoksa paket, CloudLinux Manager'daki sunucu limitlerini kullanır.",
+		"team": "Rollü En Fazla Ekip Kullanıcısı"
 	},
 	"side": {
 		"want": "Şunu yapmak istiyorum…",
@@ -6144,7 +6200,11 @@
 		"lin1": "GNOME Dosyalar: “Diğer Konumlar”, ardından şunu girin",
 		"lin2": "KDE Dolphin: adres çubuğuna yazın",
 		"mobile_text": "WebDAV destekleyen bir uygulamayı yukarıdaki sunucu, bağlantı noktası ve kullanıcıyla, SSL açık olarak kullanın.",
-		"cert": "Bağlantı her zaman şifrelidir. Sunucunun adı için geçerli sertifikası yoksa sisteminiz bağlanmayı reddedebilir."
+		"cert": "Bağlantı her zaman şifrelidir. Sunucunun adı için geçerli sertifikası yoksa sisteminiz bağlanmayı reddedebilir.",
+		"digest_on": "Özet Kimlik Doğrulamayı Aç",
+		"digest_off": "Özet Kimlik Doğrulamayı Kapat",
+		"digest_text": "Yalnızca SSL kullanamayan programlar için: {port} numaralı porta şifresiz bağlanırlar. Parolanın kendisi gönderilmez, ancak dosyalar korumasız iletilir.",
+		"digest_pw": "Bu girişin parolası"
 	},
 	"zed": {
 		"domains": "Alan Adları",
@@ -6708,7 +6768,12 @@
 		"clean": "Zararlı dosya bulunmadı.",
 		"moved": "Güvenli yere taşındı",
 		"reported": "Bildirildi, hâlâ yerinde",
-		"history": "Tüm bulgular"
+		"history": "Tüm bulgular",
+		"c_all": "Tüm Hesaplara İzin Verilen Taramalar",
+		"c_all_desc": "Hesap sahibi bu taramaları Virüs Tarayıcı'da başlatabilir.",
+		"c_user": "Tek Hesabın Taramaları",
+		"c_user_desc": "Bir hesaba diğerlerinden farklı taramalar vermek için hesabı seçin.",
+		"c_same": "Tüm hesaplarla aynı"
 	},
 	"mod": {
 		"pear_title": "PHP Eklenti ve Uygulama Paketi Yükleyicisi",
@@ -6926,7 +6991,20 @@
 		"up_go": "Yükseltmeyi Başlat",
 		"up_running": "Yükseltme sürüyor. Bu sayfayı kapatabilirsiniz; işlem devam eder.",
 		"up_ok": "Tamamlandı. Bu sunucuda artık {v} çalışıyor.",
-		"up_failed": "Yükseltme tamamlanamadı. Nedenini aşağıdaki son satırlar gösterir."
+		"up_failed": "Yükseltme tamamlanamadı. Nedenini aşağıdaki son satırlar gösterir.",
+		"pg_missing": "PostgreSQL bu sunucuda kurulu değil. İşletim sisteminin paketlerinden gelen özgür bir yazılımdır.",
+		"pg_install": "PostgreSQL Kur",
+		"pg_installing": "Kuruluyor. Bu birkaç dakika sürer.",
+		"pg_install_done": "PostgreSQL kuruldu ve çalışıyor.",
+		"pg_access": "Yapılandırmayı Kur",
+		"pg_access_desc": "Kullanıcıların bu sunucunun ağı üzerinden parolalarıyla girmesini sağlar (SCRAM). Erişim dosyasının diğer satırları olduğu gibi kalır. PostgreSQL dosyayı yeniden yükler.",
+		"pg_access_q": "PostgreSQL erişim dosyası değiştirilip yeniden yüklensin mi?",
+		"pg_access_done": "Erişim kuralları ayarlandı.",
+		"pg_users": "Kullanıcıları Eşitle",
+		"pg_users_desc": "Her hesabın PostgreSQL kullanıcılarının veritabanı yetkilerini yeniden ayarlar.",
+		"pg_users_done": "Yeniden ayarlanan yetki: {n}",
+		"pg_password": "PostgreSQL Parolası",
+		"pg_password_desc": "Ağ üzerinden girişler için \"postgres\" yöneticisinin parolası. Panelin kendisi buna ihtiyaç duymaz."
 	},
 	"dbvar": {
 		"max_allowed_packet": "Tek bir sorgunun veya satırın en büyük boyutu, örneğin tablodaki bir resim.",
@@ -9372,5 +9450,83 @@
 		"parked": "{name} artık {on} sitesini gösteriyor.",
 		"mx_lead": "E-posta yönlendirmesini değiştirmek istediğiniz alan adını seçin.",
 		"ttl_default": "Varsayılan: {n}"
+	},
+	"cc": {
+		"intro": "Diğer xPanel sunucularını buraya ekleyin. Ardından bu sunucunun ayarlarını bu sayfadan veya ayar sayfasından hepsine kopyalayabilirsiniz.",
+		"add": "Sunucu Ekle",
+		"edit": "Sunucuyu Düzenle",
+		"server": "Sunucu",
+		"user": "Kullanıcı",
+		"token": "API Belirteci",
+		"token_keep": "Mevcut belirteci korumak için boş bırakın",
+		"token_help": "Belirteci diğer sunucuda API Belirteçlerini Yönet altında tüm yetkilerle oluşturun. Diğer sunucunun ana makine adı için geçerli bir sertifikası olmalıdır.",
+		"last": "Son Kopya",
+		"none": "Henüz sunucu eklenmedi.",
+		"del_q": "{server} kümeden çıkarılsın mı? Ayarları olduğu gibi kalır.",
+		"copy": "Ayarları Kopyala",
+		"copy_desc": "Diğer sunucuların seçilen ayarları bu sunucununkilerle değiştirilir. Parolalar, ana makine adları ve adresler asla kopyalanmaz.",
+		"copy_q": "{n} sunucudaki ayarlar değiştirilsin mi?",
+		"what": "Ayarlar",
+		"to": "Sunucular",
+		"done": "kopyalandı",
+		"same": "zaten aynı",
+		"copied": "{n} sunucuya kopyalandı.",
+		"copy_here": "Kümedeki sunuculara kopyala ({n})",
+		"copy_here_help": "Bu sayfanın kaydedilmiş ayarlarını kopyalar.",
+		"g_tweaks": "İnce Ayarlar",
+		"g_mail": "Posta Sunucusu Ayarları",
+		"g_greylisting": "Gri Listeleme",
+		"g_brute": "Kaba Kuvvet Koruması",
+		"g_strength": "Parola Gücü",
+		"g_updates": "Güncelleme Tercihleri",
+		"g_backups": "Yedekleme Zamanlaması"
+	},
+	"team": {
+		"intro": "Ekip kullanıcıları bu hesaba kendi kullanıcı adı ve parolalarıyla girer. Hangi işlevleri görüp kullanabileceklerini rolleri belirler.",
+		"add": "Ekip Kullanıcısı Oluştur",
+		"create": "Oluştur",
+		"create_more": "Oluştur ve Bir Tane Daha Ekle",
+		"login": "Giriş Adı",
+		"name": "Kullanıcı Adı",
+		"full_name": "Ad Soyad",
+		"contact": "İletişim E-posta Adresi",
+		"roles": "Roller",
+		"r_admin": "Yönetici",
+		"d_admin": "bu sayfa, hesabın parolası ve API belirteçleri dışında hesaptaki her şey",
+		"r_database": "Veritabanı",
+		"d_database": "veritabanları, veritabanı kullanıcıları, phpMyAdmin ve PostgreSQL",
+		"r_email": "E-posta",
+		"d_email": "posta kutuları, yönlendiriciler, filtreler, posta listeleri ve takvimler",
+		"r_web": "Web",
+		"d_web": "dosyalar, alan adları, FTP, SSL, PHP ve uygulamalar",
+		"no_roles": "Henüz rol yok",
+		"until": "Erişim Bitiş Tarihi",
+		"until_help": "Süresiz için boş bırakın. Kullanıcı bu günden sonra giremez.",
+		"notes": "Notlar",
+		"suspend": "Bu kullanıcıyı askıya al",
+		"suspend_now": "Askıya Al",
+		"unsuspend": "Askıdan Çıkar",
+		"pw_keep": "Mevcut parolayı korumak için boş bırakın.",
+		"used": "{n} / {max} ekip kullanıcısı",
+		"last": "Son Giriş",
+		"ends": "{d} tarihine kadar",
+		"s_active": "Etkin",
+		"s_suspended": "Askıda",
+		"s_expired": "Süresi doldu",
+		"none": "Henüz ekip kullanıcısı yok.",
+		"del_q": "{login} ekip kullanıcısı silinsin mi?"
+	},
+	"enh": {
+		"intro": "Eklenti, tek hesapların paketlerine ek olarak aldığı işlevler kümesidir. \"disabled\" listesinin kapattıkları kapalı kalır.",
+		"add": "Eklenti Oluştur",
+		"edit": "Eklentiyi Düzenle",
+		"name": "Ad",
+		"features": "İşlevler",
+		"features_help": "Bu işlevler, özellik listesi kapatsa bile hesaplar için açılır.",
+		"accounts": "Hesaplar",
+		"accounts_of": "{name} olan hesaplar",
+		"assign": "Ata",
+		"none": "Henüz eklenti oluşturulmadı.",
+		"del_q": "{name} eklentisi silinsin mi? Hesaplar işlevlerini kaybeder."
 	}
 }

@@ -84,7 +84,8 @@ func DefaultConfig() Config {
 }
 
 type Server struct {
-	compatMu  sync.Mutex // compat_apps.go
+	confTLS   *tls.Config // confcluster.go, tests only
+	compatMu  sync.Mutex  // compat_apps.go
 	compatSum [32]byte
 	routers   map[string]http.Handler // compat.go: the routers, for requests of the compatibility functions
 	mail      mailConfState           // mailconf.go
@@ -421,6 +422,9 @@ func (s *Server) audit(r *http.Request, action, target, detail string, ok bool) 
 			}
 			actor = imp + " as " + u.Username
 		}
+		if t := teamOf(r); t != nil {
+			actor = t.Login
+		}
 	}
 	_, err := s.Store.DB.Exec(`INSERT INTO audit_log(at,actor_id,actor,ip,realm,action,target,detail,ok) VALUES(?,?,?,?,?,?,?,?,?)`,
 		time.Now().Unix(), actorID, actor, s.clientIP(r), realmOf(r), action, target, detail, ok)
@@ -510,13 +514,14 @@ func (s *Server) loadSession(next http.Handler) http.Handler {
 			}
 			if valid {
 				u, uerr := s.userByID(r.Context(), ss.UserID)
-				if uerr == nil && (u.Status == "active" || ss.ImpersonatorID != 0 && realm != RealmWebmail) {
+				tctx, teamOK := s.teamSession(r.Context(), &ss)
+				if uerr == nil && teamOK && (u.Status == "active" || ss.ImpersonatorID != 0 && realm != RealmWebmail) {
 					if now-ss.LastSeen > 60 {
 						if _, err := s.Store.DB.Exec(`UPDATE sessions SET last_seen=? WHERE id_hash=?`, now, ss.IDHash); err != nil {
 							s.Log.Warn("session touch", "err", err)
 						}
 					}
-					ctx := context.WithValue(r.Context(), kSession, &ss)
+					ctx := context.WithValue(tctx, kSession, &ss)
 					ctx = context.WithValue(ctx, kUser, s.wideReseller(ctx, realm, &u))
 					r = r.WithContext(ctx)
 				}
@@ -631,7 +636,7 @@ func (s *Server) requireRole(roles ...string) func(http.Handler) http.Handler {
 // Handler builds the router for one realm.
 func (s *Server) Handler(realm string) http.Handler {
 	r := chi.NewRouter()
-	r.Use(s.requestIDs, s.obsxHTTP, s.compress, s.withRealm(realm), s.securityHeaders, s.loadSession, s.compatAuth, s.loadBearer, s.csrf) // obsxHTTP: v0.4 obsx.go metrics
+	r.Use(s.requestIDs, s.obsxHTTP, s.compress, s.withRealm(realm), s.securityHeaders, s.loadSession, s.compatAuth, s.loadBearer, s.teamGuard, s.csrf) // obsxHTTP: v0.4 obsx.go metrics
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 405, apiError{Code: "method_not_allowed"})
 	})
@@ -839,7 +844,7 @@ func (s *Server) Run(ctx context.Context) error {
 		if web {
 			ls = append(ls, lis{s.Cfg.WebmailHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.WebmailPort), false})
 		}
-		ls = append(ls, lis{s.Cfg.WebDiskHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.WebDiskPort), false}, lis{s.Cfg.UserHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.UserPort), false},
+		ls = append(ls, lis{s.Cfg.WebDiskHTTPPort, s.webDiskPlain(), false}, lis{s.Cfg.UserHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.UserPort), false},
 			lis{s.Cfg.AdminHTTPPort, redirectHandler(s.Cfg.Hostname, s.Cfg.AdminPort), false})
 	}
 	errc := make(chan error, len(ls))

@@ -6,6 +6,7 @@
 	import { meta } from '$lib/stores.js';
 	import { waitJob } from '$lib/jobs.js';
 	import { showErr, ok, ask } from '$lib/util.js';
+	import ClusterCopy from '$lib/components/ClusterCopy.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import Panel from '$lib/components/Panel.svelte';
 	let p = $state(null), st = $state(null), more = $state(false), busy = $state('');
@@ -50,7 +51,7 @@
 		<label class="c"><input type="checkbox" checked={p.auto_reboot === 'when_required'} onchange={(e) => (p.auto_reboot = e.currentTarget.checked ? 'when_required' : 'never')} /> {$t('upd.reboot')}</label>
 		<p class="b"><button class="btn primary" disabled={!!busy} aria-busy={busy === 'save'}>{$t('common.save')}</button>
 			<button type="button" class="btn" disabled={!!busy} aria-busy={busy === 'now'} onclick={apply}>{$t('upd.now')}</button></p>
-	</form>{:else}<p class="muted">{$t('common.loading')}</p>{/if}
+	</form><ClusterCopy group="updates" />{:else}<p class="muted">{$t('common.loading')}</p>{/if}
 </div>
 
 <style>

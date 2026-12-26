@@ -7,6 +7,8 @@
 	import PageHead from '$lib/components/PageHead.svelte';
 	let scope = $state('home'), d = $state(null), busy = $state(false), timer;
 	let items = $state([]), total = $state(0), offset = $state(0);
+	const scopes = $derived(['mail', 'home', 'web', 'ftp'].filter((x) => !d || d.scopes.includes(x)));
+	$effect(() => { if (d && !scopes.includes(scope)) scope = scopes[0] ?? ''; });
 	const limit = 50, run = $derived(d?.scan?.status === 'running');
 	async function list() { try { const r = await api.get(`/user/shield/detections?limit=${limit}&offset=${offset}`); items = r.items; total = r.total; } catch (e) { showErr(e); } }
 	async function load() {
@@ -33,8 +35,8 @@
 		<button class="btn sh" disabled={busy} aria-busy={busy} onclick={stop}>{$t('vsc.stop')}</button>
 	{:else}
 		<h2 class="first">{$t('vsc.new')}</h2>
-		<form onsubmit={start}>{#each ['mail', 'home', 'web', 'ftp'] as x}<label class="ck"><input type="radio" name="sc" value={x} checked={scope === x} onchange={() => (scope = x)} /> {$t('vsc.s_' + x)}</label>{/each}
-			<button class="btn primary sh" disabled={busy} aria-busy={busy}>{$t('vsc.start')}</button></form>
+		<form onsubmit={start}>{#each scopes as x}<label class="ck"><input type="radio" name="sc" value={x} checked={scope === x} onchange={() => (scope = x)} /> {$t('vsc.s_' + x)}</label>{/each}
+			{#if d && !scopes.length}<p>{$t('errors.scan_not_allowed')}</p>{/if}<button class="btn primary sh" disabled={busy || !scope} aria-busy={busy}>{$t('vsc.start')}</button></form>
 	{/if}
 	{#if s}
 		<h2>{$t(run ? 'vsc.so_far' : 'vsc.last')}</h2>

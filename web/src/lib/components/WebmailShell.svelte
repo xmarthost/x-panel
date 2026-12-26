@@ -14,7 +14,7 @@
 	let home = $derived(bare(page.url.pathname) === '/');
 	const panelPort = () => { const p = $meta?.ports; const shift = Number(location.port || 443) - (p?.webmail ?? 0); return (p?.user ?? 2083) + (shift > 0 ? shift : 0); };
 	const size = (b) => $fmt.bytes(b.used_bytes) + ' / ' + (b.quota_mb > 0 ? $fmt.bytes(b.quota_mb * 1048576) : '∞');
-	async function out() { const url = await logout(); if (url) location.href = url; else toLogin(); }
+	async function out() { const url = await logout(); if (url) location.href = url; else toLogin('', 'logged_out'); }
 </script>
 
 <svelte:window onclick={() => (menu = false)} onkeydown={(e) => e.key === 'Escape' && (menu = false)} />

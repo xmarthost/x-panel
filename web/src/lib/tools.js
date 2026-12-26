@@ -8,7 +8,7 @@ import { Wrench, ChartLine, ShieldBan, ListFilter,
 	Code2, Settings2, Boxes, Puzzle, Clock, Terminal, Search, Languages, Contact, Palette, UserCog, Activity,
 	Package, UserPlus, UserX, PauseCircle, ListChecks, Cpu, RefreshCw, Info, ScrollText, Settings, BookOpen,
 	Truck, LayoutGrid, Layers, Shield, Webhook, MonitorCog, PlugZap,
-	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp, Megaphone, Feather, LifeBuoy, FileCode } from '@lucide/svelte';
+	Route, ShieldQuestion, KeySquare, CalendarDays, LayoutTemplate, Cloud, Stethoscope, SlidersHorizontal, Receipt, FolderTree, Cog, Import, Hourglass, Share2, CalendarCog, Plus, Eye, HousePlug, CircleHelp, Megaphone, Feather, LifeBuoy, FileCode, Sparkles } from '@lucide/svelte';
 
 import { get } from 'svelte/store';
 import { session } from './stores.js';
@@ -57,6 +57,7 @@ export const userGroups = [
 		{ id: 'db_wizard', icon: Wand2, to: '/databases?wizard=1', kw: 'wizard' },
 		{ id: 'remote_mysql', icon: Network, to: '/databases/remote', kw: 'remote mysql mariadb host ip uzak' },
 		{ id: 'postgresql', icon: Database, to: '/postgresql', kw: 'postgres pgsql psql' },
+		{ id: 'pg_wizard', icon: Wand2, to: '/postgresql?wizard=1', kw: 'postgres pgsql wizard sihirbaz' },
 		{ id: 'pg_browser', icon: Table2, to: '/postgresql/browser', kw: 'phppgadmin pgadmin sql query sorgu', feature: 'pg_browser' },
 		{ id: 'db_processes', icon: Activity, to: '/databases/processes', kw: 'processlist slow query kill sorgu' }
 	] },
@@ -118,7 +119,8 @@ export const userGroups = [
 		{ id: 'password_security', icon: KeyRound, to: '/security', kw: 'password strength parola' },
 		{ id: 'change_language', icon: Languages, to: '/language', kw: 'language dil' },
 		{ id: 'contact_info', icon: Contact, to: '/contact', kw: 'email notify pushbullet bildirim' },
-		{ id: 'user_manager', icon: Users, to: '/user-manager', kw: 'sub-users subaccounts email ftp alt kullanıcı' }
+		{ id: 'user_manager', icon: Users, to: '/user-manager', kw: 'sub-users subaccounts email ftp alt kullanıcı' },
+		{ id: 'manage_team', icon: Users, to: '/team', kw: 'team users roles ekip rol' }
 	] }
 ];
 
@@ -169,6 +171,7 @@ export const adminGroups = [
 		{ id: 'traceroute_tweak', icon: Route, to: '/host/traceroute', kw: 'mtr tracepath', adminOnly: true },
 		{ id: 'two_factor', icon: Smartphone, to: '/security', kw: '2fa totp password' },
 		{ id: 'firewall', icon: Ban, to: '/firewall', adminOnly: true, kw: 'nftables block ip waf modsecurity crs güvenlik duvarı' },
+		{ id: 'clamav_config', icon: ShieldCheck, to: '/shield/scanner', kw: 'clamav virus scanner scan tarama' },
 		{ id: 'xpanel_shield', icon: ShieldCheck, to: '/shield', kw: 'malware virus clamav yara quarantine antivirus zararlı karantina' },
 		{ id: 'sec_events', icon: Activity, to: '/events', kw: 'events security olay' },
 		{ id: 'audit_log', icon: ScrollText, to: '/audit', kw: 'history log', adminOnly: true }
@@ -220,6 +223,7 @@ export const adminGroups = [
 		{ id: 'file_restoration', icon: History, to: '/for/filerestore', kw: 'restore snapshot' }
 	] },
 	{ id: 'clusters', icon: Waypoints, adminOnly: true, tools: [
+		{ id: 'config_cluster', icon: Waypoints, to: '/config-cluster', kw: 'cluster copy settings servers küme ayar kopyala' },
 		{ id: 'dns_cluster', icon: Waypoints, to: '/dns-cluster', kw: 'powerdns secondary slave axfr notify replication ikincil küme' }
 	] },
 	{ id: 'system_reboot', icon: RefreshCw, adminOnly: true, tools: [
@@ -235,6 +239,7 @@ export const adminGroups = [
 		{ id: 'monitoring', icon: Activity, to: '/monitoring', kw: 'health smart raid ntp prometheus grafana fim integrity retention izleme sağlık', adminOnly: true }
 	] },
 	{ id: 'account_info', icon: ListChecks, tools: [
+		{ id: 'account_enhancements', icon: Sparkles, to: '/account-enhancements', kw: 'extra features ek özellik', adminOnly: true },
 		{ id: 'list_accounts', icon: ListChecks, to: '/accounts', kw: 'users' },
 		{ id: 'list_parked', icon: Link2, to: '/list/parked', kw: 'alias park' },
 		{ id: 'list_subdomains', icon: Waypoints, to: '/list/subdomains', kw: 'sub' },
@@ -255,6 +260,7 @@ export const adminGroups = [
 		{ id: 'change_password', icon: KeyRound, to: '/account-fn/password', kw: 'password' },
 		{ id: 'quota_modification', icon: PieChart, to: '/account-fn/quota', kw: 'disk quota kota' },
 		{ id: 'raw_apache_log', icon: FileText, to: '/for/access', kw: 'access log' },
+		{ id: 'raw_nginx_log', icon: FileText, to: '/for/nginx', kw: 'access log' },
 		{ id: 'raw_ftp_log', icon: FileText, to: '/ftp-log', kw: 'ftp log download günlük', adminOnly: true },
 		{ id: 'rearrange_account', icon: HardDrive, to: '/account-fn/rearrange', kw: 'move partition home', adminOnly: true },
 		{ id: 'reset_bandwidth', icon: RefreshCw, to: '/reset-bandwidth', kw: 'traffic' },
@@ -304,6 +310,7 @@ export const adminGroups = [
 	{ id: 'database_services', icon: Database, adminOnly: true, tools: [
 		{ id: 'db_root_password', icon: Lock, to: '/database/root-password', kw: 'mysql mariadb root parola' },
 		{ id: 'db_user_password', icon: Lock, to: '/database/user-password', kw: 'mysql mariadb parola' },
+		{ id: 'pg_config', icon: Database, to: '/database/postgresql', kw: 'postgres pgsql install password hba kur parola', adminOnly: true },
 		{ id: 'db_map', icon: Database, to: '/database/map', kw: 'owner assign adopt sahip' },
 		{ id: 'db_config', icon: Database, to: '/database/config', kw: 'my.cnf max_connections innodb buffer tuning ayar' },
 		{ id: 'db_hosts', icon: Network, to: '/database/hosts', kw: 'remote mysql host uzak' },
@@ -384,13 +391,15 @@ export const adminGroups = [
 		{ id: 'restart_mail', icon: RefreshCw, to: '/restart/mail', kw: 'postfix smtp exim' },
 		{ id: 'restart_nginx', icon: RefreshCw, to: '/restart/nginx', kw: 'proxy web' },
 		{ id: 'restart_php', icon: RefreshCw, to: '/restart/php', kw: 'php-fpm' },
+		{ id: 'restart_pgsql', icon: RefreshCw, to: '/restart/pgsql', kw: 'postgresql database' },
 		{ id: 'restart_ssh', icon: RefreshCw, to: '/restart/ssh', kw: 'sshd' },
 		{ id: 'restart_spam', icon: RefreshCw, to: '/restart/spam', kw: 'rspamd spamd spamassassin redis' },
 		{ id: 'restart_virus', icon: RefreshCw, to: '/restart/virus', kw: 'clamav clamd' },
 		{ id: 'restart_cron', icon: RefreshCw, to: '/restart/cron', kw: 'crond' }
 	] },
 	{ id: 'development', icon: Code2, tools: [
-		{ id: 'api_docs', icon: BookOpen, to: '/dev/api-docs', kw: 'openapi rest uapi whmapi1' },
+		{ id: 'api_docs', icon: BookOpen, to: '/dev/api-docs', kw: 'openapi rest whmapi1 admin' },
+		{ id: 'api_docs_user', icon: BookOpen, to: '/dev/api-docs?for=user', kw: 'openapi rest uapi account' },
 		{ id: 'appconfig', icon: PlugZap, to: '/dev/apps', kw: 'plugin register compat cpanel softaculous', adminOnly: true },
 		{ id: 'plugin_file', icon: FileCode, to: '/dev/plugin-file', kw: 'install.json tar.gz icon', adminOnly: true },
 		{ id: 'admin_tokens', icon: KeyRound, to: '/api-tokens', kw: 'api token bearer key whmcs' },
@@ -410,7 +419,7 @@ my_nameservers ns-config|account_ssl ssl|file_restoration file-restore|dns_clust
 apache_status status|process_log status|server_info status|service_status status|current_disk_usage stats
 list_accounts list-accts acct-summary|list_parked list-accts|list_subdomains list-accts|list_suspended list-accts|over_quota list-accts|view_bandwidth show-bandwidth
 create_account create-acct|force_password passwd|limit_bandwidth limit-bandwidth edit-account|manage_suspension suspend-acct|manage_demo demo-setup
-manage_shell allow-shell|modify_account edit-account|change_password passwd|quota_modification quota edit-account|raw_apache_log create-user-session|rearrange_account rearrange-accts
+manage_shell allow-shell|modify_account edit-account|change_password passwd|quota_modification quota edit-account|raw_apache_log create-user-session|raw_nginx_log create-user-session|rearrange_account rearrange-accts
 reset_bandwidth limit-bandwidth edit-account|terminate_account kill-acct|upgrade_account upgrade-account
 add_package add-pkg|delete_package edit-pkg|packages edit-pkg|feature_manager edit-pkg|news list-pkgs|resource_limits edit-account
 add_zone create-dns|delete_zone kill-dns|dns_zone_manager edit-dns manage-dns-records|email_routing_config edit-mx|park_domain park-dns|domain_forwarding park-dns

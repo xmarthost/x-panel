@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package agentrpc
+
+// The limits of CloudLinux for a package.
+const (
+	MLVEPackages   = "lve.packages"
+	MLVEPackageSet = "lve.package_set"
+)
+
+// LVELimits: 0 = unlimited.
+type LVELimits struct {
+	Speed      int64 `json:"speed"`   // percent of one CPU core
+	PMemMB     int64 `json:"pmem_mb"` // physical memory
+	VMemMB     int64 `json:"vmem_mb"` // virtual memory
+	EP         int64 `json:"ep"`      // entry processes
+	NProc      int64 `json:"nproc"`
+	IO         int64 `json:"io"` // KB/s
+	IOPS       int64 `json:"iops"`
+	InodesSoft int64 `json:"inodes_soft"`
+	InodesHard int64 `json:"inodes_hard"`
+}
+
+type LVEPackages struct {
+	Active   bool                 `json:"active"` // CloudLinux limits the accounts of this server
+	Default  LVELimits            `json:"default"`
+	Packages map[string]LVELimits `json:"packages"`
+}
+
+type LVEPackageSet struct {
+	Package string     `json:"package"`
+	Limits  *LVELimits `json:"limits"` // nil = the limits of the server
+}

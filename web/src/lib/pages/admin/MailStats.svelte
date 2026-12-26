@@ -53,7 +53,7 @@
 {:else}<p class="muted">{$t('common.loading')}</p>{/if}
 
 <style>
-	h2 { font-size: 18px; } h3 { font-size: 13px; margin: 14px 0 8px; scroll-margin-top: 70px; } ul { font-size: 13.5px; line-height: 1.4; } hr { border: 0; border-top: 1px solid var(--border); }
+	h2 { font-size: 18px; } h3 { font-size: 13px; margin: 14px 0 8px; scroll-margin-top: 110px; } ul { font-size: 13.5px; line-height: 1.4; } hr { border: 0; border-top: 1px solid var(--border); }
 	.rp { border-collapse: collapse; font-size: 13px; width: auto; } .rp th, .rp td { border: 1px solid var(--border); padding: 3px 8px; text-align: right; } .rp .l { text-align: left; overflow-wrap: anywhere; } .hr td { border: 0; padding: 1px 8px; }
 	.bar { display: inline-block; height: 9px; background: #2a78b3; border-radius: 0 3px 3px 0; }
 </style>
