@@ -32,7 +32,7 @@ func MethodTimeout(method string) time.Duration {
 		return 60 * time.Minute
 	case MAccountMove, MAccountRename, // copies whole homes
 		MBackupRun, MBackupRestore, MBackupCopy, // the API sets a shorter limit
-		MXferFetch, MXferExport, MXferRestoreHome, MXferRestoreDB, MBackupPart, MBackupDeliver, MDBLoadFile:
+		MXferFetch, MXferExport, MXferPush, MXferRestoreHome, MXferRestoreDB, MBackupPart, MBackupDeliver, MDBLoadFile:
 		return 12 * time.Hour
 	case MModInstall, MModRemove, MSrvModChange:
 		return 30 * time.Minute

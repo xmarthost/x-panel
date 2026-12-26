@@ -10,6 +10,9 @@
 		term = new Terminal({ cursorBlink: true, fontSize: 14, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', scrollback: 5000, theme: { background: '#0b0f14', foreground: '#d7e0ea' } });
 		const fit = new FitAddon();
 		term.loadAddon(fit);
+		// the page may still be laid out: a shell that starts two columns wide keeps its first lines that way
+		for (let i = 0; i < 50 && el && el.clientWidth < 200; i++) await new Promise((r) => setTimeout(r, 40));
+		if (!el) return;
 		term.open(el);
 		fit.fit();
 		const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';

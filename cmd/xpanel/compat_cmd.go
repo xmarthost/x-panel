@@ -182,6 +182,10 @@ func compatTool(args []string) int {
 			return fail(err)
 		}
 		return 0
+	case "pkgacct":
+		return compatPkgacct(args)
+	case "restorepkg":
+		return compatRestorepkg(args)
 	case "rebuild_phpconf":
 		return compatPHPConf(args)
 	case "rebuildhttpdconf":

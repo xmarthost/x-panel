@@ -97,6 +97,7 @@
 {#if missing}<div class="callout warn" role="status"><p>{$t(data.status.status === 'not_installed' ? 'dbx.pg_not_installed' : 'dbx.pg_unreachable')}</p></div>{/if}
 {#if view === 'main'}
 	<p>{$t(pg ? 'dbx.pg_desc' : 'db.lead')}</p>{#if pg && !missing && data}<p>{$t('dbx.pg_connect', { port: data.port })}</p>{/if}
+	{#if data?.server?.remote}<p class="remote">{$t('db.remote_server', { host: data.server.host, port: data.server.port })}</p>{/if}
 	<p class="jump"><a href="#dbusers"><ArrowDown size={13} />{$t('db.jump_users')}</a></p>
 	<form onsubmit={createDB}>
 		<h2 class="first">{$t('db.create_new')}</h2>

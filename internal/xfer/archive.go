@@ -18,6 +18,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 )
 
 // Error codes (also API error codes; see internal/api/errcodes.go).
@@ -105,6 +106,7 @@ type Entry struct {
 	Mode     int64
 	Size     int64
 	Linkname string
+	ModTime  time.Time
 }
 
 // Walk reads a tar or tar.gz stream, validates every header and calls fn for
@@ -140,7 +142,7 @@ func Walk(r io.Reader, lim Limits, fn func(e Entry, body io.Reader) error) error
 		if err != nil {
 			return err
 		}
-		e := Entry{Name: name, Mode: h.Mode & 0o7777, Size: h.Size}
+		e := Entry{Name: name, Mode: h.Mode & 0o7777, Size: h.Size, ModTime: h.ModTime}
 		switch h.Typeflag {
 		case tar.TypeReg, tar.TypeRegA:
 			e.Type = tar.TypeReg
@@ -227,7 +229,14 @@ func Extract(archive, dest string, lim Limits, o ExtractOptions) (files int, byt
 		}
 		switch e.Type {
 		case tar.TypeDir:
-			return mkdirAll(root, rel, o)
+			if err := mkdirAll(root, rel, o); err != nil {
+				return err
+			}
+			// the first level (public_html, mail …) keeps the rights this server needs
+			if m := os.FileMode(e.Mode & 0o777); strings.Contains(rel, "/") && m&0o700 == 0o700 {
+				_ = root.Chmod(rel, m)
+			}
+			return nil
 		case tar.TypeSymlink:
 			if !LinkInside(rel, e.Linkname) {
 				return errf(ErrUnsafe, "symlink %q points outside", trunc(rel))
@@ -264,7 +273,10 @@ func Extract(archive, dest string, lim Limits, o ExtractOptions) (files int, byt
 		if o.Chown {
 			_ = root.Lchown(rel, o.UID, o.GID)
 		}
-		_ = root.Chmod(rel, mode) // drop setuid/setgid bits from the archive
+		_ = root.Chmod(rel, mode)                        // drop setuid/setgid bits from the archive
+		if !e.ModTime.IsZero() && e.ModTime.Unix() > 0 { // a mailbox shows it as the date of the message
+			_ = root.Chtimes(rel, e.ModTime, e.ModTime)
+		}
 		files++
 		bytes += n
 		return nil

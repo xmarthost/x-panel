@@ -99,7 +99,7 @@ func (s *Server) fullBackupStart(w http.ResponseWriter, r *http.Request) (any, e
 	if s.fullRunning(r.Context(), u.ID) {
 		return nil, conflict("backup_running")
 	}
-	name := "backup-" + s.Now().Format("1.2.2006_15-04-05") + "_" + u.Username + ".tar.gz"
+	name := "backup-" + s.Now().Format("01.02.2006_15-04-05") + "_" + u.Username + ".tar.gz"
 	id, err := s.Jobs().Enqueue(r.Context(), jobs.Spec{Kind: jobFullBackup, ActorID: u.ID, Payload: fullBackupPayload{UserID: u.ID, Email: in.Email, Name: name}})
 	if err != nil {
 		return nil, err
@@ -118,7 +118,7 @@ func (s *Server) runFullBackup(ctx context.Context, j *jobs.Job) (any, error) {
 		return nil, err
 	}
 	archive := "account-" + u.Username + "-" + auth.RandomToken(8) + ".tar.gz"
-	if _, err = s.xferDoExport(ctx, xferExportPayload{UserID: u.ID, Archive: archive}); err == nil {
+	if _, _, err = s.xferDoExport(ctx, xferExportPayload{UserID: u.ID, Archive: archive, Root: strings.TrimSuffix(pl.Name, ".tar.gz")}); err == nil {
 		err = s.Agent.Call(ctx, rpc.MBackupDeliver, rpc.BackupDeliver{User: u.Username, Archive: archive, Name: pl.Name}, nil)
 	}
 	if pl.Email != "" {

@@ -60,6 +60,7 @@ func (s *Server) dbAdminRoutes(r chi.Router) {
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/db-upgrade", "databases", "Release of the database server, possible upgrades and a running one", nil, s.h(s.getDBUpgrade))
 	s.opPermReauth(r, rbac.ServerWrite, "POST", "/admin/db-upgrade", "databases", "Upgrade the database server", rpc.DBSUpgradeReq{}, s.h(s.postDBUpgrade))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/phpmyadmin", "databases", "Single-sign-on phpMyAdmin URL with access to every database", nil, s.h(s.adminPhpMyAdmin))
+	s.dbProfileRoutes(r)
 	s.Jobs().Register(jobDBHosts, s.runDBHosts)
 }
 

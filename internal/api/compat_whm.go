@@ -22,6 +22,9 @@ func init() {
 	whmFuncs = map[string]func(*compatCall) (any, error){
 		"version":                        whmVersion,
 		"gethostname":                    func(c *compatCall) (any, error) { return map[string]any{"hostname": c.s.Cfg.Hostname}, nil },
+		"xpanel_pkgacct":                 whmPkgacct,
+		"xpanel_restorepkg":              whmRestorepkg,
+		"xpanel_job":                     whmJob,
 		"applist":                        whmAppList,
 		"listaccts":                      whmListAccts,
 		"accountsummary":                 whmAccountSummary,

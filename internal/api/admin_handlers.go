@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
@@ -461,6 +462,10 @@ func (s *Server) deletePackage(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	s.audit(r, "package.delete", p.Name, "", true)
+	// a later package of this name must not get the limits of this one
+	if err := s.agentCall(r, rpc.MLVEPackageSet, rpc.LVEPackageSet{Package: p.Name, Delete: true}, nil); err != nil && errCode(err) != "lve_unavailable" {
+		slog.Warn("limits of a deleted package", "package", p.Name, "err", err)
+	}
 	return nil, nil
 }
 

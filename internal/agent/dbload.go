@@ -44,11 +44,12 @@ func (a *Agent) dbLoader(ctx context.Context, owner, db string) (string, string,
 			a.Log.Warn("close the database loading login", "user", user, "err", err)
 		}
 	}
+	at := sqlString(user) + "@" + sqlString(dbMain())
 	for _, q := range []string{
-		"CREATE USER IF NOT EXISTS " + sqlString(user) + "@'localhost' IDENTIFIED BY " + sqlString(pw),
-		"ALTER USER " + sqlString(user) + "@'localhost' IDENTIFIED BY " + sqlString(pw) + " ACCOUNT UNLOCK",
+		"CREATE USER IF NOT EXISTS " + at + " IDENTIFIED BY " + sqlString(pw),
+		"ALTER USER " + at + " IDENTIFIED BY " + sqlString(pw) + " ACCOUNT UNLOCK",
 		// everything a dump needs on this one database, nothing global
-		"GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER, CREATE TEMPORARY TABLES, LOCK TABLES, EXECUTE, CREATE VIEW, SHOW VIEW, CREATE ROUTINE, ALTER ROUTINE, EVENT, TRIGGER, REFERENCES ON " + grantIdent(db) + ".* TO " + sqlString(user) + "@'localhost'",
+		"GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, ALTER, CREATE TEMPORARY TABLES, LOCK TABLES, EXECUTE, CREATE VIEW, SHOW VIEW, CREATE ROUTINE, ALTER ROUTINE, EVENT, TRIGGER, REFERENCES ON " + grantIdent(db) + ".* TO " + at,
 	} {
 		if _, err := conn.ExecContext(ctx, q); err != nil {
 			done()
@@ -60,14 +61,15 @@ func (a *Agent) dbLoader(ctx context.Context, owner, db string) (string, string,
 
 func closeLoader(ctx context.Context, conn *sql.DB, user string) error {
 	var n int
-	d := user + "@localhost"
+	d := user + "@" + dbMain()
+	at := sqlString(user) + "@" + sqlString(dbMain())
 	if err := conn.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM information_schema.VIEWS WHERE DEFINER=?) + (SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE DEFINER=?)
 		+ (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE DEFINER=?) + (SELECT COUNT(*) FROM information_schema.EVENTS WHERE DEFINER=?)`, d, d, d, d).Scan(&n); err != nil {
 		n = 1 // not known: keep it, locked
 	}
-	q := "DROP USER IF EXISTS " + sqlString(user) + "@'localhost'"
+	q := "DROP USER IF EXISTS " + at
 	if n > 0 {
-		q = "ALTER USER " + sqlString(user) + "@'localhost' ACCOUNT LOCK"
+		q = "ALTER USER " + at + " ACCOUNT LOCK"
 	}
 	_, err := conn.ExecContext(ctx, q)
 	return err

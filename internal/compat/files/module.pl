@@ -112,6 +112,8 @@ sub exec {
     return [] if $m !~ /^[A-Za-z][A-Za-z0-9_]{0,60}\z/ || $f !~ /^[A-Za-z][A-Za-z0-9_]{0,80}\z/;
     if ( -f "$base/Cpanel/$m.pm" ) {
         my @r = eval {
+            require Cpanel::LoadFile;    # modules use these without asking for them
+            require Cpanel::PwCache;
             require "Cpanel/$m.pm";
             my $spec = "Cpanel::$m"->can('api2') ? "Cpanel::$m"->can('api2')->($f) : undef;
             my $do = "Cpanel::$m"->can( ref $spec eq 'HASH' && $spec->{func} ? $spec->{func} : "api2_$f" ) or die "no function ${m}::$f\n";
@@ -158,7 +160,7 @@ if ( $what eq 'page' ) {
     require Template;
     require Template::Plugin;
     my $out = '';
-    my $t = Template->new( ABSOLUTE => 1, ENCODING => 'utf8', INCLUDE_PATH => "$base/base/frontend/jupiter", PLUGIN_BASE => 'Cpanel::Template::Plugin', PLUGINS => { Api2 => 'XPanel::Api2' } );
+    my $t = Template->new( ABSOLUTE => 1, ENCODING => 'utf8', INCLUDE_PATH => [ "$base/base/frontend/jupiter", $name =~ s{/[^/]*\z}{}r ], PLUGIN_BASE => 'Cpanel::Template::Plugin', PLUGINS => { Api2 => 'XPanel::Api2' } );
     my %data;
     if ( open my $h, '<', "/var/cpanel/users/$Cpanel::user" ) {
         while (<$h>) { chomp; $data{$1} = $2 if /^([A-Z0-9_]+)=(.*)/ }

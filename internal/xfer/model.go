@@ -11,6 +11,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Formats recognised by Analyse.
@@ -27,26 +28,31 @@ const (
 // Model is the format-independent description of one account to import.
 // It never carries password hashes or key material in JSON (json:"-").
 type Model struct {
-	Format        string       `json:"format"`
-	FormatVersion int          `json:"format_version,omitempty"`
-	Root          string       `json:"root,omitempty"` // archive top directory ("" or "cpmove-alice")
-	Account       Account      `json:"account"`
-	Domains       []Domain     `json:"domains"`
-	Databases     []Database   `json:"databases"`
-	Zones         []Zone       `json:"zones"`
-	Mailboxes     []Mailbox    `json:"mailboxes"`
-	Forwarders    []Forwarder  `json:"forwarders"`
-	Certs         []Cert       `json:"certs"`
-	DBUsers       []DBUser     `json:"db_users"`
-	FTP           []FTPAccount `json:"ftp"`
-	Cron          []CronJob    `json:"cron"`
-	CronEmail     string       `json:"cron_email,omitempty"`
-	Limits        Limitset     `json:"limits,omitempty"`
-	HasPassword   bool         `json:"has_password"`
-	Secrets       Secrets      `json:"-"`
-	Home          HomeInfo     `json:"home"`
-	Unsupported   []ReportItem `json:"unsupported"`
-	Warnings      []string     `json:"warnings"`
+	Format         string          `json:"format"`
+	FormatVersion  int             `json:"format_version,omitempty"`
+	Root           string          `json:"root,omitempty"` // archive top directory ("" or "cpmove-alice")
+	Account        Account         `json:"account"`
+	Domains        []Domain        `json:"domains"`
+	Databases      []Database      `json:"databases"`
+	Zones          []Zone          `json:"zones"`
+	Mailboxes      []Mailbox       `json:"mailboxes"`
+	Forwarders     []Forwarder     `json:"forwarders"`
+	Certs          []Cert          `json:"certs"`
+	DBUsers        []DBUser        `json:"db_users"`
+	FTP            []FTPAccount    `json:"ftp"`
+	Cron           []CronJob       `json:"cron"`
+	CronEmail      string          `json:"cron_email,omitempty"`
+	Autoresponders []Autoresponder `json:"autoresponders,omitempty"`
+	Filters        []MailFilter    `json:"filters,omitempty"`
+	Lists          []MailList      `json:"lists,omitempty"`
+	PGDatabases    []Database      `json:"pg_databases,omitempty"`
+	PGUsers        []PGUser        `json:"pg_users,omitempty"`
+	Limits         Limitset        `json:"limits,omitempty"`
+	HasPassword    bool            `json:"has_password"`
+	Secrets        Secrets         `json:"-"`
+	Home           HomeInfo        `json:"home"`
+	Unsupported    []ReportItem    `json:"unsupported"`
+	Warnings       []string        `json:"warnings"`
 }
 
 type Account struct {
@@ -74,6 +80,8 @@ type Secrets struct {
 	DB      map[string]string `json:"db,omitempty"`      // database user → *HASH
 	FTP     map[string]string `json:"ftp,omitempty"`     // FTP login → hash
 	Certs   map[string]string `json:"certs,omitempty"`   // domain → key, certificate and chain (PEM)
+	PG      map[string]string `json:"pg,omitempty"`      // PostgreSQL user → md5… or SCRAM-SHA-256$…
+	DKIM    map[string]string `json:"dkim,omitempty"`    // domain → signing key (PEM); only written into cpmove archives
 }
 
 // Limitset holds package limits of the source; -1 = unlimited.
@@ -153,33 +161,46 @@ type ManifestFile struct {
 
 // Manifest is manifest.json of an xPanel account archive.
 type Manifest struct {
-	Format        string         `json:"format"`
-	Version       int            `json:"version"`
-	CreatedAt     int64          `json:"created_at"`
-	SourceHost    string         `json:"source_host,omitempty"`
-	XPanelVersion string         `json:"xpanel_version,omitempty"`
-	Account       Account        `json:"account"`
-	Domains       []Domain       `json:"domains"`
-	Databases     []Database     `json:"databases"`
-	Zones         []Zone         `json:"zones"`
-	Forwarders    []Forwarder    `json:"forwarders"`
-	Certs         []Cert         `json:"certs"`
-	DBUsers       []DBUser       `json:"db_users,omitempty"`
-	FTP           []FTPAccount   `json:"ftp,omitempty"`
-	Cron          []CronJob      `json:"cron,omitempty"`
-	CronEmail     string         `json:"cron_email,omitempty"`
-	Files         []ManifestFile `json:"files"`
+	Format         string          `json:"format"`
+	Version        int             `json:"version"`
+	CreatedAt      int64           `json:"created_at"`
+	SourceHost     string          `json:"source_host,omitempty"`
+	XPanelVersion  string          `json:"xpanel_version,omitempty"`
+	Account        Account         `json:"account"`
+	Domains        []Domain        `json:"domains"`
+	Databases      []Database      `json:"databases"`
+	Zones          []Zone          `json:"zones"`
+	Forwarders     []Forwarder     `json:"forwarders"`
+	Certs          []Cert          `json:"certs"`
+	DBUsers        []DBUser        `json:"db_users,omitempty"`
+	FTP            []FTPAccount    `json:"ftp,omitempty"`
+	Cron           []CronJob       `json:"cron,omitempty"`
+	CronEmail      string          `json:"cron_email,omitempty"`
+	Autoresponders []Autoresponder `json:"autoresponders,omitempty"`
+	Filters        []MailFilter    `json:"filters,omitempty"`
+	Lists          []MailList      `json:"lists,omitempty"`
+	PGDatabases    []Database      `json:"pg_databases,omitempty"`
+	PGUsers        []PGUser        `json:"pg_users,omitempty"`
+	Limits         Limitset        `json:"limits,omitempty"`
+	Files          []ManifestFile  `json:"files"`
 }
 
 // Writer builds an xPanel account archive: members first, manifest.json last
 // (with the size and SHA-256 of every member).
 type Writer struct {
+	Root  string    // folder all members are in ("cpmove-alice/"); then there is no manifest
+	Time  time.Time // of the members written next
 	tw    *tar.Writer
 	files []ManifestFile
 	seen  map[string]bool
 }
 
-func NewWriter(w io.Writer) *Writer { return &Writer{tw: tar.NewWriter(w), seen: map[string]bool{}} }
+func NewWriter(w io.Writer) *Writer {
+	return &Writer{tw: tar.NewWriter(w), seen: map[string]bool{}, Time: time.Now()}
+}
+
+// Has reports whether a member was written already.
+func (w *Writer) Has(name string) bool { return w.seen[name] }
 
 // AddFile adds a regular member of exactly size bytes.
 func (w *Writer) AddFile(name string, mode int64, size int64, r io.Reader) error {
@@ -188,7 +209,7 @@ func (w *Writer) AddFile(name string, mode int64, size int64, r io.Reader) error
 		return errf(ErrManifest, "bad or duplicate member %q", trunc(name))
 	}
 	w.seen[c] = true
-	if err := w.tw.WriteHeader(&tar.Header{Name: c, Mode: mode & 0o777, Size: size, Typeflag: tar.TypeReg, Format: tar.FormatPAX}); err != nil {
+	if err := w.tw.WriteHeader(&tar.Header{Name: w.Root + c, Mode: mode & 0o777, Size: size, Typeflag: tar.TypeReg, ModTime: w.Time, Format: tar.FormatPAX}); err != nil {
 		return err
 	}
 	h := sha256.New()
@@ -214,7 +235,7 @@ func (w *Writer) AddDir(name string, mode int64) error {
 	if err != nil {
 		return err
 	}
-	return w.tw.WriteHeader(&tar.Header{Name: c + "/", Mode: mode & 0o777, Typeflag: tar.TypeDir, Format: tar.FormatPAX})
+	return w.tw.WriteHeader(&tar.Header{Name: w.Root + c + "/", Mode: mode & 0o777, Typeflag: tar.TypeDir, ModTime: w.Time, Format: tar.FormatPAX})
 }
 
 func (w *Writer) AddSymlink(name, target string) error {
@@ -225,18 +246,21 @@ func (w *Writer) AddSymlink(name, target string) error {
 	if !LinkInside(c, target) {
 		return nil // links leaving the account are not exported
 	}
-	return w.tw.WriteHeader(&tar.Header{Name: c, Linkname: target, Typeflag: tar.TypeSymlink, Mode: 0o777, Format: tar.FormatPAX})
+	return w.tw.WriteHeader(&tar.Header{Name: w.Root + c, Linkname: target, Typeflag: tar.TypeSymlink, Mode: 0o777, ModTime: w.Time, Format: tar.FormatPAX})
 }
 
 // Close writes manifest.json (Files filled in) and closes the tar stream.
 func (w *Writer) Close(m Manifest) error {
+	if w.Root != "" { // another panel's layout: no manifest
+		return w.tw.Close()
+	}
 	m.Format, m.Version = ManifestFormat, ManifestVersion
 	m.Files = w.files
 	b, err := json.MarshalIndent(m, "", " ")
 	if err != nil {
 		return err
 	}
-	if err := w.tw.WriteHeader(&tar.Header{Name: ManifestName, Mode: 0o600, Size: int64(len(b)), Typeflag: tar.TypeReg, Format: tar.FormatPAX}); err != nil {
+	if err := w.tw.WriteHeader(&tar.Header{Name: ManifestName, Mode: 0o600, Size: int64(len(b)), Typeflag: tar.TypeReg, ModTime: w.Time, Format: tar.FormatPAX}); err != nil {
 		return err
 	}
 	if _, err := w.tw.Write(b); err != nil {
@@ -264,13 +288,20 @@ func wantMeta(name string) bool {
 	if i := strings.IndexByte(name, '/'); i > 0 && (strings.HasPrefix(name, "cpmove-") || strings.HasPrefix(name, "backup-")) {
 		rel = name[i+1:]
 	}
-	if rel == ManifestName || strings.HasPrefix(rel, "mail/") || strings.HasPrefix(rel, "dnszones/") ||
+	if rel == ManifestName || rel == listsName || strings.HasPrefix(rel, "mail/") || strings.HasPrefix(rel, "dnszones/") ||
 		strings.HasPrefix(rel, "cp/") || strings.HasPrefix(rel, "userdata/") || strings.HasPrefix(rel, "va/") ||
 		strings.HasPrefix(rel, "cron/") || strings.HasPrefix(rel, "apache_tls/") || rel == secretsName ||
 		rel == "shadow" || rel == "quota" || rel == "mysql.sql" || rel == "mysql.sql-auth.json" || rel == "proftpdpasswd" ||
 		strings.HasPrefix(rel, "sslcerts/") || strings.HasPrefix(rel, "sslkeys/") || strings.HasPrefix(rel, "ssl/") ||
 		rel == "version" || rel == "pam/passwd" || rel == "hestia/user.conf" {
 		return true
+	}
+	if strings.HasPrefix(rel, "homedir/.autorespond/") || rel == "homedir/.cpanel/filter.yaml" || strings.HasPrefix(rel, "homedir/etc/") && path.Base(rel) == "filter.yaml" ||
+		strings.HasPrefix(rel, "mm/") && path.Base(rel) == "config.pck" || rel == "psql_users.sql" || rel == "psql_grants.sql" {
+		return true
+	}
+	if e, ok := strings.CutPrefix(rel, "homedir/"); ok { // the mail logins are inside the home directory
+		rel = e
 	}
 	if strings.HasPrefix(rel, "etc/") {
 		b := path.Base(rel)
@@ -355,7 +386,8 @@ func analyseXPanel(s *scan) (*Model, error) {
 		}
 	}
 	md := &Model{Format: FormatXPanel, FormatVersion: m.Version, Account: m.Account, Domains: m.Domains,
-		Databases: m.Databases, Forwarders: m.Forwarders, Certs: m.Certs, DBUsers: m.DBUsers, FTP: m.FTP, Cron: m.Cron, CronEmail: m.CronEmail, Home: HomeInfo{Prefix: "homedir"}}
+		Databases: m.Databases, Forwarders: m.Forwarders, Certs: m.Certs, DBUsers: m.DBUsers, FTP: m.FTP, Cron: m.Cron, CronEmail: m.CronEmail,
+		Autoresponders: m.Autoresponders, Filters: m.Filters, Lists: m.Lists, PGDatabases: m.PGDatabases, PGUsers: m.PGUsers, Limits: m.Limits, Home: HomeInfo{Prefix: "homedir"}}
 	if b := s.meta[secretsName]; b != nil {
 		if err := json.Unmarshal(b, &md.Secrets); err != nil {
 			return nil, errf(ErrManifest, "%s: %v", secretsName, err)

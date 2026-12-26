@@ -1420,7 +1420,7 @@ func (s *Server) listDatabases(w http.ResponseWriter, r *http.Request) (any, err
 	for i := range dbs {
 		dbs[i].SizeBytes = sizes.Sizes[dbs[i].Name]
 	}
-	return map[string]any{"databases": dbs, "users": users, "prefix": u.Username + "_"}, nil
+	return map[string]any{"databases": dbs, "users": users, "prefix": u.Username + "_", "server": s.dbServer(r.Context())}, nil
 }
 
 func (s *Server) prefixed(u *store.User, name string) string {
@@ -1823,7 +1823,13 @@ func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request, prefix st
 		writeJSON(w, 404, apiError{Code: "invalid_token"})
 		return
 	}
-	writeJSON(w, 200, map[string]string{"user": strings.TrimPrefix(user, prefix), "password": clear})
+	out := map[string]any{"user": strings.TrimPrefix(user, prefix), "password": clear}
+	if prefix == "" {
+		if d := s.dbServer(r.Context()); d.Remote {
+			out["host"], out["port"] = d.Host, d.Port
+		}
+	}
+	writeJSON(w, 200, out)
 }
 
 // ---- files -----------------------------------------------------------------------------

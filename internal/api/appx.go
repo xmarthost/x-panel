@@ -580,7 +580,7 @@ func (s *Server) appxInstall(w http.ResponseWriter, r *http.Request) (any, error
 	var out rpc.AppxInstallResult
 	p := rpc.AppxInstallParams{User: u.Username, App: c.ID, Dest: dest}
 	if c.ID == "wordpress" {
-		p.DB = appx.WPConfig{DBName: dbName, DBUser: dbUser, DBPassword: dbPass, DBHost: "localhost"}
+		p.DB = appx.WPConfig{DBName: dbName, DBUser: dbUser, DBPassword: dbPass, DBHost: s.dbHostName(ctx)}
 	}
 	if err := s.agentCall(r, rpc.MAppxInstall, p, &out); err != nil {
 		rollback()
@@ -602,7 +602,7 @@ func (s *Server) appxInstall(w http.ResponseWriter, r *http.Request) (any, error
 		"config_written": out.Config, "post_install": c.PostInstall}
 	if c.NeedsDB && c.ID != "wordpress" {
 		resp["db_password"] = dbPass // shown once: the user types it into the app's web installer
-		resp["db_host"] = "localhost"
+		resp["db_host"] = s.dbHostName(ctx)
 	}
 	return resp, nil
 }

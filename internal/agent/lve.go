@@ -99,6 +99,12 @@ func (a *Agent) lveSet(ctx context.Context, p rpc.LVEPackageSet) (rpc.Empty, err
 	if !reLVEPkg.MatchString(p.Package) || p.Package == "VE_DEFAULT" {
 		return rpc.Empty{}, errf("invalid_name", "package name")
 	}
+	if p.Delete {
+		if _, err := lveRun(ctx, "/usr/sbin/lvectl", "package-delete", p.Package); err != nil {
+			return rpc.Empty{}, errf("lve_failed", "%v", err)
+		}
+		return rpc.Empty{}, nil
+	}
 	inodes := "0,0"
 	if l := p.Limits; l != nil {
 		for _, n := range []int64{l.Speed, l.PMemMB, l.VMemMB, l.EP, l.NProc, l.IO, l.IOPS, l.InodesSoft, l.InodesHard} {

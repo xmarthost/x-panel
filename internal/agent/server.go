@@ -177,8 +177,9 @@ func New(cfg Config, l *distro.Layout, log *slog.Logger) *Agent {
 	mergeRoutes(a.routes, a.webPageRoutes())
 	mergeRoutes(a.routes, a.metricsRoutes())
 	mergeRoutes(a.routes, a.sslInstallRoutes())
-	mergeRoutes(a.routes, a.dbmRoutes())      // dbm.go
-	mergeRoutes(a.routes, a.ftpxRoutes())     // ftpx.go
+	mergeRoutes(a.routes, a.dbmRoutes())  // dbm.go
+	mergeRoutes(a.routes, a.ftpxRoutes()) // ftpx.go
+	mergeRoutes(a.routes, a.dbProfileRoutes())
 	mergeRoutes(a.routes, a.dbAdminRoutes())  // dbadmin.go
 	mergeRoutes(a.routes, a.webCacheRoutes()) // webcache.go
 	mergeRoutes(a.routes, a.srvModRoutes())   // srvmods.go
@@ -312,8 +313,8 @@ func (a *Agent) register() map[string]handler {
 		rpc.MBackupCredsExport: bind(a.backupCredsExport), // v0.4 backup_creds.go
 		rpc.MBackupCredsLoad:   bind(a.backupCredsLoad),
 		rpc.MBackupForget:      bind(a.backupForget),
-		rpc.MProvidersDetect:   bind(a.providersDetect),                                                                                                                                                                                                                                                                                                                                                           // v0.4 inventory
-		rpc.MXferList:          bind(a.xferList), rpc.MXferAnalyse: bind(a.xferAnalyse), rpc.MXferFetch: bind(a.xferFetch), rpc.MXferDelete: bind(a.xferDelete), rpc.MXferRestoreHome: bind(a.xferRestoreHome), rpc.MXferRestoreDB: bind(a.xferRestoreDB), rpc.MXferExport: bind(a.xferExport), rpc.MXferPassword: bind(a.xferPassword), rpc.MXferUpload: bind(a.xferUpload), rpc.MXferRemote: bind(a.xferRemote), // v0.4 xfer.go
+		rpc.MProvidersDetect:   bind(a.providersDetect),                                                                                                                                                                                                                                                                                                                                                                                            // v0.4 inventory
+		rpc.MXferList:          bind(a.xferList), rpc.MXferAnalyse: bind(a.xferAnalyse), rpc.MXferFetch: bind(a.xferFetch), rpc.MXferDelete: bind(a.xferDelete), rpc.MXferRestoreHome: bind(a.xferRestoreHome), rpc.MXferRestoreDB: bind(a.xferRestoreDB), rpc.MXferExport: bind(a.xferExport), rpc.MXferPassword: bind(a.xferPassword), rpc.MXferUpload: bind(a.xferUpload), rpc.MXferRemote: bind(a.xferRemote), rpc.MXferPush: bind(a.xferPush), // v0.4 xfer.go
 	}
 }
 

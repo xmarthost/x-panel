@@ -20,11 +20,30 @@ const (
 	MXferPassword    = "xfer.password"     // set the imported password hash of an account, database user or FTP login
 	MXferUpload      = "xfer.upload"       // add a part to an archive that is being uploaded
 	MXferRemote      = "xfer.remote"       // list the accounts of another server over SSH
-	MXferExport      = "xfer.export"       // write an xPanel account archive
+	MXferExport      = "xfer.export"       // write an account archive
+	MXferPush        = "xfer.push"         // send an archive to another server and restore it there
 )
 
 type XferArchiveRef struct {
 	Archive string `json:"archive"`
+}
+
+// XferPush sends an archive in the cPanel layout to a server that has
+// /scripts/restorepkg and lets it make the account.
+type XferPush struct {
+	Remote       xfer.Remote     `json:"remote"`
+	Secret       string          `json:"secret"`
+	AllowPrivate bool            `json:"allow_private"`
+	Archive      string          `json:"archive"`
+	User         string          `json:"user"`
+	Overwrite    bool            `json:"overwrite"`
+	Lists        []xfer.MailList `json:"lists,omitempty"`
+}
+
+type XferPushResult struct {
+	Bytes int64    `json:"bytes"`
+	Log   string   `json:"log"`             // the end of what the other server printed
+	Notes []string `json:"notes,omitempty"` // lists that were not made
 }
 
 type XferArchive struct {
@@ -102,8 +121,9 @@ type XferRestoreDB struct {
 }
 
 type XferRestoreResult struct {
-	Files int   `json:"files"`
-	Bytes int64 `json:"bytes"`
+	Files int    `json:"files"`
+	Bytes int64  `json:"bytes"`
+	Note  string `json:"note,omitempty"`
 }
 
 // XferBlob is a small generated member (zone text, mail config) added to an export.
@@ -116,12 +136,17 @@ type XferExport struct {
 	User      string          `json:"user"`
 	Archive   string          `json:"archive"`
 	Databases []string        `json:"databases"`
+	PG        []string        `json:"pg,omitempty"` // PostgreSQL databases
 	Blobs     []XferBlob      `json:"blobs"`
 	Manifest  json.RawMessage `json:"manifest"` // xfer.Manifest without Files (filled in by the agent)
 	PanelHash string          `json:"panel_hash,omitempty"`
 	// Paths limits the archive to parts of the home directory (one site that
 	// becomes an account); PanelHash is then the crypt hash of the new account.
 	Paths []XferPath `json:"paths,omitempty"`
+	// Root makes it an archive that a WHM server restores: the folder in it,
+	// "cpmove-USER" or "backup-DATE_USER".
+	Root  string         `json:"root,omitempty"`
+	Boxes []xfer.Mailbox `json:"boxes,omitempty"` // with Root: the mailboxes, their hashes are added by the agent
 }
 
 // XferPath is a directory in the home and its place in the archive.

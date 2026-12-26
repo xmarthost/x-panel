@@ -293,6 +293,9 @@ func (a *Agent) mailDomainDisable(ctx context.Context, p rpc.MailDomain) (rpc.Em
 		return rpc.Empty{}, err
 	}
 	a.fixDovecotPerms()
+	if err := a.dropDomainLists(ctx, p.Domain); err != nil {
+		return rpc.Empty{}, err
+	}
 	if err := a.editReject(ctx, remove(inDomain)); err != nil {
 		return rpc.Empty{}, err
 	}

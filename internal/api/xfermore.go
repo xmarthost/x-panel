@@ -42,6 +42,7 @@ const (
 
 // XferRemoteReq names a cPanel server; root is needed there.
 type XferRemoteReq struct {
+	ServerID     int64  `json:"server_id,omitempty"` // a linked server; the rest is not used then
 	Host         string `json:"host"`
 	Port         int    `json:"port"`
 	User         string `json:"user"`
@@ -62,6 +63,7 @@ func (s *Server) mountXferMore(r chi.Router) {
 	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/archives", "transfer", "Transfer Tool: upload a part of an archive (?name=&offset=&done=1, body = bytes, at most 8 MiB)", nil, s.h(s.xferUpload))
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/addons", "transfer", "Convert Addon Domain to Account: the addon domains of the server", nil, s.h(s.xferAddons))
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/convert", "transfer", "Convert Addon Domain to Account: make an addon domain an account of its own (job)", XferConvertReq{}, s.h(s.xferConvert))
+	s.mountXferPush(r)
 	s.Jobs().Register(jobXferCopy, s.runXferCopy)
 	s.Jobs().Register(jobXferConvert, s.runXferConvert)
 }
@@ -82,7 +84,7 @@ func (s *Server) xferRemoteAccounts(_ http.ResponseWriter, r *http.Request) (any
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	rem, err := in.remote()
+	rem, err := s.xferServerOf(r.Context(), &in)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +120,7 @@ func (s *Server) xferCopy(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	rem, err := in.Server.remote()
+	rem, err := s.xferServerOf(r.Context(), &in.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -792,6 +794,21 @@ func (s *Server) xferDoConvert(ctx context.Context, j *jobs.Job, pl xferConvertP
 		for _, f := range all.man.Forwarders {
 			if domainOf(f.From) {
 				p.man.Forwarders = append(p.man.Forwarders, f)
+			}
+		}
+		for _, x := range all.man.Autoresponders {
+			if domainOf(x.Address) {
+				p.man.Autoresponders = append(p.man.Autoresponders, x)
+			}
+		}
+		for _, f := range all.man.Filters {
+			if f.Mailbox != "" && domainOf(f.Mailbox) {
+				p.man.Filters = append(p.man.Filters, f)
+			}
+		}
+		for _, l := range all.man.Lists {
+			if domainOf(l.Address) {
+				p.man.Lists = append(p.man.Lists, l)
 			}
 		}
 	}

@@ -30,4 +30,5 @@ type LVEPackages struct {
 type LVEPackageSet struct {
 	Package string     `json:"package"`
 	Limits  *LVELimits `json:"limits"` // nil = the limits of the server
+	Delete  bool       `json:"delete,omitempty"`
 }

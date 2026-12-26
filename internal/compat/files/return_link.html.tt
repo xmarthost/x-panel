@@ -1,0 +1,2 @@
+[%# Installed by "xpanel compat on": the link at the end of the pages of plugins. %]
+<p class="return-link"><a id="lnkReturn" href="[% return_location || '../index.html' | html %]">[% return_link_text || 'Go Back' | html %]</a></p>

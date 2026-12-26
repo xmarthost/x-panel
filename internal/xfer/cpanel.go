@@ -211,9 +211,20 @@ func analyseCPanel(s *scan) (*Model, error) {
 	if m.Root != "" {
 		pre = m.Root + "/"
 	}
+	boxDone := map[string]bool{}
+	addBoxes := func(dir, rest, n string) {
+		dom, file, _ := strings.Cut(rest, "/")
+		if dom = strings.ToLower(dom); file == "passwd" && okDomain(dom) && !boxDone[dom] {
+			boxDone[dom] = true
+			m.Mailboxes = append(m.Mailboxes, parseMailboxes(dom, s.meta[n], get(dir+dom+"/shadow"), get(dir+dom+"/quota"))...)
+		}
+	}
 	parts := map[string]bool{}
 	for _, n := range s.names {
 		rel := strings.TrimPrefix(n, pre)
+		if s.sizes[n] == 0 { // folders and empty files say nothing
+			continue
+		}
 		top, rest, _ := strings.Cut(rel, "/")
 		switch top {
 		case "mysql":
@@ -233,13 +244,10 @@ func analyseCPanel(s *scan) (*Model, error) {
 			}
 		case "va":
 			if rest != "" && !strings.Contains(rest, "/") {
-				m.Forwarders = append(m.Forwarders, parseVA(strings.ToLower(rest), s.meta[n])...)
+				m.Forwarders = append(m.Forwarders, parseVA(user, strings.ToLower(rest), s.meta[n])...)
 			}
 		case "etc":
-			dom, file, _ := strings.Cut(rest, "/")
-			if file == "passwd" && okDomain(dom) {
-				m.Mailboxes = append(m.Mailboxes, parseMailboxes(dom, s.meta[n], get("etc/"+dom+"/shadow"), get("etc/"+dom+"/quota"))...)
-			}
+			addBoxes("etc/", rest, n)
 		case "apache_tls":
 			dom, file, _ := strings.Cut(strings.ToLower(rest), "/")
 			if pem := s.meta[n]; okDomain(dom) && (file == "" || file == "combined") && len(pem) > 0 {
@@ -253,20 +261,46 @@ func analyseCPanel(s *scan) (*Model, error) {
 			m.Cron, m.CronEmail = parseCron(s.meta[n])
 		case "proftpdpasswd":
 			parseFTP(m, s.meta[n])
+		case "homedir":
+			analyseMail(m, s, n, rest)
+			if e, ok := strings.CutPrefix(rest, "etc/"); ok {
+				addBoxes("homedir/etc/", e, n)
+			}
+		case "meta":
+			if rest == path.Base(listsName) {
+				var l []MailList
+				if err := json.Unmarshal(s.meta[n], &l); err != nil || len(l) > 1000 {
+					m.Warnings = append(m.Warnings, "mailing lists: the file is damaged")
+					continue
+				}
+				m.Lists = append(m.Lists, l...)
+				continue
+			}
+			parts[top] = true
+		case "mm":
+			if d, f, _ := strings.Cut(rest, "/"); f == "config.pck" && !strings.HasPrefix(d, "mailman") {
+				if l, err := parseList(d, s.meta[n]); err == nil {
+					m.Lists = append(m.Lists, l)
+				} else {
+					m.Warnings = append(m.Warnings, "mailing list "+trunc(d)+": "+err.Error())
+				}
+			}
+		case "psql":
+			if db := strings.TrimSuffix(rest, ".tar"); db != rest && db != "" && !strings.Contains(db, "/") {
+				m.PGDatabases = append(m.PGDatabases, Database{Name: db, Dump: "psql/" + rest, Bytes: s.sizes[n]})
+			}
 		case "sslcerts", "sslkeys", "ssl":
 			parts["ssl"] = true
-		case "vf", "vfilters", "fp", "psql", "logs", "bandwidth", "mm", "mma", "suspended", "suspendinfo", "homedir.tar", "pgsql", "authnames", "ips", "resellerconfig", "resellerfeatures", "resellerpackages", "nobodyfiles", "locale", "sds", "sds2", "shells", "counters", "domainkeys", "httpfiles", "interchange", "meta", "my.cnf", "ssldomain", "team":
+		case "vf", "vfilters", "fp", "logs", "bandwidth", "mma", "suspended", "suspendinfo", "homedir.tar", "pgsql", "authnames", "ips", "resellerconfig", "resellerfeatures", "resellerpackages", "nobodyfiles", "locale", "sds", "sds2", "shells", "counters", "domainkeys", "httpfiles", "interchange", "my.cnf", "ssldomain", "team":
 			parts[top] = true
 		}
 	}
 	reasons := map[string]string{
 		"ssl":         "stored certificates and keys that no website uses are not imported",
-		"vf":          "mail filters (Exim filter syntax) are not converted",
-		"vfilters":    "mail filters (Exim filter syntax) are not converted",
+		"vf":          "the generated form of the mail filters; the filters themselves are imported",
+		"vfilters":    "the generated form of the mail filters; the filters themselves are imported",
 		"fp":          "FTP accounts are not imported; re-create them",
-		"psql":        "PostgreSQL dumps are not imported automatically",
 		"pgsql":       "PostgreSQL dumps are not imported automatically",
-		"mm":          "Mailman lists are not imported",
 		"mma":         "Mailman list archives are not imported",
 		"homedir.tar": "nested homedir.tar (legacy layout) is not extracted; re-export with a current cPanel",
 		"domainkeys":  "DKIM keys are not imported; xPanel generates new keys (publish the new DNS record)",
@@ -281,6 +315,7 @@ func analyseCPanel(s *scan) (*Model, error) {
 			}
 		}
 	}
+	m.PGUsers, m.Secrets.PG = parsePG(m.Account.Username, get("psql_users.sql"), get("psql_grants.sql"), m.PGDatabases)
 	parseGrants(m, get("mysql.sql"), get("mysql.sql-auth.json"))
 	if len(m.Certs) > 0 {
 		delete(parts, "ssl") // the same certificates
@@ -312,6 +347,38 @@ var (
 	nativeH = regexp.MustCompile(`^\*[0-9A-F]{40}$`)
 	ftpName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,31}$`)
 )
+
+// analyseMail reads what the home directory keeps about mail.
+func analyseMail(m *Model, s *scan, n, rest string) {
+	if a, ok := strings.CutPrefix(rest, ".autorespond/"); ok {
+		if !strings.Contains(a, "@") || strings.Contains(a, "/") || strings.HasSuffix(a, ".conf") || strings.HasSuffix(a, ".json") {
+			return
+		}
+		if r, ok := parseResponder(a, s.meta[n], s.meta[n+".conf"], s.meta[n+".json"]); ok {
+			m.Autoresponders = append(m.Autoresponders, r)
+		}
+		return
+	}
+	if path.Base(rest) != "filter.yaml" {
+		return
+	}
+	box := ""
+	if rest != ".cpanel/filter.yaml" {
+		p := strings.Split(rest, "/") // etc/domain/name/filter.yaml
+		if len(p) != 4 || p[0] != "etc" || !okDomain(p[1]) {
+			return
+		}
+		box = strings.ToLower(p[2] + "@" + p[1])
+	}
+	for _, f := range readFilters(s.meta[n]) {
+		x, err := convertFilter(box, f)
+		if err != nil {
+			m.Warnings = append(m.Warnings, "mail filter "+trunc(f.name)+" "+box+": "+err.Error())
+			continue
+		}
+		m.Filters = append(m.Filters, x)
+	}
+}
 
 // underHome returns an absolute path of the source relative to its home directory.
 func underHome(p string) string {
@@ -475,7 +542,7 @@ func parseGrants(m *Model, sql, auth []byte) {
 	}
 }
 
-func parseVA(domain string, b []byte) []Forwarder {
+func parseVA(account, domain string, b []byte) []Forwarder {
 	var out []Forwarder
 	sc := bufio.NewScanner(strings.NewReader(string(b)))
 	for sc.Scan() {
@@ -484,11 +551,16 @@ func parseVA(domain string, b []byte) []Forwarder {
 			continue
 		}
 		from = strings.ToLower(strings.TrimSpace(from))
-		if from == "*" {
-			continue // default address: listed via catch-all is not imported
+		to = strings.Trim(strings.TrimSpace(to), `"`)
+		if from == "*" && (to == account || strings.EqualFold(to, ":fail: No Such User Here")) {
+			continue // what happens here without a default address
 		}
 		if !strings.Contains(from, "@") {
 			from += "@" + domain
+		}
+		if l := strings.ToLower(to); strings.HasPrefix(l, ":fail:") || l == ":blackhole:" {
+			out = append(out, Forwarder{From: from, To: []string{to}})
+			continue
 		}
 		var tos []string
 		for _, t := range strings.Split(to, ",") {

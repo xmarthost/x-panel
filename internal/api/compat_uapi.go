@@ -19,20 +19,23 @@ var (
 
 func init() {
 	uapiFuncs = map[string]func(*compatCall) (any, error){
-		"DomainInfo::list_domains":                uapiListDomains,
-		"DomainInfo::domains_data":                uapiDomainsData,
-		"DomainInfo::single_domain_data":          uapiSingleDomain,
-		"Mysql::create_database":                  uapiCreateDB,
-		"Mysql::delete_database":                  uapiDeleteDB,
-		"Mysql::create_user":                      uapiCreateDBUser,
-		"Mysql::delete_user":                      uapiDeleteDBUser,
-		"Mysql::set_password":                     uapiDBPassword,
-		"Mysql::set_privileges_on_database":       uapiGrant,
-		"Mysql::revoke_access_to_database":        uapiRevoke,
-		"Mysql::list_databases":                   uapiListDBs,
-		"Mysql::list_users":                       uapiListDBUsers,
-		"Mysql::get_restrictions":                 uapiDBLimits,
-		"Mysql::locate_server":                    func(*compatCall) (any, error) { return map[string]any{"is_remote": 0, "remote_host": "localhost"}, nil },
+		"DomainInfo::list_domains":          uapiListDomains,
+		"DomainInfo::domains_data":          uapiDomainsData,
+		"DomainInfo::single_domain_data":    uapiSingleDomain,
+		"Mysql::create_database":            uapiCreateDB,
+		"Mysql::delete_database":            uapiDeleteDB,
+		"Mysql::create_user":                uapiCreateDBUser,
+		"Mysql::delete_user":                uapiDeleteDBUser,
+		"Mysql::set_password":               uapiDBPassword,
+		"Mysql::set_privileges_on_database": uapiGrant,
+		"Mysql::revoke_access_to_database":  uapiRevoke,
+		"Mysql::list_databases":             uapiListDBs,
+		"Mysql::list_users":                 uapiListDBUsers,
+		"Mysql::get_restrictions":           uapiDBLimits,
+		"Mysql::locate_server": func(c *compatCall) (any, error) {
+			d := c.s.dbServer(c.r.Context())
+			return map[string]any{"is_remote": boolInt(d.Remote), "remote_host": d.Host}, nil
+		},
 		"Quota::get_quota_info":                   uapiQuota,
 		"Quota::get_local_quota_info":             uapiQuota,
 		"Variables::get_user_information":         uapiUserInfo,

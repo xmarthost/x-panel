@@ -60,6 +60,7 @@ var tools = map[string][]string{
 	"register_appconfig": {Base + "/bin/register_appconfig"}, "unregister_appconfig": {Base + "/bin/unregister_appconfig"},
 	"show_appconfig": {Base + "/bin/show_appconfig"}, "is_registered_with_appconfig": {Base + "/bin/is_registered_with_appconfig"},
 	"install_plugin": {Base + "/scripts/install_plugin"}, "uninstall_plugin": {Base + "/scripts/uninstall_plugin"},
+	"pkgacct": {Base + "/scripts/pkgacct"}, "restorepkg": {Base + "/scripts/restorepkg"},
 	"cpanel": {Base + "/cpanel"}, "manage_hooks": {Base + "/bin/manage_hooks"}, "rebuild_sprites": {Base + "/bin/rebuild_sprites", Base + "/bin/sprite_generator"}, "register_cpanelplugin": {Base + "/bin/register_cpanelplugin"},
 	"unregister_cpanelplugin": {Base + "/bin/unregister_cpanelplugin"},
 	"rebuild_phpconf":         {Base + "/bin/rebuild_phpconf"},
@@ -134,7 +135,7 @@ func content() map[string][]byte {
 		}
 	}
 	for src, dst := range map[string]string{"cpanel.php": Base + "/php/cpanel.php", "WHM.php": Base + "/php/WHM.php", "php.sh": Base + "/3rdparty/bin/php", "php-cgi.sh": Base + "/3rdparty/bin/php-cgi", "perl.sh": Base + "/3rdparty/bin/perl", "Httpd.pm": Base + "/Cpanel/Config/Httpd.pm", "Perms.pm": Base + "/Cpanel/Config/Httpd/Perms.pm",
-		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "module.pl": ModuleRunner, "master.html.tt": Theme + "/_assets/master.html.tt", "master.tmpl": Templates + "/master_templates/master.tmpl"} {
+		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "module.pl": ModuleRunner, "master.html.tt": Theme + "/_assets/master.html.tt", "return_link.html.tt": Theme + "/_assets/return_link.html.tt", "master.tmpl": Templates + "/master_templates/master.tmpl"} {
 		b, err := files.ReadFile("files/" + src)
 		if err != nil {
 			panic(err)

@@ -6,8 +6,11 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"io"
 	"io/fs"
@@ -23,6 +26,7 @@ import (
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/validate"
 	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
@@ -209,11 +213,18 @@ func (s *sshSession) hosts() string { return filepath.Join(xferDir, ".known_host
 func (s *sshSession) close()        { _ = os.RemoveAll(s.tmp) }
 
 func (s *sshSession) exec(ctx context.Context, argv []string) (string, error) {
+	return s.feed(ctx, argv, "")
+}
+
+func (s *sshSession) feed(ctx context.Context, argv []string, stdin string) (string, error) {
 	argv = append(append([]string{}, s.runner...), argv...)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root"}
 	if s.r.Auth == "password" {
 		cmd.Env = append(cmd.Env, "SSHPASS="+s.secret)
+	}
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -387,6 +398,8 @@ func (a *Agent) xferPassword(ctx context.Context, p rpc.XferPassword) (rpc.Empty
 			}
 		}
 		return rpc.Empty{}, nil
+	case "pg":
+		return rpc.Empty{}, a.pgSetHash(ctx, p.User, p.Name, p.Hash)
 	case "ftp":
 		if !reFTPLogin.MatchString(p.Name) {
 			return rpc.Empty{}, errf("invalid_ftp_login", "%s", p.Name)
@@ -460,13 +473,14 @@ func (a *Agent) xferSecrets(ctx context.Context, user string, man *xfer.Manifest
 			for _, u := range man.DBUsers {
 				var plugin, h string
 				if checkOwned(user, u.Name, "invalid_db_user") == nil &&
-					db.QueryRowContext(ctx, "SELECT plugin, authentication_string FROM mysql.user WHERE User=? AND Host='localhost'", u.Name).Scan(&plugin, &h) == nil && nativeHash.MatchString(h) {
+					db.QueryRowContext(ctx, "SELECT plugin, authentication_string FROM mysql.user WHERE User=? AND Host=?", u.Name, dbMain()).Scan(&plugin, &h) == nil && nativeHash.MatchString(h) {
 					s.DB[u.Name] = h
 				}
 			}
 			db.Close()
 		}
 	}
+	s.PG = a.pgHashes(ctx, user, man.PGUsers)
 	for _, d := range man.Domains {
 		if n, err := a.sslOwn(user, d.Name); err == nil {
 			c, k := a.certPaths(n)
@@ -527,6 +541,9 @@ func (a *Agent) xferRestoreDB(ctx context.Context, p rpc.XferRestoreDB) (rpc.Xfe
 		return rpc.XferRestoreResult{}, err
 	}
 	member, err := xfer.CleanName(p.Member)
+	if err == nil && path.Base(path.Dir(member)) == "psql" {
+		return a.xferRestorePG(ctx, p, member)
+	}
 	if err != nil || !strings.HasSuffix(member, ".sql") || path.Base(path.Dir(member)) != "mysql" {
 		return rpc.XferRestoreResult{}, errf("xfer_archive_unsafe", "invalid dump member")
 	}
@@ -556,8 +573,9 @@ func (a *Agent) xferRestoreDB(ctx context.Context, p rpc.XferRestoreDB) (rpc.Xfe
 		found = true
 		cctx, cancel := context.WithTimeout(ctx, 4*time.Hour)
 		defer cancel()
-		cmd := userCmd(cctx, e, bin, "--no-defaults", "--user="+login, "--host=localhost", "--database="+p.DB,
+		cmd := userCmd(cctx, e, bin, "--no-defaults", "--user="+login, "--database="+p.DB,
 			"--local-infile=0", "--binary-mode", "--force", "--default-character-set=utf8mb4")
+		cmd.Args = append(cmd.Args, dbClientArgs()...)
 		cmd.Env = append(cmd.Env, "MYSQL_PWD="+pw)
 		cr := &countReader{r: body}
 		cmd.Stdin = withoutDefiner(cr)
@@ -577,6 +595,94 @@ func (a *Agent) xferRestoreDB(ctx context.Context, p rpc.XferRestoreDB) (rpc.Xfe
 	}
 	return res, nil
 }
+
+// xferRestorePG loads a dump of PostgreSQL into an own, empty database. The
+// dump comes from somewhere else, so it is loaded by a login that is made for
+// it and has nothing but this database.
+func (a *Agent) xferRestorePG(ctx context.Context, p rpc.XferRestoreDB, member string) (rpc.XferRestoreResult, error) {
+	var res rpc.XferRestoreResult
+	if err := pgName(p.Owner, p.DB); err != nil {
+		return res, err
+	}
+	bin := pgFind("pg_restore")
+	if bin == "" {
+		return res, errf("pg_not_installed", "pg_restore was not found")
+	}
+	ap, err := xferPath(p.Archive)
+	if err != nil {
+		return res, err
+	}
+	e, err := lookupUser(p.Owner)
+	if err != nil {
+		return res, err
+	}
+	tok := make([]byte, 20)
+	if _, err := rand.Read(tok); err != nil {
+		return res, err
+	}
+	login, pw := p.Owner+"_xf"+hex.EncodeToString(tok[:4]), hex.EncodeToString(tok[4:])
+	if _, err := a.pgUser(ctx, rpc.PGDB{Owner: p.Owner, Name: login, Password: pw}); err != nil {
+		return res, err
+	}
+	grant := rpc.PGGrant{Owner: p.Owner, User: login, DBs: []string{p.DB}}
+	defer func() {
+		dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		_, _ = a.pgUserDrop(dctx, grant)
+	}()
+	if _, err := a.pgGrant(ctx, grant); err != nil {
+		return res, err
+	}
+	found, newer := false, false
+	err = xfer.WalkFile(ap, xfer.DefaultLimits, func(en xfer.Entry, body io.Reader) error {
+		if en.Name != member || found {
+			return nil
+		}
+		found = true
+		cctx, cancel := context.WithTimeout(ctx, 4*time.Hour)
+		defer cancel()
+		cmd := userCmd(cctx, e, bin, "--no-owner", "--no-privileges", "--clean", "--if-exists", "-w", "-h", "127.0.0.1", "-U", login, "-d", p.DB)
+		cmd.Env = append(cmd.Env, "PGPASSWORD="+pw)
+		cr := &countReader{r: body}
+		cmd.Stdin = cr
+		out, err := cmd.CombinedOutput()
+		res.Bytes, res.Files = cr.n, 1
+		if m := pgIgnored.FindStringSubmatch(string(out)); err != nil && m != nil {
+			res.Note = m[1] + " statements failed: " + lastLines(string(out), 6)
+			return nil // e.g. the schema "public", which belongs to the server
+		}
+		if err != nil && strings.Contains(string(out), "unsupported version") {
+			newer = true // written by a later PostgreSQL than the one here
+			return nil
+		}
+		if err != nil {
+			return errf("xfer_db_import_failed", "%s: %s", p.DB, strings.ReplaceAll(lastLines(string(out), 3), pw, "***"))
+		}
+		return nil
+	})
+	if err != nil {
+		return res, xferErr(err)
+	}
+	if !found {
+		return res, errf("xfer_archive_not_found", "dump not in archive")
+	}
+	if newer {
+		err = xfer.WalkFile(ap, xfer.DefaultLimits, func(en xfer.Entry, body io.Reader) error {
+			if en.Name != member {
+				return nil
+			}
+			note, err := a.pgPlainRestore(ctx, e, body, login, pw, p.DB)
+			res.Note = note
+			return err
+		})
+		if err != nil {
+			return res, xferErr(err)
+		}
+	}
+	return res, nil
+}
+
+var pgIgnored = regexp.MustCompile(`errors ignored on restore: (\d+)`)
 
 type countReader struct {
 	r io.Reader
@@ -607,6 +713,11 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 			return rpc.XferExportResult{}, err
 		}
 	}
+	for _, d := range p.PG {
+		if err := pgName(p.User, d); err != nil {
+			return rpc.XferExportResult{}, err
+		}
+	}
 	for _, b := range p.Blobs {
 		c, err := xfer.CleanName(b.Name)
 		if err != nil || !(strings.HasPrefix(c, "dnszones/") || strings.HasPrefix(c, "mail/") || strings.HasPrefix(c, "ssl/")) || len(b.Content) > 4<<20 {
@@ -633,6 +744,11 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 	gz := gzip.NewWriter(f)
 	w := xfer.NewWriter(gz)
 	files := 0
+	if p.Root != "" {
+		if err := a.xferCPanel(ctx, w, e, &p, &man, &files); err != nil {
+			return rpc.XferExportResult{}, err
+		}
+	}
 	paths := []rpc.XferPath{{From: ".", To: "."}}
 	if len(p.Paths) > 0 {
 		paths = p.Paths
@@ -645,6 +761,7 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 	if err := xferAddHome(ctx, w, e, paths, &files); err != nil {
 		return rpc.XferExportResult{}, xferErr(err)
 	}
+	w.Time = time.Now()
 	if len(p.Databases) > 0 {
 		dump := mysqlClient("mariadb-dump", "mysqldump")
 		if dump == "" {
@@ -657,18 +774,35 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 			files++
 		}
 	}
+	for _, d := range p.PG {
+		if err := xferAddPG(ctx, w, d, tmp, p.Root != ""); err != nil {
+			return rpc.XferExportResult{}, err
+		}
+		files++
+	}
 	for _, b := range p.Blobs {
+		if p.Root != "" {
+			if !strings.HasPrefix(b.Name, "dnszones/") {
+				continue
+			}
+			b.Content = xfer.ZoneWithSOA(b.Content)
+		}
 		if err := w.AddBytes(b.Name, []byte(b.Content)); err != nil {
 			return rpc.XferExportResult{}, xferErr(err)
 		}
 		files++
 	}
-	sec := a.xferSecrets(ctx, p.User, &man)
+	var sec xfer.Secrets
+	if p.Root == "" {
+		sec = a.xferSecrets(ctx, p.User, &man)
+	}
 	sec.Panel = p.PanelHash
 	if len(p.Paths) > 0 {
 		sec.Panel, sec.Account = "", p.PanelHash
 	}
-	if b, err := json.Marshal(sec); err != nil {
+	if p.Root != "" {
+		// already in the layout of that archive
+	} else if b, err := json.Marshal(sec); err != nil {
 		return rpc.XferExportResult{}, xferErr(err)
 	} else if err := w.AddBytes("secrets/secrets.json", b); err != nil {
 		return rpc.XferExportResult{}, xferErr(err)
@@ -701,6 +835,56 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 // xferAddHome adds the home below homedir/. Only files owned by the account
 // are read (a hard link to a foreign file is skipped); symlinks are stored as
 // links (never followed) and only when they stay inside the home.
+// xferCPanel writes everything of an archive for WHM besides the home
+// directory, the dumps and the zones.
+func (a *Agent) xferCPanel(ctx context.Context, w *xfer.Writer, e passwdEntry, p *rpc.XferExport, man *xfer.Manifest, files *int) error {
+	if ok, _ := regexp.MatchString(`^(cpmove-|backup-[0-9.]{10}_[0-9-]{8}_)`+regexp.QuoteMeta(p.User)+`$`, p.Root); !ok || len(p.Paths) > 0 {
+		return errf("bad_params", "root")
+	}
+	w.Root = p.Root + "/"
+	sec := a.xferSecrets(ctx, p.User, man)
+	for i := range p.Boxes {
+		p.Boxes[i].Hash = sec.Mail[p.Boxes[i].Address]
+	}
+	sec.DKIM = map[string]string{}
+	for _, d := range man.Domains {
+		if d.Kind == "sub" || validate.Domain(d.Name) != nil || a.mustOwn(kindMail, d.Name, p.User) != nil {
+			continue
+		}
+		if b, err := os.ReadFile(filepath.Join(DKIMDir, d.Name+"."+DKIMSelector+".key")); err == nil {
+			sec.DKIM[d.Name] = pkcs1(b)
+		}
+	}
+	host := a.Cfg.Hostname
+	if host == "" {
+		host, _ = os.Hostname()
+	}
+	for _, d := range xfer.CPDirs {
+		if err := w.AddDir(d, 0o700); err != nil {
+			return xferErr(err)
+		}
+	}
+	for _, f := range xfer.CPanelFiles(man, p.Boxes, sec, xfer.CPEnv{UID: e.uid, GID: e.gid, Hostname: host, Now: time.Now()}) {
+		if err := w.AddFile(f.Name, f.Mode, int64(len(f.Body)), strings.NewReader(f.Body)); err != nil {
+			return xferErr(err)
+		}
+		*files++
+	}
+	return nil
+}
+
+// pkcs1 turns a signing key into the older form ("RSA PRIVATE KEY").
+func pkcs1(b []byte) string {
+	if blk, _ := pem.Decode(b); blk != nil && blk.Type == "PRIVATE KEY" {
+		if k, err := x509.ParsePKCS8PrivateKey(blk.Bytes); err == nil {
+			if r, ok := k.(*rsa.PrivateKey); ok {
+				return string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(r)}))
+			}
+		}
+	}
+	return string(b)
+}
+
 func xferAddHome(ctx context.Context, w *xfer.Writer, e passwdEntry, paths []rpc.XferPath, files *int) error {
 	root, err := os.OpenRoot(e.home)
 	if err != nil {
@@ -767,6 +951,7 @@ func xferWalk(ctx context.Context, w *xfer.Writer, root *os.Root, e passwdEntry,
 			if err != nil {
 				return nil
 			}
+			w.Time = fi.ModTime()
 			return w.AddDir(name, int64(fi.Mode().Perm()))
 		case !d.Type().IsRegular():
 			return nil // sockets, fifos, devices
@@ -783,6 +968,10 @@ func xferWalk(ctx context.Context, w *xfer.Writer, root *os.Root, e passwdEntry,
 		if st, ok := fi.Sys().(*syscall.Stat_t); ok && os.Geteuid() == 0 && int(st.Uid) != e.uid {
 			return nil
 		}
+		if w.Has(name) { // written from the settings of the account
+			return nil
+		}
+		w.Time = fi.ModTime()
 		if err := w.AddFile(name, int64(fi.Mode().Perm()), fi.Size(), fh); err != nil {
 			return err
 		}
@@ -797,7 +986,42 @@ func dumpCmd(ctx context.Context, bin, dbName string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, bin, "--single-transaction", "--quick", "--routines", "--triggers", "--events",
 		"--no-tablespaces", "--skip-lock-tables", "--default-character-set=utf8mb4", "--", dbName)
 	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root"}
-	return cmd
+	return dbRootDump(cmd)
+}
+
+func xferAddPG(ctx context.Context, w *xfer.Writer, db, tmp string, tarred bool) error {
+	bin := pgFind("pg_dump")
+	if bin == "" {
+		return errf("pg_not_installed", "pg_dump was not found")
+	}
+	out := filepath.Join(tmp, "dump.pg")
+	f, err := os.OpenFile(out, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return xferErr(err)
+	}
+	defer os.Remove(out)
+	defer f.Close()
+	cctx, cancel := context.WithTimeout(ctx, 4*time.Hour)
+	defer cancel()
+	format, ext := "-Fc", ".dump"
+	if tarred {
+		format, ext = "-Ft", ".tar"
+	}
+	cmd := exec.CommandContext(cctx, runuserBin(), "-u", "postgres", "--", bin, format, "--no-owner", "--no-privileges", "-d", db)
+	cmd.Dir, cmd.Env = "/", []string{"PATH=/usr/bin:/bin", "HOME=/nonexistent"}
+	var stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = f, &stderr
+	if err := cmd.Run(); err != nil {
+		return errf("xfer_db_export_failed", "%s: %s", db, strings.TrimSpace(lastLines(stderr.String(), 2)))
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return xferErr(err)
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		return xferErr(err)
+	}
+	return xferErr(w.AddFile("psql/"+db+ext, 0o600, fi.Size(), f))
 }
 
 func xferAddDump(ctx context.Context, w *xfer.Writer, bin, dbName, tmp string) error {

@@ -11,9 +11,7 @@ privilege for it. The functions below exist in the panel; which of them were tri
 | Marketplace, certificate shop | missing | They need contracts with the companies that sell these products. |
 | Passenger, mod_lsapi, suPHP, mod_ruid2 | missing | The packages are licensed for another panel, or unsafe. |
 | Website toolkits with a licence of their own | missing | The app installer covers installation, updates and removal. |
-| Copying mailing lists, mail filters, autoresponders, PostgreSQL from another server | missing | Transfers copy files, MariaDB/MySQL databases, mail, DNS, cron and certificates. |
 | Limits for memory, processes and I/O per account | partly | cgroup limits exist; a cage per account comes with CloudLinux. |
-| LiteSpeed, CloudLinux | not tried | They need a licence and a test server with a snapshot. |
 
 ## Server administration
 
@@ -264,6 +262,7 @@ privilege for it. The functions below exist in the panel; which of them were tri
 | Manage Database Access Hosts | `/database/hosts` | root, reseller |
 | Manage Database Users | `/database/list/users` | root, reseller |
 | Manage Databases | `/database/list/databases` | root, reseller |
+| Manage Database Profiles | `/database-profiles` | root |
 | phpMyAdmin | `/database/phpmyadmin` | root, reseller |
 | Repair Databases | `/database/repair` | root, reseller |
 | Show Database Processes | `/database/processes` | root, reseller |

@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -283,6 +284,53 @@ func TestXferCopy(t *testing.T) {
 	var p rpc.XferFetch
 	if calls := e.ag.find(rpc.MXferFetch); len(calls) != 1 || json.Unmarshal(calls[0].Params, &p) != nil || p.Pack != "carol" || p.Secret != "pw" {
 		t.Fatalf("fetch: %+v", p)
+	}
+}
+
+func TestXferPushLinked(t *testing.T) {
+	xferFakeDir = t.TempDir()
+	t.Cleanup(func() { xferFakeDir = "" })
+	e := newEnv(t)
+	withSecrets(t, e)
+	as := mustLoginAdmin(t, e)
+	e.tenant("dora", "dora.test")
+	srv := XferRemoteReq{Host: "192.0.2.80", Port: 22, User: "root", Auth: "password", Secret: "s3cret-pw"}
+	if c, b := as.call("POST", "/api/v1/admin/xfer/servers", srv); c != 200 {
+		t.Fatalf("link: %d %v", c, b)
+	}
+	c, b := as.call("GET", "/api/v1/admin/xfer/servers", nil)
+	l, _ := b["servers"].([]any)
+	if js, _ := json.Marshal(b); c != 200 || len(l) != 1 || strings.Contains(string(js), "s3cret") {
+		t.Fatalf("list: %d %v", c, b)
+	}
+	id := int64(l[0].(map[string]any)["id"].(float64))
+	body := func(who string) map[string]any {
+		return map[string]any{"server": map[string]any{"server_id": id}, "accounts": []string{who}}
+	}
+	if c, b := as.call("POST", "/api/v1/admin/xfer/remote/push", body("nobody1")); c == 200 {
+		t.Fatalf("unknown account: %v", b)
+	}
+	if c, b := as.call("POST", "/api/v1/admin/xfer/remote/push", body("dora")); c != 200 {
+		t.Fatalf("push: %d %v", c, b)
+	}
+	e.runJobs()
+	var status, report string
+	if err := e.srv.Store.DB.QueryRow(`SELECT status, report FROM xfer_runs WHERE kind='push'`).Scan(&status, &report); err != nil || status != "done" || strings.Contains(report, "s3cret") {
+		t.Fatalf("%v %s %s", err, status, report)
+	}
+	var p rpc.XferPush
+	if calls := e.ag.find(rpc.MXferPush); len(calls) != 1 || json.Unmarshal(calls[0].Params, &p) != nil || p.User != "dora" || p.Secret != "s3cret-pw" || p.Overwrite {
+		t.Fatalf("push call: user %q overwrite %v", p.User, p.Overwrite)
+	}
+	if c, _ := as.call("DELETE", fmt.Sprintf("/api/v1/admin/xfer/servers/%d", id), nil); c != 200 {
+		t.Fatal("unlink")
+	}
+	if c, _ := as.call("POST", "/api/v1/admin/xfer/remote/push", body("dora")); c == 200 {
+		t.Fatal("a removed server can still be used")
+	}
+	us := mustLogin(t, e, e.user, "dora", "")
+	if c, _ := us.call("GET", "/api/v1/admin/xfer/servers", nil); c == 200 {
+		t.Fatal("an account reached the linked servers")
 	}
 }
 

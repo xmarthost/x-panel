@@ -5,7 +5,7 @@ Admin group **Transfers** (perms `xfer.read` / `xfer.write`, ServerAdmin role by
 
 | Page | What it does |
 |---|---|
-| Transfer Tool (`/transfer`) | Lists the accounts of a cPanel server over SSH (root), packs the chosen ones there with that server's own `pkgacct`, fetches and imports them. One job per account; the temporary directory there is removed. |
+| Transfer Tool (`/transfer`) | Lists the accounts of another server (cPanel & WHM or xPanel) over SSH (root), packs the chosen ones there with that server's own `pkgacct`, fetches and imports them. Or packs accounts here, copies them there and runs that server's `/scripts/restorepkg`. One job per account; temporary files there are removed. Linked servers keep their credential in the SecretStore. |
 | Transfer or Restore an Account (`/transfer-restore`) | Imports one archive: on this server, uploaded in parts of 8 MiB, or fetched over SFTP. Can replace an existing account. Exports accounts. |
 | Review Transfers and Restores (`/transfer-review`) | Every run with the result of each part. |
 | Convert Addon Domain to Account (`/convert-addon`) | An addon domain with its files, mailboxes, forwarders, FTP accounts, zone, certificate and chosen databases becomes an account. |
@@ -22,7 +22,16 @@ Admin group **Transfers** (perms `xfer.read` / `xfer.write`, ServerAdmin role by
   (argv, SFTP mode so the remote side never shell-expands the path; password via `sshpass -e`, env only). Max 100 GiB, 2 h timeout.
 - **Upload**: `POST /admin/xfer/archives?name=&offset=&done=1`, parts of at most 8 MiB, never over an existing archive.
 
+## Sending accounts and linked servers
+- `GET|POST /admin/xfer/servers`, `DELETE /admin/xfer/servers/{id}`: a server is saved only after its accounts could be listed.
+  A request to the Transfer Tool names it with `server_id`; the credential never leaves the server again.
+- `POST /admin/xfer/remote/push` (job `xfer.push`): refuses a server without `restorepkg`, an existing account (unless `overwrite`)
+  and a full disk before anything is copied. The output of `restorepkg` goes into the report.
+- `/scripts/pkgacct [options] USER [FOLDER]` and `/scripts/restorepkg [--force] FILE|USER` do the same for root on this server.
+
 ## Formats
+- **WHM layout** (export with `?format=whm`, Full Backup of an account, sent accounts): the public cPanel layout below, written by
+  `internal/xfer/cpexport.go`. Mailing lists are in `meta/xpanel-lists.json`, which only xPanel reads.
 - **XPanel archive** (export): tar.gz with `homedir/…`, `mysql/<db>.sql` (mariadb-dump without `--databases`, so no
   `CREATE DATABASE`/`USE`), `dnszones/<domain>.zone` (dnsx BIND export), `mail/mailboxes.json` (addresses/quotas),
   `secrets/secrets.json` (password hashes and certificates with their keys: keep archives as safe as a backup),
@@ -33,7 +42,9 @@ Admin group **Transfers** (perms `xfer.read` / `xfer.write`, ServerAdmin role by
   `homedir/`, `mysql/*.sql`, `dnszones/*.db`, `va/<domain>` forwarders (pipes, files and `:fail:` targets dropped),
   `etc/<domain>/passwd|shadow|quota`. Also `userdata` document roots and PHP versions,
   package limits, `shadow`, `quota`, `mysql.sql` users with grants and hashes, `proftpdpasswd`, `cron/USER`, `apache_tls/`.
-  Listed as *not imported* with a reason: `vf/` filters, PostgreSQL, Mailman, DKIM keys (new ones are made), nested `homedir.tar`, team users, other internals.
+  Mail logins also in `homedir/etc/`, `homedir/.autorespond/`, `filter.yaml`, `mm/*/config.pck` (Mailman), `psql/*.tar`,
+  `psql_users.sql`, `psql_grants.sql`. A PostgreSQL dump that `pg_restore` here is too old for is loaded from its `restore.sql`.
+  Listed as *not imported* with a reason: `vf/` (generated from the filters), DKIM keys (new ones are made), nested `homedir.tar`, team users, other internals.
 - **HestiaCP**: recognised (`hestia/`, `pam/passwd`) → `xfer_format_unsupported`. Import is a follow-up (nested tar.zst payloads).
 
 ## Safety of archive handling (internal/xfer)
@@ -61,7 +72,7 @@ Every part goes into the report (`ok | failed | skipped | action_required`), sto
 ## Tested
 On an AlmaLinux 9 container with self-made archives (`*.e2e.test`), 2026-12-24: import, copy from a second host, conversion of an
 addon domain, export, replacement of an account; afterwards panel login, website, database login, FTP, IMAP password, mail and cron
-were checked with the old passwords. NOT RUN: an archive written by a real cPanel server.
+were checked with the old passwords. Archives of a real WHM server in both directions: see 1.7.0 in `docs/test-report.md`.
 
 ## Follow-ups
-HestiaCP import; mail filters, autoresponders and mailing lists; per-step resume of a failed import.
+HestiaCP import; per-step resume of a failed import.

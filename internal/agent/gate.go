@@ -67,7 +67,7 @@ var gateExempt = map[string]string{
 	rpc.MAccountTerminate:  "own not_managed check (homeAny + isManaged)",
 	rpc.MAccountQuotaBatch: "checks every item with managedHome",
 	rpc.MProvidersDetect:   "server (read-only component inventory, no parameters)",
-	rpc.MXferList:          "server (admin xfer directory)", rpc.MXferAnalyse: "server (read-only parse of an archive in the xfer directory)", rpc.MXferFetch: "server (download into the xfer directory, SSRF-guarded)", rpc.MXferDelete: "server (xfer directory)", rpc.MXferUpload: "server (xfer directory)", rpc.MXferRemote: "server (reads the account list of another server, SSRF-guarded)", // v0.4 xfer.go
+	rpc.MXferList:          "server (admin xfer directory)", rpc.MXferAnalyse: "server (read-only parse of an archive in the xfer directory)", rpc.MXferFetch: "server (download into the xfer directory, SSRF-guarded)", rpc.MXferDelete: "server (xfer directory)", rpc.MXferUpload: "server (xfer directory)", rpc.MXferPush: "server (sends an archive of the xfer directory to a server the administrator names, SSRF-guarded)", rpc.MXferRemote: "server (reads the account list of another server, SSRF-guarded)", // v0.4 xfer.go
 	rpc.MDNSZoneList: "server (read-only list of zones)", rpc.MDNSZonePurge: "refuses a zone that has an owner", // v1.2 v12_dns.go
 	rpc.MPGServer: "server (PostgreSQL install, access rules, superuser password)",
 	rpc.MPGStatus: "server (PostgreSQL presence/version, no parameters)", // v0.4 pg.go

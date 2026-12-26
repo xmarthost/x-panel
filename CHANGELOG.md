@@ -2,6 +2,27 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.7.0 — 2026-12-26 (unsigned test release)
+
+### Added
+- Transfer Tool in both directions: accounts are copied from another server or sent to it. The other server runs WHM or xPanel.
+- Servers can be linked: their password or key is kept encrypted and the server is chosen from a list.
+- Full backups in the layout that WHM restores: Transfer or Restore an Account, and Full Backup in the panel of the accounts.
+- Restores take over mail filters, autoresponders, mailing lists, default addresses, PostgreSQL databases and users with their passwords.
+- `/scripts/pkgacct` and `/scripts/restorepkg`.
+- Manage Database Profiles: the databases of the accounts on another MySQL or MariaDB server.
+
+### Changed
+- A restore keeps the dates of files and messages.
+- An autoresponder of an address without a mailbox makes the mailbox.
+
+### Fixed
+- Mailboxes and their passwords were missing after the restore of a backup made by WHM.
+- PostgreSQL databases of a newer server could not be restored on an older one.
+- Mailing lists of a deleted account or domain stayed on the server.
+- Deleting a package left its limits in CloudLinux.
+- CloudLinux Manager is listed under Server Configuration. The first line of the terminal was sometimes too short.
+
 ## 1.6.0 — 2026-12-26 (unsigned test release)
 
 ### Added

@@ -314,6 +314,7 @@ func (a *Agent) backupRun(ctx context.Context, p rpc.BackupRun) (rpc.BackupRunRe
 		}
 		dump := exec.CommandContext(ctx, mysqlClient("mariadb-dump", "mysqldump"), "--single-transaction", "--routines", "--triggers", "--events", "--databases", db)
 		dump.Env = []string{"PATH=/usr/bin:/bin", "HOME=/root"}
+		dbRootDump(dump)
 		bk := exec.CommandContext(ctx, a.Cfg.ResticBin, "backup", "--json", "--tag", "db,"+db, "--stdin", "--stdin-filename", db+".sql")
 		bk.Env = env
 		var bout, berr, derr bytes.Buffer
@@ -610,7 +611,9 @@ func (a *Agent) restoreDB(ctx context.Context, env []string, p rpc.BackupRestore
 	if clientHasSandbox(ctx) {
 		args = append(args, "--sandbox")
 	}
-	if a.L != nil && a.L.MySQLSocket != "" {
+	if dbRemote() != nil {
+		args = append(args, dbClientArgs()...)
+	} else if a.L != nil && a.L.MySQLSocket != "" {
 		args = append(args, "--socket="+a.L.MySQLSocket)
 	}
 	args = append(args, db)

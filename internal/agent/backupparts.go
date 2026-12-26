@@ -283,8 +283,9 @@ func (a *Agent) dbLoadFile(ctx context.Context, p rpc.DBLoadFile) (rpc.Empty, er
 	if err != nil {
 		return rpc.Empty{}, err
 	}
-	imp := userCmd(ctx, e, bin, "--no-defaults", "--user="+login, "--host=localhost", "--database="+p.DB,
+	imp := userCmd(ctx, e, bin, "--no-defaults", "--user="+login, "--database="+p.DB,
 		"--local-infile=0", "--binary-mode", "--default-character-set=utf8mb4")
+	imp.Args = append(imp.Args, dbClientArgs()...)
 	imp.Env = append(imp.Env, "MYSQL_PWD="+pw)
 	imp.Stdin = withoutDefiner(pipe)
 	var ierr strings.Builder

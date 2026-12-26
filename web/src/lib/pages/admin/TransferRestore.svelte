@@ -52,6 +52,7 @@
 		} catch (err) { showErr(err); }
 		busy = '';
 	}
+	let fmtx = $state('whm');
 	let own = $derived(conflicts.some((c) => c.kind === 'username'));
 	async function restore() {
 		if (o.overwrite && own && !(await ask('xfer.overwrite_confirm', { name: m.account.username }))) return;
@@ -65,7 +66,7 @@
 	}
 	async function save(e) {
 		e.preventDefault(); busy = 'export';
-		try { await api.post('/admin/accounts/' + exp + '/export'); ok('xfer.export_started'); goto('/transfer-review'); } catch (err) { showErr(err); }
+		try { await api.post('/admin/accounts/' + exp + '/export' + (fmtx === 'whm' ? '?format=whm' : '')); ok('xfer.export_started'); goto('/transfer-review'); } catch (err) { showErr(err); }
 		busy = '';
 	}
 	const facts = (x) => [['main_domain', x.account.main_domain], ['domains', x.domains.map((d) => d.name).join(', ')], ['databases', x.databases.map((d) => d.name).join(', ')], ['db_users', x.db_users.map((d) => d.name).join(', ')],
@@ -117,7 +118,7 @@
 		{/if}
 	</div>
 	<SideHelp links={[{ to: '/transfer', text: $t('tools.transfer_tool'), icon: ArrowRightLeft }, { to: '/transfer-review', text: $t('tools.transfer_review'), icon: History }]} help={[[$t('xfer.q_files'), $t('xfer.a_files', { dir: list.dir })], [$t('xfer.q_pw'), $t('xfer.a_pw')], [$t('xfer.q_trust'), $t('xfer.a_trust')]]}>
-		<section><h2>{$t('xfer.export')}</h2><form onsubmit={save}><p>{$t('xfer.export_hint')}</p><select required bind:value={exp} aria-label={$t('xfer.account')}><option value="">{$t('xfer.account')}</option>{#each accounts as a}<option value={String(a.id)}>{a.username}</option>{/each}</select><button class="btn go" disabled={!exp || !!busy} aria-busy={busy === 'export'}>{$t('xfer.export')}</button></form></section>
+		<section><h2>{$t('xfer.export')}</h2><form onsubmit={save}><select required bind:value={exp} aria-label={$t('xfer.account')}><option value="">{$t('xfer.account')}</option>{#each accounts as a}<option value={String(a.id)}>{a.username}</option>{/each}</select><label class="k"><input type="radio" bind:group={fmtx} value="whm" /> <span>{$t('xfer.f_whm')}<small>{$t('xfer.f_whm_h')}</small></span></label><label class="k"><input type="radio" bind:group={fmtx} value="xpanel" /> <span>{$t('xfer.f_xpanel')}<small>{$t('xfer.export_hint')}</small></span></label><button class="btn go" disabled={!exp || !!busy} aria-busy={busy === 'export'}>{$t('xfer.export')}</button></form></section>
 	</SideHelp>
 </div>
 

@@ -2,6 +2,21 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.7.0
+
+| Check | Result | Notes |
+|---|---|---|
+| Backup made by WHM (11.138), restored in xPanel | PASS | VM: account and FTP password, files, MySQL with users, mailbox with old mail and password, forwarder, autoresponder, filter, cron, website |
+| PostgreSQL database in it, dumped by a newer server | PASS | VM with PostgreSQL 13; also a dump of PostgreSQL 17 with 500 rows, a view and a function |
+| Backup made by xPanel, restored in WHM with its upload form | PASS | Own test account on the reference server: "1 completed, 0 failed". Seen there: mailbox, forwarder, autoresponder, filter, FTP account, cron job, MySQL database and user |
+| PostgreSQL database of that backup in WHM | FAIL | WHM could not sign in to its own PostgreSQL ("password authentication failed for user postgres"). Not checked with another archive |
+| Zone file of that backup in WHM | PASS | First refused because the SOA record was missing; fixed |
+| Backup of xPanel restored in xPanel; `/scripts/pkgacct`, `/scripts/restorepkg` with and without `--force` | PASS | VM |
+| Linked server, accounts sent to it over SSH, existing account refused, overwritten when chosen, mailing list | PASS | VM, sent to itself. Between two machines: NOT RUN |
+| Accounts sent to WHM over SSH, copied from WHM over SSH, WHM's own Transfer Tool taking accounts from xPanel | NOT RUN | Need the root password of the WHM server |
+| Database Profiles with a second MariaDB server | PASS | VM and container |
+| Mailing lists gone after the account was deleted | PASS | VM |
+
 ## 1.6.0
 
 | Check | Result | Notes |

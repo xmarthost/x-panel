@@ -83,7 +83,7 @@ func (s *Server) mountXfer(r chi.Router) {
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/fetch", "transfer", "Transfer Tool: pull an archive from a remote server over SFTP (job)", XferFetchReq{}, s.h(s.xferFetch))
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/import", "transfer", "Transfer Tool: import an analysed archive as a new account (job)", XferImportReq{}, s.h(s.xferImport))
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/imports", "transfer", "Transfer Tool: import/export history with reports", nil, s.h(s.xferHistory))
-	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/accounts/{id}/export", "transfer", "Export an account to an xPanel transfer archive (job)", nil, s.h(s.xferExport))
+	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/accounts/{id}/export", "transfer", "Export an account to a transfer archive (job); ?format=whm = a full backup that a WHM server restores", nil, s.h(s.xferExport))
 	s.Jobs().Register(jobXferImport, s.runXferImport)
 	s.Jobs().Register(jobXferExport, s.runXferExport)
 	s.Jobs().Register(jobXferFetch, s.runXferFetch)
@@ -572,6 +572,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	}
 	if !in.SkipDBs {
 		s.xferDBUsers(ctx, u, m, an.Secrets, dbs, rep)
+		s.xferPG(ctx, u, m, an.Secrets, in.Archive, rep)
 	}
 	if !in.SkipFTP {
 		s.xferFTP(ctx, u, m, an.Secrets, rep)
@@ -605,6 +606,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 				s.xferStep(rep, "forwarder", f.From+" → "+to, err)
 			}
 		}
+		s.xferMailMore(ctx, u, m, rep)
 	}
 	if !in.SkipSSL {
 		s.xferCerts(ctx, u, m, an.Secrets, rep)
@@ -627,6 +629,7 @@ func (s *Server) xferStep(rep *XferReport, part, item string, err error) {
 // ---- export -------------------------------------------------------------------------
 
 type xferExportPayload struct {
+	Root    string `json:"root,omitempty"` // in the layout a WHM server restores: the folder in the archive
 	UserID  int64  `json:"user_id"`
 	Archive string `json:"archive"`
 }
@@ -636,12 +639,17 @@ func (s *Server) xferExport(w http.ResponseWriter, r *http.Request) (any, error)
 	if err != nil || u.Role != "user" {
 		return nil, notFound()
 	}
-	archive := "xpanel-" + u.Username + "-" + time.Now().UTC().Format("20060102-150405") + ".tar.gz"
-	id, err := s.Jobs().Enqueue(r.Context(), jobs.Spec{Kind: jobXferExport, ActorID: userOf(r).ID, Payload: xferExportPayload{UserID: u.ID, Archive: archive}})
+	archive, format, whm := "xpanel-"+u.Username+"-"+time.Now().UTC().Format("20060102-150405")+".tar.gz", xfer.FormatXPanel, r.URL.Query().Get("format") == "whm"
+	root := ""
+	if whm {
+		root = strings.TrimSuffix(xferWHMName(u.Username, time.Now()), ".tar.gz")
+		archive, format = root+".tar.gz", xfer.FormatCPanel
+	}
+	id, err := s.Jobs().Enqueue(r.Context(), jobs.Spec{Kind: jobXferExport, ActorID: userOf(r).ID, Payload: xferExportPayload{UserID: u.ID, Archive: archive, Root: root}})
 	if err != nil {
 		return nil, err
 	}
-	s.xferRecord(r.Context(), "export", archive, xfer.FormatXPanel, u.Username, id, userOf(r).ID)
+	s.xferRecord(r.Context(), "export", archive, format, u.Username, id, userOf(r).ID)
 	s.audit(r, "xfer.export", u.Username, "job "+id, true)
 	return map[string]any{"job_id": id, "archive": archive}, nil
 }
@@ -651,7 +659,7 @@ func (s *Server) runXferExport(ctx context.Context, j *jobs.Job) (any, error) {
 	if err := json.Unmarshal(j.Payload, &pl); err != nil {
 		return nil, err
 	}
-	res, err := s.xferDoExport(ctx, pl)
+	res, _, err := s.xferDoExport(ctx, pl)
 	if err != nil {
 		s.xferFinish(ctx, j.ID, "failed", map[string]any{"error": errCode(err)})
 		return nil, err
@@ -673,16 +681,27 @@ type xferBox struct {
 	QuotaMB int64  `json:"quota_mb"`
 }
 
-func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.XferExportResult, error) {
+func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.XferExportResult, []xfer.MailList, error) {
 	u, err := s.userByID(ctx, pl.UserID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	p, err := s.xferCollect(ctx, u)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return s.xferPack(ctx, &u, p, rpc.XferExport{Archive: pl.Archive, PanelHash: u.PasswordHash})
+	req := rpc.XferExport{Archive: pl.Archive, PanelHash: u.PasswordHash}
+	if pl.Root != "" {
+		req.PanelHash, req.Root = "", pl.Root
+		for _, b := range p.boxes {
+			req.Boxes = append(req.Boxes, xfer.Mailbox{Address: b.Address, QuotaMB: b.QuotaMB})
+		}
+		for i := range p.blobs { // the name a zone has there
+			p.blobs[i].Name = strings.TrimSuffix(p.blobs[i].Name, ".zone") + ".db"
+		}
+	}
+	res, err := s.xferPack(ctx, &u, p, req)
+	return res, p.man.Lists, err
 }
 
 func (s *Server) xferCollect(ctx context.Context, u store.User) (*xferParts, error) {
@@ -766,6 +785,10 @@ func (s *Server) xferCollect(ctx context.Context, u store.User) (*xferParts, err
 	if err := s.xferExportMore(ctx, u.ID, &man); err != nil {
 		return nil, err
 	}
+	if err := s.xferExportMail(ctx, &u, &man); err != nil {
+		return nil, err
+	}
+	s.xferLimits(ctx, &u, &man)
 	return &xferParts{man: man, dbs: dbs, blobs: blobs, boxes: mbs}, nil
 }
 
@@ -775,6 +798,9 @@ func (s *Server) xferPack(ctx context.Context, u *store.User, p *xferParts, req 
 	raw, _ := json.Marshal(p.man)
 	req.User, req.Databases, req.Manifest = u.Username, p.dbs, raw
 	req.Blobs = append(slices.Clone(p.blobs), rpc.XferBlob{Name: "mail/mailboxes.json", Content: string(mb)})
+	for _, d := range p.man.PGDatabases {
+		req.PG = append(req.PG, d.Name)
+	}
 	var res rpc.XferExportResult
 	cctx, cancel := context.WithTimeout(ctx, 8*time.Hour)
 	defer cancel()

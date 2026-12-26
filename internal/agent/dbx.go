@@ -19,14 +19,17 @@ import (
 const dbxMaxHosts = 16
 const dbxMaxConn = 10000
 
-var localDBHosts = map[string]bool{"localhost": true, "127.0.0.1": true, "::1": true}
+// isLocalDBHost: the logins of the sites on this server; they are never dropped as "remote" ones.
+func isLocalDBHost(h string) bool {
+	return h == "localhost" || h == "127.0.0.1" || h == "::1" || h == dbMain()
+}
 
 // authPlugins whose stored hash can be copied verbatim with IDENTIFIED VIA ... USING.
 var authPlugins = map[string]bool{"mysql_native_password": true, "ed25519": true, "parsec": true, "caching_sha2_password": true}
 
 // byHash is the clause that sets a stored password hash; the two servers spell it differently.
 func (a *Agent) byHash(plugin string) string {
-	if a.L != nil && a.L.MySQL {
+	if a.isMySQL() {
 		return "IDENTIFIED WITH " + plugin + " AS ?"
 	}
 	return "IDENTIFIED VIA " + plugin + " USING ?"
@@ -133,7 +136,7 @@ func (a *Agent) dbxRemoteSync(ctx context.Context, p rpc.DBXRemoteSync) (rpc.DBX
 		rows.Close()
 	}
 	for _, x := range existing {
-		if !ownsPrefix(p.Owner, x.u) || localDBHosts[x.h] {
+		if !ownsPrefix(p.Owner, x.u) || isLocalDBHost(x.h) {
 			continue
 		}
 		if _, want := users[x.u]; want && allowed[x.h] {
@@ -144,11 +147,15 @@ func (a *Agent) dbxRemoteSync(ctx context.Context, p rpc.DBXRemoteSync) (rpc.DBX
 		}
 		res.Dropped = append(res.Dropped, x.u+"@"+x.h)
 	}
+	local, err := dbHosts("")
+	if err != nil {
+		return res, err
+	}
 	limit := " WITH MAX_USER_CONNECTIONS " + strconv.Itoa(p.MaxConn)
 	// 2. mirror every user to every allowed host
 	for user, gs := range users {
 		var hash, plugin string
-		err := db.QueryRowContext(ctx, "SELECT authentication_string, plugin FROM mysql.user WHERE User=? AND Host='localhost'", user).Scan(&hash, &plugin)
+		err := db.QueryRowContext(ctx, "SELECT authentication_string, plugin FROM mysql.user WHERE User=? AND Host=?", user, local[0]).Scan(&hash, &plugin)
 		if err == sql.ErrNoRows {
 			res.Skipped = append(res.Skipped, user)
 			continue
@@ -156,7 +163,7 @@ func (a *Agent) dbxRemoteSync(ctx context.Context, p rpc.DBXRemoteSync) (rpc.DBX
 		if err != nil {
 			return res, err
 		}
-		for _, h := range []string{"localhost", "127.0.0.1", "::1"} {
+		for _, h := range local {
 			// connection limit applies to the local accounts too (1133: missing pre-v0.3 twin)
 			if _, err := db.ExecContext(ctx, "ALTER USER ?@?"+limit, user, h); err != nil && !strings.Contains(err.Error(), "1133") && !strings.Contains(err.Error(), "1396") {
 				return res, err

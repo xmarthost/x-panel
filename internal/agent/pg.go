@@ -23,6 +23,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // v0.4 dbx: optional PostgreSQL engine (PostgreSQL License, run as an
@@ -611,4 +612,33 @@ func (a *Agent) restorePG(ctx context.Context, env []string, p rpc.BackupRestore
 	}
 	res.RestoredTo = "postgresql database " + db
 	return res, nil
+}
+
+var rePGHash = regexp.MustCompile(`^(?:` + xfer.PGHash + `)$`)
+
+// pgHashes reads what PostgreSQL stores for the passwords of an account's users.
+func (a *Agent) pgHashes(ctx context.Context, owner string, users []xfer.PGUser) map[string]string {
+	out := map[string]string{}
+	for _, u := range users {
+		if pgName(owner, u.Name) != nil {
+			continue
+		}
+		h, err := psql(ctx, [][2]string{{"role", u.Name}}, "SELECT rolpassword FROM pg_authid WHERE rolname = :'role' AND rolcanlogin;\n")
+		if h = strings.Trim(h, "\n"+pgRec); err == nil && rePGHash.MatchString(h) {
+			out[u.Name] = h
+		}
+	}
+	return out
+}
+
+// pgSetHash keeps the password a user had on another server.
+func (a *Agent) pgSetHash(ctx context.Context, owner, name, hash string) error {
+	if err := pgName(owner, name); err != nil {
+		return err
+	}
+	if !rePGHash.MatchString(hash) {
+		return errf("invalid_password_hash", "postgresql user")
+	}
+	_, err := psql(ctx, [][2]string{{"role", name}, {"verifier", hash}}, "ALTER ROLE :\"role\" PASSWORD :'verifier';\n")
+	return err
 }

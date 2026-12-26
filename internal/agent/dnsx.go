@@ -415,6 +415,19 @@ func (a *Agent) listApply(ctx context.Context, p rpc.ListReq) (rpc.ListStatus, e
 	return res, nil
 }
 
+// dropDomainLists removes the mailing lists of a domain that goes away;
+// otherwise its next owner would find them, with their members.
+func (a *Agent) dropDomainLists(ctx context.Context, domain string) error {
+	dir := filepath.Join(MlmmjSpool, strings.ToLower(domain))
+	if _, err := os.Lstat(dir); err != nil {
+		return nil
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		return errf("mlist_failed", "%v", err)
+	}
+	return a.writeTransport(ctx)
+}
+
 // writeListControl sets the owner and who may join and write.
 func writeListControl(dir string, p rpc.ListReq) error {
 	uid, gid := mlmmjIDs()

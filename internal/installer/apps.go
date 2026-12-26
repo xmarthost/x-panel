@@ -153,7 +153,8 @@ session_name('XPPMA');
 session_start();
 $_SESSION['PMA_single_signon_user'] = $d['user'];
 $_SESSION['PMA_single_signon_password'] = $d['password'];
-$_SESSION['PMA_single_signon_host'] = 'localhost';
+$_SESSION['PMA_single_signon_host'] = isset($d['host']) ? $d['host'] : 'localhost';
+$_SESSION['PMA_single_signon_port'] = isset($d['port']) ? (string)$d['port'] : '';
 session_write_close();
 header('Location: index.php');
 `, "@@PORT@@", strconv.Itoa(userPort), 1), 0o644); err != nil {

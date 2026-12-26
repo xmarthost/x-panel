@@ -308,6 +308,7 @@ export const adminGroups = [
 		{ id: 'nameservers', icon: Network, to: '/settings', kw: 'ns', adminOnly: true }
 	] },
 	{ id: 'database_services', icon: Database, adminOnly: true, tools: [
+		{ id: 'db_profiles', icon: Server, to: '/database-profiles', kw: 'remote mysql mariadb server profile uzak sunucu', adminOnly: true },
 		{ id: 'db_root_password', icon: Lock, to: '/database/root-password', kw: 'mysql mariadb root parola' },
 		{ id: 'db_user_password', icon: Lock, to: '/database/user-password', kw: 'mysql mariadb parola' },
 		{ id: 'pg_config', icon: Database, to: '/database/postgresql', kw: 'postgres pgsql install password hba kur parola', adminOnly: true },
@@ -458,13 +459,14 @@ export function visibleGroups(realm, role, features) {
 	});
 	const lve = extra.some((x) => x.id === 'x:lveresusage'); // CloudLinux limits the accounts and shows their use itself
 	return [...groups, ...own]
-		.map((g) => ({ ...g, tools: [...g.tools.filter((x) => !(lve && x.id === 'resource_usage') && (realm !== 'admin' || canSee(g, x, role)) && installed(x, features)), ...extra.filter((x) => x.in === g.id)] }))
+		.map((g) => ({ ...g, tools: [...g.tools.filter((x) => !(lve && x.id === 'resource_usage') && (realm !== 'admin' || canSee(g, x, role)) && installed(x, features)), ...extra.filter((x) => x.in === g.id || (g.id === 'server_config' && x.id === 'x:lvemanager'))] })) // the manager of CloudLinux stands in both places
 		.filter((g) => g.tools.length);
 }
 
 /** Every tool of the realm, flattened with its group id; role applies the admin-only filter, features the profile filter. */
 export function allTools(realm, role = 'admin', features) {
-	return visibleGroups(realm, role, features).flatMap((g) => g.tools.map((t) => ({ ...t, group: g.id })));
+	const all = visibleGroups(realm, role, features).flatMap((g) => g.tools.map((t) => ({ ...t, group: g.id })));
+	return [...new Map(all.map((x) => [x.id, x])).values()];
 }
 
 /** Group and tool of an admin path, for the breadcrumb of the page. */

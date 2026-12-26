@@ -14,7 +14,8 @@ import (
 )
 
 // DBAdminMethods are handled by mockDBAdmin.
-var DBAdminMethods = []string{rpc.MDBSList, rpc.MDBSProcesses, rpc.MDBSRootPassword, rpc.MDBSAdopt, rpc.MDBSAdminUser, rpc.MDBSConfGet, rpc.MDBSConfSet, rpc.MDBSUpgrade, rpc.MDBSUpgradeState}
+var DBAdminMethods = []string{rpc.MDBSList, rpc.MDBSProcesses, rpc.MDBSRootPassword, rpc.MDBSAdopt, rpc.MDBSAdminUser, rpc.MDBSConfGet, rpc.MDBSConfSet, rpc.MDBSUpgrade, rpc.MDBSUpgradeState,
+	rpc.MDBPList, rpc.MDBPActive, rpc.MDBPSave, rpc.MDBPValidate, rpc.MDBPActivate, rpc.MDBPDelete}
 
 var dbsrv = struct {
 	sync.Mutex
@@ -23,6 +24,7 @@ var dbsrv = struct {
 	started  time.Time
 	foreign  []string
 	foreignU []string
+	profiles []rpc.DBProfile
 }{set: map[string]string{}, version: "10.11.19-MariaDB", foreign: []string{"old_shop"}, foreignU: []string{"legacy"}}
 
 var mockVars = map[string]string{"max_allowed_packet": "16777216", "max_connect_errors": "100", "max_connections": "200", "open_files_limit": "32768", "performance_schema": "OFF",
@@ -38,6 +40,41 @@ func (m *Mock) mockDBAdmin(method string, params any) (any, error) {
 		dbsrv.version = "11.4.9-MariaDB"
 	}
 	switch method {
+	case rpc.MDBPList:
+		local := rpc.DBProfile{Name: rpc.DBProfileLocal, Host: "localhost", Port: 3306, User: "root", Active: true, Version: dbsrv.version}
+		for _, p := range dbsrv.profiles {
+			local.Active = local.Active && !p.Active
+		}
+		return rpc.DBProfiles{Profiles: append([]rpc.DBProfile{local}, dbsrv.profiles...)}, nil
+	case rpc.MDBPActive:
+		for _, p := range dbsrv.profiles {
+			if p.Active {
+				return rpc.DBServer{Host: p.Host, Port: p.Port, Remote: true}, nil
+			}
+		}
+		return rpc.DBServer{Host: "localhost", Port: 3306}, nil
+	case rpc.MDBPSave:
+		var p rpc.DBProfileSave
+		conv(params, &p)
+		n := rpc.DBProfile{Name: p.Name, Host: p.Host, Port: p.Port, User: p.User, Version: dbsrv.version}
+		dbsrv.profiles = append(dbsrv.profiles, n)
+		return n, nil
+	case rpc.MDBPValidate, rpc.MDBPActivate, rpc.MDBPDelete:
+		var p rpc.DBProfileRef
+		conv(params, &p)
+		i := slices.IndexFunc(dbsrv.profiles, func(x rpc.DBProfile) bool { return x.Name == p.Name })
+		if i < 0 && p.Name != rpc.DBProfileLocal {
+			return nil, &rpc.Error{Code: "not_found", Message: p.Name}
+		}
+		switch method {
+		case rpc.MDBPActivate:
+			for k := range dbsrv.profiles {
+				dbsrv.profiles[k].Active = k == i
+			}
+		case rpc.MDBPDelete:
+			dbsrv.profiles = slices.Delete(dbsrv.profiles, i, i+1)
+		}
+		return rpc.Empty{}, nil
 	case rpc.MDBSList:
 		out := rpc.DBSList{Engine: "MariaDB", Version: dbsrv.version, Databases: []rpc.DBSDatabase{}, Users: []rpc.DBSUser{}}
 		for _, n := range append([]string{"demo_shop", "demo_wp"}, dbsrv.foreign...) {

@@ -171,6 +171,57 @@ func PackDir(out string) string {
 // CleanCommand removes the directory PackDir returned.
 func CleanCommand(dir string) string { return "rm -rf -- " + dir }
 
+var pushNameRe = regexp.MustCompile(`^(?:cpmove-|backup-[0-9.]{10}_[0-9-]{8}_)([a-z][a-z0-9_]{0,31})\.tar\.gz$`)
+
+// PushPath is where the archive of an account is put on the other server.
+func PushPath(archive, user string) (string, error) {
+	if m := pushNameRe.FindStringSubmatch(archive); m == nil || m[1] != user {
+		return "", errf(ErrRemoteInvalid, "archive")
+	}
+	return "/home/" + archive, nil
+}
+
+// PushCheck looks at the other server before anything is sent.
+func PushCheck(user string, size int64) string {
+	return `[ -x /scripts/restorepkg ] || { echo XPNO; exit 5; }; [ -e /var/cpanel/users/` + user + ` ] && echo XPTAKEN; ` +
+		`[ "$(df -Pk /home | awk 'NR==2 {print $4}')" -gt ` + strconv.FormatInt(size/512+102400, 10) + ` ] || echo XPFULL; echo XPOK`
+}
+
+// PushRestore lets the other server make the account, says whether it is
+// there, and takes the archive away.
+func PushRestore(file, user string, force bool) string {
+	f := ""
+	if force {
+		f = "--force "
+	}
+	return `chmod 600 ` + file + `; /scripts/restorepkg ` + f + file + ` 2>&1; echo "XPRC $?"; rm -f -- ` + file + `; [ -e /var/cpanel/users/` + user + ` ] && echo XPDONE; true`
+}
+
+// PushList makes a mailing list; the members are read from standard input.
+func PushList(user string, l MailList, password string) (string, error) {
+	n, d, ok := strings.Cut(l.Address, "@")
+	if !packUserRe.MatchString(user) || !ok || !pushListRe.MatchString(n) || !okDomain(d) || !pushListRe.MatchString(password) {
+		return "", errf(ErrRemoteInvalid, "list")
+	}
+	priv := "0"
+	if l.Private {
+		priv = "1"
+	}
+	return `/usr/local/cpanel/bin/uapi --user=` + user + ` Email add_list list=` + n + ` domain=` + d + ` password=` + password + ` private=` + priv + ` 2>&1 | grep -q 'status: 1' || exit 6; ` +
+		`/usr/local/cpanel/3rdparty/mailman/bin/add_members -r - -w n -a n ` + n + `_` + d + ` >/dev/null`, nil
+}
+
+var pushListRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// ScpToArgv is ScpArgv in the other direction.
+func ScpToArgv(r Remote, ip, keyFile, knownHosts, src, dest string, timeoutSec int) []string {
+	r.RemotePath = dest
+	a := ScpArgv(r, ip, keyFile, knownHosts, src, timeoutSec)
+	n := len(a)
+	a[n-1], a[n-2] = a[n-2], a[n-1]
+	return a
+}
+
 // SSHArgv builds the argv that runs one of the commands above.
 func SSHArgv(r Remote, ip, keyFile, knownHosts, command string, timeoutSec int) []string {
 	argv := append([]string{"ssh", "-T", "-p", strconv.Itoa(r.Port)}, sshOptions(r, keyFile, knownHosts, timeoutSec)...)

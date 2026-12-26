@@ -135,6 +135,9 @@ func (a *Agent) dbsRootPassword(ctx context.Context, p rpc.DBSPassword) (rpc.Emp
 	if len(p.Password) < 8 || len(p.Password) > 128 || strings.ContainsAny(p.Password, "\x00\r\n") {
 		return rpc.Empty{}, errf("weak_password", "8 to 128 characters")
 	}
+	if dbRemote() != nil {
+		return rpc.Empty{}, errf("db_remote", "the databases are on another server")
+	}
 	if a.L.MySQL {
 		return rpc.Empty{}, errf("db_root_socket_only", "MySQL keeps root on the local socket")
 	}
@@ -153,7 +156,11 @@ func (a *Agent) dbsAdminUser(ctx context.Context, p rpc.DBSPassword) (rpc.Empty,
 		return rpc.Empty{}, err
 	}
 	defer db.Close()
-	for _, h := range []string{"localhost", "127.0.0.1"} {
+	hosts, err := dbHosts("")
+	if err != nil {
+		return rpc.Empty{}, err
+	}
+	for _, h := range hosts {
 		if _, err := db.ExecContext(ctx, "DROP USER IF EXISTS ?@?", rpc.DBSAdminUser, h); err != nil {
 			return rpc.Empty{}, err
 		}
@@ -308,7 +315,7 @@ func pairs(ctx context.Context, db *sql.DB, q string) (map[string]string, error)
 
 func (a *Agent) dbsConfGet(ctx context.Context, _ rpc.Empty) (rpc.DBSConf, error) {
 	out := rpc.DBSConf{Engine: a.L.DBName(), Vars: []rpc.DBSVar{}}
-	db, err := a.mysql(ctx)
+	db, err := a.localMySQL(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -462,7 +469,7 @@ func (a *Agent) restartDB(ctx context.Context) error {
 	var err error
 	for range 30 {
 		var db *sql.DB
-		if db, err = a.mysql(ctx); err == nil {
+		if db, err = a.localMySQL(ctx); err == nil {
 			return db.Close()
 		}
 		select {

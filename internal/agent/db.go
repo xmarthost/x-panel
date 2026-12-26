@@ -16,12 +16,23 @@ import (
 // with client-side parameter interpolation for every value.
 
 func (a *Agent) mysql(ctx context.Context) (*sql.DB, error) {
+	if r := dbRemote(); r != nil {
+		return r.open(ctx)
+	}
+	return a.localMySQL(ctx)
+}
+
+func (a *Agent) localMySQL(ctx context.Context) (*sql.DB, error) {
 	cfg := mysql.NewConfig()
 	cfg.User = "root"
 	cfg.Net = "unix"
 	cfg.Addr = a.L.MySQLSocket
 	cfg.InterpolateParams = true
 	cfg.Timeout = 5 * time.Second
+	return openDB(ctx, cfg)
+}
+
+func openDB(ctx context.Context, cfg *mysql.Config) (*sql.DB, error) {
 	db, err := sql.Open("mysql", cfg.FormatDSN())
 	if err != nil {
 		return nil, err
@@ -79,8 +90,8 @@ func checkOwned(owner, name, code string) error {
 }
 
 func dbHost(h string) (string, error) {
-	if h == "" {
-		return "localhost", nil
+	if h == "" || h == "localhost" {
+		return dbMain(), nil
 	}
 	if len(h) > 60 || strings.ContainsAny(h, "'\"`\\ \n") {
 		return "", errf("invalid_host", "%s", h)
