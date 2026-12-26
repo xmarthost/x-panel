@@ -2,6 +2,16 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.7.1
+
+| Check | Result | Notes |
+|---|---|---|
+| Upgrade 1.6.0 to 1.7.0 with CloudLinux and LiteSpeed | PASS | Test VPS: services of the panel, web, mail and databases active |
+| CloudLinux Manager under Server Configuration | PASS | Test VPS |
+| `/scripts/pkgacct` with CloudLinux and LiteSpeed | PASS | Test VPS |
+| `/scripts/restorepkg --force` there | NOT RUN | Started; the session of the browser ended before the result |
+| First line of the terminal | PASS | VM, also when the page is only 20 pixels wide for a moment. FAIL with 1.7.0 on the test VPS |
+
 ## 1.7.0
 
 | Check | Result | Notes |

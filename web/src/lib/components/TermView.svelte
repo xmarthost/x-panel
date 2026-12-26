@@ -14,12 +14,13 @@
 		for (let i = 0; i < 50 && el && el.clientWidth < 200; i++) await new Promise((r) => setTimeout(r, 40));
 		if (!el) return;
 		term.open(el);
-		fit.fit();
+		const fits = () => { const d = fit.proposeDimensions(); return !!d && d.cols >= 20 && d.rows >= 4; };
+		if (fits()) fit.fit();
 		const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
 		ws = new WebSocket(`${proto}//${location.host}${url}`);
 		ws.binaryType = 'arraybuffer';
 		const send = (m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
-		const size = () => { fit.fit(); send({ t: 'r', c: term.cols, r: term.rows }); };
+		const size = () => { if (!fits()) return; fit.fit(); send({ t: 'r', c: term.cols, r: term.rows }); };
 		ws.onopen = () => { opened = true; size(); term.focus(); };
 		ws.onmessage = (m) => term.write(typeof m.data === 'string' ? m.data : new Uint8Array(m.data));
 		ws.onclose = () => onclose(opened);

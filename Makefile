@@ -1,6 +1,6 @@
 # xPanel — build helpers. Requires Go 1.27+, Node 20+ and pnpm.
 # SPDX-License-Identifier: Apache-2.0
-VERSION ?= 1.7.0
+VERSION ?= 1.7.1
 COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/xmarthost/x-panel/internal/version.Version=$(VERSION) -X github.com/xmarthost/x-panel/internal/version.Commit=$(COMMIT)
 GOOS    ?= linux

@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.7.1 — 2026-12-26 (unsigned test release)
+
+### Fixed
+- Terminal: the first lines were sometimes broken into pieces of two letters.
+
 ## 1.7.0 — 2026-12-26 (unsigned test release)
 
 ### Added
