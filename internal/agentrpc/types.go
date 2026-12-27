@@ -75,6 +75,7 @@ const (
 	MMailboxPassword   = "mail.box.password"
 	MMailboxQuota      = "mail.box.quota"
 	MMailboxRestrict   = "mail.box.restrict"
+	MMailUnhold        = "mail.unhold"
 	MMailForwardSet    = "mail.forward.set"
 	MMailForwardDel    = "mail.forward.delete"
 	MMailUsage         = "mail.usage"
@@ -413,6 +414,13 @@ type Mailbox struct {
 	// instead of hashing Password: the Transfer Tool keeps migrated
 	// mailboxes' passwords. $6$, $5$, $2y$ (bcrypt) and legacy $1$.
 	CryptHash string `json:"crypt_hash,omitempty"`
+}
+
+// MailUnhold sends the held mail of an account.
+type MailUnhold struct {
+	User     string   `json:"user"`
+	Hostname string   `json:"hostname"`
+	Domains  []string `json:"domains"`
 }
 
 // MailRestrict sets what one mailbox may do. Outgoing: allow | suspend | hold

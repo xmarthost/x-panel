@@ -358,6 +358,23 @@ func (s *Server) buildMailConf(ctx context.Context) (mailconf.Conf, error) {
 	if err != nil {
 		return c, err
 	}
+	stopped, err := store.Select[store.User](ctx, s.Store.R, `SELECT * FROM users WHERE mail_out<>'allow' AND system_user=1 ORDER BY username`)
+	if err != nil {
+		return c, err
+	}
+	for _, u := range stopped {
+		x := mailconf.Sender{User: u.Username, Domains: []string{}}
+		for _, d := range doms {
+			if d.UserID == u.ID {
+				x.Domains = append(x.Domains, d.Name)
+			}
+		}
+		if u.MailOut == "hold" {
+			c.OutHold = append(c.OutHold, x)
+		} else {
+			c.OutStop = append(c.OutStop, x)
+		}
+	}
 	ips, helos := map[string]string{}, map[string]string{}
 	if s.tweakOn("mc_mailips") {
 		ips = readPairs(mailIPsFile)

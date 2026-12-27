@@ -53,6 +53,7 @@ type User struct {
 	SuspendReason  string   `db:"suspend_reason" json:"suspend_reason"`
 	SuspendedAt    int64    `db:"suspended_at" json:"suspended_at"`
 	SuspendLocked  bool     `db:"suspend_locked" json:"suspend_locked"` // only an administrator may unsuspend
+	MailOut        string   `db:"mail_out" json:"mail_out"`             // allow | suspend | hold: outgoing mail
 	BWLifted       string   `db:"bw_lifted" json:"-"`                   // month without that block
 	BWExceeded     bool     `db:"bw_exceeded" json:"bw_exceeded"`       // over the monthly traffic: the sites answer 509
 	SystemUser     bool     `db:"system_user" json:"system_user"`

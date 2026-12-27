@@ -510,6 +510,8 @@ func FirewallRules(sshPorts []string, full, web bool) string {
 	return firewallRules(FirewallPorts(sshPorts, full, web, true), web)
 }
 
+// Security software sends visitors it does not trust from an open port to a
+// page of its own on another one; "ct status dnat" lets them reach it.
 func firewallRules(tcp []string, web bool) string {
 	udp := ""
 	if web {
@@ -530,8 +532,9 @@ table inet xpanel {
         ip saddr @blocklist4 drop
         ip6 saddr @blocklist6 drop
         meta l4proto { icmp, ipv6-icmp } accept
-        tcp dport { %s } accept
-%s    }
+        tcp dport { %[1]s } accept
+        ct status dnat meta l4proto tcp ct original proto-dst { %[1]s } accept
+%[2]s    }
 }
 `, strings.Join(tcp, ", "), udp)
 }

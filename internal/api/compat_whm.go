@@ -18,6 +18,9 @@ import (
 // Functions for administrators (whmapi1, /json-api/ on the administration port).
 var whmFuncs map[string]func(*compatCall) (any, error)
 
+// compatSecurity adds the functions of compat_security.go.
+var compatSecurity func()
+
 func init() {
 	whmFuncs = map[string]func(*compatCall) (any, error){
 		"version":                        whmVersion,
@@ -52,6 +55,7 @@ func init() {
 		"php_get_handlers":               whmPHPHandlers,
 		"php_set_handler":                whmPHPSetHandler,
 	}
+	compatSecurity()
 }
 
 type compatAcct struct {

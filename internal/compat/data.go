@@ -44,8 +44,8 @@ type Account struct {
 	Limits  map[string]string `json:"limits"` // MAXPOP and so on
 	Domains []Domain          `json:"domains"`
 	Resells bool              `json:"resells,omitempty"`  // may have accounts of its own
-	OutStop []string          `json:"out_stop,omitempty"` // mailboxes that may not send
-	OutHold []string          `json:"out_hold,omitempty"` // mailboxes whose mail waits
+	OutStop []string          `json:"out_stop,omitempty"` // mailboxes that may not send, or the account
+	OutHold []string          `json:"out_hold,omitempty"` // mailboxes whose mail waits, or the account
 	DBs     []string          `json:"dbs,omitempty"`
 	// DBUsers: the databases each database user may open
 	DBUsers map[string][]string `json:"db_users,omitempty"`
@@ -119,7 +119,7 @@ func Write(l []Account) error {
 	clean(Var+"/suspended", off)
 	clean(Var+"/userdata", keep)
 	cleanMaps(maps)
-	return nil
+	return linkDomlogs(l)
 }
 
 // More lists: the package of every account, where every domain is, and who
@@ -330,6 +330,7 @@ type Server struct {
 	IP          string   `json:"ip"`
 	Email       string   `json:"email"`
 	Nameservers []string `json:"nameservers"`
+	BruteForce  bool     `json:"brute_force"` // the protection is on
 
 	Packages map[string]map[string]string `json:"packages"` // name: QUOTA, MAXPOP ...
 	DB       string                       `json:"-"`        // version of the database server, e.g. 10.11; filled in by the agent
@@ -343,6 +344,9 @@ const (
 // WriteServer renews /etc/wwwacct.conf unless somebody else wrote it.
 func WriteServer(v Server) error {
 	if err := writePackages(v.Packages); err != nil {
+		return err
+	}
+	if err := errors.Join(writeHulk(v.BruteForce), CopyApps()); err != nil {
 		return err
 	}
 	if err := writeConfig(v.DB); err != nil {

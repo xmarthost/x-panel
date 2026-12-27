@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -153,13 +154,47 @@ func (a *Agent) mailboxRestrict(ctx context.Context, p rpc.MailRestrict) (rpc.Ma
 		_, _ = run(ctx, nil, "doveadm", "kick", addr)
 	}
 	if r2 && send == "" {
-		res.Released = a.releaseHeld(ctx, addr)
+		res.Released = a.releaseHeld(ctx, func(env string) bool { return sentBy(env, addr) })
 	}
 	return res, nil
 }
 
-// releaseHeld puts messages this mailbox sent while on hold back in the queue.
-func (a *Agent) releaseHeld(ctx context.Context, addr string) int {
+// mailUnhold sends what waits from the mailboxes and programs of an account.
+func (a *Agent) mailUnhold(ctx context.Context, p rpc.MailUnhold) (rpc.MailRestrictResult, error) {
+	if _, err := a.managedHome(p.User); err != nil {
+		return rpc.MailRestrictResult{}, err
+	}
+	p.Domains = slices.DeleteFunc(slices.Clone(p.Domains), func(d string) bool { return a.mustOwn(kindMail, d, p.User) != nil }) // without mail, or not theirs
+	defer a.lock("mail")()
+	boxes, err := readMap(filepath.Join(a.postfixDir(), mapNoSend), " ")
+	if err != nil {
+		return rpc.MailRestrictResult{}, err
+	}
+	return rpc.MailRestrictResult{Released: a.releaseHeld(ctx, func(env string) bool {
+		return sentByAccount(env, p) && !slices.ContainsFunc(boxes, func(kv [2]string) bool { return sentBy(env, kv[0]) }) // a mailbox on hold keeps waiting
+	})}, nil
+}
+
+// sentByAccount compares the login or, without one, the sender.
+func sentByAccount(envelope string, p rpc.MailUnhold) bool {
+	login, from := "", ""
+	for _, l := range strings.Split(envelope, "\n") {
+		l = strings.TrimSpace(l)
+		if v, ok := strings.CutPrefix(l, "named_attribute: sasl_username="); ok {
+			login = strings.TrimSpace(v)
+		} else if v, ok := strings.CutPrefix(l, "sender: "); ok {
+			from = strings.TrimSpace(v)
+		}
+	}
+	if login == "" {
+		login = from
+	}
+	local, d, _ := strings.Cut(strings.ToLower(login), "@")
+	return local == p.User && (d == "" || d == strings.ToLower(p.Hostname)) || slices.Contains(p.Domains, d)
+}
+
+// releaseHeld puts messages that wait back in the queue.
+func (a *Agent) releaseHeld(ctx context.Context, mine func(envelope string) bool) int {
 	if !have("postqueue") || !have("postcat") || !have("postsuper") {
 		return 0
 	}
@@ -173,7 +208,7 @@ func (a *Agent) releaseHeld(ctx context.Context, addr string) int {
 	n := 0
 	for _, id := range heldIDs([]byte(out)) {
 		env, err := run(ctx, nil, "postcat", "-qe", id)
-		if err != nil || !sentBy(env, addr) {
+		if err != nil || !mine(env) {
 			continue
 		}
 		if _, err := run(ctx, nil, "postsuper", "-H", id); err != nil {
@@ -204,7 +239,7 @@ func heldIDs(b []byte) []string {
 }
 
 // sentBy looks for the login name in the envelope records of a message.
-func sentBy(envelope, addr string) bool {
+func sentBy(envelope string, addr string) bool {
 	for _, l := range strings.Split(envelope, "\n") {
 		if v, ok := strings.CutPrefix(strings.TrimSpace(l), "named_attribute: sasl_username="); ok && strings.EqualFold(strings.TrimSpace(v), addr) {
 			return true

@@ -2,6 +2,27 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.0 — 2026-12-27 (unsigned test release)
+
+Security software made for cPanel servers, such as xPGuard, works after its normal installation.
+
+### Added
+- `conf.d/modsec2.conf` loads `conf.d/modsec/modsec2.user.conf` and `modsec2.cpanel.conf`: rules of other software work. xPanel does not change those files.
+- `/usr/local/cpanel/logs/login_log` with the failed logins of the panel, `/var/cpanel/hulkd/enabled`, and the log of every site as `/etc/apache2/logs/domlogs/DOMAIN`.
+- `/scripts/suspendacct` and `/scripts/unsuspendacct`.
+- `whmapi1`: the functions for ModSecurity vendors, for the lists of the brute-force protection, and to suspend or hold the outgoing mail of an account.
+- `iptables`, `ipset` and `conntrack` are installed with the compatibility layer.
+
+### Changed
+- The OWASP rules of the server are left out while other software brings its own copy, or works without them and no site uses them.
+- Pages of plugins that ask for the frame of the panel open inside the panel.
+
+### Fixed
+- `/scripts/restartsrv_httpd --check` restarted the web server. It checks the configuration now; a restart with a broken configuration is refused.
+- Plugins whose registration only root can read were missing in the menu.
+- The firewall blocked visitors that security software sends to a page of its own, for example a CAPTCHA.
+- After a change of the mail settings xPanel waits until the spam filter answers again.
+
 ## 1.7.1 — 2026-12-26 (unsigned test release)
 
 ### Fixed

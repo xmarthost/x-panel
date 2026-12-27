@@ -2,6 +2,23 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.0
+
+The cause was looked for on the test VPS, where xPGuard was installed on 1.7.1 and its web rules, CAPTCHA and page did not work.
+
+| Check | Result | Notes |
+|---|---|---|
+| Rules in `modsec/modsec2.user.conf` work on a site | PASS | VM with Apache: attack 406, normal page 200 |
+| A second copy of the OWASP rules | PASS | VM: ours are left out, `httpd -t` is fine, and they come back afterwards |
+| `/scripts/restartsrv_httpd --check` | PASS | VM: nothing restarts. A broken file is refused and the web server stays up |
+| Registration of a plugin that only root can read | PASS | VM |
+| Visitor redirected from an open port to a page on another port | PASS | VM: no answer with the rules of 1.7.1, the page with the new ones |
+| `login_log`, logs of the sites by name, `iptables`, `ipset`, `conntrack` | PASS | VM |
+| `/scripts/suspendacct`, `unsuspendacct` | PASS | VM |
+| Outgoing mail of an account held, released, suspended, allowed; other accounts not touched | PASS | VM, mail of programs and over SMTP |
+| ModSecurity vendors and brute-force lists with `whmapi1` | PASS | Automatic tests; reading the vendors also in the VM. A new vendor from its address: NOT RUN |
+| Upgrade 1.7.1 to 1.8.0 on the test VPS, xPGuard there | NOT RUN | Done after the release |
+
 ## 1.7.1
 
 | Check | Result | Notes |
@@ -9,7 +26,7 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Upgrade 1.6.0 to 1.7.0 with CloudLinux and LiteSpeed | PASS | Test VPS: services of the panel, web, mail and databases active |
 | CloudLinux Manager under Server Configuration | PASS | Test VPS |
 | `/scripts/pkgacct` with CloudLinux and LiteSpeed | PASS | Test VPS |
-| `/scripts/restorepkg --force` there | NOT RUN | Started; the session of the browser ended before the result |
+| `/scripts/restorepkg --force` there | PASS | Test VPS; checked after the release |
 | First line of the terminal | PASS | VM, also when the page is only 20 pixels wide for a moment. FAIL with 1.7.0 on the test VPS |
 
 ## 1.7.0

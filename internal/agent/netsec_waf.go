@@ -227,6 +227,9 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 	}
 	if pr.Server == "apache" {
 		bk = append(bk, backupFile(wp(wafApacheBaseConf)))
+		if b := backupFile(wp(ea4.ModSecConf)); b.had {
+			bk = append(bk, b)
+		}
 		if b := backupFile(wp(wafApacheBaseRHEL)); b.had {
 			bk = append(bk, b)
 		}
@@ -248,6 +251,12 @@ func (a *Agent) wafApply(ctx context.Context, p rpc.NetsecWafApplyParams) (rpc.N
 		if err := wafWriteAtomic(wp(snipPath), []byte(snippet)); err != nil {
 			rollback()
 			return res, errf("waf_write_failed", "cannot write WAF include")
+		}
+	}
+	if pr.Server == "apache" && wafPrefix == "" { // the first site with rules of the server needs them loaded
+		if err := ea4.ModSecSync(); err != nil {
+			rollback()
+			return res, errf("waf_write_failed", "cannot write the ModSecurity base config")
 		}
 	}
 	if p.Vhost != nil {

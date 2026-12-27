@@ -68,11 +68,11 @@ var tools = map[string][]string{
 	"restartsrv_apache_php_fpm": {Base + "/scripts/restartsrv_apache_php_fpm"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
 	"restartsrv_mysql": {Base + "/scripts/restartsrv_mysql"}, "rebuild_dbmap": {Base + "/scripts/rebuild_dbmap"},
 	"update_local_rpm_versions": {Base + "/scripts/update_local_rpm_versions"}, "register_hooks": {Base + "/bin/register_hooks"},
-	"startcpsrvd": {Base + "/etc/init/startcpsrvd"}, "distro_changed_hook": {Base + "/scripts/distro_changed_hook"},
+	"suspendacct": {Base + "/scripts/suspendacct"}, "unsuspendacct": {Base + "/scripts/unsuspendacct"}, "startcpsrvd": {Base + "/etc/init/startcpsrvd"}, "distro_changed_hook": {Base + "/scripts/distro_changed_hook"},
 }
 
 var dirs = []string{Base, Base + "/Cpanel", Base + "/Cpanel/Config", Base + "/Cpanel/Config/Httpd", Base + "/Whostmgr", Templates, Templates + "/master_templates", Base + "/bin", Base + "/scripts", Base + "/3rdparty", Base + "/3rdparty/bin", Base + "/php", CGI, Icons, Theme, Items, Theme + "/branding",
-	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata", Var + "/suspended", dbMaps, rpmVersions, Base + "/base/3rdparty", WebReg}
+	Var, Apps, Var + "/users", Var + "/packages", Var + "/userdata", Var + "/suspended", dbMaps, rpmVersions, Base + "/base/3rdparty", WebReg, Base + "/logs", Var + "/hulkd"}
 
 func Active() bool { _, err := os.Stat(p(Marker)); return err == nil }
 
@@ -174,10 +174,12 @@ func folders() []string {
 
 // MissingInstall is the command that installs what plugins expect on a server,
 // nil when it is there: the Perl Template Toolkit for their pages, and the
-// commands "service" and "chkconfig" (LiteSpeed switches the web server with them).
+// commands "service" and "chkconfig" (LiteSpeed switches the web server with them),
+// and the ones security software sets firewall rules with.
 func MissingInstall() []string {
 	_, dnf := exec.LookPath("dnf")
 	var pk []string
+	need := map[string]string{"iptables": "iptables", "ipset": "ipset", "conntrack": "conntrack"} // security software sets its own firewall rules with them
 	if exec.Command("/usr/bin/perl", "-MTemplate", "-MJSON", "-MJSON::PP", "-MJSON::XS", "-MCGI", "-MIPC::Open3", "-Mexperimental", "-MMath::BigInt", "-e", "1").Run() != nil {
 		if dnf != nil {
 			pk = append(pk, "libtemplate-perl", "libjson-perl", "libjson-xs-perl", "libcgi-pm-perl")
@@ -186,10 +188,11 @@ func MissingInstall() []string {
 		}
 	}
 	if dnf == nil {
-		for cmd, name := range map[string]string{"service": "initscripts-service", "chkconfig": "chkconfig"} {
-			if _, err := exec.LookPath(cmd); err != nil {
-				pk = append(pk, name)
-			}
+		need["service"], need["chkconfig"], need["iptables"], need["conntrack"] = "initscripts-service", "chkconfig", "iptables-nft", "conntrack-tools"
+	}
+	for cmd, name := range need {
+		if _, err := exec.LookPath(cmd); err != nil {
+			pk = append(pk, name)
 		}
 	}
 	if pk == nil {
@@ -244,6 +247,9 @@ func On() error {
 			_ = os.Remove(p(f))
 		}
 	}
+	if err := errors.Join(loginLog(), CopyApps()); err != nil {
+		return err
+	}
 	sort.Strings(list)
 	return write(Marker, []byte(strings.Join(list, "\n")+"\n"), 0o644)
 }
@@ -280,6 +286,12 @@ func Off() error {
 	if err := os.Remove(p(Marker)); err != nil {
 		return err
 	}
+	_ = os.RemoveAll(p(appCopies))
+	if t, err := os.Readlink(p(LoginLog)); err == nil && t == LoginFile {
+		_ = os.Remove(p(LoginLog))
+	}
+	cleanDomlogs(nil)
+	_ = os.Remove(p(hulkOn))
 	l := folders()
 	for i := len(l) - 1; i >= 0; i-- {
 		_ = os.Remove(p(l[i])) // only when empty
@@ -414,6 +426,45 @@ func ParseApp(b []byte) (App, error) {
 	return a, nil
 }
 
+// appCopies has what a plugin has registered with a file that only root can
+// read; the panel does not run as root.
+const appCopies = Apps + "/.xpanel"
+
+// CopyApps renews the copies. Only root can do it.
+func CopyApps() error {
+	l, _ := filepath.Glob(p(Apps) + "/*.conf")
+	keep := []string{}
+	for _, f := range l {
+		fi, err := os.Stat(f)
+		if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm()&0o004 != 0 || fi.Size() > 64<<10 {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		if a, err := ParseApp(b); err != nil || a.Name+".conf" != filepath.Base(f) {
+			continue
+		}
+		keep = append(keep, filepath.Base(f))
+		if old, err := os.ReadFile(p(appCopies + "/" + filepath.Base(f))); err == nil && string(old) == string(b) {
+			continue
+		}
+		if err := write(appCopies+"/"+filepath.Base(f), b, 0o644); err != nil {
+			return err
+		}
+	}
+	old, _ := os.ReadDir(p(appCopies)) //nolint:errcheck // not there: nothing to remove
+	for _, e := range old {
+		if !slices.Contains(keep, e.Name()) {
+			if err := os.Remove(p(appCopies + "/" + e.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // Registered lists the applications of a service.
 func Registered(service string) []App {
 	out := []App{}
@@ -421,6 +472,9 @@ func Registered(service string) []App {
 	sort.Strings(l)
 	for _, f := range l {
 		b, err := os.ReadFile(f)
+		if errors.Is(err, fs.ErrPermission) {
+			b, err = os.ReadFile(p(appCopies + "/" + filepath.Base(f)))
+		}
 		if err != nil {
 			continue
 		}
@@ -509,7 +563,7 @@ func ThemeItems() []App {
 			if !strings.HasPrefix(entry, "/") {
 				entry = ThemePath + "/" + entry
 			}
-			full := strings.Contains(entry, ".live.") && !strings.HasSuffix(entry, ".pl") // pages without the frame of the other panel
+			full := strings.Contains(entry, ".live.") && !strings.HasSuffix(entry, ".pl") && !asksFrame(entry) // pages with a frame of their own
 			out = append(out, App{Name: m["file"], Full: full, Service: "cpaneld", Title: orS(langText(m["itemdesc"]), m["file"]), Entry: entry, Group: m["group"], Feature: m["feature"], Icon: icon(m["file"]), Target: m["target"]})
 		}
 	}
@@ -518,6 +572,19 @@ func ThemeItems() []App {
 		out[i].InGroup = groups[out[i].Group]
 	}
 	return out
+}
+
+// asksFrame: the page has the panel draw its top and bottom, so it belongs
+// inside the panel.
+func asksFrame(entry string) bool {
+	path, _, _ := strings.Cut(entry, "?")
+	f := p(Theme) + strings.TrimPrefix(path, ThemePath)
+	fi, err := os.Stat(f)
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() > 256<<10 {
+		return false
+	}
+	b, err := os.ReadFile(f)
+	return err == nil && strings.Contains(string(b), "->header(")
 }
 
 var reLangText = regexp.MustCompile(`^\$LANG\{['"]?(.*?)['"]?\}$`)
@@ -636,7 +703,7 @@ func Tool(name string, args []string, out io.Writer) (code int, handled bool) {
 		if !found {
 			return fail(errors.New(n + " is not registered"))
 		}
-		if err := os.Remove(p(Apps + "/" + n + ".conf")); err != nil {
+		if err := errors.Join(os.Remove(p(Apps+"/"+n+".conf")), CopyApps()); err != nil {
 			return fail(err)
 		}
 		fmt.Fprintln(out, n, "unregistered")

@@ -49,6 +49,7 @@ func (s *Server) mountUsagexAdmin(r chi.Router) {
 	s.mountConfCluster(r)
 	s.mountVirusConf(r)
 	s.mountBrute(r)
+	s.mountOutgoing(r)
 	s.opPerm(r, rbac.AccountsRead, "GET", "/admin/bandwidth", tg, "Bandwidth per account and domain for a month (?month=YYYY-MM; resellers see own accounts)", nil, s.h(s.adminBandwidth))
 	s.opPerm(r, rbac.ServerWrite, "POST", "/admin/bandwidth/collect", tg, "Parse new domain-log lines now", nil, s.h(s.bandwidthCollectNow))
 	s.opPerm(r, rbac.AccountsWrite, "PUT", "/admin/accounts/{id}/waf/{domain}", tg, "Set (and optionally lock) the WAF mode of a managed account's domain", AdminWAFReq{}, s.h(s.adminAccountWAFPut))

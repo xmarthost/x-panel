@@ -24,6 +24,8 @@ with the EasyApache 4 packages, so plugins that need it require a server with Ea
 | `/templates/PLUGIN/...` | Pictures, scripts and texts next to the templates of a registered plugin |
 | `bin/manage_hooks` | Commands that run when something happens (below) |
 | `scripts/rebuildhttpdconf`, `restartsrv_httpd`, `restartsrv_apache_php_fpm`, `update_apachectl`, `bin/rebuild_phpconf` | Our own generator and service actions |
+| `scripts/restartsrv_httpd --check`, `--status`, `--graceful` | Checks the configuration only; state; reload |
+| `scripts/suspendacct USER [REASON] [1]`, `unsuspendacct USER` | The same as in the panel |
 | `whmapi1`, `uapi`, `cpapi2` | API functions on the command line, YAML or JSON |
 | `:2087/json-api/FUNCTION`, `:2083/execute/MODULE/FUNCTION` | The same over HTTPS with an API token |
 | `/etc/userdomains`, `/etc/trueuserdomains`, `/etc/trueuserowners`, `/etc/wwwacct.conf`, `/var/cpanel/users`, `/var/cpanel/userdata` | Written from the panel's database, never read back. Accounts cannot read the lists of the server |
@@ -66,3 +68,24 @@ Perl modules as hooks are not supported.
 Softaculous 6.5.2 with its own, unchanged installer on AlmaLinux 9: administration page, account page, and WordPress
 installed, opened, logged in, backed up, updated from 7.1.5 to 7.2 and removed by an ordinary account. Its second product
 Backuply installs; its page for accounts is not offered, because it wants to run as a user of its own.
+
+## Security software
+
+| Path | What it is |
+|---|---|
+| `/etc/apache2/conf.d/modsec2.conf` | Written by xPanel. Loads `/etc/apache2/xpanel-modsec.conf` (our base settings), then the next two files |
+| `/etc/apache2/conf.d/modsec/modsec2.user.conf`, `modsec2.cpanel.conf` | Belong to the administrator and to other software. xPanel makes the first one empty and never changes it |
+| `/etc/apache2/conf.d/x-xpanel-modsec.conf` | Settings chosen in ModSecurity Configuration. Read last, so they count |
+| `/usr/local/cpanel/logs/login_log` | Failed logins of the panel; written to `/var/log/xpanel/api/login_log`, a new file at 20 MB |
+| `/etc/apache2/logs/domlogs/DOMAIN` | Link to the access log of the site |
+| `/var/cpanel/hulkd/enabled` | There while the brute-force protection is on |
+
+The OWASP rules of the server are not loaded while `modsec2.user.conf` leads to another copy of them: the same rule twice stops
+Apache. They are also left out while other software has rules there, no site uses the ones of the server and nothing was chosen in
+the panel. This is looked at before every `restartsrv_httpd` and once an hour.
+
+Rules in `iptables` and `ipset` belong to the software that made them; xPanel uses its own nftables table (`inet xpanel`). A connection
+redirected from an open port to another local port is let through.
+
+`suspend_outgoing_email` refuses mail of the account's domains and programs, `hold_outgoing_email` keeps it in the queue until
+`release_outgoing_email`.

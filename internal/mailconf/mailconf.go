@@ -109,9 +109,32 @@ type Conf struct {
 	HourlyDefault   int            `json:"hourly_default"`   // recipients per domain and hour, 0 = no limit
 	Hourly          map[string]int `json:"hourly"`           // domains with their own limit; 0 = none
 	HourlyPercent   int            `json:"hourly_percent"`   // queue up to this share of the limit, then refuse
+	OutStop         []Sender       `json:"out_stop"`         // accounts that may not send
+	OutHold         []Sender       `json:"out_hold"`         // accounts whose mail waits in the queue
 
 	Extra []Param             `json:"extra"` // the advanced editor
 	Rules map[string]OwnRules `json:"rules"` // by stage: connect | helo | mail | rcpt | data | end
+}
+
+// Sender is an account with its mail domains.
+type Sender struct {
+	User    string   `json:"user"`
+	Domains []string `json:"domains"`
+}
+
+var reSender = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+
+// senders are the names the mail filter looks for: the domains, and the
+// address programs of the account send with when they name none.
+func senders(l []Sender, host string) map[string]bool {
+	out := map[string]bool{}
+	for _, x := range l {
+		out[x.User+"@"+strings.ToLower(host)] = true
+		for _, d := range x.Domains {
+			out[d] = true
+		}
+	}
+	return out
 }
 
 // OwnRules stand before and after the rules of the panel.
@@ -342,6 +365,11 @@ func (c *Conf) Check() error {
 		a, err := netip.ParseAddr(r.IP)
 		if validate.Domain(r.Domain) != nil || r.IP != "" && (err != nil || a.Zone() != "") || r.Helo != "" && validate.Domain(r.Helo) != nil {
 			return &Err{"routes", r.Domain}
+		}
+	}
+	for _, x := range slices.Concat(c.OutStop, c.OutHold) {
+		if !reSender.MatchString(x.User) || slices.ContainsFunc(x.Domains, func(d string) bool { return validate.Domain(d) != nil }) {
+			return &Err{"senders", x.User}
 		}
 	}
 	for d := range c.Hourly {
@@ -676,6 +704,16 @@ func Render(c *Conf, p Paths) Out {
 	set("minimal_backoff_time", strconv.Itoa(c.RetryMinutes)+"m")
 	set("queue_run_delay", strconv.Itoa(min(c.RetryMinutes, 5))+"m")
 
+	// ---- accounts that may not send: their programs cannot hand mail over either
+	submit := ""
+	if len(c.OutStop) > 0 {
+		for _, x := range c.OutStop {
+			submit += "!" + x.User + ","
+		}
+		submit += "static:anyone"
+	}
+	set("authorized_submit_users", submit)
+
 	// ---- suspended accounts
 	act := map[string]string{"discard": "discard:", "block": "error:5.2.1 This mailbox is suspended", "queue": "retry:4.2.1 This mailbox is suspended"}[c.SuspendedAction]
 	hold := []string{}
@@ -704,7 +742,11 @@ func (c *Conf) rspamd(o *Out, p Paths) {
 	if !c.GreyOn {
 		grey = "null"
 	}
-	add(loc+"actions.conf", "reject = "+reject+";\nadd_header = 6;\ngreylist = "+grey+";\n")
+	hold := ""
+	if len(c.OutHold) > 0 { // rspamd knows the action only when it is named here
+		hold = "quarantine = { flags = [\"no_threshold\"]; };\n"
+	}
+	add(loc+"actions.conf", "reject = "+reject+";\nadd_header = 6;\ngreylist = "+grey+";\n"+hold)
 	add(loc+"greylist.conf", fmt.Sprintf("enabled = %t;\ntimeout = %dmin;\nexpire = %dh;\nwhitelisted_ip = \"%s/xpanel/grey_ok.map\";\nwhitelist_symbols = [%s];\n", c.GreyOn, c.GreyDelay, c.GreyExpire, p.Rspamd, map[bool]string{true: `"R_SPF_ALLOW"`}[c.GreySPF]))
 	add(p.Rspamd+"/xpanel/grey_ok.map", strings.Join(append(slices.Concat(c.GreyTrusted, c.GreyKnown), ""), "\n"))
 	add(loc+"dkim.conf", fmt.Sprintf("enabled = %t;\n", c.DKIMVerify))
@@ -721,7 +763,8 @@ func (c *Conf) rspamd(o *Out, p Paths) {
 	}
 	add(p.Rules+"/0-server.conf", rule)
 	data := map[string]any{"out_score": c.OutScore, "dkim_reject": c.DKIMReject && c.DKIMVerify, "countries": append([]string{}, c.BlockCountries...), "trusted": append([]string{}, slices.Concat(c.TrustIPs, c.NoSpamCheck)...),
-		"own_ips": append([]string{}, c.OwnIPs...), "hourly": c.HourlyDefault, "percent": c.HourlyPercent, "domains": c.Hourly, "prefix": c.SpamPrefix}
+		"own_ips": append([]string{}, c.OwnIPs...), "hourly": c.HourlyDefault, "percent": c.HourlyPercent, "domains": c.Hourly, "prefix": c.SpamPrefix,
+		"stop": senders(c.OutStop, c.Hostname), "hold": senders(c.OutHold, c.Hostname)}
 	if c.Hourly == nil {
 		data["domains"] = map[string]int{}
 	}

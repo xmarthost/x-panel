@@ -13,10 +13,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"os/user"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -207,64 +205,7 @@ const actionFile = "# Managed by xPanel: check Apache and PHP after package chan
 	"alt-php*:any:[ ! -x /usr/local/bin/xpanel ] || /usr/local/bin/xpanel ea4-sync\n"
 
 // Emptied files of packages: their settings are for a server without nginx.
-var emptied = []string{"/etc/apache2/conf.d/cperror.conf", "/etc/apache2/conf.d/autoindex.conf", "/etc/apache2/conf.d/modsec2.conf"}
-
-// ModSecurity: the module, our base settings and the OWASP rules.
-const (
-	ModSecModule = "/usr/lib64/apache2/modules/mod_security2.so"
-	ModSecConf   = "/etc/apache2/conf.d/modsec2.xpanel.conf"
-	ModSecCRS    = "/etc/apache2/conf.d/modsec_vendor_configs/OWASP3"
-)
-
-const modSecBase = `# Managed by xPanel: base settings of ModSecurity. The engine is Off here and
-# switched on per domain by /etc/xpanel/waf/<domain>.conf.
-<IfModule security2_module>
-    SecRuleEngine Off
-    SecRequestBodyAccess On
-    SecRequestBodyLimit 13107200
-    SecRequestBodyNoFilesLimit 131072
-    SecRequestBodyLimitAction ProcessPartial
-    SecResponseBodyAccess Off
-    SecPcreMatchLimit 100000
-    SecPcreMatchLimitRecursion 100000
-    SecTmpDir /var/lib/xpanel-modsec
-    SecDataDir /var/lib/xpanel-modsec
-    SecAuditEngine RelevantOnly
-    SecAuditLogRelevantStatus "^(?:5|4(?!04))"
-    SecAuditLogParts ABIJDEFHZ
-    SecAuditLogType Serial
-    SecAuditLog logs/modsec_audit.log
-    SecDebugLog logs/modsec_debug.log
-    SecDebugLogLevel 0
-    SecArgumentSeparator &
-    SecCookieFormat 0
-	IncludeOptional ` + ModSecCRS + `/crs-setup.conf
-	IncludeOptional ` + ModSecCRS + `/rules/*.conf
-</IfModule>
-`
-
-// ModSecBase writes the base settings once; later changes are kept.
-func ModSecBase() error {
-	if _, err := os.Stat(ModSecModule); err != nil {
-		return nil
-	}
-	const dir = "/var/lib/xpanel-modsec"
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	if u, err := user.Lookup("nobody"); err == nil {
-		uid, _ := strconv.Atoi(u.Uid) //nolint:errcheck
-		gid, _ := strconv.Atoi(u.Gid) //nolint:errcheck
-		if err := os.Chown(dir, uid, gid); err != nil {
-			return err
-		}
-	}
-	if _, err := os.Stat(ModSecConf); err == nil {
-		return nil
-	}
-	_, err := write(ModSecConf, modSecBase)
-	return err
-}
+var emptied = []string{"/etc/apache2/conf.d/cperror.conf", "/etc/apache2/conf.d/autoindex.conf"}
 
 // Packages are installed on a new server.
 func Packages() []string {
@@ -337,6 +278,19 @@ func link(target, path string) error {
 	return os.Symlink(target, path)
 }
 
+// Domlogs is where other software looks for the log of a site, by its name
+// alone. The links in it follow the accounts (compat.Write).
+const Domlogs = "/var/log/apache2/domlogs"
+
+func domlogs() error {
+	if fi, err := os.Lstat(root + Domlogs); err == nil && fi.Mode()&os.ModeSymlink != 0 { // until 1.7.1 the folder with all logs
+		if err := os.Remove(root + Domlogs); err != nil {
+			return err
+		}
+	}
+	return os.MkdirAll(root+Domlogs, 0o711)
+}
+
 var reRepoHead = regexp.MustCompile(`(?m)^\[cl-ea4[^\]]*\]\s*$`)
 
 // keepGlueOut writes the same exceptions into the EasyApache 4 repositories of
@@ -390,8 +344,10 @@ func Configure() error {
 			return err
 		}
 	}
+	if err := domlogs(); err != nil {
+		return err
+	}
 	for _, l := range [][2]string{
-		{"/var/log/xpanel/domlogs", "/var/log/apache2/domlogs"},
 		{"/etc/apache2/conf", "/usr/local/apache/conf"}, {"/etc/apache2/conf.d", "/usr/local/apache/conf.d"},
 		{"/etc/apache2/logs", "/usr/local/apache/logs"}, {"/etc/apache2/logs/domlogs", "/usr/local/apache/domlogs"},
 		{"/etc/apache2/modules", "/usr/local/apache/modules"}, {"/etc/apache2/bin", "/usr/local/apache/bin"},

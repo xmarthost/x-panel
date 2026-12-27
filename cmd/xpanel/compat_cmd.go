@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 )
 
 func compatCmd(args []string) int {
@@ -193,7 +195,24 @@ func compatTool(args []string) int {
 			return ea4Rebuild()
 		}
 		return sys("systemctl", "reload", httpdUnit())
+	case "suspendacct", "unsuspendacct":
+		return compatSuspend(name, args)
 	case "restartsrv_httpd":
+		if slices.Contains(args, "--status") {
+			return sys("systemctl", "status", "--no-pager", "--lines=0", httpdUnit())
+		}
+		if err := ea4.ModSecSync(); err != nil {
+			return fail(err)
+		}
+		test := sys("/usr/sbin/"+httpdTest(), "-t")
+		switch {
+		case slices.Contains(args, "--check"): // looks at the configuration only
+			return test
+		case test != 0:
+			return fail(errors.New("the configuration is not valid; the web server was not restarted"))
+		case slices.Contains(args, "--graceful"):
+			return sys("systemctl", "reload", httpdUnit())
+		}
 		return sys("systemctl", "restart", httpdUnit())
 	case "restartsrv_mysql":
 		l, err := distro.Detect()
@@ -252,6 +271,48 @@ func compatPHPConf(args []string) int {
 		fmt.Printf("%v SAPI: fcgi\n", v)
 	}
 	return 0
+}
+
+// compatSuspend: USER [REASON] [1], where 1 lets only an administrator end it.
+func compatSuspend(name string, args []string) int {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		if name == "suspendacct" {
+			name += " USER [REASON] [1]\nWith 1 only an administrator can unsuspend the account"
+		} else {
+			name += " USER"
+		}
+		fmt.Fprintln(os.Stderr, "Usage: "+name)
+		return 1
+	}
+	in, word := url.Values{"user": {args[0]}}, "active again"
+	if name == "suspendacct" {
+		word = "suspended"
+		if len(args) > 1 {
+			in.Set("reason", args[1])
+		}
+		if len(args) > 2 && args[2] == "1" {
+			in.Set("disallowun", "1")
+		}
+	}
+	m, err := compatAsk("whm", "", name, "", in)
+	if err == nil {
+		if md, _ := m["metadata"].(map[string]any); md == nil || fmt.Sprint(md["result"]) != "1" {
+			err = fmt.Errorf("%v", md["reason"])
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Println(args[0], "is", word)
+	return 0
+}
+
+func httpdTest() string {
+	if httpdUnit() == "apache2" {
+		return "apache2ctl"
+	}
+	return "httpd"
 }
 
 func httpdUnit() string {

@@ -294,8 +294,29 @@ func (a *Agent) mailConfApply(ctx context.Context, c mailconf.Conf) (rpc.MailxSt
 		if err := a.systemctl(ctx, "restart", a.L.RspamdUnit); err != nil {
 			return res, errf("action_failed", "rspamd restart failed")
 		}
+		milterReady(ctx)
 	}
 	return rpc.MailxStatus{Status: "active"}, nil
+}
+
+var milterWait = 20 * time.Second // tests
+
+// milterReady waits until the mail filter answers again: mail that comes
+// before is not checked.
+func milterReady(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, milterWait)
+	defer cancel()
+	d := net.Dialer{Timeout: time.Second}
+	for ctx.Err() == nil {
+		if c, err := d.DialContext(ctx, "tcp", "127.0.0.1:11332"); err == nil {
+			_ = c.Close()
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
 }
 
 // setMain writes the parameters and the transports with an address of their own.

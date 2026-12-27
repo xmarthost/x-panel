@@ -68,6 +68,12 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 				a.Limits = map[string]string{"MAXPOP": lim(p.MaxEmail, ""), "MAXSQL": lim(p.MaxDB, ""), "MAXFTP": lim(p.MaxFTP, ""), "MAXSUB": lim(p.MaxSubdomains, ""), "MAXPARK": lim(p.MaxAliases, ""), "MAXADDON": lim(p.MaxDomains, ""), "MAXLST": lim(p.MaxLists, ""), "BWLIMIT": lim(p.BandwidthMB, "")}
 			}
 		}
+		switch u.MailOut {
+		case "hold":
+			a.OutHold = append(a.OutHold, u.Username)
+		case "suspend":
+			a.OutStop = append(a.OutStop, u.Username)
+		}
 		for _, b := range boxes {
 			if b.UserID == u.ID && b.OutMode == "hold" {
 				a.OutHold = append(a.OutHold, b.Email)
@@ -109,7 +115,7 @@ func (s *Server) compatData(ctx context.Context) (rpc.CompatSync, error) {
 		}
 		out.Accounts = append(out.Accounts, a)
 	}
-	out.Server = compat.Server{Hostname: s.Cfg.Hostname, IP: s.serverIP(), Email: s.Store.Get("contact_email", ""), Nameservers: s.nameservers()}
+	out.Server = compat.Server{Hostname: s.Cfg.Hostname, IP: s.serverIP(), Email: s.Store.Get("contact_email", ""), Nameservers: s.nameservers(), BruteForce: s.bruteConf().On}
 	out.Server.Packages = map[string]map[string]string{}
 	for _, p := range pk {
 		kv := map[string]string{}

@@ -29,7 +29,7 @@ var (
 	reProducer     = regexp.MustCompile(`ver:'OWASP_CRS/([0-9.]+)'`)
 )
 
-const crsOffMark = "# switched off in xPanel: "
+const crsOffMark = ea4.CRSOffMark
 
 func (a *Agent) modsecVendors() string { return wp(filepath.Join(modsecDir, "vendors")) }
 
@@ -40,6 +40,9 @@ func modsecState() modsec.State {
 		if json.Unmarshal(b, &x) == nil && x.Clean() == nil {
 			return x
 		}
+	}
+	if h := ea4.ReadHook(); wafPrefix == "" && h.Rules && h.Engine != "" { // rules of other software have switched it on
+		s.Engine, s.Vendor(modsec.CRS).On = h.Engine, ea4.CRSOn(nil)
 	}
 	return s
 }
@@ -101,27 +104,6 @@ func (a *Agent) modsecGet(ctx context.Context, _ rpc.Empty) (rpc.ModSec, error) 
 	return r, nil
 }
 
-// crsSwitch comments the distribution's include line of the built-in rules in or out.
-func crsSwitch(conf string, marks []string, on bool) string {
-	l := strings.Split(conf, "\n")
-	for i, x := range l {
-		t := strings.TrimSpace(x)
-		plain := strings.TrimPrefix(t, crsOffMark)
-		if !strings.HasPrefix(plain, "Include") || !slices.ContainsFunc(marks, func(m string) bool { return strings.Contains(plain, m) }) {
-			continue
-		}
-		if on {
-			l[i] = "\t" + plain
-		} else {
-			l[i] = "\t" + crsOffMark + plain
-		}
-		if on && t == plain {
-			l[i] = x
-		}
-	}
-	return strings.Join(l, "\n")
-}
-
 // modsecApply writes the generated files for a state. Call it with the web lock held.
 func (a *Agent) modsecApply(ctx context.Context, s modsec.State) error {
 	if err := s.Clean(); err != nil {
@@ -145,12 +127,13 @@ func (a *Agent) modsecApply(ctx context.Context, s modsec.State) error {
 		if err := EnsureApacheModSecBase(); err != nil {
 			return err
 		}
+		on := s.Vendor(modsec.CRS).On && (wafPrefix != "" || ea4.CRSOn(&s))
 		for p, marks := range modsecCRSLines {
 			b, err := os.ReadFile(wp(p))
 			if err != nil {
 				continue
 			}
-			if n := crsSwitch(string(b), marks, s.Vendor(modsec.CRS).On); n != string(b) {
+			if n := ea4.CRSSwitch(string(b), marks, on); n != string(b) {
 				if err := wafWriteAtomic(wp(p), []byte(n)); err != nil {
 					return err
 				}

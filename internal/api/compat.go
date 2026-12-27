@@ -234,7 +234,8 @@ func (c *compatCall) log(kind, fn string, err error) {
 	_ = json.NewEncoder(f).Encode(line)
 }
 
-var compatWrites = map[string]bool{"createacct": true, "removeacct": true, "suspendacct": true, "unsuspendacct": true, "changepackage": true, "php_set_vhost_versions": true}
+var compatWrites = map[string]bool{"createacct": true, "removeacct": true, "suspendacct": true, "unsuspendacct": true, "changepackage": true, "php_set_vhost_versions": true,
+	"suspend_outgoing_email": true, "unsuspend_outgoing_email": true, "hold_outgoing_email": true, "release_outgoing_email": true}
 
 // ---- answers -----------------------------------------------------------------------
 

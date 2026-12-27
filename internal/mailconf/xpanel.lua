@@ -62,6 +62,32 @@ local function sender_domain(task)
   return d and d ~= "" and d:lower() or nil
 end
 
+-- accounts whose outgoing mail is stopped or waits
+local stop, hold = conf.stop or {}, conf.hold or {}
+if next(stop) ~= nil or next(hold) ~= nil then
+  rspamd_config:register_symbol({
+    name = "XPANEL_SENDER", type = "prefilter", priority = 6,
+    callback = function(task)
+      if not own(task) then return end
+      local from = task:get_from("smtp")
+      local addr = from and from[1] and from[1].addr and from[1].addr:lower() or ""
+      local names = { sender_domain(task) or "", addr, addr:match("@([^@]+)$") or "" }
+      for _, n in ipairs(names) do
+        if stop[n] then
+          task:set_pre_result("reject", "This account may not send mail", "xpanel")
+          return
+        end
+      end
+      for _, n in ipairs(names) do
+        if hold[n] then
+          task:set_pre_result("quarantine", "Outgoing mail of this account is on hold", "xpanel")
+          return
+        end
+      end
+    end,
+  })
+end
+
 -- mail per hour and domain; a recipient counts as one message. What is over
 -- the limit is remembered by message, so trying again does not count again.
 -- returns 0 = send, 1 = later, 2 = refuse

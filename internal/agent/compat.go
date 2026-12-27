@@ -31,6 +31,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/compat"
+	"github.com/xmarthost/x-panel/internal/ea4"
 )
 
 const (
@@ -140,6 +141,10 @@ func (a *Agent) compatSync(ctx context.Context, in rpc.CompatSync) (any, error) 
 	}
 	in.Server.DB = dbVersion(ctx)
 	if err := compat.WriteServer(in.Server); err != nil {
+		return nil, errf("action_failed", "%v", err)
+	}
+	defer a.lock("web")()
+	if err := ea4.ModSecSync(); err != nil { // security software may have added or removed its rules
 		return nil, errf("action_failed", "%v", err)
 	}
 	return rpc.Empty{}, nil

@@ -287,7 +287,7 @@ func TestFirewall(t *testing.T) {
 		t.Errorf("minimal ruleset opens DNS/FTP/webmail:\n%s", min)
 	}
 	full := FirewallRules([]string{"22", "2222"}, true, true)
-	for _, p := range []string{"2222", "2083", "2087", "2096", "25", "udp dport 53"} {
+	for _, p := range []string{"2222", "2083", "2087", "2096", "25", "udp dport 53", "ct status dnat meta l4proto tcp ct original proto-dst { "} {
 		if !strings.Contains(full, p) {
 			t.Errorf("%s missing", p)
 		}

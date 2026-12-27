@@ -115,6 +115,11 @@ const (
 // (msg="auth failure" ... ip=<addr>); never the password (H-1).
 func (s *Server) authFailure(r *http.Request, user, ip, reason string) {
 	s.Log.Warn("auth failure", "realm", realmOf(r), "user", truncLog(user), "ip", ip, "reason", reason)
+	service := cmpOr(map[string]string{RealmAdmin: "whostmgrd", RealmWebmail: "webmaild"}[realmOf(r)], "cpaneld")
+	text := map[string]string{"bad credentials": "user password incorrect"}[reason]
+	if err := compat.LoginFailed(s.Now(), service, ip, user, cmpOr(text, reason)); err != nil {
+		s.Log.Warn("login log", "err", err)
+	}
 }
 
 // truncLog shortens a client-supplied value for a log line only.

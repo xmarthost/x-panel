@@ -76,3 +76,22 @@ func TestHeldMail(t *testing.T) {
 		t.Fatal("wrong sender")
 	}
 }
+
+func TestSentByAccount(t *testing.T) {
+	p := rpc.MailUnhold{User: "alice", Hostname: "Server.e2e.test", Domains: []string{"alice.e2e.test"}}
+	for env, want := range map[string]bool{
+		"sender: x@other.test\nnamed_attribute: sasl_username=Info@alice.e2e.test\n": true,
+		"sender: alice@server.e2e.test\n":                                            true,
+		"sender: alice\n":                                                            true,
+		"sender: shop@alice.e2e.test\n":                                              true,
+		"sender: shop@alice.e2e.test\nnamed_attribute: sasl_username=b@bob.test\n":   false,
+		"sender: bob@server.e2e.test\n":                                              false,
+		"":                                                                           false,
+	} {
+		if sentByAccount(env, p) != want {
+			t.Errorf("%q: not %t", env, want)
+		}
+	}
+}
+
+func init() { milterWait = 0 }

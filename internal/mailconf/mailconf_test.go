@@ -159,3 +159,32 @@ func TestOwnRules(t *testing.T) {
 		t.Error(d)
 	}
 }
+
+func TestSenders(t *testing.T) {
+	c := base()
+	if v := param(Render(&c, paths), "authorized_submit_users"); v != "" {
+		t.Errorf("nobody is stopped: %q", v)
+	}
+	c.OutStop = []Sender{{User: "alice", Domains: []string{"alice.e2e.test"}}}
+	c.OutHold = []Sender{{User: "bob", Domains: []string{"bob.e2e.test"}}}
+	if err := c.Check(); err != nil {
+		t.Fatal(err)
+	}
+	o := Render(&c, paths)
+	if v := param(o, "authorized_submit_users"); v != "!alice,static:anyone" {
+		t.Error(v)
+	}
+	if !strings.Contains(file(o, "actions.conf"), "quarantine = {") || strings.Contains(file(Render(&Conf{}, paths), "actions.conf"), "quarantine") {
+		t.Error("the action for held mail")
+	}
+	j := file(o, "mail.json")
+	for _, w := range []string{`"alice.e2e.test": true`, `"alice@server.e2e.test": true`, `"bob.e2e.test": true`} {
+		if !strings.Contains(j, w) {
+			t.Errorf("%s missing in %s", w, j)
+		}
+	}
+	c.OutStop[0].User = "a,static:all"
+	if c.Check() == nil {
+		t.Error("a bad name was accepted")
+	}
+}
