@@ -79,6 +79,13 @@ func WritePages() error {
 			return err
 		}
 	}
+	// the same page by another name, see ea4.DefaultText
+	link := filepath.Join(PagesDir, "default.shtml")
+	if _, err := os.Lstat(link); errors.Is(err, fs.ErrNotExist) {
+		if err := os.Symlink("default.html", link); err != nil {
+			return err
+		}
+	}
 	// the look of the list of files of a folder without a start page
 	b, err := fs.ReadFile(FS, "pages/index.css")
 	if err != nil {

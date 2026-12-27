@@ -2,6 +2,12 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.1
+
+| Check | Result | Notes |
+|---|---|---|
+| Rules on names without a website under LiteSpeed, after the page was sent | PASS | Test VPS, the same configuration by hand: 403 in 12 of 12 requests, 1 of 12 before |
+
 ## 1.8.0
 
 The cause was looked for on the test VPS, where xPGuard was installed on 1.7.1 and its web rules, CAPTCHA and page did not work.
@@ -17,7 +23,9 @@ The cause was looked for on the test VPS, where xPGuard was installed on 1.7.1 a
 | `/scripts/suspendacct`, `unsuspendacct` | PASS | VM |
 | Outgoing mail of an account held, released, suspended, allowed; other accounts not touched | PASS | VM, mail of programs and over SMTP |
 | ModSecurity vendors and brute-force lists with `whmapi1` | PASS | Automatic tests; reading the vendors also in the VM. A new vendor from its address: NOT RUN |
-| Upgrade 1.7.1 to 1.8.0 on the test VPS, xPGuard there | NOT RUN | Done after the release |
+| Upgrade 1.7.1 to 1.8.0 on the test VPS with LiteSpeed and CloudLinux | PASS | The old files of 1.7.1 were taken over |
+| xPGuard there: attack on a site, its page, its modules | PASS | 403; scanner, firewall, address lists and web firewall report OK |
+| Its self-test on the address of the server | FAIL | 403 after a restart, 200 after LiteSpeed had sent the page once. Fixed in 1.8.1 |
 
 ## 1.7.1
 

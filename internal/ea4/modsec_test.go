@@ -90,3 +90,11 @@ func TestDomlogs(t *testing.T) {
 		t.Error("still a link", err)
 	}
 }
+
+func TestDefaultSite(t *testing.T) {
+	s := DefaultText("srv.e2e.test", "/c", "/k", "2083")
+	i, j := strings.Index(s, "/default.shtml [L]"), strings.Index(s, "/default.html [L]")
+	if i < 0 || j < i || strings.Count(s, "/default.shtml [L]") != 2 || !strings.Contains(s[:j], "<IfModule LiteSpeed>\n        <Directory") {
+		t.Error("the page of LiteSpeed must come first, for both ports")
+	}
+}

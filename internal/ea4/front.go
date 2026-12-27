@@ -142,7 +142,9 @@ func writeSites() error {
 	return err
 }
 
-// DefaultText are the sites for names that belong to no account.
+// DefaultText are the sites for names that belong to no account. LiteSpeed
+// sends a static file it has in memory without asking ModSecurity, so there the
+// page goes out as .shtml: security software tests its rules on this site.
 func DefaultText(host, cert, key string, userPort string) string {
 	body := `    ServerName ` + host + `
     DocumentRoot "` + pagesDir + `"
@@ -153,7 +155,14 @@ func DefaultText(host, cert, key string, userPort string) string {
     RewriteCond %{HTTP_HOST} ^` + strings.ReplaceAll(host, ".", `\.`) + `(:[0-9]+)?$ [NC]
     RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/)
     RewriteRule ^ https://` + host + `:` + userPort + `/ [R=302,L]
-    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|default\.html$)
+    <IfModule LiteSpeed>
+        <Directory "` + pagesDir + `">
+            Options IncludesNOEXEC
+        </Directory>
+        RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|default\.shtml$)
+        RewriteRule ^ /default.shtml [L]
+    </IfModule>
+    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|default\.s?html$)
     RewriteRule ^ /default.html [L]
 `
 	return `# Managed by xPanel: the first site answers for every name no account has

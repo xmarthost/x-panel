@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.1 — 2026-12-27 (unsigned test release)
+
+### Fixed
+- LiteSpeed answered requests to names without a website from memory, without the rules of ModSecurity. Security software took this for a firewall that does not work.
+
 ## 1.8.0 — 2026-12-27 (unsigned test release)
 
 Security software made for cPanel servers, such as xPGuard, works after its normal installation.
