@@ -7,6 +7,12 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Check | Result | Notes |
 |---|---|---|
 | Rules on names without a website under LiteSpeed, after the page was sent | PASS | Test VPS, the same configuration by hand: 403 in 12 of 12 requests, 1 of 12 before |
+| Upgrade 1.8.0 to 1.8.1 there; xPGuard's self-test | PASS | 24 of 24 requests refused, over HTTP and HTTPS, also after its own reload of the web server |
+| xPGuard in the menu and its pages, for the server and for an account | PASS | Its registration is readable by root only |
+| xPGuard reads `login_log` | PASS | Seen in its open files |
+| Its report after two minutes | PASS | Four modules OK, no alert; one real request with a false browser name refused |
+| Its CAPTCHA seen by a visitor from outside | NOT RUN | The same redirect was tested in the VM |
+| Its watch on outgoing spam | BLOCKED | It reads the log of Exim; xPanel sends mail with Postfix |
 
 ## 1.8.0
 
