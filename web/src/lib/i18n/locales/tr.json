@@ -6961,7 +6961,7 @@
 		"pw_done": "{user} parolası değiştirildi.",
 		"adopted": "Atandı. Yeni ad: {name}.",
 		"hosts_done": "Kaydedildi. Tüm hesapların girişleri güncelleniyor.",
-		"pma_desc": "phpMyAdmin'i bu sunucudaki tüm veritabanlarına erişimle açar. Arkasındaki giriş şimdi sizin için oluşturulur ve dört saat sonra kaldırılır.",
+		"pma_desc": "phpMyAdmin'i bu sunucudaki tüm veritabanlarına erişimle açar. Burada oturumunuz açık olduğu sürece açık kalır.",
 		"pma_open": "phpMyAdmin'i Aç",
 		"root_mysql": "MySQL'de root kullanıcısı yalnızca yerel soket üzerinden, sistem kullanıcısı root olarak ve parolasız giriş yapar. MySQL kullanıcı başına tek giriş yöntemine izin verir; bu nedenle burada parola belirlenemez.",
 		"root_desc": "Veritabanı kullanıcısı root için parola belirler. Panel ve sistem kullanıcısı root yerel soket üzerinden parolasız girmeye devam eder; parola yalnızca isteyen programlar için gerekir.",

@@ -6961,7 +6961,7 @@
 		"pw_done": "The password of {user} was changed.",
 		"adopted": "Assigned. The new name is {name}.",
 		"hosts_done": "Saved. The logins of all accounts are being updated.",
-		"pma_desc": "Opens phpMyAdmin with access to every database of this server. The login behind it is made for you now and removed after four hours.",
+		"pma_desc": "Opens phpMyAdmin with access to every database of this server. It stays open as long as you are logged in here.",
 		"pma_open": "Open phpMyAdmin",
 		"root_mysql": "On MySQL the user root logs in over the local socket only, as the system user root and without a password. MySQL allows one login method per user, so no password can be set here.",
 		"root_desc": "Sets a password for the database user root. The panel itself and the system user root keep logging in over the local socket without it, so you only need it for programs that ask for one.",
