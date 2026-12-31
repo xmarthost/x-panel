@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.4 — 2026-12-31 (unsigned test release)
+
+### Fixed
+- phpMyAdmin showed "Invalid token" after a double click, or in a tab that was still open when phpMyAdmin was opened again. Every tab stays signed in now, and a login that has ended says so and leads back to the panel.
+
 ## 1.8.3 — 2026-12-31 (unsigned test release)
 
 ### Fixed

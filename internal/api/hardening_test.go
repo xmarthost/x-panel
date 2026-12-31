@@ -850,6 +850,37 @@ func TestPMACleanup(t *testing.T) {
 	}
 }
 
+// A second opening must not end the login of the first; a database that is gone must.
+func TestPMASecondTab(t *testing.T) {
+	e := newEnv(t)
+	e.tenant("alice", "alice.test")
+	s := mustLogin(t, e, e.user, "alice", "")
+	if code, m := s.call("POST", "/api/v1/user/databases", map[string]any{"name": "one"}); code != 200 {
+		t.Fatal(code, m)
+	}
+	open := func() (pw string, drops int) {
+		e.ag.reset()
+		if code, m := s.call("POST", "/api/v1/user/phpmyadmin", nil); code != 200 {
+			t.Fatal(code, m)
+		}
+		var p rpc.DBUser
+		if err := json.Unmarshal(e.ag.find(rpc.MDBUserCreate)[0].Params, &p); err != nil {
+			t.Fatal(err)
+		}
+		return p.Password, len(e.ag.find(rpc.MDBUserDrop))
+	}
+	first, _ := open()
+	if again, drops := open(); again != first || drops != 0 {
+		t.Fatal("the first tab lost its login")
+	}
+	if _, err := e.srv.Store.DB.Exec(`DELETE FROM databases`); err != nil {
+		t.Fatal(err)
+	}
+	if later, drops := open(); later == first || drops != 1 {
+		t.Fatal("rights on a deleted database stayed")
+	}
+}
+
 // ---- AutoSSL renewal (CODE-6 / SYS-4) ---------------------------------------------------
 
 func TestAutoSSLRenewal(t *testing.T) {

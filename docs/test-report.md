@@ -2,6 +2,13 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.4
+
+| Check | Result | Notes |
+|---|---|---|
+| phpMyAdmin after a double click, in an old tab, in two browsers | PASS | VM; before: "Invalid token" for all but the newest |
+| The same on the test VPS (CloudLinux), and the page of an ended login | NOT RUN | Done after the release |
+
 ## 1.8.3
 
 | Check | Result | Notes |

@@ -143,7 +143,13 @@ $cfg['ShowDatabasesNavigationAsTree'] = true;
 	if err := in.writeFile(pmaDir+"/xpanel-signon.php", strings.Replace(`<?php
 // Managed by xPanel: exchanges a one-time panel token for DB credentials.
 $t = isset($_GET['token']) ? $_GET['token'] : '';
-if (!preg_match('/^[a-f0-9]{48}$/', $t)) { http_response_code(400); exit('Invalid token'); }
+if (!preg_match('/^[a-f0-9]{48}$/', $t)) {
+    // phpMyAdmin itself comes here when its login has ended
+    http_response_code(403);
+    exit('<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>phpMyAdmin</title>'
+        . '<body style="font:16px/1.5 sans-serif;max-width:34em;margin:4em auto;padding:0 1em"><h1 style="font-size:1.4em">Your phpMyAdmin login has ended</h1>'
+        . '<p>Go back to the panel and open phpMyAdmin again.</p><p><a href="/">Open the panel</a></p></body></html>');
+}
 $ctx = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false], 'http' => ['timeout' => 5]]);
 $r = @file_get_contents('https://127.0.0.1:@@PORT@@/internal/pma-token/' . $t, false, $ctx);
 $d = json_decode((string)$r, true);

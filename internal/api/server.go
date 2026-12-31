@@ -84,6 +84,7 @@ func DefaultConfig() Config {
 }
 
 type Server struct {
+	pmaLogins sync.Map    // pma.go
 	confTLS   *tls.Config // confcluster.go, tests only
 	compatMu  sync.Mutex  // compat_apps.go
 	compatSum [32]byte

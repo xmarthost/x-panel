@@ -1741,26 +1741,34 @@ func (s *Server) revokeDB(w http.ResponseWriter, r *http.Request) (any, error) {
 
 // phpMyAdminSSO creates a short-lived MariaDB user with access to all of the
 // account's databases and a one-time token the signon script exchanges.
-// The user is dropped and re-created on every call (no stale grants on
-// databases that were deleted and re-created), recorded in pma_users and
+// The user is kept while it is in use, see pmaLogin, recorded in pma_users and
 // dropped by housekeeping after pmaUserTTL and on termination.
 func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
 	ctx := r.Context()
 	name := pmaUserName(u.Username)
-	pw := auth.RandomPassword(24)
-	if err := s.agentCall(r, rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: name}, nil); err != nil {
+	dbs, err := store.Select[store.Database](ctx, s.Store.DB, `SELECT *, '' AS users FROM databases WHERE user_id=?`, u.ID)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.agentCall(r, rpc.MDBUserCreate, rpc.DBUser{Owner: u.Username, User: name, Password: pw}, nil); err != nil {
+	names := make([]string, len(dbs))
+	for i, d := range dbs {
+		names[i] = d.Name
+	}
+	l := s.pmaLoginOf(u.ID, name)
+	defer l.mu.Unlock()
+	if !l.keep(names) {
+		if err := s.agentCall(r, rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: name}, nil); err != nil {
+			l.pw = ""
+			return nil, err
+		}
+	}
+	// also after housekeeping dropped it: this makes it again with the same password
+	if err := s.agentCall(r, rpc.MDBUserCreate, rpc.DBUser{Owner: u.Username, User: name, Password: l.pw}, nil); err != nil {
 		return nil, err
 	}
 	if _, err := s.Store.DB.ExecContext(ctx, `INSERT INTO pma_users(db_user,owner_id,created_at) VALUES(?,?,?)
 		ON CONFLICT(db_user) DO UPDATE SET owner_id=excluded.owner_id, created_at=excluded.created_at`, name, u.ID, s.Now().Unix()); err != nil {
-		return nil, err
-	}
-	dbs, err := store.Select[store.Database](ctx, s.Store.DB, `SELECT *, '' AS users FROM databases WHERE user_id=?`, u.ID)
-	if err != nil {
 		return nil, err
 	}
 	for _, d := range dbs {
@@ -1768,7 +1776,7 @@ func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, err
 			return nil, err
 		}
 	}
-	url, err := s.pmaURL(ctx, name, pw)
+	url, err := s.pmaURL(ctx, name, l.pw)
 	if err != nil {
 		return nil, err
 	}

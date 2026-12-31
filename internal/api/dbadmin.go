@@ -11,7 +11,6 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
-	"github.com/xmarthost/x-panel/internal/auth"
 	"github.com/xmarthost/x-panel/internal/jobs"
 	"github.com/xmarthost/x-panel/internal/rbac"
 	"github.com/xmarthost/x-panel/internal/store"
@@ -281,15 +280,17 @@ func (s *Server) postDBUpgrade(w http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (s *Server) adminPhpMyAdmin(w http.ResponseWriter, r *http.Request) (any, error) {
-	pw := auth.RandomPassword(28)
-	if err := s.agentCall(r, rpc.MDBSAdminUser, rpc.DBSPassword{Password: pw}, nil); err != nil {
+	l := s.pmaLoginOf(0, rpc.DBSAdminUser)
+	defer l.mu.Unlock()
+	l.keep(nil)
+	if err := s.agentCall(r, rpc.MDBSAdminUser, rpc.DBSPassword{Password: l.pw}, nil); err != nil {
 		return nil, err
 	}
 	if _, err := s.Store.DB.ExecContext(r.Context(), `INSERT INTO pma_users(db_user,owner_id,created_at) VALUES(?,?,?)
 		ON CONFLICT(db_user) DO UPDATE SET owner_id=excluded.owner_id, created_at=excluded.created_at`, rpc.DBSAdminUser, userOf(r).ID, s.Now().Unix()); err != nil {
 		return nil, err
 	}
-	url, err := s.pmaURL(r.Context(), rpc.DBSAdminUser, pw)
+	url, err := s.pmaURL(r.Context(), rpc.DBSAdminUser, l.pw)
 	if err != nil {
 		return nil, err
 	}
