@@ -137,3 +137,30 @@ func TestServerSSL(t *testing.T) {
 		t.Errorf("bad country: %d", code)
 	}
 }
+
+// A new hostname gets its certificate at once, not a day after the last try for the old one.
+func TestHostnameCertNewName(t *testing.T) {
+	e := newEnv(t)
+	old := reachName
+	t.Cleanup(func() { reachName = old })
+	why := "the name points to another server"
+	reachName = func(context.Context, string, map[string]bool, string) string { return why }
+	e.srv.Cfg.Dev = false
+	issued := func() int { return len(e.ag.find(rpc.MSSLIssue)) }
+	e.srv.renewHostnameCert(context.Background())
+	if issued() != 0 {
+		t.Fatal("asked for a name that leads elsewhere")
+	}
+	why = ""
+	e.ag.fail[rpc.MSSLIssue] = &rpc.Error{Code: "acme_failed"}
+	e.srv.renewHostnameCert(context.Background())
+	e.srv.renewHostnameCert(context.Background())
+	if n := issued(); n != 1 {
+		t.Fatalf("tries after a failure: %d", n)
+	}
+	e.srv.Cfg.Hostname = "new.example.com"
+	e.srv.renewHostnameCert(context.Background())
+	if n := issued(); n != 2 {
+		t.Fatalf("tries after the change: %d", n)
+	}
+}

@@ -183,6 +183,9 @@ func (in *Installer) nginxFiles() error {
 		return err
 	}
 	conf := NginxBase(NginxBaseOpts{Hostname: in.O.Hostname, VhostsDir: in.L.NginxVhosts, Stock: nginxStock()})
+	if err := ea4.NginxWays(); err != nil {
+		return err
+	}
 	return in.writeFile("/etc/nginx/conf.d/xpanel.conf", conf, 0o644)
 }
 

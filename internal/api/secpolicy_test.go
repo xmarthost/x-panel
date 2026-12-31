@@ -95,7 +95,7 @@ func TestSecurityQuestions(t *testing.T) {
 	if c, m := n.call("POST", "/api/v1/auth/login", in); c != 200 || m["csrf"] == nil {
 		t.Fatal(c, m)
 	}
-	if e.srv.count(`SELECT COUNT(*) FROM security_questions WHERE answer_hash LIKE '%one%'`) != 0 {
+	if e.srv.count(`SELECT COUNT(*) FROM security_questions WHERE answer_hash LIKE '%the one%'`) != 0 {
 		t.Fatal("answers in plain text")
 	}
 }

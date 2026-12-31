@@ -203,6 +203,7 @@ var ErrorCodes = []string{
 	"home_unavailable",
 	"host_unresolvable",
 	"hostname_not_configured",
+	"hostname_not_reached",
 	"idempotency_conflict",
 	"idempotency_in_progress",
 	"image_bad_format",

@@ -58,6 +58,7 @@ type AutoSSLRunReq struct {
 }
 
 type autoSSLState struct {
+	host  sync.Mutex // the certificate of the hostname
 	all   sync.Mutex // one run over every account at a time
 	users sync.Map   // account id -> *sync.Mutex
 }

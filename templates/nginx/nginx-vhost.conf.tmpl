@@ -22,6 +22,8 @@
 {{- end}}
 
     location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
+    # /cpanel, /whm and /webmail lead to the panel
+    include /etc/nginx/xpanel-ways.d/*.conf;
 {{- if .PanelPort}}
     # mail programs ask the domain's website for the mail server settings
     location = /.well-known/autoconfig/mail/config-v1.1.xml {

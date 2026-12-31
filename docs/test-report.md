@@ -2,6 +2,16 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.2
+
+| Check | Result | Notes |
+|---|---|---|
+| Change of the hostname: system, `/etc/hosts`, panel, web server, Postfix, Dovecot | PASS | VM, `set_hostname`; no file has the old name afterwards |
+| `/whm`, `/cpanel`, `/webmail` with Apache on the hostname, a website and an unknown name | PASS | VM, HTTP and HTTPS |
+| The same behind nginx | PASS | VM, HTTP and HTTPS |
+| `http://` on ports 2083, 2087, 2096 and 2078 | PASS | VM |
+| Certificate for the new hostname, LiteSpeed, upgrade from 1.8.1 | NOT RUN | Done after the release, on the test VPS |
+
 ## 1.8.1
 
 | Check | Result | Notes |

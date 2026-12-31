@@ -75,6 +75,7 @@ func (s *Server) mountV11Admin(r chi.Router) {
 	s.opPermReauth(r, rbac.NetworkWrite, "POST", "/admin/ips/remove", "server", "IP Functions: remove a panel-added address", IPReq{}, s.h(s.ipRemove))
 	s.opPerm(r, rbac.NetworkWrite, "PUT", "/admin/accounts/{id}/ip", "server", "Assign a dedicated IP to an account (DNS A records follow)", AccountIPReq{}, s.h(s.accountIPSet))
 	s.opPermReauth(r, rbac.NetworkWrite, "PUT", "/admin/hostname", "server", "Change Hostname (system, /etc/hosts, Postfix, panel config)", HostnameReq{}, s.h(s.hostnameSet))
+	s.opPermReauth(r, rbac.NetworkWrite, "POST", "/admin/hostname/certificate", "server", "Get the certificate of the hostname now", nil, s.h(s.hostnameSSL))
 
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/tweak-settings", "server", "Tweak Settings: typed settings with defaults and current values", nil, s.h(s.tweakGet))
 	s.opPermReauth(r, rbac.ServerWrite, "PUT", "/admin/tweak-settings", "server", "Tweak Settings: change allowlisted settings", TweakReq{}, s.h(s.tweakPut))
@@ -399,7 +400,17 @@ func (s *Server) hostnameSet(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	events.Publish(r.Context(), events.Event{Type: "server.hostname_changed", Severity: events.Warning, Data: map[string]any{"from": out.Previous, "to": h}})
 	return map[string]any{"previous": out.Previous, "hostname": out.Hostname, "steps": out.Steps,
-		"restart_required": true, "note": "restart xpanel-api (and reissue the panel certificate) to serve the new name"}, nil
+		"restart_required": !out.Restart}, nil
+}
+
+// hostnameSSL gets the certificate of the hostname now.
+func (s *Server) hostnameSSL(w http.ResponseWriter, r *http.Request) (any, error) {
+	info, err := s.hostnameCert(r.Context(), true)
+	s.audit(r, "server.hostname_ssl", s.Cfg.Hostname, info.NotAfter, err == nil)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"hostname": s.Cfg.Hostname, "certificate": info}, nil
 }
 
 // ---- tweak settings ---------------------------------------------------------------------

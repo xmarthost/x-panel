@@ -8,6 +8,12 @@
 	import Panel from '$lib/components/Panel.svelte';
 	let host = $state(''), cur = $state(''), res = $state(null), busy = $state(false);
 	api.get('/admin/server').then((s) => { cur = s.sys?.hostname ?? ''; host = cur; }).catch(showErr);
+	let certBusy = $state(false);
+	async function cert() {
+		certBusy = true;
+		try { const r = await api.post('/admin/hostname/certificate'); ok('host.cert_ok', { date: r.certificate.not_after.slice(0, 10) }); } catch (err) { showErr(err); }
+		certBusy = false;
+	}
 	async function save(e) {
 		e.preventDefault();
 		if (!ask('v11.hostname_confirm', { host })) return;
@@ -22,14 +28,17 @@
 	<div>
 		<Panel title={$t('host.instructions')}>{$t('host.rules')}</Panel>
 		<Panel title={$t('host.cloud')} kind="info">{$t('host.cloud_text')}</Panel>
-		<Panel title={$t('host.current')} kind="info">{cur || '—'}</Panel>
+		<Panel title={$t('host.current')} kind="info">
+			<p>{cur || '—'}</p>
+			<button class="btn" onclick={cert} disabled={certBusy} aria-busy={certBusy}>{$t('host.cert')}</button>
+		</Panel>
 		<Panel title={$t('tools.change_hostname')} kind="main">
 			<form onsubmit={save}>
 				<label for="hn"><b>{$t('host.new')}</b></label>
 				<input id="hn" bind:value={host} required maxlength="60" pattern="[a-z][a-z0-9\-]*(\.[a-z0-9\-]+)+" title={$t('host.rules')} autocapitalize="none" spellcheck="false" />
 				<button class="btn primary" disabled={busy || host === cur} aria-busy={busy}>{$t('host.change')}</button>
 			</form>
-			{#if res}<div class="callout good"><p>{res.previous} → <b>{res.hostname}</b></p><ul>{#each res.steps as s}<li>{s}</li>{/each}</ul><p>{$t('v11.restart_required')}</p></div>{/if}
+			{#if res}<div class="callout good"><p>{res.previous} → <b>{res.hostname}</b></p><ul>{#each res.steps as s}<li>{s}</li>{/each}</ul><p>{$t(res.restart_required ? 'v11.restart_required' : 'host.restarting')}</p></div>{/if}
 		</Panel>
 	</div>
 	<div><Panel title={$t('host.samples')}><ul><li>server1.example.com</li><li>web.example.net</li><li>eu2.example.org</li></ul></Panel></div>

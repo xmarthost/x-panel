@@ -333,6 +333,7 @@ type SysHostnameResult struct {
 	Previous string   `json:"previous"`
 	Hostname string   `json:"hostname"`
 	Steps    []string `json:"steps"`
+	Restart  bool     `json:"restart"` // the panel starts again in a moment
 }
 
 type NetAddr struct {

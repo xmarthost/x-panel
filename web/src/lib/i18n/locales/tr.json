@@ -2289,7 +2289,8 @@
 		"dbprofile_delete": "Veritabanı profili silindi",
 		"xfer_push": "Hesaplar başka sunucuya gönderildi",
 		"xfer_server_link": "Sunucu aktarım aracına bağlandı",
-		"xfer_server_unlink": "Sunucu bağlantısı kaldırıldı"
+		"xfer_server_unlink": "Sunucu bağlantısı kaldırıldı",
+		"server_hostname_ssl": "Sunucu adının sertifikası istendi"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -3129,7 +3130,8 @@
 		"xfer_push_unsupported": "Diğer sunucu hesap geri yükleyemiyor: /scripts/restorepkg yok.",
 		"xfer_push_exists": "Diğer sunucuda bu adda bir hesap var.",
 		"xfer_push_full": "Diğer sunucuda yeterli boş disk alanı yok.",
-		"xfer_push_failed": "Diğer sunucu hesabı geri yükleyemedi."
+		"xfer_push_failed": "Diğer sunucu hesabı geri yükleyemedi.",
+		"hostname_not_reached": "Sunucu adı henüz bu sunucuya yönlenmiyor. Bir A kaydı ekleyip yeniden deneyin."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -8282,7 +8284,10 @@
 		"current": "Geçerli Sunucu Adı",
 		"new": "Yeni Sunucu Adı:",
 		"change": "Değiştir",
-		"samples": "Örnek Sunucu Adları"
+		"samples": "Örnek Sunucu Adları",
+		"cert": "SSL sertifikasını şimdi al",
+		"cert_ok": "Sunucu adının sertifikası {date} tarihine kadar geçerli.",
+		"restarting": "Panel birazdan yeniden başlar ve yeni ad bu sunucuyu gösterdiği anda onun için kendiliğinden bir SSL sertifikası alır."
 	},
 	"upd": {
 		"intro": "Bu sunucunun hangi güncellemeleri ne zaman kuracağını seçin.",

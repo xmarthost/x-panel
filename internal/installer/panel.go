@@ -17,6 +17,7 @@ import (
 	"github.com/xmarthost/x-panel/internal/api"
 	"github.com/xmarthost/x-panel/internal/auth"
 	"github.com/xmarthost/x-panel/internal/compat"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/store"
 	"github.com/xmarthost/x-panel/templates"
 )
@@ -178,6 +179,9 @@ func (in *Installer) panel(ctx context.Context) error {
 		return err
 	}
 	if err := in.sh(ctx, "chown", "root:xpanel", apiConfigPath); err != nil {
+		return err
+	}
+	if err := ea4.NginxWays(); err != nil {
 		return err
 	}
 	if err := in.migrateDB(ctx, pcfg.DBPath); err != nil {

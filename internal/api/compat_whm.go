@@ -46,14 +46,27 @@ func init() {
 		"php_get_vhost_versions":         whmPHPVhosts,
 		"php_set_vhost_versions":         whmPHPSet,
 		"listips":                        whmListIPs,
-		"sync_files":                     func(c *compatCall) (any, error) { return nil, c.s.compatFiles(c.r.Context(), true) },
-		"listresellers":                  whmListResellers,
-		"configureservice":               whmConfigureService,
-		"systemloadavg":                  whmLoad,
-		"listsuspended":                  whmListSuspended,
-		"getpkginfo":                     whmPkgInfo,
-		"php_get_handlers":               whmPHPHandlers,
-		"php_set_handler":                whmPHPSetHandler,
+		"sethostname": func(c *compatCall) (any, error) {
+			if c.arg("hostname") == "" {
+				return nil, needArg("hostname")
+			}
+			var out map[string]any
+			err := c.call("PUT", "/admin/hostname", HostnameReq{Hostname: c.arg("hostname")}, &out)
+			return out, err
+		},
+		"xpanel_hostname_ssl": func(c *compatCall) (any, error) {
+			var out map[string]any
+			err := c.call("POST", "/admin/hostname/certificate", nil, &out)
+			return out, err
+		},
+		"sync_files":       func(c *compatCall) (any, error) { return nil, c.s.compatFiles(c.r.Context(), true) },
+		"listresellers":    whmListResellers,
+		"configureservice": whmConfigureService,
+		"systemloadavg":    whmLoad,
+		"listsuspended":    whmListSuspended,
+		"getpkginfo":       whmPkgInfo,
+		"php_get_handlers": whmPHPHandlers,
+		"php_set_handler":  whmPHPSetHandler,
 	}
 	compatSecurity()
 }

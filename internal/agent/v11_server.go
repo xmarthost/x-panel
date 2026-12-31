@@ -9,14 +9,17 @@ package agent
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/netip"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -24,6 +27,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
 
@@ -41,6 +45,9 @@ var (
 	hostsFile    = "/etc/hosts"
 	hostnameFile = "/etc/hostname"
 	sethostname  = func(h string) error { return syscall.Sethostname([]byte(h)) }
+	// AgentConfigPath is our own; its "hostname" follows as well.
+	AgentConfigPath = "/etc/xpanel/agent.json"
+	dovecotHostConf = "/etc/dovecot/conf.d/99-xpanel.conf"
 	// APIConfigPath is the API configuration whose "hostname" follows a change.
 	APIConfigPath = "/etc/xpanel/api.json"
 )
@@ -326,6 +333,7 @@ func (a *Agent) sysHostname(ctx context.Context, p rpc.SysHostnameParams) (rpc.S
 	}
 	defer a.lock("hostname")()
 	prev, _ := os.Hostname()
+	old := a.Cfg.Hostname // the one in our files; prev is as old as this process
 	res := rpc.SysHostnameResult{Previous: prev, Hostname: h, Steps: []string{}}
 	direct := a.Cfg.NoSystemd || !v11Have("hostnamectl")
 	if !direct {
@@ -358,7 +366,11 @@ func (a *Agent) sysHostname(ctx context.Context, p rpc.SysHostnameParams) (rpc.S
 		}
 	}
 	if b, err := os.ReadFile(hostsFile); err == nil {
-		if nb := RewriteHosts(string(b), prev, h); nb != string(b) {
+		nb := RewriteHosts(RewriteHosts(string(b), prev, h), old, h)
+		if ip := panelIP(); ip != "" {
+			nb = HostsIP(nb, h, ip)
+		}
+		if nb != string(b) {
 			if err := writeMaybeBindMounted(hostsFile, []byte(nb)); err == nil {
 				res.Steps = append(res.Steps, hostsFile)
 			}
@@ -372,20 +384,133 @@ func (a *Agent) sysHostname(ctx context.Context, p rpc.SysHostnameParams) (rpc.S
 			}
 		}
 	}
-	if b, err := os.ReadFile(APIConfigPath); err == nil {
-		var m map[string]any
-		if json.Unmarshal(b, &m) == nil {
-			m["hostname"] = h
-			if nb, err := json.MarshalIndent(m, "", "  "); err == nil {
-				uid, gid := keepOwner(APIConfigPath, 0, -1)
-				if err := writeAtomic(APIConfigPath, append(nb, '\n'), 0o640, uid, gid); err == nil {
-					res.Steps = append(res.Steps, APIConfigPath)
-				}
-			}
+	// agent.json: the certificate of the hostname; install-state.json: upgrades
+	for _, f := range []string{APIConfigPath, AgentConfigPath, panelUpFile} {
+		if err := setJSONHostname(f, h); err == nil {
+			res.Steps = append(res.Steps, f)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return res, errf("action_failed", "%s: %v", f, err)
 		}
 	}
 	a.Cfg.Hostname = h
+	if a.Cfg.NoSystemd {
+		return res, nil
+	}
+	if b, err := os.ReadFile(dovecotHostConf); err == nil && old != "" && old != h && strings.Contains(string(b), "@"+old) {
+		if err := writeAtomic(dovecotHostConf, []byte(strings.ReplaceAll(string(b), "@"+old, "@"+h)), 0o644, -1, -1); err == nil {
+			_ = a.systemctl(ctx, "try-reload-or-restart", "dovecot")
+			res.Steps = append(res.Steps, "dovecot")
+		}
+	}
+	if err := cloudKeepHostname(); err != nil {
+		res.Steps = append(res.Steps, "cloud-init: "+err.Error())
+	}
+	if err := a.webHostname(ctx, old); err != nil {
+		res.Steps = append(res.Steps, "web server: "+lastLines(err.Error(), 1))
+	} else {
+		res.Steps = append(res.Steps, "web server")
+	}
+	// the panel reads its name at the start, and then asks for the certificate
+	if _, err := v11Cmd(ctx, nil, "systemd-run", "--quiet", "--collect", "--on-active=2s", "systemctl", "try-restart", "xpanel-api"); err != nil {
+		res.Steps = append(res.Steps, "restart of xpanel-api: "+lastLines(err.Error(), 1))
+	} else {
+		res.Restart = true
+	}
 	return res, nil
+}
+
+func (a *Agent) webHostname(ctx context.Context, old string) error {
+	defer a.lock("web")()
+	if err := ea4.Hostname(old, a.L.EA4 && a.apacheEnabled()); err != nil {
+		return err
+	}
+	return a.testAndReloadWeb(ctx)
+}
+
+// setJSONHostname changes the hostname in one of our files and nothing else.
+func setJSONHostname(path, h string) error {
+	b, err := os.ReadFile(path) // #nosec G304 -- fixed names
+	if err != nil {
+		return err
+	}
+	st, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	var m map[string]any
+	if err := d.Decode(&m); err != nil {
+		return err
+	}
+	m["hostname"] = h
+	nb, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	uid, gid := keepOwner(path, 0, -1)
+	return writeAtomic(path, append(nb, '\n'), st.Mode().Perm(), uid, gid)
+}
+
+// panelIP is the address of the server, "" when it is not one of this machine
+// (behind NAT the hostname must not lead to the outside).
+func panelIP() string {
+	var c struct {
+		IP string `json:"server_ip"`
+	}
+	b, err := os.ReadFile(APIConfigPath)
+	if err != nil || json.Unmarshal(b, &c) != nil {
+		return ""
+	}
+	l, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, x := range l {
+		if n, ok := x.(*net.IPNet); ok && !n.IP.IsLoopback() && n.IP.String() == c.IP {
+			return c.IP
+		}
+	}
+	return ""
+}
+
+// HostsIP gives the hostname its real address in /etc/hosts: hosting companies
+// often put it on the loopback address, where programs take it for a mistake.
+func HostsIP(orig, host, ip string) string {
+	short := strings.SplitN(host, ".", 2)[0]
+	out, found := []string{}, false
+	for _, l := range strings.Split(strings.TrimRight(orig, "\n"), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 2 || strings.HasPrefix(f[0], "#") {
+			out = append(out, l)
+			continue
+		}
+		if f[0] == ip && slices.Contains(f[1:], host) {
+			found = true
+		}
+		if x := net.ParseIP(f[0]); x != nil && x.IsLoopback() && slices.Contains(f[1:], host) {
+			f = slices.DeleteFunc(f, func(n string) bool { return n == host || n == short && n != "localhost" })
+			if len(f) < 2 {
+				continue
+			}
+			l = strings.Join(f, " ")
+		}
+		out = append(out, l)
+	}
+	if !found {
+		out = append(out, ip+" "+host+" "+short)
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
+// cloudKeepHostname: without it cloud-init brings the old name back at the
+// next start of the server.
+func cloudKeepHostname() error {
+	const d = "/etc/cloud/cloud.cfg.d"
+	if _, err := os.Stat(d); err != nil {
+		return nil
+	}
+	return writeAtomic(d+"/99-xpanel-hostname.cfg", []byte("# Managed by xPanel: the hostname is set in the panel\npreserve_hostname: true\nmanage_etc_hosts: false\n"), 0o644, -1, -1)
 }
 
 // writeMaybeBindMounted replaces a small root-owned system file atomically

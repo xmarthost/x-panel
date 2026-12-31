@@ -25,6 +25,7 @@ with the EasyApache 4 packages, so plugins that need it require a server with Ea
 | `bin/manage_hooks` | Commands that run when something happens (below) |
 | `scripts/rebuildhttpdconf`, `restartsrv_httpd`, `restartsrv_apache_php_fpm`, `update_apachectl`, `bin/rebuild_phpconf` | Our own generator and service actions |
 | `scripts/restartsrv_httpd --check`, `--status`, `--graceful` | Checks the configuration only; state; reload |
+| `bin/set_hostname`, `bin/checkallsslcerts` | Change the hostname; get its certificate now |
 | `scripts/suspendacct USER [REASON] [1]`, `unsuspendacct USER` | The same as in the panel |
 | `whmapi1`, `uapi`, `cpapi2` | API functions on the command line, YAML or JSON |
 | `:2087/json-api/FUNCTION`, `:2083/execute/MODULE/FUNCTION` | The same over HTTPS with an API token |

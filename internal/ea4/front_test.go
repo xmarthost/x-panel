@@ -27,3 +27,16 @@ func TestFront(t *testing.T) {
 		t.Error("the address of visitors must not come from a header", s)
 	}
 }
+
+func TestWays(t *testing.T) {
+	c := panelConf{Hostname: "srv.e2e.test", UserPort: 2083, AdminPort: 2087, WebmailPort: 2096}
+	a, n := c.apacheWays(), c.nginxWays()
+	for _, w := range []string{"https://srv.e2e.test:2083/", "https://srv.e2e.test:2087/", "https://srv.e2e.test:2096/"} {
+		if !strings.Contains(a, w) || !strings.Contains(n, w) {
+			t.Error("missing", w)
+		}
+	}
+	if strings.Count(DefaultText("srv.e2e.test", "/c", "/k", "2083"), panelWays) != 6 {
+		t.Error("the default site takes the addresses of the panel")
+	}
+}

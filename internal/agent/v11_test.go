@@ -328,3 +328,12 @@ func TestV11MailRoutingAndDav(t *testing.T) {
 		t.Fatalf("%+v %v", st, err)
 	}
 }
+
+func TestHostsIP(t *testing.T) {
+	in := "# head\n127.0.0.1 srv.e2e.test srv\n127.0.0.1 localhost\n::1 srv.e2e.test srv localhost6\n"
+	want := "# head\n127.0.0.1 localhost\n::1 localhost6\n192.0.2.1 srv.e2e.test srv\n"
+	got := HostsIP(in, "srv.e2e.test", "192.0.2.1")
+	if got != want || HostsIP(got, "srv.e2e.test", "192.0.2.1") != want {
+		t.Errorf("%q", got)
+	}
+}

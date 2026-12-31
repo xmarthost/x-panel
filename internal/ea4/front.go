@@ -120,27 +120,37 @@ func writeSites() error {
 	if _, err := write(SiteConf, SiteText(nginx)); err != nil {
 		return err
 	}
-	c := struct {
-		Hostname string `json:"hostname"`
-		UserPort int    `json:"user_port"`
-		Cert     string `json:"tls_cert"`
-		Key      string `json:"tls_key"`
-	}{UserPort: 2083, Cert: "/etc/xpanel/ssl/panel/fullchain.pem", Key: "/etc/xpanel/ssl/panel/privkey.pem"}
+	c, err := readPanel()
+	if err != nil {
+		return err
+	}
+	if _, err := write(waysApache, c.apacheWays()); err != nil {
+		return err
+	}
+	_, err = write(DefaultSite, DefaultText(c.Hostname, c.Cert, c.Key, strconv.Itoa(c.UserPort)))
+	return err
+}
+
+func readPanel() (panelConf, error) {
+	c := panelConf{UserPort: 2083, AdminPort: 2087, WebmailPort: 2096, Cert: "/etc/xpanel/ssl/panel/fullchain.pem", Key: "/etc/xpanel/ssl/panel/privkey.pem"}
 	if b, err := os.ReadFile(root + "/etc/xpanel/api.json"); err == nil {
 		if err := json.Unmarshal(b, &c); err != nil {
-			return err
+			return c, err
 		}
 	}
 	if c.Hostname == "" {
 		h, err := os.Hostname()
 		if err != nil {
-			return err
+			return c, err
 		}
 		c.Hostname = h
 	}
-	_, err := write(DefaultSite, DefaultText(c.Hostname, c.Cert, c.Key, strconv.Itoa(c.UserPort)))
-	return err
+	return c, nil
 }
+
+// panelWays keeps the rules of the default site away from the addresses of
+// xpanel-ways.conf, which come after them.
+const panelWays = `(?:secure)?(?:cpanel|controlpanel|whm|webmail)/?$`
 
 // DefaultText are the sites for names that belong to no account. LiteSpeed
 // sends a static file it has in memory without asking ModSecurity, so there the
@@ -153,16 +163,16 @@ func DefaultText(host, cert, key string, userPort string) string {
     </IfModule>
     RewriteEngine On
     RewriteCond %{HTTP_HOST} ^` + strings.ReplaceAll(host, ".", `\.`) + `(:[0-9]+)?$ [NC]
-    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/)
+    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|` + panelWays + `)
     RewriteRule ^ https://` + host + `:` + userPort + `/ [R=302,L]
     <IfModule LiteSpeed>
         <Directory "` + pagesDir + `">
             Options IncludesNOEXEC
         </Directory>
-        RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|default\.shtml$)
+        RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|` + panelWays + `|default\.shtml$)
         RewriteRule ^ /default.shtml [L]
     </IfModule>
-    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|default\.s?html$)
+    RewriteCond %{REQUEST_URI} !^/(~|_autoindex/|\.well-known/|` + panelWays + `|default\.s?html$)
     RewriteRule ^ /default.html [L]
 `
 	return `# Managed by xPanel: the first site answers for every name no account has

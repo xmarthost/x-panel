@@ -68,6 +68,7 @@ var tools = map[string][]string{
 	"restartsrv_apache_php_fpm": {Base + "/scripts/restartsrv_apache_php_fpm"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
 	"restartsrv_mysql": {Base + "/scripts/restartsrv_mysql"}, "rebuild_dbmap": {Base + "/scripts/rebuild_dbmap"},
 	"update_local_rpm_versions": {Base + "/scripts/update_local_rpm_versions"}, "register_hooks": {Base + "/bin/register_hooks"},
+	"set_hostname": {Base + "/bin/set_hostname"}, "checkallsslcerts": {Base + "/bin/checkallsslcerts"},
 	"suspendacct": {Base + "/scripts/suspendacct"}, "unsuspendacct": {Base + "/scripts/unsuspendacct"}, "startcpsrvd": {Base + "/etc/init/startcpsrvd"}, "distro_changed_hook": {Base + "/scripts/distro_changed_hook"},
 }
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -140,14 +141,37 @@ func (s *Server) orderSSL(ctx context.Context, u *store.User, d store.Domain, sa
 // is replaced by a real one, tried at most once a day. The agent copies it
 // to the panel, Postfix, Dovecot and Pure-FTPd and reloads them.
 func (s *Server) renewHostnameCert(ctx context.Context) {
+	if _, err := s.hostnameCert(ctx, false); err != nil {
+		s.Log.Warn("hostname certificate", "host", s.Cfg.Hostname, "err", err)
+	}
+}
+
+// hostnameCertLoop: the first look comes soon after the start, which also
+// follows a change of the hostname; later ones find a name whose DNS record
+// came after it.
+func (s *Server) hostnameCertLoop(ctx context.Context) {
+	for wait := 5 * time.Second; ; wait = 10 * time.Minute {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		s.renewHostnameCert(ctx)
+	}
+}
+
+// hostnameCert returns the certificate in use after getting a new one where
+// it is due; force does not wait after a failure.
+func (s *Server) hostnameCert(ctx context.Context, force bool) (rpc.SSLInfo, error) {
+	s.ssl.host.Lock()
+	defer s.ssl.host.Unlock()
 	host := s.Cfg.Hostname
 	if host == "" || s.Cfg.Dev || validate.Domain(host) != nil {
-		return
+		return rpc.SSLInfo{}, bad("hostname_not_configured")
 	}
 	var info rpc.SSLInfo
 	if err := s.Agent.Call(ctx, rpc.MSSLInfo, rpc.DomainRef{Domain: host}, &info); err != nil {
-		s.Log.Info("hostname cert: info", "err", err)
-		return
+		return info, err
 	}
 	now := s.Now()
 	due := !info.Present || info.SelfSigned
@@ -156,12 +180,18 @@ func (s *Server) renewHostnameCert(ctx context.Context) {
 		due = err != nil || exp.Sub(now) < sslRenewBefore
 	}
 	if !due {
-		return
+		return info, nil
 	}
-	if last, err := strconv.ParseInt(s.Store.Get("hostname_ssl_attempt_at", "0"), 10, 64); err == nil && now.Sub(time.Unix(last, 0)) < sslRetryFailed {
-		return
+	last, _ := strconv.ParseInt(s.Store.Get("hostname_ssl_attempt_at", "0"), 10, 64)
+	if !force && s.Store.Get("hostname_ssl_attempt_for", host) == host && now.Sub(time.Unix(last, 0)) < sslRetryFailed {
+		return info, nil
 	}
-	if err := s.Store.Set("hostname_ssl_attempt_at", strconv.FormatInt(now.Unix(), 10)); err != nil {
+	// a name that does not lead here yet costs no attempt at the authority
+	if why := s.unreachable(ctx, []string{host})[host]; why != "" {
+		s.Log.Info("no certificate for the hostname yet", "host", host, "why", why)
+		return info, badMsg("hostname_not_reached", host+": "+why)
+	}
+	if err := errors.Join(s.Store.Set("hostname_ssl_attempt_at", strconv.FormatInt(now.Unix(), 10)), s.Store.Set("hostname_ssl_attempt_for", host)); err != nil {
 		s.Log.Warn("hostname cert bookkeeping", "err", err)
 	}
 	cctx, cancel := context.WithTimeout(ctx, rpc.MethodTimeout(rpc.MSSLIssue)+time.Minute)
@@ -169,11 +199,11 @@ func (s *Server) renewHostnameCert(ctx context.Context) {
 	var out rpc.SSLInfo
 	err := s.Agent.Call(cctx, rpc.MSSLIssue, rpc.SSLIssue{Domain: host, Email: s.acmeMail()}, &out)
 	if err != nil {
-		s.Log.Warn("hostname certificate renewal failed", "host", host, "err", err)
 		s.auditSystem("ssl.renew_hostname", host, agentCode(err), false)
-		return
+		return info, err
 	}
 	s.auditSystem("ssl.renew_hostname", host, out.NotAfter, true)
+	return out, nil
 }
 
 // auditSystem writes an audit row for background jobs.

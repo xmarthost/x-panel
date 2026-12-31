@@ -2289,7 +2289,8 @@
 		"dbprofile_delete": "Database profile deleted",
 		"xfer_push": "Accounts sent to another server",
 		"xfer_server_link": "Server linked with the Transfer Tool",
-		"xfer_server_unlink": "Link to a server removed"
+		"xfer_server_unlink": "Link to a server removed",
+		"server_hostname_ssl": "Certificate of the hostname requested"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -3129,7 +3130,8 @@
 		"xfer_push_unsupported": "The other server cannot restore accounts: it has no /scripts/restorepkg.",
 		"xfer_push_exists": "An account with this name exists on the other server.",
 		"xfer_push_full": "There is not enough free disk space on the other server.",
-		"xfer_push_failed": "The other server could not restore the account."
+		"xfer_push_failed": "The other server could not restore the account.",
+		"hostname_not_reached": "The hostname does not lead to this server yet. Add an A record for it and try again."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -8282,7 +8284,10 @@
 		"current": "Current Hostname",
 		"new": "New Hostname:",
 		"change": "Change",
-		"samples": "Sample Hostnames"
+		"samples": "Sample Hostnames",
+		"cert": "Get the SSL certificate now",
+		"cert_ok": "The certificate of the hostname is valid until {date}.",
+		"restarting": "The panel starts again in a moment and then gets an SSL certificate for the new name by itself, as soon as the name points to this server."
 	},
 	"upd": {
 		"intro": "Choose which updates this server installs, and when.",

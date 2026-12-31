@@ -195,6 +195,24 @@ func compatTool(args []string) int {
 			return ea4Rebuild()
 		}
 		return sys("systemctl", "reload", httpdUnit())
+	case "set_hostname":
+		if len(args) != 1 || strings.HasPrefix(args[0], "-") {
+			return fail(errors.New("Usage: set_hostname server.example.com"))
+		}
+		d, err := compatWHM("sethostname", url.Values{"hostname": args})
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Printf("The hostname is now %v. The panel starts again and then gets its certificate.\n", d["hostname"])
+		return 0
+	case "checkallsslcerts":
+		d, err := compatWHM("xpanel_hostname_ssl", nil)
+		if err != nil {
+			return fail(err)
+		}
+		c, _ := d["certificate"].(map[string]any)
+		fmt.Printf("The certificate of %v is valid until %v.\n", d["hostname"], c["not_after"])
+		return 0
 	case "suspendacct", "unsuspendacct":
 		return compatSuspend(name, args)
 	case "restartsrv_httpd":
@@ -274,6 +292,19 @@ func compatPHPConf(args []string) int {
 }
 
 // compatSuspend: USER [REASON] [1], where 1 lets only an administrator end it.
+// compatWHM calls a function that answers with its data.
+func compatWHM(fn string, in url.Values) (map[string]any, error) {
+	m, err := compatAsk("whm", "", fn, "", in)
+	if err != nil {
+		return nil, err
+	}
+	if md, _ := m["metadata"].(map[string]any); md == nil || fmt.Sprint(md["result"]) != "1" {
+		return nil, fmt.Errorf("%v", md["reason"])
+	}
+	d, _ := m["data"].(map[string]any)
+	return d, nil
+}
+
 func compatSuspend(name string, args []string) int {
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		if name == "suspendacct" {

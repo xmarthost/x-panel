@@ -2,6 +2,20 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.2 — 2026-12-31 (unsigned test release)
+
+### Added
+- `/whm`, `/cpanel` and `/webmail` on every website lead to the panel, as do `/securewhm`, `/securecpanel`, `/controlpanel` and `/securewebmail`.
+- `http://` on a port of the panel (2083, 2087, 2096, 2078) leads to `https://`.
+- Change Hostname: a button for the certificate. Commands `/usr/local/cpanel/bin/set_hostname` and `/usr/local/cpanel/bin/checkallsslcerts`; WHM API `sethostname`.
+- nginx answers on port 443 for the hostname, with the certificate of the server.
+
+### Fixed
+- A change of the hostname now reaches all files of the panel, the web server and the mail server, and the panel starts again with the new name by itself.
+- The new hostname gets its SSL certificate at once, or within ten minutes after its DNS record exists. Before, it never came.
+- An upgrade put the hostname of the installation back.
+- `/etc/hosts` has the real address of the server for its hostname, and cloud-init does not bring the old name back at a restart.
+
 ## 1.8.1 — 2026-12-27 (unsigned test release)
 
 ### Fixed

@@ -784,20 +784,28 @@ func (s *Server) spa() http.Handler {
 // it cannot be used as an open redirect).
 func redirectHandler(hostname string, port int) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := hostname
-		if host == "" {
-			host = r.Host
-			if h, _, err := net.SplitHostPort(host); err == nil {
-				host = h
-			}
-			if validate.Domain(host) != nil && net.ParseIP(host) == nil {
-				http.Error(w, "bad host", http.StatusBadRequest)
-				return
-			}
+		target := httpsTarget(hostname, port, r)
+		if target == "" {
+			http.Error(w, "bad host", http.StatusBadRequest)
+			return
 		}
-		target := fmt.Sprintf("https://%s:%d%s", host, port, r.URL.RequestURI())
-		http.Redirect(w, r, target, http.StatusMovedPermanently)
+		// not for good: browsers would keep the old name after a change
+		http.Redirect(w, r, target, http.StatusFound)
 	})
+}
+
+func httpsTarget(hostname string, port int, r *http.Request) string {
+	host := hostname
+	if host == "" {
+		host = r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		if validate.Domain(host) != nil && net.ParseIP(host) == nil {
+			return ""
+		}
+	}
+	return fmt.Sprintf("https://%s%s", net.JoinHostPort(host, strconv.Itoa(port)), r.URL.RequestURI())
 }
 
 // listenWait gives another service time to let go of the port (up to 20 s):
@@ -870,7 +878,7 @@ func (s *Server) Run(ctx context.Context) error {
 			s.Log.Info("listening", "addr", srv.Addr, "tls", useTLS)
 			ln, err := listenWait(ctx, srv.Addr)
 			if err == nil && useTLS {
-				err = srv.ServeTLS(ln, "", "")
+				err = srv.ServeTLS(&bothListener{ln, s.Cfg.Hostname, l.port}, "", "")
 			} else if err == nil {
 				err = srv.Serve(ln)
 			}
@@ -881,6 +889,7 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	s.loadLocales(ctx)
 	go s.housekeeping(ctx)
+	go s.hostnameCertLoop(ctx)
 	s.startSec(ctx)    // v0.4 sec_found.go
 	go s.msrvLoop(ctx) // v0.4 msrv.go: node health checks
 	go s.runUsageSampler(ctx)

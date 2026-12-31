@@ -77,8 +77,13 @@ func NginxBase(o NginxBaseOpts) string {
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    ssl_certificate     %[3]s;
+    ssl_certificate_key %[4]s;
     server_name %[1]s _;
     include /etc/nginx/xpanel-default.d/*.conf;
+    include /etc/nginx/xpanel-ways.d/*.conf;
     location ^~ /.well-known/acme-challenge/ { root /var/lib/xpanel/acme; default_type text/plain; }
     location / {
         if ($host = "%[1]s") { return 302 https://%[1]s:2083/; }
@@ -89,7 +94,7 @@ server {
 
 include %[2]s/*.conf;
 include /etc/nginx/xpanel-apps.d/*.conf;
-`, o.Hostname, o.VhostsDir)
+`, o.Hostname, o.VhostsDir, panelCert, panelKey)
 	return b.String()
 }
 
