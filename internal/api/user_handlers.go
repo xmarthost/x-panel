@@ -1740,12 +1740,15 @@ func (s *Server) revokeDB(w http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 // phpMyAdminSSO creates a short-lived MariaDB user with access to all of the
-// account's databases and a one-time token the signon script exchanges.
+// account's databases and returns the address of phpMyAdmin in this session.
 // The user is kept while it is in use, see pmaLogin, recorded in pma_users and
 // dropped by housekeeping after pmaUserTTL and on termination.
 func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
 	ctx := r.Context()
+	if realmOf(r) != RealmUser { // through /admin/as: it would take the place of the administrator's own
+		return nil, &apiError{Status: 403, Code: "forbidden"}
+	}
 	name := pmaUserName(u.Username)
 	dbs, err := store.Select[store.Database](ctx, s.Store.DB, `SELECT *, '' AS users FROM databases WHERE user_id=?`, u.ID)
 	if err != nil {
@@ -1757,6 +1760,9 @@ func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, err
 	}
 	l := s.pmaLoginOf(u.ID, name)
 	defer l.mu.Unlock()
+	if l.fresh(r, s.Now(), names) {
+		return s.pmaOpened(r, l)
+	}
 	if !l.keep(names) {
 		if err := s.agentCall(r, rpc.MDBUserDrop, rpc.DBUserRef{Owner: u.Username, User: name}, nil); err != nil {
 			l.pw = ""
@@ -1776,34 +1782,15 @@ func (s *Server) phpMyAdminSSO(w http.ResponseWriter, r *http.Request) (any, err
 			return nil, err
 		}
 	}
-	url, err := s.pmaURL(ctx, name, l.pw)
-	if err != nil {
-		return nil, err
+	l.dbs, l.made = names, s.Now()
+	if ctx.Value(pmaInner{}) == nil {
+		s.audit(r, "db.phpmyadmin", u.Username, "", true)
 	}
-	s.audit(r, "db.phpmyadmin", u.Username, "", true)
-	return map[string]string{"url": url}, nil
+	return s.pmaOpened(r, l)
 }
 
-// pmaURL stores the login under a one-time token and returns the address that uses it.
-func (s *Server) pmaURL(ctx context.Context, user, pw string) (string, error) {
-	tok := auth.RandomToken(24)
-	// SEC-8: the MariaDB password is never stored in clear: it is sealed with
-	// a key derived from the one-time token, of which only the hash is kept.
-	sealed, err := auth.SealWithToken(tok, pw)
-	if err != nil {
-		return "", err
-	}
-	if _, err := s.Store.DB.ExecContext(ctx, `INSERT INTO pma_tokens(hash,db_user,password,expires_at) VALUES(?,?,?,?)`,
-		auth.SHA256Hex(tok), user, sealed, s.Now().Add(2*time.Minute).Unix()); err != nil {
-		return "", err
-	}
-	return "/3rdparty/phpMyAdmin/xpanel-signon.php?token=" + tok, nil
-}
-
-func (s *Server) pmaTokenExchange(w http.ResponseWriter, r *http.Request) { s.tokenExchange(w, r, "") }
-
-// tokenExchange is called by the signon PHP scripts over loopback only. prefix
-// separates the tokens of the webmail from those of phpMyAdmin.
+// tokenExchange is called by the signon script of the webmail over loopback
+// only. prefix marks its tokens.
 func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request, prefix string) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil || !net.ParseIP(host).IsLoopback() || r.Header.Get("X-Forwarded-For") != "" {
@@ -1813,7 +1800,7 @@ func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request, prefix st
 	tok := chi.URLParam(r, "token")
 	h := auth.SHA256Hex(tok)
 	var user, pw string
-	if err := s.Store.DB.QueryRow(`SELECT db_user, password FROM pma_tokens WHERE hash=? AND expires_at>?`, h, time.Now().Unix()).Scan(&user, &pw); err != nil || strings.HasPrefix(user, webmailTokenPrefix) != (prefix != "") {
+	if err := s.Store.DB.QueryRow(`SELECT db_user, password FROM pma_tokens WHERE hash=? AND expires_at>?`, h, time.Now().Unix()).Scan(&user, &pw); err != nil || !strings.HasPrefix(user, prefix) {
 		writeJSON(w, 404, apiError{Code: "invalid_token"})
 		return
 	}
@@ -1831,13 +1818,7 @@ func (s *Server) tokenExchange(w http.ResponseWriter, r *http.Request, prefix st
 		writeJSON(w, 404, apiError{Code: "invalid_token"})
 		return
 	}
-	out := map[string]any{"user": strings.TrimPrefix(user, prefix), "password": clear}
-	if prefix == "" {
-		if d := s.dbServer(r.Context()); d.Remote {
-			out["host"], out["port"] = d.Host, d.Port
-		}
-	}
-	writeJSON(w, 200, out)
+	writeJSON(w, 200, map[string]any{"user": strings.TrimPrefix(user, prefix), "password": clear})
 }
 
 // ---- files -----------------------------------------------------------------------------

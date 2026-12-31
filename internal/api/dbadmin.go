@@ -282,6 +282,9 @@ func (s *Server) postDBUpgrade(w http.ResponseWriter, r *http.Request) (any, err
 func (s *Server) adminPhpMyAdmin(w http.ResponseWriter, r *http.Request) (any, error) {
 	l := s.pmaLoginOf(0, rpc.DBSAdminUser)
 	defer l.mu.Unlock()
+	if l.fresh(r, s.Now(), nil) {
+		return s.pmaOpened(r, l)
+	}
 	l.keep(nil)
 	if err := s.agentCall(r, rpc.MDBSAdminUser, rpc.DBSPassword{Password: l.pw}, nil); err != nil {
 		return nil, err
@@ -290,10 +293,9 @@ func (s *Server) adminPhpMyAdmin(w http.ResponseWriter, r *http.Request) (any, e
 		ON CONFLICT(db_user) DO UPDATE SET owner_id=excluded.owner_id, created_at=excluded.created_at`, rpc.DBSAdminUser, userOf(r).ID, s.Now().Unix()); err != nil {
 		return nil, err
 	}
-	url, err := s.pmaURL(r.Context(), rpc.DBSAdminUser, l.pw)
-	if err != nil {
-		return nil, err
+	l.made = s.Now()
+	if r.Context().Value(pmaInner{}) == nil {
+		s.audit(r, "db.phpmyadmin", "root", "", true)
 	}
-	s.audit(r, "db.phpmyadmin", "root", "", true)
-	return map[string]string{"url": url}, nil
+	return s.pmaOpened(r, l)
 }

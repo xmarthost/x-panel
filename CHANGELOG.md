@@ -2,6 +2,14 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.5 — 2026-12-31 (unsigned test release)
+
+### Changed
+- phpMyAdmin belongs to the session of the panel: it stays open as long as the panel is logged in, also after a restart of the panel, and closes with the logout. Its address starts with the session, as the rest of the panel.
+
+### Fixed
+- "Your phpMyAdmin login has ended" right after opening it: the browser had kept phpMyAdmin's redirect from an earlier login for three hours. Redirects and pages of phpMyAdmin are not kept any more.
+
 ## 1.8.4 — 2026-12-31 (unsigned test release)
 
 ### Fixed

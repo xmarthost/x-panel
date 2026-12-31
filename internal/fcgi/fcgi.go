@@ -32,6 +32,12 @@ type App struct {
 	Deny   *regexp.Regexp // path below the prefix that is never served
 	Client func(*http.Request) string
 	Max    int64 // largest request body
+	// Base is what stands before Prefix in the address the browser uses, e.g.
+	// "/xpsess0123456789"; Env adds parameters. NoStore: pages are not kept by
+	// the browser. All three are optional.
+	Base    func(*http.Request) string
+	Env     func(*http.Request) [][2]string
+	NoStore bool
 }
 
 const (
@@ -117,14 +123,23 @@ func (a *App) env(r *http.Request, script, file string, length int64) []byte {
 	if a.Client != nil {
 		host = a.Client(r)
 	}
-	var b []byte
-	for _, kv := range [][2]string{
+	base := ""
+	if a.Base != nil {
+		base = a.Base(r)
+	}
+	script = base + script
+	kvs := [][2]string{
 		{"GATEWAY_INTERFACE", "CGI/1.1"}, {"SERVER_SOFTWARE", "xpanel"}, {"SERVER_PROTOCOL", r.Proto}, {"REQUEST_METHOD", r.Method},
-		{"QUERY_STRING", r.URL.RawQuery}, {"REQUEST_URI", r.URL.RequestURI()}, {"SCRIPT_NAME", script}, {"DOCUMENT_URI", script},
+		{"QUERY_STRING", r.URL.RawQuery}, {"REQUEST_URI", base + r.URL.RequestURI()}, {"SCRIPT_NAME", script}, {"DOCUMENT_URI", script},
 		{"SCRIPT_FILENAME", file}, {"DOCUMENT_ROOT", a.Dir}, {"REMOTE_ADDR", host}, {"REMOTE_PORT", port}, {"SERVER_ADDR", "127.0.0.1"},
 		{"SERVER_PORT", strconv.Itoa(a.Port)}, {"SERVER_NAME", hostName(r.Host)}, {"HTTP_HOST", r.Host}, {"HTTPS", "on"}, {"REQUEST_SCHEME", "https"},
 		{"CONTENT_TYPE", r.Header.Get("Content-Type")}, {"CONTENT_LENGTH", strconv.FormatInt(length, 10)}, {"REDIRECT_STATUS", "200"},
-	} {
+	}
+	if a.Env != nil {
+		kvs = append(kvs, a.Env(r)...)
+	}
+	var b []byte
+	for _, kv := range kvs {
 		b = pair(b, kv[0], kv[1])
 	}
 	for k, v := range r.Header {
@@ -207,7 +222,7 @@ func (a *App) php(w http.ResponseWriter, r *http.Request, script, file string) e
 	out, in := io.Pipe()
 	defer out.Close()
 	go func() { in.CloseWithError(demux(c, in)) }()
-	return answer(w, r, out)
+	return answer(w, r, out, a.NoStore)
 }
 
 func demux(r io.Reader, w io.Writer) error {
@@ -234,7 +249,7 @@ func demux(r io.Reader, w io.Writer) error {
 	}
 }
 
-func answer(w http.ResponseWriter, r *http.Request, out io.Reader) error {
+func answer(w http.ResponseWriter, r *http.Request, out io.Reader, noStore bool) error {
 	br := bufio.NewReader(out)
 	hd, err := textproto.NewReader(br).ReadMIMEHeader()
 	if err != nil {
@@ -253,6 +268,12 @@ func answer(w http.ResponseWriter, r *http.Request, out io.Reader) error {
 		if k != "Connection" && k != "Transfer-Encoding" {
 			w.Header()[k] = v
 		}
+	}
+	// phpMyAdmin lets the browser keep a redirect for hours: the way to the end
+	// of a login was then used again after the next login
+	if code >= 300 && code < 400 && code != http.StatusNotModified || noStore && strings.HasPrefix(hd.Get("Content-Type"), "text/html") {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Del("Expires")
 	}
 	w.WriteHeader(code)
 	if r.Method == http.MethodHead {

@@ -77,3 +77,32 @@ func TestApp(t *testing.T) {
 		t.Error(c)
 	}
 }
+
+// A redirect or a page with a login must not be used again later by the browser.
+func TestNoStore(t *testing.T) {
+	for _, c := range []struct {
+		head    string
+		noStore bool
+		want    string
+	}{
+		{"Status: 302 Found\r\nLocation: /x\r\nCache-Control: private, max-age=10800\r\n", false, "no-store"},
+		{"Content-Type: text/html; charset=utf-8\r\nCache-Control: private, max-age=10800\r\n", true, "no-store"},
+		{"Content-Type: text/css\r\nCache-Control: private, max-age=10800\r\n", true, "private, max-age=10800"},
+		{"Status: 304 Not Modified\r\nCache-Control: private\r\n", true, "private"},
+	} {
+		w := httptest.NewRecorder()
+		if err := answer(w, httptest.NewRequest("GET", "/", nil), strings.NewReader(c.head+"\r\n"), c.noStore); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.Header().Get("Cache-Control"); got != c.want {
+			t.Errorf("%q: %q", c.head, got)
+		}
+	}
+	a := &App{Dir: "/d", Base: func(*http.Request) string { return "/xpsess1" }, Env: func(*http.Request) [][2]string { return [][2]string{{"XPANEL_X", "v"}} }}
+	e := string(a.env(httptest.NewRequest("GET", "/app/a.php?b=1", nil), "/app/a.php", "/d/a.php", 0))
+	for _, w := range []string{"REQUEST_URI/xpsess1/app/a.php?b=1", "SCRIPT_NAME/xpsess1/app/a.php", "XPANEL_Xv"} {
+		if !strings.Contains(e, w) {
+			t.Errorf("no %s", w)
+		}
+	}
+}

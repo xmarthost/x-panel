@@ -241,14 +241,10 @@ func (s *Server) OpenAPI() map[string]any {
 	}
 	paths["/openapi.json"] = map[string]any{"get": map[string]any{"operationId": "get_openapi", "summary": "This document", "tags": []string{"meta"},
 		"responses": map[string]any{"200": map[string]any{"description": "OpenAPI 3.1 document", "content": map[string]any{"application/json": map[string]any{"schema": map[string]any{"type": "object"}}}}}}}
-	paths["/internal/pma-token/{token}"] = map[string]any{"servers": userSrv, "get": map[string]any{"operationId": "get_internal_pma_token", "tags": []string{"internal"},
-		"summary":    "Loopback only: phpMyAdmin signon script exchanges a one-time token for MariaDB credentials",
-		"parameters": []any{map[string]any{"name": "token", "in": "path", "required": true, "schema": map[string]any{"type": "string"}}},
-		"responses":  map[string]any{"200": map[string]any{"description": "Credentials"}, "403": errResp("Not from loopback"), "404": errResp("Invalid, used or expired token")}}}
 	return map[string]any{
 		"openapi": "3.1.0",
 		"info": map[string]any{"title": "xPanel API", "version": s.Version, "license": map[string]any{"name": "Apache-2.0", "identifier": "Apache-2.0"},
-			"description": "User-panel endpoints (/user/*) are served on port 2083; admin endpoints (/admin/*) on port 2087. State-changing requests need the X-CSRF-Token header returned by /auth/login or /auth/me. Every response carries X-Request-ID; 5xx bodies contain only that id. /3rdparty/phpMyAdmin/* is a reverse proxy to phpMyAdmin (not part of the API).\n\n" + contractNotes},
+			"description": "User-panel endpoints (/user/*) are served on port 2083; admin endpoints (/admin/*) on port 2087. State-changing requests need the X-CSRF-Token header returned by /auth/login or /auth/me. Every response carries X-Request-ID; 5xx bodies contain only that id. /3rdparty/phpMyAdmin/* below the address of the session is phpMyAdmin (not part of the API).\n\n" + contractNotes},
 		"servers": append(append([]any{}, userSrv...), adminSrv...),
 		"paths":   paths,
 		"components": map[string]any{

@@ -82,12 +82,13 @@ pm = ondemand
 pm.max_children = 10
 pm.process_idle_timeout = 30s
 env[TMPDIR] = %[2]s/pma-tmp
-; the sign-on script of phpMyAdmin asks the panel; EasyApache PHP has this off
+; the sign-on script of the webmail asks the panel; EasyApache PHP has this off
 php_admin_flag[allow_url_fopen] = on
 php_admin_value[upload_max_filesize] = 64M
 php_admin_value[post_max_size] = 64M
 php_admin_value[session.save_path] = %[2]s/sessions
 php_admin_value[session.gc_probability] = 1
+php_admin_value[session.gc_maxlifetime] = 604800
 php_admin_value[upload_tmp_dir] = %[2]s/pma-tmp
 php_admin_value[sys_temp_dir] = %[2]s/pma-tmp
 php_admin_value[open_basedir] = %[3]s:%[2]s:/usr/share/php
@@ -121,18 +122,21 @@ func (in *Installer) cfgApps(ctx context.Context) error {
 	}
 	if err := in.writeFile(pmaDir+"/config.inc.php", fmt.Sprintf(`<?php
 // Managed by xPanel — single sign-on from the user panel.
-$cfg['blowfish_secret'] = '%s';
+$cfg['blowfish_secret'] = '%[1]s';
 $i = 1;
 $cfg['Servers'][$i]['auth_type'] = 'signon';
-$cfg['Servers'][$i]['SignonSession'] = 'XPPMA';
-$cfg['Servers'][$i]['SignonURL'] = '/3rdparty/phpMyAdmin/xpanel-signon.php';
-$cfg['Servers'][$i]['LogoutURL'] = '/';
-$cfg['Servers'][$i]['host'] = 'localhost';
+// the panel sends its login with every request of a session
+$base = $_SERVER['XPANEL_BASE'] ?? '';
+$cfg['Servers'][$i]['SignonScript'] = '%[3]s/xpanel-login.php';
+$cfg['Servers'][$i]['SignonURL'] = $base . '/3rdparty/phpMyAdmin/xpanel-signon.php';
+$cfg['Servers'][$i]['LogoutURL'] = $base . '/';
+$cfg['Servers'][$i]['host'] = $_SERVER['XPANEL_DB_HOST'] ?? 'localhost';
+$cfg['Servers'][$i]['port'] = $_SERVER['XPANEL_DB_PORT'] ?? '';
 $cfg['Servers'][$i]['AllowNoPassword'] = false;
-$cfg['TempDir'] = '%s/pma-tmp';
+$cfg['TempDir'] = '%[2]s/pma-tmp';
 $cfg['VersionCheck'] = false;
 $cfg['ShowDatabasesNavigationAsTree'] = true;
-`, blowfish[:32], appsState), 0o640); err != nil {
+`, blowfish[:32], appsState, pmaDir), 0o640); err != nil {
 		return err
 	}
 	// R2-E2E-8: the token endpoint is on the configured user-panel port.
@@ -140,30 +144,16 @@ $cfg['ShowDatabasesNavigationAsTree'] = true;
 	if userPort <= 0 || userPort > 65535 {
 		userPort = 2083
 	}
-	if err := in.writeFile(pmaDir+"/xpanel-signon.php", strings.Replace(`<?php
-// Managed by xPanel: exchanges a one-time panel token for DB credentials.
-$t = isset($_GET['token']) ? $_GET['token'] : '';
-if (!preg_match('/^[a-f0-9]{48}$/', $t)) {
-    // phpMyAdmin itself comes here when its login has ended
-    http_response_code(403);
-    exit('<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>phpMyAdmin</title>'
-        . '<body style="font:16px/1.5 sans-serif;max-width:34em;margin:4em auto;padding:0 1em"><h1 style="font-size:1.4em">Your phpMyAdmin login has ended</h1>'
-        . '<p>Go back to the panel and open phpMyAdmin again.</p><p><a href="/">Open the panel</a></p></body></html>');
+	if err := in.writeFile(pmaDir+"/xpanel-login.php", `<?php
+// Managed by xPanel: the MariaDB login that came with the request.
+function get_login_credentials($user)
+{
+    return [$_SERVER['XPANEL_DB_USER'] ?? '', $_SERVER['XPANEL_DB_PASSWORD'] ?? ''];
 }
-$ctx = stream_context_create(['ssl' => ['verify_peer' => false, 'verify_peer_name' => false], 'http' => ['timeout' => 5]]);
-$r = @file_get_contents('https://127.0.0.1:@@PORT@@/internal/pma-token/' . $t, false, $ctx);
-$d = json_decode((string)$r, true);
-if (!is_array($d) || empty($d['user'])) { http_response_code(403); exit('This link has expired. Open phpMyAdmin again from the panel.'); }
-session_set_cookie_params(['path' => '/3rdparty/phpMyAdmin/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
-session_name('XPPMA');
-session_start();
-$_SESSION['PMA_single_signon_user'] = $d['user'];
-$_SESSION['PMA_single_signon_password'] = $d['password'];
-$_SESSION['PMA_single_signon_host'] = isset($d['host']) ? $d['host'] : 'localhost';
-$_SESSION['PMA_single_signon_port'] = isset($d['port']) ? (string)$d['port'] : '';
-session_write_close();
-header('Location: index.php');
-`, "@@PORT@@", strconv.Itoa(userPort), 1), 0o644); err != nil {
+`, 0o644); err != nil {
+		return err
+	}
+	if err := os.Remove(pmaDir + "/xpanel-signon.php"); err != nil && !os.IsNotExist(err) { // until 1.8.4
 		return err
 	}
 	if err := in.sh(ctx, "chown", "root:xpanel-apps", pmaDir+"/config.inc.php"); err != nil {

@@ -2,6 +2,14 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.5
+
+| Check | Result | Notes |
+|---|---|---|
+| phpMyAdmin in the session of the panel: open, reload, two sessions, restart of the panel, logout, new login, login dropped in MariaDB | PASS | VM |
+| The same after a logout and login in a browser, and phpMyAdmin of the administrator | NOT RUN | Done after the release, on the test VPS |
+| phpMyAdmin with a remote database server | NOT RUN | |
+
 ## 1.8.4
 
 | Check | Result | Notes |

@@ -35,7 +35,10 @@ const (
 	noPassword = "!"
 )
 
-type urlTokenKey struct{}
+type (
+	urlTokenKey struct{}
+	sessBaseKey struct{} // "/xpsess0123456789" as the browser wrote it
+)
 
 var reSessPath = regexp.MustCompile(`^/(?:xp|cp)sess(\d{10})(/.*)?$`)
 
@@ -75,7 +78,7 @@ func (h sessionPath) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, sessPrefix+m[1]+"/logout", http.StatusSeeOther)
 		return
 	}
-	r2 := r.WithContext(context.WithValue(r.Context(), urlTokenKey{}, m[1]))
+	r2 := r.WithContext(context.WithValue(context.WithValue(r.Context(), urlTokenKey{}, m[1]), sessBaseKey{}, strings.TrimSuffix(r.URL.Path, m[2])))
 	r2.URL = new(url.URL)
 	*r2.URL = *r.URL
 	if r2.URL.Path = m[2]; m[2] == "" {

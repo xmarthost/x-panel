@@ -8,32 +8,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
-	"github.com/xmarthost/x-panel/internal/auth"
 	"github.com/xmarthost/x-panel/internal/svcconf"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
 
-func pmaExchange(e *env, tok, remote string, xff string) (int, map[string]string) {
-	r := httptest.NewRequest("GET", "/internal/pma-token/"+tok, nil)
-	r.RemoteAddr = remote + ":5555"
-	if xff != "" {
-		r.Header.Set("X-Forwarded-For", xff)
-	}
-	w := httptest.NewRecorder()
-	e.user.ServeHTTP(w, r)
-	var m map[string]string
-	_ = json.Unmarshal(w.Body.Bytes(), &m)
-	return w.Code, m
-}
-
-// SEC-8: the phpMyAdmin SSO password is never stored in clear, the token is
-// single use and loopback only, and the SSO user goes with the account.
+// SEC-8: the phpMyAdmin SSO password is not stored at all and not told to
+// the browser, and the SSO user goes with the account.
 func TestSEC8PMAPasswordNotStored(t *testing.T) {
 	e := newEnv(t)
 	e.tenant("alice", "alice.test")
@@ -43,49 +28,19 @@ func TestSEC8PMAPasswordNotStored(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("sso: %d %v", code, m)
 	}
-	tok := strings.TrimPrefix(m["url"].(string), "/3rdparty/phpMyAdmin/xpanel-signon.php?token=")
 	var created rpc.DBUser
 	cs := e.ag.find(rpc.MDBUserCreate)
 	if len(cs) != 1 {
 		t.Fatalf("db user create calls: %d", len(cs))
 	}
 	_ = json.Unmarshal(cs[0].Params, &created)
-	var stored string
-	if err := e.srv.Store.DB.QueryRow(`SELECT password FROM pma_tokens`).Scan(&stored); err != nil {
-		t.Fatal(err)
-	}
-	if stored == created.Password || strings.Contains(stored, created.Password) || !strings.HasPrefix(stored, "v1:") {
-		t.Fatalf("pma password stored in clear: %q", stored)
+	if e.srv.count(`SELECT COUNT(*) FROM pma_tokens`) != 0 || strings.Contains(fmt.Sprint(m), created.Password) {
+		t.Fatalf("password left the panel: %v", m)
 	}
 	for _, g := range e.ag.find(rpc.MDBGrant) {
 		if !strings.Contains(string(g.Params), `"privileges":["ALL"]`) {
 			t.Errorf("SSO grant without explicit ALL: %s", g.Params)
 		}
-	}
-	if c, _ := pmaExchange(e, tok, "198.51.100.7", ""); c != 403 {
-		t.Fatalf("non-loopback exchange: %d", c)
-	}
-	if c, _ := pmaExchange(e, tok, "127.0.0.1", "203.0.113.5"); c != 403 {
-		t.Fatalf("forwarded exchange: %d", c)
-	}
-	if c, _ := pmaExchange(e, tok+"x", "127.0.0.1", ""); c != 404 {
-		t.Fatalf("wrong token: %d", c)
-	}
-	c, got := pmaExchange(e, tok, "127.0.0.1", "")
-	if c != 200 || got["password"] != created.Password || got["user"] != "alice_pma" {
-		t.Fatalf("exchange: %d %v", c, got)
-	}
-	if c, _ := pmaExchange(e, tok, "127.0.0.1", ""); c != 404 {
-		t.Fatalf("token reused: %d", c)
-	}
-	// a stored value with the right hash but tampered ciphertext is refused
-	tok2 := "tok2-for-test"
-	if _, err := e.srv.Store.DB.Exec(`INSERT INTO pma_tokens(hash,db_user,password,expires_at) VALUES(?,?,?,?)`,
-		auth.SHA256Hex(tok2), "alice_pma", "plaintext-from-v01", 1<<40); err != nil {
-		t.Fatal(err)
-	}
-	if c, _ := pmaExchange(e, tok2, "127.0.0.1", ""); c != 404 {
-		t.Fatalf("unsealed v0.1 row accepted: %d", c)
 	}
 	// terminate drops the SSO MariaDB user too
 	var id int64

@@ -817,13 +817,13 @@
     }
   },
   "info": {
-    "description": "User-panel endpoints (/user/*) are served on port 2083; admin endpoints (/admin/*) on port 2087. State-changing requests need the X-CSRF-Token header returned by /auth/login or /auth/me. Every response carries X-Request-ID; 5xx bodies contain only that id. /3rdparty/phpMyAdmin/* is a reverse proxy to phpMyAdmin (not part of the API).\n\nContract notes (v0.2 round 2):\n- Limits (G1): every limit uses -1 (or null) = unlimited, 0 = none, n \u003e 0 = at most n (schema Limit). Size limits (disk_mb, bandwidth_mb, mail_quota_mb, memory_mb, cpu_percent, max_tasks, quota_mb, reseller_disk_mb) reject 0. Existing 0 values were migrated to -1. /user/summary stats use limit -1 for unlimited.\n- Validation errors carry field (the JSON key) and, for length/limit errors, max. Over-long values are rejected with 400 too_long {field, max}, never truncated. Passwords over 256 bytes: password_too_long {field, max: 256}.\n- Domains: trimmed, lower-cased, a trailing dot removed, IDN converted to punycode; schemes/paths, emoji/symbol labels (invalid_idn) and public suffixes such as com.tr (public_suffix) are refused. A domain longer than 128 characters gets a shortened default docroot (returned as docroot).\n- Docroot / FTP dir: private_dir for etc, mail, logs, tmp, backups, ssl (and below); too_long over 255 bytes or 128 per segment; invalid_docroot / invalid_path for grammar.\n- File Manager: invalid_filename {field: path|dest, max: 255} for names over 255 bytes or \".\" / \"..\".\n- POST /account/password: a wrong current password answers 400 wrong_current_password {field: current}. TOTP codes accept spaces and dashes (\"123 456\").\n- Paging: GET /admin/accounts and GET /user/dns/{domain} take limit/offset/q (+role/status, +type); totals in X-Total-Count. Without limit the full list is returned.\n- Optimistic locking: packages and accounts carry version; PUT /admin/packages/{id}, PUT /admin/accounts/{id}/package, POST .../suspend and .../unsuspend accept If-Match or a version body field and answer 412 version_conflict on a stale edit.\n- Resellers: GET /admin/packages lists only the reseller's own packages; using another package answers 403 package_not_owned {field: package_id}; creating a reseller answers 403 reseller_cannot_create_reseller {field: role}; /admin/summary has no \"resellers\" key for resellers.\n- Overload: 503 server_busy (Retry-After) when password hashing or upload slots are full; 503 db_busy when the database is locked; 503 agent_unreachable fails fast while the agent is down or hung; 507 disk_full when the server disk is full (quota_exceeded stays the account quota).",
+    "description": "User-panel endpoints (/user/*) are served on port 2083; admin endpoints (/admin/*) on port 2087. State-changing requests need the X-CSRF-Token header returned by /auth/login or /auth/me. Every response carries X-Request-ID; 5xx bodies contain only that id. /3rdparty/phpMyAdmin/* below the address of the session is phpMyAdmin (not part of the API).\n\nContract notes (v0.2 round 2):\n- Limits (G1): every limit uses -1 (or null) = unlimited, 0 = none, n \u003e 0 = at most n (schema Limit). Size limits (disk_mb, bandwidth_mb, mail_quota_mb, memory_mb, cpu_percent, max_tasks, quota_mb, reseller_disk_mb) reject 0. Existing 0 values were migrated to -1. /user/summary stats use limit -1 for unlimited.\n- Validation errors carry field (the JSON key) and, for length/limit errors, max. Over-long values are rejected with 400 too_long {field, max}, never truncated. Passwords over 256 bytes: password_too_long {field, max: 256}.\n- Domains: trimmed, lower-cased, a trailing dot removed, IDN converted to punycode; schemes/paths, emoji/symbol labels (invalid_idn) and public suffixes such as com.tr (public_suffix) are refused. A domain longer than 128 characters gets a shortened default docroot (returned as docroot).\n- Docroot / FTP dir: private_dir for etc, mail, logs, tmp, backups, ssl (and below); too_long over 255 bytes or 128 per segment; invalid_docroot / invalid_path for grammar.\n- File Manager: invalid_filename {field: path|dest, max: 255} for names over 255 bytes or \".\" / \"..\".\n- POST /account/password: a wrong current password answers 400 wrong_current_password {field: current}. TOTP codes accept spaces and dashes (\"123 456\").\n- Paging: GET /admin/accounts and GET /user/dns/{domain} take limit/offset/q (+role/status, +type); totals in X-Total-Count. Without limit the full list is returned.\n- Optimistic locking: packages and accounts carry version; PUT /admin/packages/{id}, PUT /admin/accounts/{id}/package, POST .../suspend and .../unsuspend accept If-Match or a version body field and answer 412 version_conflict on a stale edit.\n- Resellers: GET /admin/packages lists only the reseller's own packages; using another package answers 403 package_not_owned {field: package_id}; creating a reseller answers 403 reseller_cannot_create_reseller {field: role}; /admin/summary has no \"resellers\" key for resellers.\n- Overload: 503 server_busy (Retry-After) when password hashing or upload slots are full; 503 db_busy when the database is locked; 503 agent_unreachable fails fast while the agent is down or hung; 507 disk_full when the server disk is full (quota_exceeded stays the account quota).",
     "license": {
       "identifier": "Apache-2.0",
       "name": "Apache-2.0"
     },
     "title": "xPanel API",
-    "version": "1.8.4"
+    "version": "1.8.5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -125968,60 +125968,6 @@
         "summary": "Names of the DNS zones of the account",
         "tags": [
           "dns"
-        ]
-      },
-      "servers": [
-        {
-          "url": "https://{host}:2083",
-          "variables": {
-            "host": {
-              "default": "server.example.com"
-            }
-          }
-        }
-      ]
-    },
-    "/internal/pma-token/{token}": {
-      "get": {
-        "operationId": "get_internal_pma_token",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Credentials"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not from loopback"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Invalid, used or expired token"
-          }
-        },
-        "summary": "Loopback only: phpMyAdmin signon script exchanges a one-time token for MariaDB credentials",
-        "tags": [
-          "internal"
         ]
       },
       "servers": [

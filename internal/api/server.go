@@ -17,14 +17,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/xmarthost/x-panel/internal/fcgi"
 	"github.com/xmarthost/x-panel/internal/redact"
 	"io/fs"
 	"log/slog"
 	"mime"
 	"net"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -84,29 +82,29 @@ func DefaultConfig() Config {
 }
 
 type Server struct {
-	pmaLogins sync.Map    // pma.go
-	confTLS   *tls.Config // confcluster.go, tests only
-	compatMu  sync.Mutex  // compat_apps.go
-	compatSum [32]byte
-	routers   map[string]http.Handler // compat.go: the routers, for requests of the compatibility functions
-	mail      mailConfState           // mailconf.go
-	svc       svcState                // svcconf.go
-	ext       extState                // logins on their way to an external provider
-	ssl       autoSSLState            // autossl.go
-	geo       geoDB                   // bruteforce.go
-	Cfg       Config
-	Store     *store.Store
-	Agent     rpc.Caller
-	Log       *slog.Logger
-	Static    fs.FS
-	Version   string
-	loginIP   *auth.Limiter
-	apiLim    *auth.Limiter
-	ops       []opInfo
-	cspOnce   sync.Once
-	cspCache  string
-	trusted   []*net.IPNet
-	reqSeq    atomic.Uint64
+	pmaLogins, pmaSessions sync.Map    // pma.go
+	confTLS                *tls.Config // confcluster.go, tests only
+	compatMu               sync.Mutex  // compat_apps.go
+	compatSum              [32]byte
+	routers                map[string]http.Handler // compat.go: the routers, for requests of the compatibility functions
+	mail                   mailConfState           // mailconf.go
+	svc                    svcState                // svcconf.go
+	ext                    extState                // logins on their way to an external provider
+	ssl                    autoSSLState            // autossl.go
+	geo                    geoDB                   // bruteforce.go
+	Cfg                    Config
+	Store                  *store.Store
+	Agent                  rpc.Caller
+	Log                    *slog.Logger
+	Static                 fs.FS
+	Version                string
+	loginIP                *auth.Limiter
+	apiLim                 *auth.Limiter
+	ops                    []opInfo
+	cspOnce                sync.Once
+	cspCache               string
+	trusted                []*net.IPNet
+	reqSeq                 atomic.Uint64
 	// Now is the clock (tests replace it).
 	Now func() time.Time
 
@@ -685,18 +683,17 @@ func (s *Server) Handler(realm string) http.Handler {
 		api.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 405, apiError{Code: "method_not_allowed"}) })
 	})
 	if realm == RealmUser {
-		r.Get("/internal/pma-token/{token}", s.pmaTokenExchange)
 		r.Get("/internal/webmail-token/{token}", s.webmailTokenExchange)
 		s.mountAutoconfig(r)
 		s.mountDevxPublic(r) // v0.4 devx.go: /ddns/update (token auth)
 		s.mountMsrvPublic(r) // v0.4 msrv.go: /msrv/join (one-time token)
-		r.Handle("/3rdparty/phpMyAdmin/*", s.pmaProxy())
+		r.Handle("/3rdparty/phpMyAdmin/*", s.pmaApp(realm))
 	}
 	if realm == RealmWebmail {
 		r.Handle("/3rdparty/roundcube/*", s.roundcubeProxy())
 	}
 	if realm == RealmAdmin {
-		r.Handle("/3rdparty/phpMyAdmin/*", s.pmaProxy())
+		r.Handle("/3rdparty/phpMyAdmin/*", s.pmaApp(realm))
 		r.Get("/metrics", s.obsxMetrics) // v0.4 obsx.go (admin token or loopback)
 	}
 	if realm != RealmWebmail {
@@ -730,22 +727,9 @@ func (s *Server) Handler(realm string) http.Handler {
 }
 
 var (
-	rePMADeny = regexp.MustCompile(`(?i)^(libraries|setup|templates|vendor|sql)/`)
+	rePMADeny = regexp.MustCompile(`(?i)^(libraries|setup|templates|vendor|sql|xpanel-login\.php|config\.inc\.php)/`)
 	reRCDeny  = regexp.MustCompile(`(?i)^(config|temp|logs|bin|sql|installer|vendor)/`)
 )
-
-func (s *Server) pmaProxy() http.Handler {
-	if s.Cfg.AppsSocket != "" {
-		return &fcgi.App{Prefix: "/3rdparty/phpMyAdmin/", Dir: "/usr/share/xpanel/phpmyadmin", Socket: s.Cfg.AppsSocket, Port: s.Cfg.UserPort,
-			Deny: rePMADeny, Client: s.clientIP, Max: 64 << 20}
-	}
-	u, err := url.Parse(s.Cfg.PMAUpstream)
-	if err != nil || s.Cfg.PMAUpstream == "" {
-		return http.NotFoundHandler()
-	}
-	p := httputil.NewSingleHostReverseProxy(u)
-	return p
-}
 
 // spa serves the embedded SvelteKit build with index.html fallback.
 func (s *Server) spa() http.Handler {
@@ -1030,6 +1014,7 @@ func (s *Server) prune(ctx context.Context) {
 	}
 	s.auditCount.clear()
 	s.prunePMAUsers(ctx, pmaUserTTL)
+	s.prunePMASessions(ctx)
 	s.pruneSec(ctx)  // v0.4 sec_found.go
 	s.obsxPrune(ctx) // v0.4 obsx.go
 }
