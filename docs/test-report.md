@@ -2,6 +2,12 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.3
+
+| Check | Result | Notes |
+|---|---|---|
+| Upgrade from 1.8.2, the record of the installation has another hostname | NOT RUN | Done after the release, on the test VPS |
+
 ## 1.8.2
 
 | Check | Result | Notes |
@@ -10,7 +16,9 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | `/whm`, `/cpanel`, `/webmail` with Apache on the hostname, a website and an unknown name | PASS | VM, HTTP and HTTPS |
 | The same behind nginx | PASS | VM, HTTP and HTTPS |
 | `http://` on ports 2083, 2087, 2096 and 2078 | PASS | VM |
-| Certificate for the new hostname, LiteSpeed, upgrade from 1.8.1 | NOT RUN | Done after the release, on the test VPS |
+| Certificate for the new hostname | PASS | Test VPS: Let's Encrypt, seconds after `set_hostname`; panel, web and mail ports |
+| The addresses above under LiteSpeed | PASS | Test VPS, from outside |
+| Upgrade from 1.8.1 with a changed hostname | FAIL | It put the old name back, and the self-test expected 301 on ports 2082 and 2086. Fixed in 1.8.3 |
 
 ## 1.8.1
 

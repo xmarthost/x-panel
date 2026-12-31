@@ -130,6 +130,7 @@ func (in *Installer) loadState() *State {
 			fmt.Fprintf(os.Stderr, "warning: %s is corrupt (%v); starting a fresh state\n", StateFile, err)
 		}
 		if in.O.Hostname == "" {
+			s.Hostname = hostnameInUse(apiConfigPath, s.Hostname)
 			in.O.Hostname = s.Hostname
 		}
 	}
@@ -140,6 +141,18 @@ func (in *Installer) loadState() *State {
 		s.Disabled = map[string]string{}
 	}
 	return s
+}
+
+// hostnameInUse: the name may have been changed since the installation; the
+// configuration of the panel has the one in use.
+func hostnameInUse(path, installed string) string {
+	var c struct {
+		Hostname string `json:"hostname"`
+	}
+	if b, err := os.ReadFile(path); err != nil || json.Unmarshal(b, &c) != nil || ValidHostname(c.Hostname) != nil { // #nosec G304 -- fixed name
+		return installed
+	}
+	return c.Hostname
 }
 
 // save writes the state atomically (a crash mid-write must not lose it).

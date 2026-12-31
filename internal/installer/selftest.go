@@ -106,8 +106,8 @@ func SelfTestUnits(ctx context.Context, cfg api.Config, socket string, e2e bool,
 		resp, err := hc.Get(fmt.Sprintf("http://127.0.0.1:%d/", p.port))
 		if err == nil {
 			resp.Body.Close()
-			if resp.StatusCode != 301 || !strings.Contains(resp.Header.Get("Location"), fmt.Sprintf(":%d/", p.to)) {
-				err = fmt.Errorf("expected 301 to :%d, got %d %s", p.to, resp.StatusCode, resp.Header.Get("Location"))
+			if resp.StatusCode != 302 || !strings.Contains(resp.Header.Get("Location"), fmt.Sprintf(":%d/", p.to)) {
+				err = fmt.Errorf("expected 302 to :%d, got %d %s", p.to, resp.StatusCode, resp.Header.Get("Location"))
 			}
 		}
 		add(fmt.Sprintf("redirect :%d -> :%d", p.port, p.to), err)

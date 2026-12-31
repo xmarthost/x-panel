@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.3 — 2026-12-31 (unsigned test release)
+
+### Fixed
+- The upgrade to 1.8.2 still put the hostname of the installation back, and its self-test failed on the redirects of ports 2082 and 2086. After that upgrade the hostname has to be set once more: `/usr/local/cpanel/bin/set_hostname NAME`.
+
 ## 1.8.2 — 2026-12-31 (unsigned test release)
 
 ### Added

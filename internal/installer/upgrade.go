@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/xmarthost/x-panel/internal/agent"
-	"github.com/xmarthost/x-panel/internal/api"
 	"github.com/xmarthost/x-panel/internal/distro"
 )
 
@@ -232,11 +231,6 @@ func (in *Installer) Upgrade(ctx context.Context) error {
 	}
 	if in.O.Hostname == "" {
 		in.O.Hostname = in.S.Hostname
-		// the name may have been changed since: api.json has the one in use
-		c := api.Config{}
-		if b, err := os.ReadFile(apiConfigPath); err == nil && json.Unmarshal(b, &c) == nil && ValidHostname(c.Hostname) == nil {
-			in.O.Hostname, in.S.Hostname = c.Hostname, c.Hostname
-		}
 	}
 	if in.O.Email == "" {
 		if c, err := agent.LoadConfig("/etc/xpanel/agent.json"); err == nil {
