@@ -6,7 +6,8 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 
 | Check | Result | Notes |
 |---|---|---|
-| Upgrade from 1.8.2, the record of the installation has another hostname | NOT RUN | Done after the release, on the test VPS |
+| Upgrade from 1.8.2, the record of the installation has another hostname | PASS | Test VPS: the name in use stays, in all files; self-test and certificate good |
+| Restart of the server after a change of the hostname (cloud-init) | NOT RUN | The setting for it is written |
 
 ## 1.8.2
 
