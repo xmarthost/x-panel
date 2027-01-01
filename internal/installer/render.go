@@ -687,8 +687,9 @@ userdb {
   args = username_format=%%u %[3]s
   # The passwd-file home is the Maildir root; Dovecot's own home (duplicate
   # DB, locks) lives in a non-dot subdirectory so Maildir++ never lists it
-  # as a folder. mail and sieve are expanded before home is replaced.
-  override_fields = mail=maildir:%%{userdb:home} sieve=file:%%{userdb:home}/sieve;active=%%{userdb:home}/dovecot.sieve home=%%{userdb:home}/`+DovecotHomeDir+`
+  # as a folder. mail and sieve are expanded before home is replaced. A
+  # converted mailbox says in its line that it is an mdbox (see agent mailConvert).
+  override_fields = mail=%%{userdb:xp_format:maildir}:%%{userdb:home}%%{userdb:xp_dir} sieve=file:%%{userdb:home}/sieve;active=%%{userdb:home}/dovecot.sieve home=%%{userdb:home}/`+DovecotHomeDir+`
 }
 service lmtp {
   unix_listener /var/spool/postfix/private/dovecot-lmtp {
@@ -710,6 +711,10 @@ protocol lmtp {
 }
 protocol imap {
   mail_plugins = $mail_plugins imap_quota
+}
+# the same for both formats, so that a conversion changes no folder names
+namespace inbox {
+  separator = .
 }
 plugin {
   quota = maildir:User quota

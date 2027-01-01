@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -23,7 +22,6 @@ import (
 
 	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/distro"
-	"github.com/xmarthost/x-panel/internal/ea4"
 )
 
 func compatCmd(args []string) int {
@@ -139,6 +137,12 @@ func compatTool(args []string) int {
 		}
 		return 0
 	}
+	if svc, ok := strings.CutPrefix(name, "restartsrv_"); ok {
+		return restartService(svc, args)
+	}
+	if f, ok := scripts[name]; ok {
+		return runScript(name, f, args)
+	}
 	switch name {
 	case "whmapi1", "uapi", "cpapi2":
 		return compatCall(name, args)
@@ -215,44 +219,6 @@ func compatTool(args []string) int {
 		return 0
 	case "suspendacct", "unsuspendacct":
 		return compatSuspend(name, args)
-	case "restartsrv_httpd":
-		if slices.Contains(args, "--status") {
-			return sys("systemctl", "status", "--no-pager", "--lines=0", httpdUnit())
-		}
-		if err := ea4.ModSecSync(); err != nil {
-			return fail(err)
-		}
-		test := sys("/usr/sbin/"+httpdTest(), "-t")
-		switch {
-		case slices.Contains(args, "--check"): // looks at the configuration only
-			return test
-		case test != 0:
-			return fail(errors.New("the configuration is not valid; the web server was not restarted"))
-		case slices.Contains(args, "--graceful"):
-			return sys("systemctl", "reload", httpdUnit())
-		}
-		return sys("systemctl", "restart", httpdUnit())
-	case "restartsrv_mysql":
-		l, err := distro.Detect()
-		if err != nil {
-			return fail(err)
-		}
-		return sys("systemctl", "restart", l.MariaDBUnit)
-	case "restartsrv_apache_php_fpm":
-		out, err := exec.Command("systemctl", "list-units", "--plain", "--no-legend", "--state=active", "*php*fpm*").Output()
-		if err != nil {
-			return fail(err)
-		}
-		argv := []string{"systemctl", "restart"}
-		for _, l := range strings.Split(string(out), "\n") {
-			if f := strings.Fields(l); len(f) > 0 && strings.HasSuffix(f[0], ".service") {
-				argv = append(argv, f[0])
-			}
-		}
-		if len(argv) == 2 {
-			return fail(errors.New("PHP-FPM is not running"))
-		}
-		return sys(argv...)
 	case "update_apachectl":
 		fmt.Println("apachectl belongs to the Apache package here; there is nothing to update.")
 		return 0
@@ -315,9 +281,8 @@ func compatSuspend(name string, args []string) int {
 		fmt.Fprintln(os.Stderr, "Usage: "+name)
 		return 1
 	}
-	in, word := url.Values{"user": {args[0]}}, "active again"
+	in := url.Values{"user": {args[0]}}
 	if name == "suspendacct" {
-		word = "suspended"
 		if len(args) > 1 {
 			in.Set("reason", args[1])
 		}
@@ -335,7 +300,11 @@ func compatSuspend(name string, args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	fmt.Println(args[0], "is", word)
+	if name == "suspendacct" { // all of this happened in the one request above
+		fmt.Printf("Locking Password...Done\nExpiring the login of %[1]s...Done\nStopping processes and applications...Done\nSuspending mail and FTP logins...Done\nSuspending websites...Done\n%[1]s's account has been suspended\n", args[0])
+	} else {
+		fmt.Printf("Unlocking password...Done\nUnsuspending mail and FTP logins...Done\nUnsuspending websites...Done\nStarting applications...Done\n%s's account is now active\n", args[0])
+	}
 	return 0
 }
 

@@ -7,7 +7,6 @@ privilege for it. The functions below exist in the panel; which of them were tri
 
 | Function | State | Reason |
 |---|---|---|
-| Mailbox format conversion | missing | Mailboxes are always Maildir. Quotas, virus scan, backups and the file manager rely on it. |
 | Marketplace, certificate shop | missing | They need contracts with the companies that sell these products. |
 | Passenger, mod_lsapi, suPHP, mod_ruid2 | missing | The packages are licensed for another panel, or unsafe. |
 | Website toolkits with a licence of their own | missing | The app installer covers installation, updates and removal. |
@@ -309,6 +308,7 @@ privilege for it. The functions below exist in the panel; which of them were tri
 | Mail Delivery Reports | `/for/track` | root, reseller |
 | Mail Queue Manager | `/mail-queue` | root, reseller |
 | Mail Troubleshooter | `/mail-troubleshooter` | root, reseller |
+| Mailbox Conversion | `/mailbox-conversion` | root |
 | Repair Mailbox Permissions | `/mail-permissions` | root, reseller |
 | Spamd Startup Configuration | `/spamd` | root, reseller |
 | View Mail Statistics Summary | `/mail-statistics` | root, reseller |

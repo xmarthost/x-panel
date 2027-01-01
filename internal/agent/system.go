@@ -20,6 +20,7 @@ import (
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/svcctl"
 	"github.com/xmarthost/x-panel/internal/sysinfo"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
@@ -641,6 +642,18 @@ func (a *Agent) serviceStatus(ctx context.Context, p rpc.ServiceStatusReq) (rpc.
 		out.Services = append(out.Services, st)
 	}
 	return out, nil
+}
+
+// serviceReport: how the service runs and what it wrote at its start.
+func (a *Agent) serviceReport(ctx context.Context, p rpc.ServiceReportReq) (svcctl.Report, error) {
+	if validate.Unit(p.Unit) != nil || a.allowedUnits()[p.Unit] == "" {
+		return svcctl.Report{}, errf("unit_not_allowed", "%s", p.Unit)
+	}
+	if a.Cfg.NoSystemd {
+		return svcctl.Report{Unit: p.Unit, Log: []string{}}, nil
+	}
+	svcctl.Settle(ctx, p.Unit, 15*time.Second)
+	return svcctl.Inspect(ctx, p.Unit, p.Unit), nil
 }
 
 func (a *Agent) serviceAction(ctx context.Context, p rpc.ServiceAction) (rpc.Empty, error) {

@@ -575,5 +575,8 @@ func (in *Installer) cronPAMSystemd() error {
 func QuotaSetup(ctx context.Context, out io.Writer) error {
 	in := &Installer{S: &State{}, out: out, log: io.Discard}
 	in.setupQuota(ctx)
+	if in.S.Reboot {
+		fmt.Fprintln(out, "Restart the server: quotas start to work with the next boot.")
+	}
 	return nil
 }

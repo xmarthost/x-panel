@@ -41,6 +41,8 @@ func (s *Server) mountMailAdmin(r chi.Router) {
 	const tg = "mail"
 	s.opPerm(r, rbac.MailQueueRead, "GET", "/admin/mail-stats", tg, "Figures from the mail log between two times (?from=&to= in seconds)", nil, s.h(s.mailStats))
 	s.opPerm(r, rbac.MailQueueWrite, "POST", "/admin/mail-permissions", tg, "Give all mailboxes back to their accounts (background job)", nil, s.h(s.mailPermsStart))
+	s.opPerm(r, rbac.MailQueueRead, "GET", "/admin/mailbox-conversion", tg, "How the mailboxes of each account are stored (maildir, mdbox)", nil, s.h(s.mailConvertGet))
+	s.opPerm(r, rbac.MailQueueWrite, "POST", "/admin/mailbox-conversion", tg, "Convert mailboxes to maildir or mdbox (background job)", MailConvertReq{}, s.h(s.mailConvertStart))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/spamd", tg, "Limits of the spam scanner's processes", nil, s.h(s.spamdGet))
 	s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/spamd", tg, "Set the limits of the spam scanner's processes (0 = default)", rpc.SpamdConf{}, s.h(s.spamdPut))
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/process-killer", "server", "Background Process Killer: programs and trusted users", nil, s.h(s.killerGet))

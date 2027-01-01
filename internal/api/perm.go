@@ -59,6 +59,7 @@ var (
 		"DELETE /admin/accounts/{id}":         {Perm: rbac.AccountsTerminate, Reauth: true},
 
 		"GET /admin/services":                  {Perm: rbac.ServerRead},
+		"GET /admin/services/{unit}/report":    {Perm: rbac.ServerWrite},
 		"POST /admin/services/{unit}/{action}": {Perm: rbac.ServerWrite},
 		"GET /admin/php":                       {Perm: rbac.ServerRead},
 		"POST /admin/php/{version}/{action}":   {Perm: rbac.ServerWrite},

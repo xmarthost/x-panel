@@ -33,7 +33,7 @@ var remoteMethods = map[string]string{
 	rpc.MPing: "", rpc.MSysInfo: "", rpc.MMsrvRevokedSet: "",
 	rpc.MNetsecFwApply: "", rpc.MNetsecFwConfirm: "", rpc.MNetsecFwStatus: "",
 	rpc.MNetsecFwBlock: "", rpc.MNetsecFwUnblock: "", rpc.MNetsecFwList: "",
-	rpc.MServiceStatus: "monitor",
+	rpc.MServiceStatus: "monitor", rpc.MServiceReport: "monitor",
 	rpc.MAccountCreate: "web", rpc.MAccountExists: "web", rpc.MAccountSuspend: "web", rpc.MAccountPassword: "web",
 	rpc.MAccountQuota: "web", rpc.MAccountTerminate: "web",
 	rpc.MVhostApply: "web", rpc.MVhostRemove: "web", rpc.MPHPPoolApply: "web", rpc.MPHPPoolRemove: "web", rpc.MPHPVersions: "web",

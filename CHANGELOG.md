@@ -2,6 +2,19 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.9.0 — 2027-01-01 (unsigned test release)
+
+### Added
+- The commands administrators know from `/scripts` and `/usr/local/cpanel/bin`, about 110 of them, each with the output they expect: `restartsrv_*` with status and startup log, `whmlogin`, `wwwacct`, `removeacct`, `addpop`, `delpop`, `editquota`, `autossl_check`, `adddns`, `killdns`, `modsec_vendor`, `upcp` and many more. `service cpanel restart` and `systemctl restart cpanel` restart the panel.
+- `whmapi1`: zones and their records, packages, limits of accounts, resellers, services, certificates, bandwidth, disk usage, API tokens. `uapi`: mailboxes, forwarders, FTP accounts, subdomains, certificates.
+- Restart Services shows the state of the service and its startup log after the restart.
+- Mailbox Conversion: store the mailboxes of accounts as maildir or mdbox. Mail that arrives during the conversion is kept. Backups and transfers carry both formats, also those of WHM servers.
+
+### Fixed
+- `listaccts` and `accountsummary` of `whmapi1` showed the limits of the package, not those set for the account itself.
+- A mailbox without a chosen quota could not be created in an account with less disk space than the mailbox quota of its package.
+- The virus scanner no longer puts a file of an mdbox mailbox into quarantine: it holds many messages.
+
 ## 1.8.9 — 2027-01-01 (unsigned test release)
 
 ### Fixed

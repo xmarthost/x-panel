@@ -354,6 +354,7 @@ export const adminGroups = [
 		{ id: 'mail_reports', icon: Truck, to: '/for/track', kw: 'track delivery log' },
 		{ id: 'mail_queue', icon: Inbox, to: '/mail-queue', kw: 'postfix queue deferred hold flush kuyruk' },
 		{ id: 'mail_troubleshooter', icon: Stethoscope, to: '/mail-troubleshooter', kw: 'trace route mx spf dmarc sorun giderici' },
+		{ id: 'mailbox_conversion', icon: Inbox, to: '/mailbox-conversion', kw: 'maildir mdbox format convert' },
 		{ id: 'mail_permissions', icon: Wrench, to: '/mail-permissions', kw: 'owner chown maildir fix' },
 		{ id: 'spamd_config', icon: ShieldAlert, to: '/spamd', kw: 'rspamd spamassassin workers children' },
 		{ id: 'mail_stats', icon: ChartLine, to: '/mail-statistics', kw: 'eximstats postfix report volume' },

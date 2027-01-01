@@ -95,6 +95,7 @@ const (
 	MSSLInfo           = "ssl.info"
 	MServiceStatus     = "service.status"
 	MServiceAction     = "service.action"
+	MServiceReport     = "service.report" // state and start messages of one service
 	MLogTail           = "log.tail"
 	MDiskUsage         = "disk.usage"
 	MFiles             = "files.op"
@@ -556,6 +557,11 @@ type ServiceState struct {
 
 type ServiceStatus struct {
 	Services []ServiceState `json:"services"`
+}
+
+// ServiceReportReq asks for one service.
+type ServiceReportReq struct {
+	Unit string `json:"unit"`
 }
 
 type ServiceAction struct {

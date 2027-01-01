@@ -17,22 +17,41 @@
 	const mine = $derived((list ?? []).filter((s) => re?.test(s.name)));
 	const title = $derived($t('tools.restart_' + params.service));
 	async function go() {
-		const out = [];
-		for (const s of mine) { busy = s.name; try { await api.post(`/admin/services/${s.unit}/restart`); out.push({ s, ok: true }); } catch (e) { out.push({ s, ok: false, text: errText(e) }); } }
-		await load();
-		res = out.map((r) => { const now = list.find((x) => x.unit === r.s.unit); return { ...r, ok: r.ok && now?.active === 'active', since: now?.since_unix }; }); busy = '';
+		res = [];
+		for (const s of mine) {
+			busy = s.unit;
+			const r = { s, ok: true };
+			try { await api.post(`/admin/services/${s.unit}/restart`); } catch (e) { r.ok = false; r.text = errText(e); }
+			// the panel's own API is away for a moment when it is the one that restarts
+			for (let i = 0; i < 4 && !r.now; i++) { try { r.now = await api.get(`/admin/services/${s.unit}/report`); } catch (e) { await new Promise((ok) => setTimeout(ok, 1500)); } }
+			r.ok = r.ok && !!r.now?.running;
+			res = [...res, r];
+		}
+		busy = '';
 	}
 </script>
 
 {#if !re}<NotFound />{:else}
-<PageHead {title} icon={RefreshCw} />
-{#if busy}<p role="status" class="w" aria-busy="true">{$t('rst.wait', { name: busy })}</p>
-{:else if res}
-	{#each res as r}<div class="alert {r.ok ? 'ok' : 'error'}" role="status">{#if r.ok}<CircleCheck size={18} />{:else}<CircleX size={18} />{/if}<div><b>{r.s.name}</b>: {r.ok ? $t('rst.ok') : r.text || $t('rst.down')}{#if r.since}<br /><span class="small">{$t('rst.since', { time: new Date(r.since * 1000).toLocaleString() })}</span>{/if}</div></div>{/each}
-	<p><a href={u('/service-status')}>{$t('tools.service_status')}</a></p>
+<PageHead title={res ? $t('rst.title', { name: title }) : title} icon={RefreshCw} />
+{#if res}
+	<div class="out" aria-live="polite" aria-busy={!!busy}>
+		{#each res as r (r.s.unit)}
+			<p>{$t('rst.wait', { name: r.s.unit })} {$t('rst.done')}</p>
+			{#if r.now}<h2>{$t('rst.status')}</h2><p class="in">{r.now.status}</p>
+				<h2>{$t('rst.log')}</h2><div class="in log">{#each r.now.log as l}<div>{l}</div>{:else}<div class="muted">{$t('rst.nolog')}</div>{/each}</div>{/if}
+			<p class="in end {r.ok ? 'ok' : 'bad'}">{#if r.ok}<CircleCheck size={16} /> {$t('rst.ok', { name: r.s.unit })}{:else}<CircleX size={16} /> {r.text || $t('rst.down', { name: r.s.unit })}{/if}</p>
+		{/each}
+		{#if busy}<p role="status">{$t('rst.wait', { name: busy })} <span class="dots" aria-hidden="true"></span></p>{/if}
+	</div>
 {:else if list && !mine.length}<p>{$t('rst.missing')}</p>
 {:else if list}
 	<p>{$t('rst.q', { names: mine.map((s) => s.name).join(', ') })}</p>{#if params.service === 'http' || params.service === 'db'}<p class="muted">{$t('rst.short')}</p>{/if}
 	<button class="btn primary" onclick={go}>{$t('rst.yes')}</button>
 {:else}<p class="muted">{$t('common.loading')}</p>{/if}
 {/if}
+
+<style>
+	.out { font-size: 13px; line-height: 1.55; } .out p { margin: 0 0 14px; } .out h2 { font-size: 13px; font-weight: 700; margin: 0; } .in { margin-left: 14px !important; } .log { margin-bottom: 16px; overflow-wrap: anywhere; }
+	.end { display: flex; align-items: center; gap: 8px; margin-bottom: 26px !important; } .ok :global(svg) { color: var(--green); } .bad :global(svg) { color: var(--red); }
+	.dots::after { content: ''; animation: d 1.2s steps(4) infinite; } @keyframes d { 0% { content: ''; } 25% { content: '...'; } 50% { content: '......'; } 75% { content: '.........'; } }
+</style>

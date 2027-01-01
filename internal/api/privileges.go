@@ -78,7 +78,7 @@ var privileges = []privilege{
 
 	{Code: "status", Group: "server_info", Level: "global", wide: true, open: []string{"GET /admin/services", "GET /admin/server", "GET /admin/process-log", "GET /admin/apache-status"}},
 	{Code: "stats", Group: "server_info", Level: "global", wide: true, open: []string{"GET /admin/disks"}},
-	{Code: "restart", Group: "services", Level: "global", wide: true, open: []string{"GET /admin/services", "POST /admin/services/{unit}/{action}"}},
+	{Code: "restart", Group: "services", Level: "global", wide: true, open: []string{"GET /admin/services", "GET /admin/services/{unit}/report", "POST /admin/services/{unit}/{action}"}},
 	{Code: "mailcheck", Group: "trouble", Level: "global", wide: true, open: []string{"GET /admin/mail-troubleshooter"}},
 
 	{Code: "edit-account", Group: "account_super", Level: "super", old: rbac.AccountsWrite, Std: true, open: acct("PUT /admin/accounts/{id}/modify", "GET /admin/accounts/{id}/mail-records", "PUT /admin/accounts/{id}/mail-records", "PUT /admin/accounts/{id}/limits", "PUT /admin/accounts/{id}/db-limits", "PUT /admin/accounts/{id}/php-fpm/{version}", "POST /admin/accounts/{id}/rename", "GET /admin/limit-profiles", "GET /admin/packages")},

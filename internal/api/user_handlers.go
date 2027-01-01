@@ -1131,7 +1131,7 @@ func (s *Server) listMailboxes(w http.ResponseWriter, r *http.Request) (any, err
 	// package_quota_mb: the default quota of a new mailbox (the package's
 	// mailbox quota; -1 = unlimited), so the UI can pre-fill it
 	pkg := s.packageOf(r.Context(), u)
-	out := map[string]any{"accounts": boxes, "domains": names, "package_quota_mb": pkg.MailQuotaMB, "max_accounts": pkg.MaxEmail}
+	out := map[string]any{"accounts": boxes, "domains": names, "package_quota_mb": newMailQuota(pkg), "max_accounts": pkg.MaxEmail}
 	if n, ok := usage.Bytes[u.Username]; ok { // the account's own mailbox
 		out["system"] = map[string]any{"name": u.Username, "used_bytes": n}
 	}
@@ -1165,7 +1165,7 @@ func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, err
 	if err := s.passwordErr("virtual", in.Password, "password"); err != nil {
 		return nil, err
 	}
-	quota, err := s.mailQuota(pkg, in.QuotaMB.or(pkg.MailQuotaMB))
+	quota, err := s.mailQuota(pkg, in.QuotaMB.or(newMailQuota(pkg)))
 	if err != nil {
 		return nil, err
 	}
@@ -1218,6 +1218,15 @@ func (s *Server) createMailbox(w http.ResponseWriter, r *http.Request) (any, err
 
 // mailQuota checks a mailbox quota (G1: -1 unlimited, never 0) and caps it
 // at the package disk limit when there is one (R2-UX-15).
+// newMailQuota is what a mailbox gets when nobody chose a quota: that of the
+// package, or the disk space of the account when it has less.
+func newMailQuota(pkg store.Package) int64 {
+	if limited(pkg.MailQuotaMB) && limited(pkg.DiskMB) {
+		return min(pkg.MailQuotaMB, pkg.DiskMB)
+	}
+	return pkg.MailQuotaMB
+}
+
 func (s *Server) mailQuota(pkg store.Package, q int64) (int64, error) {
 	max := int64(maxSizeMB)
 	if limited(pkg.DiskMB) {

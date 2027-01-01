@@ -117,7 +117,7 @@ func (w *compatWriter) Write(b []byte) (int, error) {
 // call sends a request of the panel's own API as the caller.
 func (c *compatCall) call(method, path string, in, out any) error {
 	realm := RealmUser
-	if strings.HasPrefix(path, "/admin/") {
+	if strings.HasPrefix(path, "/admin/") || c.user == nil && strings.HasPrefix(path, "/account/") {
 		realm = RealmAdmin
 	}
 	h := c.s.routers[realm]
@@ -474,7 +474,7 @@ type compatPeer struct{}
 
 // CompatRequest is what the commands send; the answer is JSON.
 type CompatRequest struct {
-	API    string     `json:"api"` // whm | uapi | api2
+	API    string     `json:"api"` // whm | uapi | api2 | wrap | panel
 	Module string     `json:"module,omitempty"`
 	Func   string     `json:"func"`
 	User   string     `json:"user,omitempty"` // root only: the account
@@ -541,6 +541,25 @@ func (s *Server) compatLocal(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, 200, c.whm(in.Func))
+		return
+	}
+	if in.API == "panel" { // a request of the panel's own API, for the commands of root
+		if uid != 0 {
+			writeJSON(w, 403, apiError{Code: "forbidden"})
+			return
+		}
+		var body, out any
+		if b := in.Args.Get("body"); b != "" {
+			body = json.RawMessage(b)
+		}
+		err := c.call(in.Module, in.Func, body, &out)
+		c.args = url.Values{}
+		c.log("panel", in.Module+" "+in.Func, err)
+		if err != nil {
+			writeJSON(w, 200, map[string]any{"error": compatReason(err)})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"data": out})
 		return
 	}
 	if uid != 0 {

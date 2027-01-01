@@ -18,6 +18,7 @@ import (
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/rbac"
 	"github.com/xmarthost/x-panel/internal/store"
+	"github.com/xmarthost/x-panel/internal/svcctl"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
 
@@ -82,6 +83,7 @@ func (s *Server) adminRoutes(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(s.requireRole("admin"))
 		s.op(r, "GET", "/admin/services", "server", "Service status", nil, s.h(s.listServices))
+		s.op(r, "GET", "/admin/services/{unit}/report", "server", "State of a service and the messages of its newest start", nil, s.h(s.serviceReport))
 		s.op(r, "POST", "/admin/services/{unit}/{action}", "server", "Start, stop, restart or reload a service", nil, s.h(s.serviceAction))
 		s.op(r, "GET", "/admin/php", "server", "PHP versions (MultiPHP manager)", nil, s.h(s.adminPHP))
 		s.opPerm(r, rbac.ServerWrite, "PUT", "/admin/php/{version}/handler", "server", "How the web server runs a PHP version (EasyApache 4): none, lsapi, cgi, suphp", PHPHandlerReq{}, s.h(s.adminPHPHandler))
@@ -722,6 +724,16 @@ func (s *Server) listServices(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	return out.Services, nil
+}
+
+func (s *Server) serviceReport(w http.ResponseWriter, r *http.Request) (any, error) {
+	unit := chi.URLParam(r, "unit")
+	if err := validate.Unit(unit); err != nil {
+		return nil, bad("invalid_unit")
+	}
+	var out svcctl.Report
+	err := s.agentCall(r, rpc.MServiceReport, rpc.ServiceReportReq{Unit: unit}, &out)
+	return out, err
 }
 
 func (s *Server) serviceAction(w http.ResponseWriter, r *http.Request) (any, error) {

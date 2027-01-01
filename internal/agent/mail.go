@@ -449,22 +449,37 @@ func (a *Agent) mailboxCreate(ctx context.Context, p rpc.Mailbox) (rpc.Empty, er
 	if err := mkdirOwned(root, "mail/"+domain, 0o750, e.uid, e.gid, false); err != nil {
 		return rpc.Empty{}, err
 	}
+	if err := adoptMdbox(root, "mail/"+domain+"/"+local, e); err != nil {
+		return rpc.Empty{}, err
+	}
+	mdbox := isMdbox(root, "mail/"+domain+"/"+local) && !a.dovecotV24()
 	// xpanel-home is Dovecot's home (the Maildir root must not be the home:
 	// Maildir++ mistakes .dovecot.lda-dupes for a folder; see DovecotConf)
-	for _, d := range []string{"", "/cur", "/new", "/tmp", "/" + DovecotHomeDir} {
+	dirs := []string{"", "/" + DovecotHomeDir}
+	if !mdbox {
+		dirs = append(dirs, "/cur", "/new", "/tmp")
+	}
+	for _, d := range dirs {
 		if err := mkdirOwned(root, "mail/"+domain+"/"+local+d, 0o700, e.uid, e.gid, false); err != nil {
 			return rpc.Empty{}, err
 		}
 	}
-	if err := addMailFolders(root, "mail/"+domain+"/"+local, e); err != nil {
-		return rpc.Empty{}, err
+	if !mdbox {
+		if err := addMailFolders(root, "mail/"+domain+"/"+local, e); err != nil {
+			return rpc.Empty{}, err
+		}
 	}
 	addr := local + "@" + domain
 	hash := HashMailPassword(p.Password)
 	if a.mailLocked(e.uid) { // account is suspended
 		hash = mailLockPrefix + hash
 	}
-	if err := editMap(a.dovecotPasswd(), ":", 0o640, upsert(addr, passwdLine(hash, e, box, p.QuotaMB, a.dovecotV24()))); err != nil {
+	line := passwdLine(hash, e, box, p.QuotaMB, a.dovecotV24())
+	if mdbox {
+		i := strings.LastIndex(line, "::") + 2
+		line = line[:i] + setFormatExtra(line[i:], true)
+	}
+	if err := editMap(a.dovecotPasswd(), ":", 0o640, upsert(addr, line)); err != nil {
 		return rpc.Empty{}, err
 	}
 	a.fixDovecotPerms()

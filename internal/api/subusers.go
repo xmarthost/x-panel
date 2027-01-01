@@ -136,7 +136,7 @@ func (s *Server) userManager(w http.ResponseWriter, r *http.Request) (any, error
 	}
 	sort.Slice(l, func(i, j int) bool { return l[i].Login < l[j].Login })
 	pkg := s.packageOf(r.Context(), u)
-	return map[string]any{"users": l, "mail_quota_mb": pkg.MailQuotaMB,
+	return map[string]any{"users": l, "mail_quota_mb": newMailQuota(pkg),
 		"mail": s.featureOn("mail"), "ftp": s.featureOn("ftp"), "webdisk": s.Cfg.WebDiskPort != 0}, nil
 }
 

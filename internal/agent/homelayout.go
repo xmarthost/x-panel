@@ -86,7 +86,7 @@ func (a *Agent) upgradeHome(e passwdEntry) error {
 	defer a.lock("mail")()
 	isBox := func(dir string) bool {
 		st, err := root.Lstat(dir + "/cur")
-		return err == nil && st.IsDir()
+		return err == nil && st.IsDir() && !isMdbox(root, dir)
 	}
 	if isBox("mail") {
 		errs = append(errs, addMailFolders(root, "mail", e))

@@ -519,6 +519,9 @@ func (a *Agent) xferRestoreHome(ctx context.Context, p rpc.XferRestoreHome) (rpc
 	if err != nil {
 		return rpc.XferRestoreResult{Files: n, Bytes: b}, xferErr(err)
 	}
+	if err := a.adoptSystemMdbox(ctx, e); err != nil {
+		a.Log.Warn("system mailbox of a restored account stays in mail/"+mdboxOld, "user", e.name, "err", err)
+	}
 	return rpc.XferRestoreResult{Files: n, Bytes: b}, nil
 }
 
@@ -936,6 +939,21 @@ func xferWalk(ctx context.Context, w *xfer.Writer, root *os.Root, e passwdEntry,
 			return nil
 		}
 		name := "homedir/" + rel
+		// other servers keep these files in the folder of the mailbox itself
+		if m := reMdboxPath.FindStringSubmatch(rel); m != nil && p.From == "." {
+			if m[2] == "" {
+				if !d.IsDir() || !isDirIn(root, rel+"/storage") {
+					return nil
+				}
+				return w.AddBytes("homedir/"+m[1]+"/"+cpFormatFile, []byte("mdbox"))
+			}
+			if top, _, _ := strings.Cut(m[2][1:], "/"); top != "mailboxes" && top != "storage" {
+				if _, err := root.Lstat(m[1] + "/subscriptions"); top != "subscriptions" || err == nil {
+					return nil
+				}
+			}
+			name = "homedir/" + m[1] + m[2]
+		}
 		if p.From != "." {
 			name = "homedir/" + p.To + strings.TrimPrefix(rel, p.From)
 		}

@@ -30,12 +30,13 @@ import (
 func init() {
 	gateExempt[rpc.MMailStats] = "server (read-only, figures from the mail log)"
 	gateExempt[rpc.MMailPerms] = "server (mailboxes of hosting accounts only, inside their homes)"
+	gateExempt[rpc.MMailFormats] = "server (read-only)"
 	gateExempt[rpc.MSpamdSet] = "server (four numbers, checked and rolled back)"
 	gateExempt[rpc.MProcHunt] = "server (ends listed programs of hosting accounts only)"
 }
 
 func (a *Agent) mailAdminRoutes() map[string]handler {
-	return map[string]handler{rpc.MMailStats: bind(a.mailStats), rpc.MMailPerms: bind(a.mailPerms), rpc.MSpamdSet: bind(a.spamdSet), rpc.MProcHunt: bind(a.procHunt)}
+	return map[string]handler{rpc.MMailStats: bind(a.mailStats), rpc.MMailPerms: bind(a.mailPerms), rpc.MMailConvert: bind(a.mailConvert), rpc.MMailFormats: bind(a.mailFormats), rpc.MSpamdSet: bind(a.spamdSet), rpc.MProcHunt: bind(a.procHunt)}
 }
 
 const mailStatLines = 3000000

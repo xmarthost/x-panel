@@ -88,7 +88,7 @@ func (s *Server) mountXfer(r chi.Router) {
 	s.Jobs().Register(jobXferExport, s.runXferExport)
 	s.Jobs().Register(jobXferFetch, s.runXferFetch)
 	s.mountXferMore(r)
-	s.Jobs().Long(jobXferImport, jobXferExport, jobXferFetch, jobXferCopy, jobXferConvert, jobFullBackup, jobAccountMove, jobAccountRename)
+	s.Jobs().Long(jobXferImport, jobXferExport, jobXferFetch, jobXferCopy, jobXferConvert, jobMailConvert, jobFullBackup, jobAccountMove, jobAccountRename)
 }
 
 var xferArchiveRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.(tar\.gz|tgz|tar)$`)

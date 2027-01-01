@@ -545,7 +545,8 @@
 		"manage_team": "Ekibi Yönet",
 		"account_enhancements": "Hesap Eklentilerini Yönet",
 		"api_docs_user": "API Belgeleri (Hesaplar)",
-		"db_profiles": "Veritabanı Profillerini Yönet"
+		"db_profiles": "Veritabanı Profillerini Yönet",
+		"mailbox_conversion": "Posta Kutusu Dönüştürme"
 	},
 	"tooldesc": {
 		"create_account": "Sitesi, veritabanı erişimi ve e-postasıyla bir barındırma hesabı oluşturun.",
@@ -2298,7 +2299,8 @@
 		"xfer_push": "Hesaplar başka sunucuya gönderildi",
 		"xfer_server_link": "Sunucu aktarım aracına bağlandı",
 		"xfer_server_unlink": "Sunucu bağlantısı kaldırıldı",
-		"server_hostname_ssl": "Sunucu adının sertifikası istendi"
+		"server_hostname_ssl": "Sunucu adının sertifikası istendi",
+		"mail_convert": "Posta kutuları dönüştürüldü"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -6910,12 +6912,16 @@
 	"rst": {
 		"q": "{names} şimdi yeniden başlatılsın mı?",
 		"short": "Web siteleri kısa bir süre yanıt vermez.",
-		"yes": "Evet",
-		"wait": "{name} yeniden başlatılıyor …",
-		"ok": "yeniden başlatıldı ve çalışıyor.",
-		"down": "yeniden başlatmadan sonra çalışmıyor.",
-		"since": "{time} tarihinden beri çalışıyor",
-		"missing": "Bu hizmet bu sunucuda kurulu değil."
+		"yes": "Yeniden başlat",
+		"wait": "“{name}” yeniden başlatılıyor …",
+		"ok": "{name} başarıyla yeniden başlatıldı.",
+		"down": "{name} yeniden başlatıldıktan sonra çalışmıyor.",
+		"missing": "Bu hizmet bu sunucuda kurulu değil.",
+		"title": "Yeniden başlatılıyor: {name}",
+		"done": "tamamlandı.",
+		"status": "Hizmet Durumu",
+		"log": "Başlangıç Günlüğü",
+		"nolog": "Hizmet başlarken hiçbir şey yazmadı."
 	},
 	"sst": {
 		"services": "Hizmet Bilgileri",
@@ -9633,5 +9639,38 @@
 		"fingerprint": "SSH sunucusunun anahtarı:",
 		"fingerprint_q": "Sunucuyla karşılaştırın. Parola yalnızca onayınızdan sonra gönderilir.",
 		"confirm": "Anahtar doğru, devam et"
+	},
+	"mcv": {
+		"text": "Sunucunun hesapların posta kutularını hangi biçimde sakladığını buradan seçin.",
+		"format": "Biçim Seç",
+		"accounts": "Hesap Seç",
+		"review": "Gözden Geçir ve Bitir",
+		"to": "{format} biçimine dönüştür",
+		"uses": "Bu biçimdeki hesaplar: {n}",
+		"uses_none": "Bu biçimde hesap yok.",
+		"mdbox1": "Çok daha az dosya (inode) ve disk işlemi gerektirir.",
+		"mdbox2": "Büyük klasörleri daha hızlı açar.",
+		"mdbox3": "Çok e-postası olan hesaplara uygundur.",
+		"maildir1": "Her ileti için bir dosya: basit ve güvenilir.",
+		"maildir2": "Disk hatasından sonra tek tek iletiler kurtarılabilir.",
+		"maildir3": "Yedek, var olan bir posta kutusuna geri yüklenebilir.",
+		"current": "Geçerli Biçim",
+		"mixed": "ikisi de (maildir: {a}, mdbox: {b})",
+		"sel_one": "Bir hesap {format} biçimine dönüştürülecek.",
+		"sel": "{n} hesap {format} biçimine dönüştürülecek.",
+		"keep": "Eski posta kutusu dosyalarını sakla.",
+		"keep_hint": "Bir sorun çıkarsa diye posta kutusu klasöründe kalır ve siz silene kadar disk alanı kullanır.",
+		"prev": "Önceki",
+		"next": "Sonraki",
+		"go": "Seçilenleri Dönüştür",
+		"again": "Başkalarını Dönüştür",
+		"busy": "Posta kutuları dönüştürülüyor. Posta gelmeye devam eder, bu sayfadan ayrılabilirsiniz.",
+		"ok": "Hazır posta kutuları: {n}",
+		"failed": "Hazır posta kutuları: {n}, başarısız: {bad}",
+		"nobox": "Seçilen hesapların posta kutusu yok.",
+		"mailbox": "Posta Kutusu",
+		"result": "Sonuç",
+		"s_converted": "{format} biçimine dönüştürüldü",
+		"s_same": "zaten {format}"
 	}
 }

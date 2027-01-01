@@ -24,6 +24,7 @@ import (
 	"github.com/xmarthost/x-panel/internal/certs"
 	"github.com/xmarthost/x-panel/internal/compat"
 	"github.com/xmarthost/x-panel/internal/fileops"
+	"github.com/xmarthost/x-panel/internal/svcctl"
 	"github.com/xmarthost/x-panel/internal/sysinfo"
 	"github.com/xmarthost/x-panel/internal/validate"
 )
@@ -345,6 +346,14 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		}
 		sort.Slice(r.Services, func(i, j int) bool { return r.Services[i].Unit < r.Services[j].Unit })
 		out = r
+	case rpc.MServiceReport:
+		var p rpc.ServiceReportReq
+		conv(params, &p)
+		s, ok := m.services[p.Unit]
+		if !ok {
+			return &rpc.Error{Code: "unit_not_allowed", Message: p.Unit}
+		}
+		out = svcctl.Report{Unit: p.Unit, Loaded: true, Running: s.Active == "active", Status: p.Unit + " is " + s.Active, Log: []string{"systemd[1]: Started " + s.Name + "."}}
 	case rpc.MServiceAction:
 		var p rpc.ServiceAction
 		conv(params, &p)
@@ -531,6 +540,12 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		return nil
 	case rpc.MMailPerms:
 		conv(rpc.MailPermsResult{Accounts: []rpc.MailPermsAccount{{User: params.(rpc.MailPermsReq).Users[0], Checked: 41, Fixed: 2}}}, result)
+		return nil
+	case rpc.MMailConvert:
+		conv(rpc.MailConvertResult{State: "converted"}, result)
+		return nil
+	case rpc.MMailFormats:
+		conv(rpc.MailFormats{Mdbox: []string{}}, result)
 		return nil
 	case rpc.MSpamdSet:
 		conv(rpc.Empty{}, result)

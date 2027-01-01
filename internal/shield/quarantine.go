@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -146,9 +147,19 @@ func validID(id string) bool {
 	return err == nil
 }
 
+// A file of a mailbox in the format mdbox holds many messages: taking it away
+// because of one of them would take the others too.
+var (
+	reMailStore  = regexp.MustCompile(`/mail/[^/]+/[^/]+/mdbox/storage/(m\.\d+|dovecot\.map\.index[^/]*)$`)
+	errMailStore = errors.New("the file holds many messages of a mailbox; delete the message in the mailbox")
+)
+
 // Put moves path into quarantine: opened with O_NOFOLLOW, encrypted, fsynced,
 // then the original is unlinked (only if it is still the same inode).
 func (q *Quarantine) Put(path, account string, dets []Detection) (QuarantineMeta, error) {
+	if reMailStore.MatchString(filepath.ToSlash(path)) {
+		return QuarantineMeta{}, errMailStore
+	}
 	return q.PutAs(path, path, account, dets)
 }
 

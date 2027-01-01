@@ -64,11 +64,10 @@ var tools = map[string][]string{
 	"cpanel": {Base + "/cpanel"}, "manage_hooks": {Base + "/bin/manage_hooks"}, "rebuild_sprites": {Base + "/bin/rebuild_sprites", Base + "/bin/sprite_generator"}, "register_cpanelplugin": {Base + "/bin/register_cpanelplugin"},
 	"unregister_cpanelplugin": {Base + "/bin/unregister_cpanelplugin"},
 	"rebuild_phpconf":         {Base + "/bin/rebuild_phpconf"},
-	"rebuildhttpdconf":        {Base + "/scripts/rebuildhttpdconf"}, "restartsrv_httpd": {Base + "/scripts/restartsrv_httpd"},
-	"restartsrv_apache_php_fpm": {Base + "/scripts/restartsrv_apache_php_fpm"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
-	"restartsrv_mysql": {Base + "/scripts/restartsrv_mysql"}, "rebuild_dbmap": {Base + "/scripts/rebuild_dbmap"},
+	"rebuildhttpdconf":        {Base + "/scripts/rebuildhttpdconf"}, "update_apachectl": {Base + "/scripts/update_apachectl"},
+	"rebuild_dbmap":             {Base + "/scripts/rebuild_dbmap"},
 	"update_local_rpm_versions": {Base + "/scripts/update_local_rpm_versions"}, "register_hooks": {Base + "/bin/register_hooks"},
-	"set_hostname": {Base + "/bin/set_hostname"}, "checkallsslcerts": {Base + "/bin/checkallsslcerts"},
+	"set_hostname": {Base + "/bin/set_hostname", Base + "/scripts/set_hostname"}, "checkallsslcerts": {Base + "/bin/checkallsslcerts"},
 	"suspendacct": {Base + "/scripts/suspendacct"}, "unsuspendacct": {Base + "/scripts/unsuspendacct"}, "startcpsrvd": {Base + "/etc/init/startcpsrvd"}, "distro_changed_hook": {Base + "/scripts/distro_changed_hook"},
 }
 
@@ -134,6 +133,9 @@ func content() map[string][]byte {
 		for _, f := range at {
 			m[f] = fmt.Appendf(nil, tool, name)
 		}
+	}
+	for f, name := range scriptFiles() {
+		m[f] = fmt.Appendf(nil, tool, name)
 	}
 	for src, dst := range map[string]string{"cpanel.php": Base + "/php/cpanel.php", "WHM.php": Base + "/php/WHM.php", "php.sh": Base + "/3rdparty/bin/php", "php-cgi.sh": Base + "/3rdparty/bin/php-cgi", "perl.sh": Base + "/3rdparty/bin/perl", "Httpd.pm": Base + "/Cpanel/Config/Httpd.pm", "Perms.pm": Base + "/Cpanel/Config/Httpd/Perms.pm",
 		"ACLS.pm": Base + "/Whostmgr/ACLS.pm", "Template.pm": Base + "/Cpanel/Template.pm", "module.pl": ModuleRunner, "master.html.tt": Theme + "/_assets/master.html.tt", "return_link.html.tt": Theme + "/_assets/return_link.html.tt", "master.tmpl": Templates + "/master_templates/master.tmpl"} {
@@ -210,7 +212,7 @@ func On() error {
 	if Foreign() {
 		return errors.New("another control panel is installed in " + Base)
 	}
-	old := owned()
+	old, extra := owned(), scriptFiles()
 	for _, d := range folders() {
 		if err := os.MkdirAll(p(d), 0o755); err != nil {
 			return err
@@ -223,6 +225,9 @@ func On() error {
 	for name, b := range content() {
 		if fi, err := os.Lstat(p(name)); err == nil && !slices.Contains(old, name) {
 			if cur, _ := os.ReadFile(p(name)); !fi.Mode().IsRegular() || string(cur) != string(b) {
+				if extra[name] != "" { // other software has brought its own one
+					continue
+				}
 				return fmt.Errorf("%s exists and is not from xPanel; move it away first", name)
 			}
 		}
@@ -251,6 +256,7 @@ func On() error {
 	if err := errors.Join(loginLog(), CopyApps()); err != nil {
 		return err
 	}
+	setAliases(true)
 	sort.Strings(list)
 	return write(Marker, []byte(strings.Join(list, "\n")+"\n"), 0o644)
 }
@@ -288,6 +294,7 @@ func Off() error {
 		return err
 	}
 	_ = os.RemoveAll(p(appCopies))
+	setAliases(false)
 	if t, err := os.Readlink(p(LoginLog)); err == nil && t == LoginFile {
 		_ = os.Remove(p(LoginLog))
 	}

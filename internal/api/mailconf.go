@@ -193,6 +193,7 @@ func (s *Server) mountMailConf(r chi.Router) {
 	s.opPerm(r, rbac.ServerRead, "GET", "/admin/greylisting/report", tg, "Messages the mail server delayed or refused lately (delayed=1: only the delayed ones)", nil, s.h(s.mailRefused))
 	s.Jobs().Register(jobMailSPF, s.runMailSPF)
 	s.Jobs().Register(jobMailPerms, s.runMailPerms)
+	s.Jobs().Register(jobMailConvert, s.runMailConvert)
 	s.Jobs().Register(jobMailSpam, s.runMailSpamAll)
 }
 

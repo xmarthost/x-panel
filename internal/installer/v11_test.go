@@ -64,7 +64,7 @@ func TestDovecotHomeOutsideMaildirRoot(t *testing.T) {
 		// the mail path must be bound before home is replaced
 		mi := strings.Index(c, "mail_path = %{userdb:home}")
 		if !v24 {
-			mi = strings.Index(c, "mail=maildir:%{userdb:home}")
+			mi = strings.Index(c, "mail=%{userdb:xp_format:maildir}:%{userdb:home}%{userdb:xp_dir} ")
 		}
 		hi := strings.Index(c, "/xpanel-home")
 		if mi < 0 || mi > hi {

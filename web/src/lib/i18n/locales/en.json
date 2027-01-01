@@ -545,7 +545,8 @@
 		"manage_team": "Manage Team",
 		"account_enhancements": "Manage Account Enhancements",
 		"api_docs_user": "API Documentation (Accounts)",
-		"db_profiles": "Manage Database Profiles"
+		"db_profiles": "Manage Database Profiles",
+		"mailbox_conversion": "Mailbox Conversion"
 	},
 	"tooldesc": {
 		"create_account": "Create a hosting account with its site, database access and mail.",
@@ -2298,7 +2299,8 @@
 		"xfer_push": "Accounts sent to another server",
 		"xfer_server_link": "Server linked with the Transfer Tool",
 		"xfer_server_unlink": "Link to a server removed",
-		"server_hostname_ssl": "Certificate of the hostname requested"
+		"server_hostname_ssl": "Certificate of the hostname requested",
+		"mail_convert": "Mailboxes converted"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -6910,12 +6912,16 @@
 	"rst": {
 		"q": "Restart {names} now?",
 		"short": "Websites do not answer for a moment.",
-		"yes": "Yes",
-		"wait": "Restarting {name} …",
-		"ok": "restarted and running.",
-		"down": "does not run after the restart.",
-		"since": "Running since {time}",
-		"missing": "This service is not installed on this server."
+		"yes": "Restart",
+		"wait": "Waiting for “{name}” to restart …",
+		"ok": "{name} restarted successfully.",
+		"down": "{name} does not run after the restart.",
+		"missing": "This service is not installed on this server.",
+		"title": "Restarting: {name}",
+		"done": "finished.",
+		"status": "Service Status",
+		"log": "Startup Log",
+		"nolog": "The service wrote nothing while it started."
 	},
 	"sst": {
 		"services": "Service Information",
@@ -9633,5 +9639,38 @@
 		"fingerprint": "The key of the SSH server:",
 		"fingerprint_q": "Compare it with the server. The password is sent only after you confirm.",
 		"confirm": "The key is right, continue"
+	},
+	"mcv": {
+		"text": "Choose here in which format the server stores the mailboxes of its accounts.",
+		"format": "Select Format",
+		"accounts": "Select Accounts",
+		"review": "Review and Finalize",
+		"to": "Convert to {format}",
+		"uses": "Accounts with this format: {n}",
+		"uses_none": "No account has this format.",
+		"mdbox1": "Needs far fewer files (inodes) and less disk work.",
+		"mdbox2": "Opens large folders faster.",
+		"mdbox3": "Suits accounts with a lot of mail.",
+		"maildir1": "One file for each message: simple and reliable.",
+		"maildir2": "Single messages can be saved after a disk error.",
+		"maildir3": "A backup can be restored into an existing mailbox.",
+		"current": "Current Format",
+		"mixed": "both (maildir: {a}, mdbox: {b})",
+		"sel_one": "One account will be converted to {format}.",
+		"sel": "{n} accounts will be converted to {format}.",
+		"keep": "Keep the old mailbox files.",
+		"keep_hint": "They stay in the mailbox folder in case something goes wrong, and use disk space until you delete them.",
+		"prev": "Previous",
+		"next": "Next",
+		"go": "Convert Selected",
+		"again": "Convert More",
+		"busy": "The mailboxes are being converted. Mail keeps arriving, and you may leave this page.",
+		"ok": "Mailboxes ready: {n}",
+		"failed": "Mailboxes ready: {n}, failed: {bad}",
+		"nobox": "The selected accounts have no mailboxes.",
+		"mailbox": "Mailbox",
+		"result": "Result",
+		"s_converted": "converted to {format}",
+		"s_same": "was {format} already"
 	}
 }

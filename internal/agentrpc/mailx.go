@@ -76,15 +76,34 @@ type MailboxVerifyResult struct {
 
 // Server-wide mail tools and the hunt for unwanted programs (administrator only).
 const (
-	MMailStats = "mail.stats"       // MailStatsReq -> mailstat.Report
-	MMailPerms = "mail.perms"       // MailPermsReq -> MailPermsResult
-	MSpamdSet  = "mail.spamd.set"   // SpamdConf -> Empty
-	MProcHunt  = "system.proc.hunt" // ProcHuntReq -> ProcHuntResult
+	MMailStats   = "mail.stats"       // MailStatsReq -> mailstat.Report
+	MMailPerms   = "mail.perms"       // MailPermsReq -> MailPermsResult
+	MMailConvert = "mail.convert"     // MailConvertReq -> MailConvertResult
+	MMailFormats = "mail.formats"     // Empty -> MailFormats
+	MSpamdSet    = "mail.spamd.set"   // SpamdConf -> Empty
+	MProcHunt    = "system.proc.hunt" // ProcHuntReq -> ProcHuntResult
 )
 
 type MailStatsReq struct {
 	From int64 `json:"from"`
 	To   int64 `json:"to"`
+}
+
+// MailConvertReq changes how a mailbox is stored: maildir | mdbox.
+type MailConvertReq struct {
+	User      string `json:"user"`
+	Email     string `json:"email"`
+	Format    string `json:"format"`
+	DeleteOld bool   `json:"delete_old"`
+}
+
+type MailConvertResult struct {
+	State string `json:"state"` // converted | same
+}
+
+// MailFormats: every other mailbox is a maildir.
+type MailFormats struct {
+	Mdbox []string `json:"mdbox"`
 }
 
 type MailPermsReq struct {

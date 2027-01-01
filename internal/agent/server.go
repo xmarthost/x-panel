@@ -300,6 +300,7 @@ func (a *Agent) register() map[string]handler {
 		rpc.MSSLInfo:           bind(a.sslInfo),
 		rpc.MServiceStatus:     bind(a.serviceStatus),
 		rpc.MServiceAction:     bind(a.serviceAction),
+		rpc.MServiceReport:     bind(a.serviceReport),
 		rpc.MLogTail:           bind(a.logTail),
 		rpc.MDiskUsage:         bind(a.diskUsage),
 		rpc.MFiles:             bind(a.files),

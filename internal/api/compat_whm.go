@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -69,6 +70,7 @@ func init() {
 		"php_set_handler":  whmPHPSetHandler,
 	}
 	compatSecurity()
+	maps.Copy(whmFuncs, compatMore)
 }
 
 type compatAcct struct {
@@ -210,6 +212,7 @@ func (c *compatCall) acctRow(a compatAcct, pk map[int64]store.Package) map[strin
 			p = x
 		}
 	}
+	c.s.applyAccountOverrides(c.r.Context(), &a.User, &p) // what the account has of its own
 	used := "none"
 	if a.DiskBytes >= 0 {
 		used = strconv.FormatInt((a.DiskBytes+1<<20-1)>>20, 10) + "M"
@@ -231,7 +234,7 @@ func (c *compatCall) acctRow(a compatAcct, pk map[int64]store.Package) map[strin
 		"theme": "jupiter", "uid": strconv.FormatInt(a.UID, 10), "disklimit": lim(a.QuotaMB, "M"), "diskused": used, "inodeslimit": "unlimited", "inodesused": 0,
 		"maxaddons": lim(p.MaxDomains, ""), "maxsub": lim(p.MaxSubdomains, ""), "maxparked": lim(p.MaxAliases, ""), "maxpark": lim(p.MaxAliases, ""), "maxsql": lim(p.MaxDB, ""), "maxftp": lim(p.MaxFTP, ""), "maxpop": lim(p.MaxEmail, ""), "maxlst": lim(p.MaxLists, ""),
 		"max_emailacct_quota": lim(p.MailQuotaMB, ""), "max_email_per_hour": lim(p.HourlyMail, ""), "max_defer_fail_percentage": "unlimited", "min_defer_fail_to_trigger_protection": 5,
-		"mailbox_format": "maildir", "backup": 1, "legacy_backup": 0, "has_backup": 0, "temporary": 0, "outgoing_mail_hold": 0, "outgoing_mail_suspended": 0, "child_nodes": []any{}}
+		"mailbox_format": "maildir", "backup": 1, "legacy_backup": 0, "has_backup": 0, "temporary": 0, "outgoing_mail_hold": yn(a.MailOut == "hold"), "outgoing_mail_suspended": yn(a.MailOut == "suspend"), "child_nodes": []any{}}
 }
 
 func (c *compatCall) pkgMap() (map[int64]store.Package, error) {
