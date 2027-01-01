@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.8 — 2027-01-01 (unsigned test release)
+
+### Fixed
+- Applications (Node.js, Python, Ruby) of a suspended account stay stopped, and those that ran before run again when the account is unsuspended. Before, they stayed down until somebody pressed Start.
+
 ## 1.8.7 — 2027-01-01 (unsigned test release)
 
 ### Fixed

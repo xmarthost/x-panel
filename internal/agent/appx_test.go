@@ -206,3 +206,32 @@ func TestAppxWPCLIChecksum(t *testing.T) {
 	}
 	_ = e
 }
+
+func TestAppxHold(t *testing.T) {
+	e := appxEnv(t)
+	old := appxSystemd
+	appxSystemd = func(*Agent) bool { return true }
+	t.Cleanup(func() { appxSystemd = old })
+	os.MkdirAll(filepath.Join(appxStateDir, "apps"), 0o755)
+	for id, user := range map[string]string{"7": "tenant", "8": "tenant", "9": "other"} {
+		os.WriteFile(filepath.Join(appxStateDir, "apps", id+".json"), []byte(`{"user":"`+user+`"}`), 0o600)
+	}
+	var ran []string
+	appxRunCmd = func(_ context.Context, _ time.Duration, argv ...string) (string, error) {
+		if argv[1] == "is-enabled" {
+			if argv[2] == "xpanel-app@8.service" {
+				return "disabled\n", os.ErrInvalid
+			}
+			return "enabled\n", nil
+		}
+		ran = append(ran, strings.Join(argv, " "))
+		return "", nil
+	}
+	e.a.appxHold(context.Background(), "tenant", true)
+	e.a.appxHold(context.Background(), "tenant", false) // 8 had been stopped by its owner, 9 is somebody else's
+	e.a.appxHold(context.Background(), "nobody", true)
+	want := "systemctl stop xpanel-app@7.service xpanel-app@8.service|systemctl start --no-block xpanel-app@7.service"
+	if got := strings.Join(ran, "|"); got != want {
+		t.Fatalf("%s", got)
+	}
+}

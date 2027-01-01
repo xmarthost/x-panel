@@ -2,6 +2,21 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.8
+
+| Check | Result | Notes |
+|---|---|---|
+| A Node.js application of an account that is suspended and unsuspended | NOT RUN | Filled in after the upgrade of the test VPS |
+
+## 1.8.7
+
+| Check | Result | Notes |
+|---|---|---|
+| Upgrade from 1.8.6 with its self-test | PASS | Test VPS (CloudLinux, LiteSpeed) |
+| First answer of the website of a new account | PASS | Test VPS: 0.25 s and 0.21 s, before 5.3 s and 4.5 s |
+| Application Manager shows the state when it opens | PASS | Test VPS |
+| Application of an account after suspend and unsuspend | FAIL | It stayed stopped. Fixed in 1.8.8 |
+
 ## 1.8.6
 
 | Check | Result | Notes |

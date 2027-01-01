@@ -251,6 +251,42 @@ func (a *Agent) appxLoad(user string, id int64) (appxAppState, error) {
 	return st, nil
 }
 
+// appxHold stops the applications of a suspended account and starts them again
+// afterwards. A service stays enabled meanwhile: that says which ones had run.
+func (a *Agent) appxHold(ctx context.Context, user string, hold bool) {
+	if !appxSystemd(a) {
+		return
+	}
+	files, _ := filepath.Glob(filepath.Join(appxStateDir, "apps", "*.json"))
+	argv := []string{"systemctl", "stop"}
+	if !hold {
+		argv = []string{"systemctl", "start", "--no-block"}
+	}
+	n := len(argv)
+	for _, f := range files {
+		id, err := strconv.ParseInt(strings.TrimSuffix(filepath.Base(f), ".json"), 10, 64)
+		if err != nil {
+			continue
+		}
+		if _, err := a.appxLoad(user, id); err != nil {
+			continue
+		}
+		unit := appx.UnitName(id)
+		if !hold {
+			if out, _ := appxRunCmd(ctx, 15*time.Second, "systemctl", "is-enabled", unit); strings.TrimSpace(out) != "enabled" {
+				continue // stopped by its owner
+			}
+		}
+		argv = append(argv, unit)
+	}
+	if len(argv) == n {
+		return
+	}
+	if out, err := appxRunCmd(ctx, 60*time.Second, argv...); err != nil {
+		a.Log.Warn("applications of a suspended account", "user", user, "hold", hold, "err", strings.TrimSpace(tail(out)))
+	}
+}
+
 // appxProxyFor returns the validated proxy entries of a domain for its owner.
 func appxProxyFor(domain, user string) []appx.Proxy {
 	b, err := os.ReadFile(appxProxyFile(domain))

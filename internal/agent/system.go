@@ -458,6 +458,7 @@ func (a *Agent) accountSuspend(ctx context.Context, p rpc.AccountSuspend) (rpc.E
 		if _, err := run(ctx, nil, "usermod", "-L", "-e", "1", p.User); err != nil {
 			return rpc.Empty{}, err
 		}
+		a.appxHold(ctx, p.User, true) // as services, before pkill: systemd would start some of them again
 		// pkill exits 1 when no process matched; that is fine.
 		if _, err := run(ctx, nil, "pkill", "-u", p.User); err != nil {
 			a.Log.Info("suspend: pkill", "user", p.User, "err", err)
@@ -466,6 +467,7 @@ func (a *Agent) accountSuspend(ctx context.Context, p rpc.AccountSuspend) (rpc.E
 		if _, err := run(ctx, nil, "usermod", "-U", "-e", "", p.User); err != nil {
 			return rpc.Empty{}, err
 		}
+		a.appxHold(ctx, p.User, false)
 	}
 	// Mailbox logins (IMAP/POP3/SMTP AUTH) authenticate against the Dovecot
 	// passwd-file, not the system account, so lock them there too.
