@@ -26,7 +26,7 @@
 
 {#snippet trail()}
 		<nav class="crumbs small" aria-label={crumbs.label}>
-			<ol>{#each crumbs.items as c}<li>{#if c.href}<a href={u(c.href)}>{c.text}</a>{:else}<span>{c.text}</span>{/if}</li>{/each}<li aria-current="page">{title}</li></ol>
+			<ol>{#each crumbs.items as c}<li>{#if c.href}<a href={u(c.href)}>{c.text}</a>{:else}<span>{c.text}</span>{/if}</li>{/each}<li><a href={page.url.pathname + page.url.search} aria-current="page">{title}</a></li></ol>
 		</nav>
 {/snippet}
 
@@ -49,6 +49,7 @@
 	.crumbs { font-size: 14px; margin-top: 8px; }
 	.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; padding: 0; color: var(--muted); }
 	.crumbs li + li::before { content: '/'; margin-right: 4px; }
+	.crumbs a[aria-current] { color: inherit; }
 	.back { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; margin-bottom: 6px; }
 	h1 { margin-bottom: 2px; }
 	p { margin: 0; max-width: 72ch; }

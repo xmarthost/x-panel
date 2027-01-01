@@ -97,5 +97,5 @@
 	dl { display: grid; grid-template-columns: 200px 1fr; gap: 12px 16px; padding: 18px 15px; margin: 0; align-items: center; } dt { font-weight: 600; text-align: right; } dd { margin: 0; }
 	.in { padding: 16px 15px; } .r { display: flex !important; gap: 7px; align-items: center; margin-bottom: 16px !important; } .cr { text-align: right; } .co { display: block; width: 80px; height: 34px; margin-bottom: 20px; }
 	.sq { display: inline-block; width: 13px; height: 13px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
-	@media (max-width: 700px) { dl { grid-template-columns: 1fr; } dt { text-align: left; } }
+	@media (max-width: 700px) { dl { grid-template-columns: minmax(0, 1fr); } dt { text-align: left; } }
 </style>

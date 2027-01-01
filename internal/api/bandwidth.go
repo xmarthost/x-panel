@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -124,6 +125,21 @@ func (s *Server) bwLift(_ http.ResponseWriter, r *http.Request) (any, error) {
 
 func (s *Server) pageReq(name string, content *string) rpc.WebPageReq {
 	return rpc.WebPageReq{Name: name, Content: content, Company: s.Store.Get("brand_company", ""), Contact: s.Store.Get("brand_help_url", "")}
+}
+
+// fillPages puts the name of the provider into pages that an upgrade replaced.
+func (s *Server) fillPages(ctx context.Context) {
+	for range 10 {
+		err := s.Agent.Call(ctx, rpc.MWebPages, s.pageReq("", nil), nil)
+		if err == nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
+	}
 }
 
 func (s *Server) webTemplates(_ http.ResponseWriter, r *http.Request) (any, error) {

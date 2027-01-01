@@ -23,7 +23,7 @@
 		} catch (e) { showErr(e); }
 	}
 	function versions(rt) {
-		return (data?.runtimes || []).filter((r) => r.runtime === rt).map((r) => r.version.split('.')[0]).filter((v, i, a) => a.indexOf(v) === i);
+		return (data?.runtimes || []).filter((r) => r.runtime === rt).map((r) => r.version.split('.').slice(0, rt === 'node' ? 1 : 2).join('.')).filter((v, i, a) => a.indexOf(v) === i);
 	}
 	function edit(a) {
 		editing = a || {};
@@ -79,7 +79,7 @@
 	{#if !data.systemd}<div class="callout" role="status">{$t('appx.unsupported')}</div>{/if}
 	{#if data.runtimes.length === 0}<div class="callout" role="status">{$t('appx.no_runtimes')}</div>{/if}
 	<div class="sec">
-		<p class="small muted">{$t('appx.runtimes')}: {data.runtimes.map((r) => r.runtime + ' ' + r.version).join(', ') || '—'}</p>
+		<p class="small muted">{#each [['node', 'Node.js'], ['python', 'Python'], ['ruby', 'Ruby']] as [id, name]}{#if versions(id).length}<span class="rt"><b>{name}:</b> {versions(id).join(', ')}</span>{/if}{/each}</p>
 		<button class="btn primary" onclick={() => edit(null)} disabled={data.runtimes.length === 0}>{$t('appx.new_app')}</button>
 	</div>
 	{#if editing}
@@ -88,7 +88,7 @@
 			<label class="field"><span>{$t('appx.runtime')}</span>
 				<select bind:value={form.runtime} onchange={() => (form.version = versions(form.runtime)[0] || '')}><option value="node">Node.js</option><option value="python">Python</option><option value="ruby">Ruby</option></select></label>
 			<label class="field"><span>{$t('appx.version')}</span>
-				<select bind:value={form.version}>{#each versions(form.runtime) as v}<option value={v}>{v}</option>{/each}</select></label>
+				<select bind:value={form.version}>{#each form.version && !versions(form.runtime).includes(String(form.version)) ? [String(form.version), ...versions(form.runtime)] : versions(form.runtime) as v}<option value={v}>{v}</option>{/each}</select></label>
 			<label class="field"><span>{$t('appx.root')}</span><input bind:value={form.root} placeholder="apps/myapp" required spellcheck="false" />
 				<small class="muted">{$t('appx.root_help')}</small></label>
 			<label class="field"><span>{$t('appx.startup')}</span><input bind:value={form.startup} placeholder={form.runtime === 'node' ? 'app.js' : form.runtime === 'ruby' ? 'app.rb' : 'app.py'} required spellcheck="false" />
@@ -133,3 +133,7 @@
 	</div>
 	{#if output}<pre class="sec small" aria-label={$t('appx.output')}>{output}</pre>{/if}
 {/if}
+
+<style>
+	.rt { display: block; line-height: 1.7; }
+</style>

@@ -42,5 +42,5 @@
 	.steps span { position: absolute; left: 8px; width: 46px; height: 46px; border-radius: 50%; border: 5px solid #c6c6c6; color: #c6c6c6; display: grid; place-items: center; font-size: 31px; }
 	:global(:root[data-theme='dark']) .steps li:not(.now) { background: var(--card-2); }
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; } .two h3 { font-size: 17px; margin: 0 0 10px; } .two .l { margin-bottom: 6px; } .two ul { margin: 0 0 8px; padding-left: 42px; } .nt { margin-top: 12px !important; } .part { max-width: 553px; }
-	@media (max-width: 760px) { .two { grid-template-columns: 1fr; } .steps span { display: none; } }
+	@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr); } .steps span { display: none; } }
 </style>

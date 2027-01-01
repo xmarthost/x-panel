@@ -2,6 +2,21 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.6 — 2027-01-01 (unsigned test release)
+
+### Added
+- Statistics of an account: CPU, entry processes, physical memory, IOPS, disk throughput and processes with the limits of CloudLinux; PostgreSQL databases and their size.
+- Application Manager finds the Node.js, Python and Ruby versions of CloudLinux (`/opt/alt`) and EasyApache (`/opt/cpanel`), the newest first. npm and gems run with the version of the application.
+
+### Changed
+- A page opens complete: the server puts the data of the page into it, so the browser no longer draws an empty window first. The page before it stays visible until then.
+- The last entry of the path above a page (Home / Server Configuration / Terminal) is a link that loads the page afresh.
+- The page of a suspended account has a new look. An edited one stays as it is.
+- Plugins for accounts have the background and headings of the panel. The search in the menu of the administration stays while pages change; the line at the top also shows the load on narrow windows.
+
+### Fixed
+- The home page of an account was wider than a narrow window.
+
 ## 1.8.5 — 2026-12-31 (unsigned test release)
 
 ### Changed

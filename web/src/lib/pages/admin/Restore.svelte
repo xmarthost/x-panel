@@ -87,5 +87,5 @@
 	.o { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-weight: 400; font-size: 13.5px; } .o select { width: 190px; } .add { margin-top: 22px; } .tm { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 400; } .tm select { width: 130px; }
 	.mt { position: relative; width: 70px; } .gear { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 8px; background: #eee; border: 1px solid #ccc; border-radius: 3px; color: #333; cursor: pointer; }
 	.l { position: absolute; z-index: 10; right: 0; top: 36px; min-width: 210px; padding: 5px 0; background: var(--card); border: 1px solid var(--border-strong); border-radius: 4px; box-shadow: var(--shadow-lg); } .l button { display: block; width: 100%; padding: 6px 16px; border: 0; background: none; text-align: left; font: inherit; font-size: 13.5px; font-weight: 400; color: var(--text); cursor: pointer; } .l button:hover { background: var(--card-2); }
-	.end { margin-top: 30px; } @media (max-width: 1150px) { .g, .g:has(> div:first-child :global(.cal)) { grid-template-columns: 1fr; } }
+	.end { margin-top: 30px; } @media (max-width: 1150px) { .g, .g:has(> div:first-child :global(.cal)) { grid-template-columns: minmax(0, 1fr); } }
 </style>

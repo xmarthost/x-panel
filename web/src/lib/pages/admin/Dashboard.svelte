@@ -184,6 +184,6 @@
 	:global([data-theme='dark']) .tool { --glink: var(--link); }
 	:global([data-theme='dark']) .tools { border-color: var(--border); }
 	:global([data-theme='dark']) .dis { color: var(--link); }
-	@media (max-width: 1100px) { .top { grid-template-columns: 1fr; } .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	@media (max-width: 700px) { .tools, .cards { grid-template-columns: 1fr; } .steps { margin-top: 0; } }
+	@media (max-width: 1100px) { .top { grid-template-columns: minmax(0, 1fr); } .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+	@media (max-width: 700px) { .tools, .cards { grid-template-columns: minmax(0, 1fr); } .steps { margin-top: 0; } }
 </style>

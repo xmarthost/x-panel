@@ -32,5 +32,5 @@
 <style>
 	h2 { font-size: 17px; font-weight: 400; } .r { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 8px 32px; padding: 14px 0; border-bottom: 1px solid var(--border); font-size: 14px; } .r p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
 	.r label { display: block; font-weight: 400; margin: 0 0 6px; } input:not([type='radio']) { max-width: 260px; } form > button { margin-top: 18px; }
-	@media (max-width: 760px) { .r { grid-template-columns: 1fr; } }
+	@media (max-width: 760px) { .r { grid-template-columns: minmax(0, 1fr); } }
 </style>

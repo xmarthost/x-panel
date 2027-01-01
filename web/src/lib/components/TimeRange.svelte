@@ -16,5 +16,5 @@
 	.tr { max-width: 560px; border: 1px solid var(--border); background: var(--card-2); padding: 0 6px 6px; margin: 0 0 24px; } h2 { font-size: 15px; margin: 0; padding: 8px 4px; }
 	.in { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; background: var(--card); padding: 18px 24px; } label { font-weight: 700; font-size: 13px; margin: 0; } input { margin-top: 5px; }
 	.ft { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 2px 2px; font-size: 13px; }
-	@media (max-width: 560px) { .in { grid-template-columns: 1fr; } }
+	@media (max-width: 560px) { .in { grid-template-columns: minmax(0, 1fr); } }
 </style>

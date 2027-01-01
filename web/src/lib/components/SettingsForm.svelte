@@ -123,5 +123,5 @@
 	textarea { width: 100%; font-family: var(--mono, monospace); font-size: 13px; } .own .grow { flex: 1; }
 	.sv { min-width: 100px; margin-top: 18px; }
 	:global([data-theme='dark']) h2 { background: #2a2f3a; color: inherit; border-color: #3a4150; }
-	@media (max-width: 700px) { .it { grid-template-columns: 1fr; } .r { border-left: 0; padding-top: 0; } .bar { flex-wrap: wrap; } }
+	@media (max-width: 700px) { .it { grid-template-columns: minmax(0, 1fr); } .r { border-left: 0; padding-top: 0; } .bar { flex-wrap: wrap; } }
 </style>

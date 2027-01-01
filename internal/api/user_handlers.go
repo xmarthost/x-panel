@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -337,20 +338,43 @@ func (s *Server) userServerInfo(w http.ResponseWriter, r *http.Request) (any, er
 func (s *Server) userSummary(w http.ResponseWriter, r *http.Request) (any, error) {
 	u := userOf(r)
 	pkg := s.packageOf(r.Context(), u)
-	var du rpc.DiskUsage
+	var (
+		du               rpc.DiskUsage
+		dbSizes, pgSizes rpc.DBSizes
+		lve              rpc.LVEUsage
+		pg               rpc.PGStatus
+		wg               sync.WaitGroup
+	)
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Second)
 	defer cancel()
 	// best effort: the summary still renders when usage cannot be measured in time
-	if err := s.Agent.Call(ctx, rpc.MDiskUsage, rpc.DiskUsageReq{User: u.Username}, &du); err != nil {
-		s.Log.Info("summary: disk usage", "err", err)
+	ask := func(method string, in, out any) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := s.Agent.Call(ctx, method, in, out); err != nil {
+				s.Log.Info("summary", "method", method, "err", err)
+			}
+		}()
 	}
-	var dbSizes rpc.DBSizes
-	if err := s.Agent.Call(ctx, rpc.MDBSizes, rpc.DBSizesReq{Prefix: u.Username}, &dbSizes); err != nil {
-		s.Log.Info("summary: db sizes", "err", err)
+	var nPG int64
+	if err := s.Store.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM pg_databases WHERE user_id=?`, u.ID).Scan(&nPG); err != nil {
+		return nil, err
 	}
-	var dbBytes int64
+	ask(rpc.MDiskUsage, rpc.DiskUsageReq{User: u.Username}, &du)
+	ask(rpc.MDBSizes, rpc.DBSizesReq{Prefix: u.Username}, &dbSizes)
+	ask(rpc.MLVEUsage, rpc.LVEUsageReq{User: u.Username}, &lve)
+	ask(rpc.MPGStatus, rpc.Empty{}, &pg)
+	if nPG > 0 {
+		ask(rpc.MPGSizes, rpc.PGSizesReq{Owner: u.Username}, &pgSizes)
+	}
+	wg.Wait()
+	var dbBytes, pgBytes int64
 	for _, v := range dbSizes.Sizes {
 		dbBytes += v
+	}
+	for _, v := range pgSizes.Sizes {
+		pgBytes += v
 	}
 	stat := func(key string, used, limit int64) map[string]any {
 		return map[string]any{"key": key, "used": used, "limit": limit}
@@ -360,7 +384,7 @@ func (s *Server) userSummary(w http.ResponseWriter, r *http.Request) (any, error
 		ssl = "none"
 	}
 	// one round trip for every count (read pool, never queued behind writes)
-	var nAddon, nSub, nAlias, nMail, nFwd, nDB, nFTP, nCron, nList, nAuto, nFilter, nTraffic int64
+	var nAddon, nSub, nAlias, nMail, nFwd, nDB, nFTP, nList, nAuto, nFilter, nTraffic int64
 	if err := s.Store.R.QueryRowContext(r.Context(), `SELECT
 		(SELECT COUNT(*) FROM domains WHERE user_id=?1 AND kind='addon'),
 		(SELECT COUNT(*) FROM domains WHERE user_id=?1 AND kind='sub'),
@@ -369,16 +393,16 @@ func (s *Server) userSummary(w http.ResponseWriter, r *http.Request) (any, error
 		(SELECT COUNT(*) FROM forwarders WHERE user_id=?1),
 		(SELECT COUNT(*) FROM databases WHERE user_id=?1),
 		(SELECT COUNT(*) FROM ftp_accounts WHERE user_id=?1),
-		(SELECT COUNT(*) FROM cron_jobs WHERE user_id=?1),
 		(SELECT COUNT(*) FROM mailing_lists WHERE user_id=?1),
 		(SELECT COUNT(*) FROM mail_autoresponders WHERE user_id=?1),
 		(SELECT COUNT(*) FROM mail_filter_sets WHERE user_id=?1),
-		(SELECT COALESCE(SUM(b.bytes),0) FROM bw_daily b JOIN domains d ON d.name=b.domain WHERE d.user_id=?1 AND substr(b.day,1,7)=?2)`, u.ID, time.Now().UTC().Format("2006-01")).Scan(&nAddon, &nSub, &nAlias, &nMail, &nFwd, &nDB, &nFTP, &nCron, &nList, &nAuto, &nFilter, &nTraffic); err != nil {
+		(SELECT COALESCE(SUM(b.bytes),0) FROM bw_daily b JOIN domains d ON d.name=b.domain WHERE d.user_id=?1 AND substr(b.day,1,7)=?2)`, u.ID, time.Now().UTC().Format("2006-01")).Scan(&nAddon, &nSub, &nAlias, &nMail, &nFwd, &nDB, &nFTP, &nList, &nAuto, &nFilter, &nTraffic); err != nil {
 		return nil, err
 	}
 	// G1: limit -1 = unlimited, 0 = none
 	stats := []any{
 		stat("disk", du.TotalBytes, bytesLimit(pkg.DiskMB)),
+		stat("inodes", du.Inodes, Unlimited),
 		stat("db_disk", dbBytes, Unlimited),
 		stat("bandwidth", nTraffic, bytesLimit(pkg.BandwidthMB)),
 		stat("addon_domains", nAddon, pkg.MaxDomains),
@@ -391,8 +415,25 @@ func (s *Server) userSummary(w http.ResponseWriter, r *http.Request) (any, error
 		stat("email_filters", nFilter, Unlimited),
 		stat("ftp_accounts", nFTP, pkg.MaxFTP),
 		stat("databases", nDB, pkg.MaxDB),
-		stat("cron_jobs", nCron, 100),
-		stat("inodes", du.Inodes, Unlimited),
+	}
+	if pg.Status == "ok" || nPG > 0 {
+		stats = slices.Insert(stats, 3, any(stat("pg_disk", pgBytes, Unlimited)))
+		stats = append(stats, stat("pg_databases", nPG, pkg.MaxDB))
+	}
+	if lve.Active { // what CloudLinux limits
+		lim := func(n int64) int64 {
+			if n == 0 {
+				return Unlimited
+			}
+			return n
+		}
+		for _, x := range []struct {
+			key         string
+			used, limit int64
+		}{{"lve_cpu", lve.Use.CPU, lve.Limit.CPU}, {"lve_ep", lve.Use.EP, lve.Limit.EP}, {"lve_pmem", lve.Use.PMem, lve.Limit.PMem},
+			{"lve_iops", lve.Use.IOPS, lve.Limit.IOPS}, {"lve_io", lve.Use.IO, lve.Limit.IO}, {"lve_nproc", lve.Use.NProc, lve.Limit.NProc}} {
+			stats = append(stats, stat(x.key, x.used, lim(x.limit)))
+		}
 	}
 	return map[string]any{
 		"username": u.Username, "primary_domain": u.PrimaryDomain, "home": u.Home, "shared_ip": s.serverIP(),

@@ -187,5 +187,5 @@
 	.creds dd { margin: 0; }
 	.installs .lt td:first-child { white-space: nowrap; }
 	.creds dd { overflow-wrap: anywhere; }
-	@media (max-width: 860px) { .lay { grid-template-columns: 1fr; } }
+	@media (max-width: 860px) { .lay { grid-template-columns: minmax(0, 1fr); } }
 </style>

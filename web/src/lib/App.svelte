@@ -104,6 +104,12 @@
 			location.replace((await logout()) || '/login');
 			return;
 		}
+		// the frame and its page appear together
+		const r = resolved;
+		if ($session && !isLogin && r.load && !loaded.has(r.load)) {
+			await Promise.race([r.load().then((m) => loaded.set(r.load, m.default)).catch(() => {}), new Promise((end) => setTimeout(end, 4000))]);
+		}
+		if (r.load && loaded.has(r.load)) { comp = loaded.get(r.load); compFor = r; }
 		ready = true;
 		window.addEventListener('xp:unauthenticated', () => { session.set(null); toLogin(bare(location.pathname) + location.search, 'session_over'); });
 	});
@@ -120,7 +126,7 @@
 	$effect(() => {
 		if (ready && $session && realm === 'admin' && $session.user.role === 'admin') {
 			const strip = () => { if (!document.hidden) api.get('/admin/server').then((r) => (sys = r.sys)).catch(() => {}); };
-			strip();
+			if ($session.sys) sys = $session.sys; else strip();
 			const timer = setInterval(strip, 60000); // the load averages in the header
 			return () => clearInterval(timer);
 		}

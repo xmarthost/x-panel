@@ -57,5 +57,5 @@
 	.bd { padding: 12px 13px; } .bd p { margin-bottom: 10px; } .md { padding-bottom: 14px; border-bottom: 1px solid var(--border); margin-bottom: 20px; } .md label:last-child { margin-left: 18px; } .b { margin: 12px 0; } .b .linkbtn { margin-left: 10px; }
 	.nm { font-size: 15px; border-bottom: 1px solid var(--border); padding-bottom: 8px; } .info { background: #d9e9f6; border-left: 3px solid #4aa3da; padding: 14px 16px; } :global(:root[data-theme='dark']) .info { background: var(--card-2); }
 	.tr { border: 1px solid var(--border); padding: 8px; margin-bottom: 12px; } .tr ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow: auto; } .tr li { display: flex; justify-content: space-between; padding: 3px 6px; } .tr .sel { background: #dcebf7; } :global(:root[data-theme='dark']) .tr .sel { background: var(--card-2); } .tr .linkbtn { display: inline-flex; gap: 6px; align-items: center; }
-	@media (max-width: 900px) { .two { grid-template-columns: 1fr; padding: 0; } }
+	@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); padding: 0; } }
 </style>

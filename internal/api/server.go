@@ -87,6 +87,7 @@ type Server struct {
 	compatMu               sync.Mutex  // compat_apps.go
 	compatSum              [32]byte
 	routers                map[string]http.Handler // compat.go: the routers, for requests of the compatibility functions
+	pageNotes              pageNotes               // pagedata.go
 	mail                   mailConfState           // mailconf.go
 	svc                    svcState                // svcconf.go
 	ext                    extState                // logins on their way to an external provider
@@ -635,7 +636,7 @@ func (s *Server) requireRole(roles ...string) func(http.Handler) http.Handler {
 // Handler builds the router for one realm.
 func (s *Server) Handler(realm string) http.Handler {
 	r := chi.NewRouter()
-	r.Use(s.requestIDs, s.obsxHTTP, s.compress, s.withRealm(realm), s.securityHeaders, s.loadSession, s.compatAuth, s.loadBearer, s.teamGuard, s.csrf) // obsxHTTP: v0.4 obsx.go metrics
+	r.Use(s.requestIDs, s.obsxHTTP, s.compress, s.withRealm(realm), s.securityHeaders, s.loadSession, s.compatAuth, s.loadBearer, s.teamGuard, s.csrf, s.learnPageData) // obsxHTTP: v0.4 obsx.go metrics
 	r.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 405, apiError{Code: "method_not_allowed"})
 	})
@@ -758,6 +759,11 @@ func (s *Server) spa() http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
+		if d := r.Header.Get("Sec-Fetch-Dest"); r.Method == http.MethodGet && (d == "" || d == "document") && !strings.HasPrefix(p, "_app/") {
+			w.Header().Set("Cache-Control", "no-store")
+			s.renewPluginCookie(w, r)
+			b = s.withPageData(r, b)
+		}
 		_, _ = w.Write(b)
 	})
 }
@@ -889,6 +895,7 @@ func (s *Server) Run(ctx context.Context) error {
 	s.virusRecover(ctx)    // virusscan.go
 	go s.procLogLoop(ctx)  // proclog.go
 	go s.noticeLoop(ctx)   // contact.go: limits and certificates
+	go s.fillPages(ctx)    // bandwidth.go
 	go s.compatLoop(ctx)   // compat_apps.go: files about accounts
 	go s.compatListen(ctx) // compat.go: whmapi1, uapi and cpapi2 on this server
 	go s.bruteLoop(ctx)    // bruteforce.go

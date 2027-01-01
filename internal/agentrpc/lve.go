@@ -6,6 +6,7 @@ package agentrpc
 const (
 	MLVEPackages   = "lve.packages"
 	MLVEPackageSet = "lve.package_set"
+	MLVEUsage      = "lve.usage"
 )
 
 // LVELimits: 0 = unlimited.
@@ -31,4 +32,24 @@ type LVEPackageSet struct {
 	Package string     `json:"package"`
 	Limits  *LVELimits `json:"limits"` // nil = the limits of the server
 	Delete  bool       `json:"delete,omitempty"`
+}
+
+type LVEUsageReq struct {
+	User string `json:"user"`
+}
+
+// LVEUse is what an account uses at this moment; a limit of 0 = unlimited.
+type LVEUse struct {
+	CPU   int64 `json:"cpu"`  // percent of one CPU core
+	EP    int64 `json:"ep"`   // entry processes
+	PMem  int64 `json:"pmem"` // bytes
+	IO    int64 `json:"io"`   // bytes a second
+	IOPS  int64 `json:"iops"`
+	NProc int64 `json:"nproc"`
+}
+
+type LVEUsage struct {
+	Active bool   `json:"active"`
+	Use    LVEUse `json:"use"`
+	Limit  LVEUse `json:"limit"`
 }

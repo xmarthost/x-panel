@@ -70,5 +70,5 @@
 	textarea { width: 100%; font-size: 13px; } form p { margin: 6px 0; } .ck { width: 1%; } .nt { overflow-wrap: anywhere; } .ac { white-space: nowrap; } .ac .linkbtn { margin-right: 10px; }
 	.mw { position: relative; } .mn { position: absolute; right: 0; top: 30px; z-index: 5; min-width: 200px; background: var(--card); border: 1px solid var(--border-strong); border-radius: 4px; box-shadow: var(--shadow-lg); padding: 5px 0; }
 	.mn button { display: block; width: 100%; padding: 7px 14px; border: 0; background: none; text-align: left; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; } .mn button:hover:enabled { background: var(--card-2); } .mn button:disabled { color: var(--muted); cursor: default; }
-	@media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+	@media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 </style>

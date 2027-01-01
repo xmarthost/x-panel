@@ -123,5 +123,5 @@
 	.ns { font-size: 18px; font-weight: 400; margin: 26px 0 6px; } .nr { display: flex; gap: 10px; align-items: center; margin: 0 0 9px; } .nr label { width: 110px; margin: 0; font-weight: 400; } .nr input { width: 300px; }
 	.sv { margin-top: 14px; }
 	:global([data-theme='dark']) .box h2 { background: #2a2f3a; color: inherit; border-color: #3a4150; }
-	@media (max-width: 700px) { .it { grid-template-columns: 1fr; } .r { border-left: 0; padding-top: 0; } .nr { flex-wrap: wrap; } }
+	@media (max-width: 700px) { .it { grid-template-columns: minmax(0, 1fr); } .r { border-left: 0; padding-top: 0; } .nr { flex-wrap: wrap; } }
 </style>

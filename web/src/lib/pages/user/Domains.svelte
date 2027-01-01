@@ -93,7 +93,7 @@
 
 <svelte:window onclick={() => (menu = false)} onkeydown={(e) => e.key === 'Escape' && (menu = false)} />
 <PageHead title={$t('domains.title')} icon={Globe} />
-{#if mode === 'list'}<nav class="bc">{$t('domains.list')}</nav>{:else}<nav class="bc" aria-label={$t('shell.breadcrumbs')}><button class="linkbtn" onclick={() => show('list')}>{$t('domains.list')}</button> / {$t(mode === 'create' ? 'domains.create' : 'domains.manage_title')}</nav>{/if}
+{#if mode === 'list'}<nav class="bc"><a href={location.pathname + location.search} aria-current="page">{$t('domains.list')}</a></nav>{:else}<nav class="bc" aria-label={$t('shell.breadcrumbs')}><button class="linkbtn" onclick={() => show('list')}>{$t('domains.list')}</button> / <a href={location.pathname + location.search} aria-current="page">{$t(mode === 'create' ? 'domains.create' : 'domains.manage_title')}</a></nav>{/if}
 <p class="lead">{$t('domains.lead')}</p>
 
 {#snippet q(k)}<button type="button" class="qm" aria-expanded={!!help[k]} aria-label={$t('eml.show_help')} onclick={() => (help[k] = !help[k])}><CircleHelp size={13} /></button>{/snippet}
@@ -193,5 +193,5 @@
 	.sw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; } .sw input { position: absolute; opacity: 0; width: 1px; height: 1px; } .sw i { width: 36px; height: 12px; border-radius: 6px; background: #ccc; position: relative; } .sw i::after { content: ''; position: absolute; left: 0; top: -3px; width: 18px; height: 18px; border-radius: 50%; background: #999; transition: left .12s; } .sw input:checked + i { background: #9dc3e6; } .sw input:checked + i::after { left: 18px; background: #428bca; } .sw input:focus-visible + i { outline: 2px solid var(--primary); outline-offset: 4px; } .sw.off { opacity: .55; cursor: default; } .wr { vertical-align: -2px; }
 	.as { white-space: nowrap; } .o { background: var(--card); border-color: #428bca; color: var(--link); height: 31px; font-size: 13.5px; margin-right: 13px; }
 	:global(:root[data-theme='dark']) :is(.ad, .ft, .pk, .dt tbody tr:nth-child(odd) td) { background: var(--card-2); border-color: var(--border-strong); } :global(:root[data-theme='dark']) :is(.pn, .pn > h2) { border-color: var(--border); }
-	@media (max-width: 900px) { .mg { grid-template-columns: 1fr; } .bar { flex-wrap: wrap; } }
+	@media (max-width: 900px) { .mg { grid-template-columns: minmax(0, 1fr); } .bar { flex-wrap: wrap; } }
 </style>

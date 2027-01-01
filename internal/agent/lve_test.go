@@ -58,3 +58,26 @@ func TestLVEPackages(t *testing.T) {
 		t.Error("failure not reported")
 	}
 }
+
+func TestLVEUsage(t *testing.T) {
+	old, oldGap, oldRun := lveList, lveGap, lveRun
+	t.Cleanup(func() { lveList, lveGap, lveRun = old, oldGap, oldRun })
+	lveList, lveGap = filepath.Join(t.TempDir(), "list"), 0
+	head := "10:LVE\tlCPU\tlCPUW\tnCPU\tlEP\tlNPROC\tlMEM\tlMEMPHY\tlIO\tlIOPS\tlNETO\tlNETI\tEP\tCPU\tMEM\tIO\tfMEM\tfEP\tMEMPHY\tfMEMPHY\tNPROC\tfNPROC\tIOPS\tNETO\tNETI\n"
+	_ = os.WriteFile(lveList, []byte(head+"0,1001\t10000\t100\t1\t20\t100\t0\t262144\t1024\t1024\t0\t0\t2\t900\t0\t18\t0\t0\t63\t0\t3\t0\t24\t0\t0\n"), 0o600)
+	m, ok := lveRow(1001)
+	if !ok || m["lMEMPHY"] != 262144 || m["EP"] != 2 || m["MEMPHY"] != 63 || m["NPROC"] != 3 || m["IOPS"] != 24 {
+		t.Fatal(m, ok)
+	}
+	if _, ok := lveRow(1); ok {
+		t.Fatal("row of another account")
+	}
+	lveLimits = nil
+	lveRun = func(context.Context, ...string) (string, error) {
+		return `{"data":[{"ID":"default","SPEED":"100","CPU":"16","PMEM":"1024M","VMEM":"0K","EP":"20","NPROC":"100","IO":"1024","IOPS":"1024"}]}`, nil
+	}
+	l, ok := lveLimitOf(context.Background(), "abc")
+	if !ok || l != (rpc.LVEUse{CPU: 100, EP: 20, PMem: 1 << 30, IO: 1 << 20, IOPS: 1024, NProc: 100}) {
+		t.Fatalf("%+v %v", l, ok)
+	}
+}

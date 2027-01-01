@@ -57,7 +57,7 @@
 {/if}
 
 <style>
-	.plg { display: block; width: 100%; height: calc(100vh - 130px); min-height: 480px; border: 0; background: #fff; }
+	.plg { display: block; width: 100%; height: calc(100vh - 130px); min-height: 480px; border: 0; background: #fafafa; }
 	.plg[aria-busy='true'] { visibility: hidden; height: 0; min-height: 0; }
 	.wait { padding: 24px; color: var(--muted); }
 </style>

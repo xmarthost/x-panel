@@ -23,6 +23,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
@@ -30,8 +31,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
@@ -48,8 +51,10 @@ var (
 	appxPHPCLI     = []string{"/usr/bin/php", "/usr/local/bin/php"}
 	appxSystemd    = func(a *Agent) bool { return !a.Cfg.NoSystemd && systemdPID1() }
 	appxRuntimeBin = []string{"/usr/bin/node", "/usr/local/bin/node", "/usr/bin/nodejs", "/opt/xpanel/runtimes/node-*/bin/node",
-		"/usr/bin/python3", "/usr/bin/python3.*", "/usr/local/bin/python3", "/opt/xpanel/runtimes/python-*/bin/python3",
-		"/usr/bin/ruby", "/usr/bin/ruby3.*", "/usr/local/bin/ruby", "/opt/xpanel/runtimes/ruby-*/bin/ruby"}
+		"/opt/alt/alt-nodejs*/root/usr/bin/node", "/opt/cpanel/ea-nodejs*/bin/node",
+		"/usr/bin/python3", "/usr/bin/python3.*", "/usr/local/bin/python3", "/opt/xpanel/runtimes/python-*/bin/python3", "/opt/alt/python3*/bin/python3",
+		"/usr/bin/ruby", "/usr/bin/ruby3.*", "/usr/local/bin/ruby", "/opt/xpanel/runtimes/ruby-*/bin/ruby",
+		"/opt/alt/ruby*/bin/ruby", "/opt/cpanel/ea-ruby*/root/usr/bin/ruby"}
 	// appxFetch downloads url into w (replaced in tests).
 	appxFetch = func(ctx context.Context, url string, w io.Writer, max int64) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -117,9 +122,16 @@ func (a *Agent) appxRoutes() map[string]handler {
 
 // ---- runtimes ----
 
+// runtimeVersions keeps what a program said about itself: a server with
+// CloudLinux has dozens, and each takes a moment to start.
+var runtimeVersions sync.Map // path, time and size of the program -> version
+
 func detectRuntimes(ctx context.Context) []rpc.AppxRuntime {
 	out := []rpc.AppxRuntime{}
 	seen := map[string]bool{}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	slots := make(chan struct{}, 8)
 	for _, g := range appxRuntimeBin {
 		ms, _ := filepath.Glob(g)
 		for _, p := range ms {
@@ -127,24 +139,58 @@ func detectRuntimes(ctx context.Context) []rpc.AppxRuntime {
 			if err != nil || seen[real] || strings.HasSuffix(p, "-config") {
 				continue
 			}
-			if fi, err := os.Stat(real); err != nil || !fi.Mode().IsRegular() || fi.Mode()&0o111 == 0 || fi.Mode()&0o022 != 0 {
+			fi, err := os.Stat(real)
+			if err != nil || !fi.Mode().IsRegular() || fi.Mode()&0o111 == 0 || fi.Mode()&0o022 != 0 {
 				continue // missing, not executable, or group/world-writable
 			}
 			seen[real] = true
-			o, err := appxRunCmd(ctx, 5*time.Second, p, "--version")
-			v := verRe.FindString(o)
-			if err != nil || v == "" {
-				continue
-			}
 			rt := appx.RuntimePython
 			if strings.Contains(filepath.Base(p), "node") {
 				rt = appx.RuntimeNode
 			} else if strings.Contains(filepath.Base(p), "ruby") {
 				rt = appx.RuntimeRuby
 			}
-			out = append(out, rpc.AppxRuntime{Runtime: rt, Version: v, Path: p})
+			key := fmt.Sprint(real, fi.ModTime().UnixNano(), fi.Size())
+			if v, ok := runtimeVersions.Load(key); ok {
+				mu.Lock()
+				out = append(out, rpc.AppxRuntime{Runtime: rt, Version: v.(string), Path: p})
+				mu.Unlock()
+				continue
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				slots <- struct{}{}
+				defer func() { <-slots }()
+				o, err := appxRunCmd(ctx, 5*time.Second, p, "--version")
+				v := verRe.FindString(o)
+				if err != nil || v == "" {
+					return
+				}
+				runtimeVersions.Store(key, v)
+				mu.Lock()
+				out = append(out, rpc.AppxRuntime{Runtime: rt, Version: v, Path: p})
+				mu.Unlock()
+			}()
 		}
 	}
+	wg.Wait()
+	num := func(v string) (n int) {
+		for i, x := range strings.SplitN(v+".0.0", ".", 4)[:3] {
+			k, _ := strconv.Atoi(x)
+			n += k * []int{1e8, 1e4, 1}[i]
+		}
+		return n
+	}
+	sort.Slice(out, func(i, j int) bool { // the newest first
+		if out[i].Runtime != out[j].Runtime {
+			return out[i].Runtime < out[j].Runtime
+		}
+		if a, b := num(out[i].Version), num(out[j].Version); a != b {
+			return a > b
+		}
+		return out[i].Path < out[j].Path
+	})
 	return out
 }
 
@@ -467,7 +513,7 @@ func (a *Agent) appxAppLogs(ctx context.Context, p rpc.AppxAppRef) (rpc.AppxOutp
 // cageArgv runs argv as the account inside its slice/cgroup (the same two
 // paths as cron: systemd-run, or the agent's cage-exec without systemd).
 func (a *Agent) cageArgv(e passwdEntry, dir string, argv ...string) []string {
-	env := []string{"/usr/bin/env", "-i", "HOME=" + e.home, "USER=" + e.name, "PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8"}
+	env := []string{"/usr/bin/env", "-i", "HOME=" + e.home, "USER=" + e.name, "PATH=" + appx.PathFor(argv[0]), "LANG=C.UTF-8"}
 	if appxSystemd(a) {
 		return append(append([]string{"/usr/bin/systemd-run", "--quiet", "--collect", "--wait", "--pipe",
 			"--slice=" + isolation.SliceName(e.name), "--uid=" + strconv.Itoa(e.uid), "--gid=" + strconv.Itoa(e.gid),

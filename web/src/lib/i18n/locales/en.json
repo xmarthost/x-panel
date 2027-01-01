@@ -584,7 +584,7 @@
 	"stats": {
 		"disk": "Disk Usage",
 		"db_disk": "Database Disk Usage",
-		"inodes": "File Usage (inodes)",
+		"inodes": "File Usage",
 		"bandwidth": "Bandwidth",
 		"addon_domains": "Addon Domains",
 		"subdomains": "Subdomains",
@@ -596,7 +596,15 @@
 		"cron_jobs": "Cron Jobs",
 		"mailing_lists": "Mailing Lists",
 		"autoresponders": "Autoresponders",
-		"email_filters": "Email Filters"
+		"email_filters": "Email Filters",
+		"pg_disk": "PostgreSQL Disk Usage",
+		"pg_databases": "PostgreSQL Databases",
+		"lve_cpu": "CPU Usage",
+		"lve_ep": "Entry Processes",
+		"lve_pmem": "Physical Memory Usage",
+		"lve_iops": "IOPS",
+		"lve_io": "I/O Usage",
+		"lve_nproc": "Number Of Processes"
 	},
 	"dash": {
 		"tools": "Tools",
@@ -4875,7 +4883,7 @@
 		"st_ok": "Done",
 		"st_failed": "Failed",
 		"st_not_installed": "Not available on this system",
-		"term_desc": "A shell on this server as root.",
+		"term_desc": "This page is a command line of the server, as the user “root”.",
 		"term_warn": "Commands here run as root and can damage the server. Enter the root password to go on.",
 		"root_password": "root password",
 		"term_open": "Open terminal",

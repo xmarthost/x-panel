@@ -92,5 +92,5 @@
 	.mn { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 190px; padding: 8px 12px; background: var(--card); border: 1px solid var(--border-strong); border-radius: 4px; box-shadow: 0 4px 12px #0002; } .mn label { display: flex; gap: 8px; margin: 4px 0; }
 	.ops { display: flex; flex-wrap: wrap; gap: 8px; } .bx > .ops { padding-top: 0; } .gap { flex: 1; } .bx > .tw { padding-top: 0; } .ic { white-space: nowrap; }
 	.pre { max-height: 60vh; overflow: auto; white-space: pre-wrap; margin: 0; }
-	@media (max-width: 640px) { .rw { grid-template-columns: 1fr; gap: 4px; } }
+	@media (max-width: 640px) { .rw { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 </style>

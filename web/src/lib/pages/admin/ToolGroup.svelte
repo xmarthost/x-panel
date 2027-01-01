@@ -20,8 +20,8 @@
 {/if}
 
 <style>
-	.tg { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px 20px; }
-	.ti { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px; border: 0; background: none; font: inherit; color: var(--link); text-align: left; text-decoration: none; cursor: pointer; border-radius: 4px; }
+	.tg { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 24px 20px; }
+	.ti { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 4px 0; border: 0; background: none; font: inherit; color: var(--text-2); text-align: left; text-decoration: none; cursor: pointer; border-radius: 4px; }
 	.ti:hover { background: var(--card-2); }
 	.ti:hover span { text-decoration: underline; }
 </style>

@@ -150,12 +150,12 @@
 	.mono td { font-family: var(--mono, monospace); font-size: 12px; } .wrap { overflow-wrap: anywhere; }
 	.acts { display: flex; gap: 8px; margin: 14px 0 0; } .fd { display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin: 0 0 6px; } .fd input { width: 220px; }
 	.nb { display: grid; grid-template-columns: 1fr 1.4fr 1.4fr auto; gap: 10px; align-items: end; margin-top: 16px; } .nb input { width: 100%; }
-	@media (max-width: 700px) { .row, .nb { grid-template-columns: 1fr; } .row > div:last-child { border-left: 0; padding-top: 0; } }
+	@media (max-width: 700px) { .row, .nb { grid-template-columns: minmax(0, 1fr); } .row > div:last-child { border-left: 0; padding-top: 0; } }
 	.bx { border: 1px solid #ccc; margin-bottom: 26px; font-size: 13px; } h4 { margin: 0; padding: 6px; background: #e4e4e4; color: #333; font-size: 13px; border-bottom: 1px solid #ccc; display: flex; gap: 10px; align-items: center; } h4 .fd { margin: 0 0 0 auto; font-weight: 400; } h4 .fd input { height: 24px; }
 	.tx { padding: 8px 36px; } .cf { padding: 10px 14px; }
 	.pr { display: grid; grid-template-columns: 300px 24px minmax(0, 480px) 26px 26px; gap: 8px; align-items: start; margin-top: 10px; } .pr > span { padding-top: 5px; text-align: center; } .pr input, .pr textarea, .st textarea { width: 100%; font-family: var(--mono, monospace); font-size: 12px; padding: 5px 7px; min-height: 28px; } .pr input { height: 28px; } .pr textarea, .st textarea { border: 1px dotted #555; resize: vertical; } .pr textarea[readonly] { background: var(--card-2, #f3f3f3); } .gone textarea { text-decoration: line-through; }
 	.pr :global(.ok) { color: #3c9a3c; } .pr :global(.ch) { color: #b06a00; } .df { margin: 4px 0 0; padding: 2px 12px; border: 1px dashed #ddd; max-width: 815px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 	.st { margin: 14px 0; max-width: 870px; } .nm { font-family: var(--mono, monospace); font-size: 13px; margin-bottom: 4px; } fieldset { border: 1px solid #aaa; margin: 6px 0 6px 12px; padding: 2px 10px 8px; } legend { font-weight: 700; padding: 0 5px; } .fx { font-family: var(--mono, monospace); font-size: 12px; margin-left: 36px; padding: 2px 0; overflow-wrap: anywhere; }
 	:global([data-theme='dark']) h4 { background: #2a2f3a; color: inherit; border-color: #3a4150; }
-	@media (max-width: 800px) { .pr { grid-template-columns: 1fr; } }
+	@media (max-width: 800px) { .pr { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -231,6 +231,9 @@ func RenderDropIn(a App, home, slice, bin, envFile string) (string, error) {
 	fmt.Fprintf(&b, "User=%s\nGroup=%s\nSlice=%s\n", a.User, a.User, slice)
 	fmt.Fprintf(&b, "BindPaths=%s\nReadWritePaths=%s\nWorkingDirectory=%s\n", home, root, root)
 	fmt.Fprintf(&b, "Environment=PORT=%d HOST=127.0.0.1\n", a.Port)
+	if strings.HasPrefix(bin, "/opt/") {
+		fmt.Fprintf(&b, "Environment=PATH=%s\n", PathFor(bin))
+	}
 	switch a.Runtime {
 	case RuntimeNode:
 		b.WriteString("Environment=NODE_ENV=production\n")
@@ -241,6 +244,16 @@ func RenderDropIn(a App, home, slice, bin, envFile string) (string, error) {
 	}
 	fmt.Fprintf(&b, "EnvironmentFile=-%s\nExecStart=%s %s\n", envFile, bin, start)
 	return b.String(), nil
+}
+
+// PathFor is the search path for a program: npm and the scripts of an app look
+// for the program itself there, which is somewhere else for each version.
+func PathFor(bin string) string {
+	const std = "/usr/local/bin:/usr/bin:/bin"
+	if strings.HasPrefix(bin, "/opt/") {
+		return path.Dir(bin) + ":" + std
+	}
+	return std
 }
 
 // RenderEnvFile renders the EnvironmentFile (values double-quoted, escaped).

@@ -24,10 +24,14 @@ var (
 func init() {
 	gateExempt[rpc.MLVEPackages] = "server (read-only limits of CloudLinux)"
 	gateExempt[rpc.MLVEPackageSet] = "server (limits of a package; checked name and numbers)"
+	accountField[rpc.MLVEUsage] = struct {
+		key      string
+		optional bool
+	}{"user", false}
 }
 
 func (a *Agent) lveRoutes() map[string]handler {
-	return map[string]handler{rpc.MLVEPackages: bind(a.lveList), rpc.MLVEPackageSet: bind(a.lveSet)}
+	return map[string]handler{rpc.MLVEPackages: bind(a.lveList), rpc.MLVEPackageSet: bind(a.lveSet), rpc.MLVEUsage: bind(a.lveUsage)}
 }
 
 func lveActive() bool {

@@ -20,7 +20,23 @@ export class ApiError extends Error {
 	}
 }
 
+// The answers the server sent inside the page (internal/api/pagedata.go): the first requests of
+// the page need no round trip. Anything that changes something, and a few seconds, end them.
+let sent = null;
+if (typeof document !== 'undefined') {
+	try { sent = JSON.parse(document.getElementById('xp-data')?.textContent || 'null'); } catch { /* asked as usual */ }
+	document.getElementById('xp-data')?.remove();
+}
+const sentAt = typeof performance === 'undefined' ? 0 : performance.now();
+
 async function request(method, path, body, opts = {}) {
+	if (sent && (method !== 'GET' || performance.now() - sentAt > 6000)) sent = null;
+	const had = sent?.[apiPath(path).slice((sessionBase() + '/api/v1').length)];
+	if (had && (had.s === 200 || opts.noRedirect)) {
+		const data = structuredClone(had.d);
+		if (had.s !== 200) throw new ApiError(had.s, data?.error ?? 'http_' + had.s, data?.message, data);
+		return opts.withTotal ? { data, total: had.t ? Number(had.t) : null } : data;
+	}
 	const headers = {};
 	if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
 	if (method !== 'GET' && csrf) headers['X-CSRF-Token'] = csrf;

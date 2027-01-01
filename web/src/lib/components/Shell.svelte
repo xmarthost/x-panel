@@ -23,7 +23,8 @@
 	let activeIdx = $state(0);
 	let userMenu = $state(false);
 	let mobileNav = $state(false);
-	let sideQ = $state('');
+	let sideQ = $state((typeof sessionStorage !== 'undefined' && sessionStorage.getItem('xp_menu_q')) || ''); // stays while pages change
+	$effect(() => sessionStorage.setItem('xp_menu_q', sideQ));
 	let entities = $state(null); // accounts (admin) or domains (user) for the top-bar search
 	let theme = $state(typeof document !== 'undefined' ? document.documentElement.dataset.theme || 'light' : 'light');
 	let catsEl = $state(null); // the menu stays where it was when the next page loads
@@ -462,13 +463,13 @@
 		.close-nav { display: inline-flex; }
 		.veil { left: 0; }
 		.burger { display: inline-flex !important; }
-		.hide-sm { display: none; }
 		.topbar { padding: 0 12px; gap: 4px; }
 		.content { padding: 18px 14px 40px; }
 		.metastrip { padding: 6px 14px; }
 		.imp { padding: 7px 14px; }
 	}
 	@media (max-width: 600px) {
+		.hide-sm { display: none; }
 		.search { display: none; }
 		.msearch, .mlogo { display: inline-flex !important; }
 		.mlogo { align-items: center; }

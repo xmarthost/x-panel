@@ -124,5 +124,5 @@
 	.ck { display: block; font-weight: 400; margin: 8px 0; } .ck input { margin-right: 6px; } .in { margin: 0 0 10px 22px; } .ln { display: flex; gap: 14px; margin-bottom: 18px; } .ln .w { margin: 0; }
 	.pem { display: block; width: 760px; max-width: 100%; font: 12px/16px monospace; margin-bottom: 8px; } .st td { width: 33%; vertical-align: top; } .itm { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; overflow-wrap: anywhere; } .itm span { white-space: nowrap; }
 	.ib { border: 0; background: none; color: var(--link); padding: 4px; cursor: pointer; } .cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; } .cols .pnl { padding: 18px 20px; } .cols aside a { display: block; margin-top: 10px; } .cur { font-size: 11px; background: #e6eef9; color: #1b4f8f; border-radius: 3px; padding: 2px 7px; margin-left: 6px; } .ft { margin: 18px 0 0; } .ft .linkbtn { margin-left: 14px; }
-	@media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+	@media (max-width: 800px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 </style>

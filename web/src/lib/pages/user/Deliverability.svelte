@@ -82,7 +82,7 @@
 </script>
 
 <PageHead title={$t(admin ? 'tools.email_deliverability' : 'tools.deliverability')} icon={ShieldCheck} />
-{#if cur}<nav class="bc" aria-label={$t('shell.breadcrumbs')}><button class="linkbtn" onclick={back}>{$t('dlv.list')}</button> / {$t('dlv.manage_title')}</nav>{:else}<nav class="bc">{$t('dlv.list')}</nav>{/if}
+{#if cur}<nav class="bc" aria-label={$t('shell.breadcrumbs')}><button class="linkbtn" onclick={back}>{$t('dlv.list')}</button> / <a href={location.pathname + location.search} aria-current="page">{$t('dlv.manage_title')}</a></nav>{:else}<nav class="bc"><a href={location.pathname + location.search} aria-current="page">{$t('dlv.list')}</a></nav>{/if}
 <p class="lead">{$t('dlv.lead')}</p>
 
 {#snippet state(r, k, c)}

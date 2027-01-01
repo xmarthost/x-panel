@@ -2,6 +2,17 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.6
+
+| Check | Result | Notes |
+|---|---|---|
+| All 95 pages of an account and 215 of the administration opened one after the other | PASS | VM; no page without contents, no address that does not exist |
+| A page carries its data, nothing is asked afterwards: home, Email Accounts, Domains, List Accounts, a group page, login | PASS | VM, in the browser; on a busy server a late answer is asked for separately, as before |
+| The data belongs to the visitor: other account, ended session, not signed in | PASS | Test of the API |
+| Last entry of the path loads the page afresh | PASS | VM |
+| Page of a suspended account: replaced on upgrade | PASS | VM |
+| Usage of CloudLinux, versions of Application Manager | NOT RUN | The VM has no CloudLinux |
+
 ## 1.8.5
 
 | Check | Result | Notes |

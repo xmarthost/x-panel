@@ -596,7 +596,15 @@
 		"cron_jobs": "Cron Görevleri",
 		"mailing_lists": "Posta Listeleri",
 		"autoresponders": "Otomatik Yanıtlayıcılar",
-		"email_filters": "E-posta Filtreleri"
+		"email_filters": "E-posta Filtreleri",
+		"pg_disk": "PostgreSQL Disk Kullanımı",
+		"pg_databases": "PostgreSQL Veritabanları",
+		"lve_cpu": "CPU Kullanımı",
+		"lve_ep": "Giriş İşlemleri",
+		"lve_pmem": "Fiziksel Bellek Kullanımı",
+		"lve_iops": "IOPS",
+		"lve_io": "G/Ç Kullanımı",
+		"lve_nproc": "İşlem Sayısı"
 	},
 	"dash": {
 		"tools": "Araçlar",
@@ -4875,7 +4883,7 @@
 		"st_ok": "Tamamlandı",
 		"st_failed": "Başarısız",
 		"st_not_installed": "Bu sistemde kullanılamaz",
-		"term_desc": "Bu sunucuda root kabuğu.",
+		"term_desc": "Bu sayfa, sunucunun “root” kullanıcısıyla açılan komut satırıdır.",
 		"term_warn": "Buradaki komutlar root olarak çalışır ve sunucuya zarar verebilir. Devam etmek için root parolasını girin.",
 		"root_password": "root parolası",
 		"term_open": "Terminali aç",

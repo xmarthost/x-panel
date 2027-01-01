@@ -134,7 +134,7 @@ if (!function_exists('xpanel_page_top')) {
     {
         $t = htmlspecialchars((string) $title, ENT_QUOTES);
         return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . $t . '</title>'
-            . '<style>body{margin:0;font:14px/1.5 "Open Sans",Roboto,Helvetica,Arial,sans-serif;color:#2b2b2b;background:#fff}main{padding:16px 20px}h1{font-size:24px;font-weight:400;margin:0 0 16px}a{color:#1b6fb3}</style></head><body><main>'
+            . '<style>body{margin:0;font:14px/1.5 "Open Sans",Roboto,Helvetica,Arial,sans-serif;color:#2b2b2b;background:#fafafa}main{padding:0 0 16px}h1{font-size:36px;font-weight:300;line-height:40px;margin:0 0 20px}a{color:#1b6fb3}</style></head><body><main>'
             . ($t === '' ? '' : '<h1>' . $t . '</h1>');
     }
 }

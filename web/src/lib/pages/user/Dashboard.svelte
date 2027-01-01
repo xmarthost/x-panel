@@ -28,8 +28,8 @@
 	async function setTheme() {
 		try { await api.put('/account/preferences', { theme }); applyTheme(theme); } catch (e) { showErr(e); }
 	}
-	const bytesKeys = ['disk', 'db_disk', 'bandwidth'];
-	const show = (s, v) => (bytesKeys.includes(s.key) ? $fmt.bytes(v) : $fmt.num(v));
+	const bytesKeys = ['disk', 'db_disk', 'pg_disk', 'bandwidth', 'lve_pmem', 'lve_io'];
+	const show = (s, v) => (bytesKeys.includes(s.key) ? $fmt.bytes(v) + (s.key === 'lve_io' ? '/s' : '') : $fmt.num(v));
 	const pct = (s) => (isUnlimited(s.limit) || !s.limit ? 0 : Math.min(100, (s.used / s.limit) * 100));
 </script>
 
@@ -91,7 +91,7 @@
 			{#each sum?.stats ?? [] as s (s.key)}
 				{@const p = pct(s)}
 				<div class="it"><b>{$t('stats.' + s.key)}</b>
-					<span>{show(s, s.used)} / {isUnlimited(s.limit) ? '∞' : show(s, s.limit)}{#if p} &nbsp;({$fmt.num(Math.round(p * 100) / 100)}%){/if}</span>
+					<span>{show(s, s.used)} / {isUnlimited(s.limit) ? '∞' : show(s, s.limit)}{#if s.limit > 0 && !isUnlimited(s.limit)} &nbsp;({$fmt.num(Math.round(p * 100) / 100)}%){/if}</span>
 					{#if p}<div class="bar" class:warn={p >= 80 && p < 95} class:crit={p >= 95} role="progressbar" aria-label={$t('stats.' + s.key)} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(p)}><i style="width:{p}%"></i></div>{/if}
 				</div>
 			{/each}
@@ -130,6 +130,6 @@
 	.bar i { display: block; height: 100%; background: var(--green); }
 	.bar.warn i { background: var(--amber); } .bar.crit i { background: var(--red); }
 	@media (max-width: 1180px) { .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-	@media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
-	@media (max-width: 560px) { .tools { grid-template-columns: 1fr; } }
+	@media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+	@media (max-width: 560px) { .tools { grid-template-columns: minmax(0, 1fr); } }
 </style>

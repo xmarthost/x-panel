@@ -209,5 +209,5 @@
 	:global(:root[data-theme='dark']) .pv .allp { background: var(--card-2); }
 	td :global(svg) { vertical-align: -2px; } td > :global(svg) { color: var(--green); } td.bad > :global(svg) { color: var(--red); }
 	h2:focus { outline: none; }
-	@media (max-width: 760px) { .row2 { flex-wrap: wrap; gap: 8px; } .pv { grid-template-columns: 1fr; } }
+	@media (max-width: 760px) { .row2 { flex-wrap: wrap; gap: 8px; } .pv { grid-template-columns: minmax(0, 1fr); } }
 </style>

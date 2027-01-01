@@ -35,6 +35,11 @@ var delivered = map[string]bool{
 	"6d2ad6bd5d25c8679d2116743d31f03015cebd9dc4f206e20febc509da3e7baa": true,
 }
 
+// replaced are earlier forms of the pages, with the marks: nobody changed them.
+var replaced = map[string]bool{
+	"47c16ec4c9dfd6340a5b431c0d2e9624785bdb9cc087b34ce8eee86dc6fabab1": true,
+}
+
 var reContact = regexp.MustCompile(`(?s)\[% IF contact %\](.*?)\[% END %\]`)
 
 // Fill puts the name of the provider and the address of its support page in
@@ -60,16 +65,18 @@ func WritePages() error {
 	}
 	for _, n := range Pages {
 		f := Source(n)
-		if _, err := os.Stat(f); !errors.Is(err, fs.ErrNotExist) {
+		src, err := os.ReadFile(f) // #nosec G304 -- fixed names
+		if err != nil && !errors.Is(err, fs.ErrNotExist) || err == nil && !replaced[fmt.Sprintf("%x", sha256.Sum256(src))] {
 			continue
 		}
+		had := err == nil
 		b, err := Page(n)
 		if err != nil {
 			return err
 		}
 		served := filepath.Join(PagesDir, n+".html")
 		// before the marks there was one file: a changed one stays
-		if old, err := os.ReadFile(served); err == nil && !delivered[fmt.Sprintf("%x", sha256.Sum256(old))] { // #nosec G304 -- fixed names
+		if old, err := os.ReadFile(served); err == nil && !had && !delivered[fmt.Sprintf("%x", sha256.Sum256(old))] { // #nosec G304 -- fixed names
 			b = old
 		}
 		if err := os.WriteFile(f, b, 0o644); err != nil { // #nosec G306 -- the same

@@ -46,6 +46,6 @@
 
 <style>
 	.hn { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 0 12px; font-size: 14px; line-height: 20px; }
-	@media (max-width: 800px) { .hn { grid-template-columns: 1fr; } }
+	@media (max-width: 800px) { .hn { grid-template-columns: minmax(0, 1fr); } }
 	form label { display: block; margin-bottom: 5px; } form input { display: block; width: 100%; max-width: 330px; margin-bottom: 15px; } ul { margin: 0; padding-left: 40px; }
 </style>

@@ -18,6 +18,7 @@
 </script>
 
 <PageHead title={$t('tools.root_terminal')} icon={Terminal} />
+<p class="small">{$t('sys.term_desc')}</p>
 {#if id}
 	<TermView url={sessionBase() + '/api/v1/admin/terminal/ws?id=' + id} onclose={(opened) => { id = ''; closed = opened; fail = opened ? '' : $t('sys.term_noconn'); }} />
 {:else if need}

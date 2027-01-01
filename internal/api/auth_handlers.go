@@ -404,6 +404,20 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) (any, error) {
 	return map[string]string{"url": s.tweakStr("logout_url")}, nil
 }
 
+// renewPluginCookie: a login from before an upgrade, or from before plugins
+// were switched on, has no cookie for them.
+func (s *Server) renewPluginCookie(w http.ResponseWriter, r *http.Request) {
+	ss := sessionOf(r)
+	if ss == nil || ss.URLToken == "" {
+		return
+	}
+	if c, err := r.Cookie(s.cookieName(realmOf(r))); err == nil && auth.SHA256Hex(c.Value) == ss.IDHash {
+		if left := ss.ExpiresAt - time.Now().Unix(); left > 0 {
+			s.setPluginCookie(w, realmOf(r), ss.URLToken, c.Value, int(left))
+		}
+	}
+}
+
 // setPluginCookie: plugins are opened at /cpsess..., which needs a cookie of its own.
 func (s *Server) setPluginCookie(w http.ResponseWriter, realm, urlTok, tok string, life int) {
 	if compat.Active() {
@@ -417,14 +431,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 	if u == nil {
 		return nil, &apiError{Status: 401, Code: "unauthenticated"}
 	}
-	// a login from before an upgrade, or from before plugins were switched on, has no cookie for them
-	if ss := sessionOf(r); ss != nil && ss.URLToken != "" {
-		if c, err := r.Cookie(s.cookieName(realmOf(r))); err == nil && auth.SHA256Hex(c.Value) == ss.IDHash {
-			if left := ss.ExpiresAt - time.Now().Unix(); left > 0 {
-				s.setPluginCookie(w, realmOf(r), ss.URLToken, c.Value, int(left))
-			}
-		}
-	}
+	s.renewPluginCookie(w, r)
 	if realmOf(r) == RealmWebmail {
 		return s.webmailMe(r), nil
 	}
@@ -435,6 +442,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) (any, error) {
 		"features":         s.features(),
 		"ui":               s.uiDefaults(u.Role),
 		"web_mode_default": s.Store.Get("web_mode", "nginx-apache")}
+	if realmOf(r) == RealmAdmin {
+		out["sys"] = s.stripInfo()
+	}
 	if realmOf(r) == RealmAdmin && u.Role == "reseller" {
 		out["privs"] = s.privsOf(r.Context(), s.Store.R, u.ID)
 	}

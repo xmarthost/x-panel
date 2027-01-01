@@ -92,7 +92,7 @@
 </script>
 
 <PageHead title={$t('email.title')} icon={Mail} />
-{#if mode === 'list'}<nav class="bc">{$t('eml.list')}</nav>{:else}<nav class="bc" aria-label={$t('shell.breadcrumbs')}><button class="linkbtn" onclick={back}>{$t('eml.list')}</button> / {$t(mode === 'create' ? 'eml.create_title' : 'eml.manage_title')}</nav>{/if}
+{#if mode === 'list'}<nav class="bc"><a href={location.pathname + location.search} aria-current="page">{$t('eml.list')}</a></nav>{:else}<nav class="bc" aria-label={$t('shell.breadcrumbs')}><button class="linkbtn" onclick={back}>{$t('eml.list')}</button> / <a href={location.pathname + location.search} aria-current="page">{$t(mode === 'create' ? 'eml.create_title' : 'eml.manage_title')}</a></nav>{/if}
 
 {#snippet usage()}<div class="use"><span><b>{isUnlimited(data?.max_accounts) ? '∞' : Math.max(0, data.max_accounts - boxes.length)}</b> {$t('eml.available')}</span><span><b>{boxes.length}</b> {$t('eml.used')}</span></div>{/snippet}
 {#snippet hint(text)}{#if help}<small class="hint">{text}</small>{/if}{/snippet}

@@ -81,5 +81,5 @@
 <style>
 	.ln { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; } .more { margin: 12px 0 0 !important; }
 	.grid { display: grid; grid-template-columns: 553px minmax(0, 1fr); gap: 0 30px; } .grid > div { min-width: 0; }
-	@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+	@media (max-width: 1100px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 </style>
