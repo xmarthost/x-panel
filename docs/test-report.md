@@ -11,7 +11,12 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | The data belongs to the visitor: other account, ended session, not signed in | PASS | Test of the API |
 | Last entry of the path loads the page afresh | PASS | VM |
 | Page of a suspended account: replaced on upgrade | PASS | VM |
-| Usage of CloudLinux, versions of Application Manager | NOT RUN | The VM has no CloudLinux |
+| Home page of an account complete after 0.5 s without a further request; before 1.1 s with four | PASS | Test VPS, in the browser |
+| Statistics with the limits of CloudLinux, in the order of the reference | PASS | Test VPS |
+| Application Manager: Node.js 10 to 26, Python, Ruby; a Node.js 26 application runs | PASS | Test VPS; state only shown after a button, fixed in 1.8.7 |
+| Plugin of a security program inside the frame of the panel | PASS | Test VPS |
+| Suspend and unsuspend an account, its page | PASS | Test VPS |
+| Self-test at the end of the upgrade | FAIL | Test VPS: no answer of a new website within 5 s (CageFS starts with the first request: 5.3 s and 4.5 s, prepared 0.4 s and 0.1 s). Fixed in 1.8.7 |
 
 ## 1.8.5
 

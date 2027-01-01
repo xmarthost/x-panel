@@ -210,7 +210,22 @@ func (a *Agent) accountCreate(ctx context.Context, p rpc.AccountCreate) (rpc.Acc
 	}
 	ok = true
 	a.trySystemBox(p.User)
+	a.warmCage(ctx, p.User)
 	return rpc.AccountCreateResult{UID: e.uid, GID: e.gid, Home: e.home, Created: true}, nil
+}
+
+var cageEnter = "/usr/sbin/cagefs_enter_user"
+
+// warmCage builds the CageFS of a new account right away. Otherwise the first
+// visitor of its website waits for it, about five seconds under LiteSpeed.
+// It runs as a unit of its own: outside the mount namespace of the agent.
+func (a *Agent) warmCage(ctx context.Context, user string) {
+	if !fileExists(cageEnter) {
+		return
+	}
+	if _, err := run(ctx, nil, "systemd-run", "--quiet", "--collect", "--no-block", "--property=RuntimeMaxSec=60", cageEnter, user, "/bin/true"); err != nil {
+		a.Log.Info("cagefs", "user", user, "err", err)
+	}
 }
 
 // adoptAccount finishes an interrupted creation of a panel-managed account:

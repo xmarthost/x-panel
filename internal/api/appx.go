@@ -17,6 +17,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -140,6 +141,30 @@ func (s *Server) appxOwn(r *http.Request) (appxRow, error) {
 	return x, nil
 }
 
+// appxStates: which applications run now; one that gives no answer is left out.
+func (s *Server) appxStates(r *http.Request, apps []appxRow) map[int64]rpc.AppxCtlResult {
+	out := map[int64]rpc.AppxCtlResult{}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	gate := make(chan struct{}, 8)
+	for _, x := range apps {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			gate <- struct{}{}
+			defer func() { <-gate }()
+			var st rpc.AppxCtlResult
+			if s.agentCall(r, rpc.MAppxAppCtl, rpc.AppxAppRef{User: userOf(r).Username, ID: x.ID, Action: "status"}, &st) == nil {
+				mu.Lock()
+				out[x.ID] = st
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
 func (s *Server) appxList(w http.ResponseWriter, r *http.Request) (any, error) {
 	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT `+appxCols+` FROM appx_apps a LEFT JOIN domains d ON d.id=a.domain_id WHERE a.user_id=? ORDER BY a.name`, userOf(r).ID)
 	if err != nil {
@@ -162,6 +187,9 @@ func (s *Server) appxList(w http.ResponseWriter, r *http.Request) (any, error) {
 		rt.Runtimes = []rpc.AppxRuntime{}
 	}
 	out := map[string]any{"apps": apps, "runtimes": rt.Runtimes, "systemd": rt.Systemd, "max_apps": appx.MaxApps}
+	if rt.Systemd {
+		out["states"] = s.appxStates(r, apps)
+	}
 	if !rt.Systemd {
 		out["unsupported_reason"] = "systemd is not PID 1 on this server: applications can be configured but not started"
 	}

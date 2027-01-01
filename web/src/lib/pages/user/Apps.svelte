@@ -18,6 +18,7 @@
 	async function load() {
 		try {
 			data = await api.get('/user/apps');
+			states = data.states ?? {};
 			const d = await api.get('/user/domains');
 			domains = (d.domains || d || []).filter((x) => x.kind !== 'alias');
 		} catch (e) { showErr(e); }
@@ -115,7 +116,7 @@
 						<td>{#if a.url}<a href={a.url} target="_blank" rel="noopener noreferrer">{a.url}</a>{:else}—{/if}</td>
 						<td>{a.port}</td>
 						<td>{states[a.id] ? states[a.id].active + ' / ' + states[a.id].sub : '—'}</td>
-						<td class="actions">
+						<td class="act">
 							<button class="btn sm" disabled={busy || !data.systemd} onclick={() => ctl(a, 'start')}>{$t('appx.start')}</button>
 							<button class="btn sm" disabled={busy || !data.systemd} onclick={() => ctl(a, 'stop')}>{$t('appx.stop')}</button>
 							<button class="btn sm" disabled={busy || !data.systemd} onclick={() => ctl(a, 'restart')}>{$t('appx.restart')}</button>
@@ -135,5 +136,6 @@
 {/if}
 
 <style>
+	.act { text-align: right; } .act .btn { margin: 2px 0 2px 8px; }
 	.rt { display: block; line-height: 1.7; }
 </style>

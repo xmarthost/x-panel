@@ -2,6 +2,13 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.7 — 2027-01-01 (unsigned test release)
+
+### Fixed
+- CloudLinux: the first visitor of a new account waited about five seconds. Its CageFS is now built together with the account.
+- The self-test at the end of an upgrade gave up on a slow first answer and reported the upgrade as failed, although the websites worked.
+- Application Manager shows which applications run as soon as it opens, not only after a button was pressed.
+
 ## 1.8.6 — 2027-01-01 (unsigned test release)
 
 ### Added

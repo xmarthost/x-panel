@@ -47,7 +47,7 @@
 					<td><a href={i.url} target="_blank" rel="noopener noreferrer">{i.url}</a><br /><small class="muted">~/{i.path}</small></td>
 					<td>{x.error ? $t('appx.wp_missing') : x.version || '…'}</td>
 					<td>{x.maintenance ? $t('appx.on') : $t('appx.off')}</td>
-					<td class="actions">
+					<td class="act">
 						<button class="btn sm" disabled={busy || x.error} onclick={() => maint(i, !x.maintenance)}>{x.maintenance ? $t('appx.maint_disable') : $t('appx.maint_enable')}</button>
 						<button class="btn sm" disabled={busy || x.error || !x.wpcli} title={x.wpcli ? '' : $t('appx.wpcli_missing')} onclick={() => update(i)}>{$t('appx.update_core')}</button>
 					</td>
@@ -61,3 +61,7 @@
 </div>
 {#if output}<pre class="sec small">{output}</pre>{/if}
 <Installer only="wordpress" />
+
+<style>
+	.act { text-align: right; } .act .btn { margin: 2px 0 2px 8px; }
+</style>

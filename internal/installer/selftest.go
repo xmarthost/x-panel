@@ -169,11 +169,14 @@ var probeSchedule = []time.Duration{0, 100 * time.Millisecond, 200 * time.Millis
 	2 * time.Second, 2 * time.Second, 3 * time.Second, 3 * time.Second}
 
 // ProbeSite requests url with the Host header host until the body contains
-// want, retrying with backoff (about 17 s in total). Redirects are never
+// want, retrying with backoff (about 17 s of waiting, a minute at most). Redirects are never
 // followed: a 3xx means the request reached the catch-all server, which
 // redirects to the panel, so the vhost is not active yet.
 func ProbeSite(ctx context.Context, url, host, want string) error {
-	hc := &http.Client{Timeout: 5 * time.Second,
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	// the first answer of a new account can take long: CageFS and PHP start with it
+	hc := &http.Client{Timeout: 20 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	var last error
 	for _, wait := range probeSchedule {
