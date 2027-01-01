@@ -8511,7 +8511,7 @@
 		"more": "Daha fazla",
 		"less": "Daha az",
 		"request": "İstek:",
-		"action": "İşlem:",
+		"action": "İşlem açıklaması:",
 		"data": "Eşleşen:",
 		"blocked": "İstek engellendi.",
 		"logged": "İstek yalnızca kaydedildi.",
@@ -8549,7 +8549,8 @@
 		"sets_text": "İstemediğiniz bölümleri kapatın.",
 		"set": "Kural Kümesi",
 		"needed": "Her zaman gerekli",
-		"update_now": "Güncelle"
+		"update_now": "Güncelle",
+		"why": "Gerekçe:"
 	},
 	"udir": {
 		"intro": "Kullanıcı dizinleriyle http://example.com/~fred gibi bir adres \"fred\" kullanıcısının ana sitesini gösterir. Alan adı bu sunucuya yönlenmeden siteye bakmaya yarar.",

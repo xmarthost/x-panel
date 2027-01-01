@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -26,6 +27,7 @@ func init() { // after the map is made, whatever the order of the files
 		for name, f := range map[string]func(*compatCall) (any, error){
 			"modsec_is_installed":                whmModSecInstalled,
 			"modsec_get_vendors":                 whmModSecVendors,
+			"modsec_get_log":                     whmModSecLog,
 			"modsec_add_vendor":                  whmModSecAdd,
 			"modsec_remove_vendor":               whmModSecRemove,
 			"modsec_update_vendor":               whmModSecUpdate,
@@ -110,6 +112,27 @@ func whmModSecVendors(c *compatCall) (any, error) {
 		}
 	}
 	return map[string]any{"vendors": out}, nil
+}
+
+// whmModSecLog lists the hits, newest first.
+func whmModSecLog(c *compatCall) (any, error) {
+	var g rpc.ModSecHitsResult
+	if err := c.call("GET", "/admin/modsec/hits", nil, &g); err != nil {
+		return nil, err
+	}
+	out := []map[string]any{}
+	for i, h := range g.Hits {
+		method, rest, _ := strings.Cut(h.Request, " ")
+		path, version := rest, ""
+		if j := strings.LastIndex(rest, " HTTP/"); j >= 0 {
+			path, version = rest[:j], rest[j+1:]
+		}
+		at := time.Unix(h.Time, 0)
+		_, zone := at.Zone()
+		out = append(out, map[string]any{"id": len(g.Hits) - i, "timestamp": at.Format(time.DateTime), "timezone": zone / 60, "host": h.Host, "ip": h.IP, "http_method": method, "path": path, "http_version": version, "http_status": h.Status,
+			"handler": "", "action_desc": h.Action, "justification": h.Why, "meta_id": h.Rule, "meta_msg": h.Msg, "meta_severity": h.Severity, "meta_logdata": h.Data, "meta_file": h.File, "meta_line": h.Line})
+	}
+	return map[string]any{"data": out}, nil
 }
 
 func whmModSecAdd(c *compatCall) (any, error) {

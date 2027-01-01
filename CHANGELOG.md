@@ -2,6 +2,16 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.9.1 — 2027-01-01 (unsigned test release)
+
+### Added
+- `modsec_get_log` of `whmapi1`. The Hits List of ModSecurity Tools shows what was done and which test matched.
+
+### Fixed
+- The Hits List of ModSecurity Tools stayed empty with LiteSpeed: its log numbers the requests in another way than Apache's.
+- The logs of the web server in `/var/log/apache2` with EasyApache 4 or LiteSpeed (`error_log`, `modsec_audit.log`, `access_log`) grew without end. They are now rotated at 100 MB, four old files stay. The web server is not restarted for it.
+- `check_cpanel_pkgs` reported LiteSpeed's `httpd` and a file of the panel as problems.
+
 ## 1.9.0 — 2027-01-01 (unsigned test release)
 
 ### Added

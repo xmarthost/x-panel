@@ -2,6 +2,15 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.9.1
+
+| Check | Result | Notes |
+|---|---|---|
+| Hits List of ModSecurity Tools with entries of LiteSpeed and of Apache, "More" | PASS | VM, with an entry in LiteSpeed's format; unit tests |
+| Hits after the log was rotated | PASS | VM and unit test; the first build did not find the rotated file |
+| Rotation of the web server's logs without a restart of Apache | PASS | VM, with a lower size limit |
+| `modsec_get_log` of `whmapi1` | PASS | VM |
+
 ## 1.9.0
 
 "VM" is an AlmaLinux 9 test machine, "Test VPS" has CloudLinux and LiteSpeed.
@@ -13,7 +22,7 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | `service cpanel status`, `systemctl restart cpanel` | PASS | Test VPS |
 | show_php_settings, ipusage, autossl_check, runweblogs, modsec_vendor list, php_fpm_config, cleandns, find_outdated_services, find_and_fix_rpm_issues --findonly, check_security_advice_changes, whmlogin, upcp-running, suspendacct, unsuspendacct, pkgacct | PASS | Test VPS |
 | wwwacct, chpass, removeacct, addpop, delpop, mailperm, setup*server --current, restorepkg, adddns, killdns, editquota and others | PASS | VM |
-| `check_cpanel_pkgs` | FAIL | Test VPS: reports LiteSpeed's `httpd` and the panel's own `modsec2.conf` as problems. Corrected in the source, not released yet |
+| `check_cpanel_pkgs` | FAIL | Test VPS: reports LiteSpeed's `httpd` and the panel's own `modsec2.conf` as problems. Corrected in 1.9.1 |
 | `addpop` without a quota in an account with little disk space | PASS | Unit test; it failed in the VM before the correction |
 | `whmapi1` zone records, packages, restartservice, servicestatus, showbw, get_disk_usage, API tokens; `uapi` mail, FTP, subdomain, certificates | PASS | VM and unit tests |
 | `installssl`, `fetchsslinfo`, `reboot`, `setsiteip` of `whmapi1` | NOT RUN | |

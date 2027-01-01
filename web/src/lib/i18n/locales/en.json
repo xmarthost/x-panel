@@ -8511,7 +8511,7 @@
 		"more": "More",
 		"less": "Less",
 		"request": "Request:",
-		"action": "Action:",
+		"action": "Action Description:",
 		"data": "Matched:",
 		"blocked": "The request was blocked.",
 		"logged": "The request was only logged.",
@@ -8549,7 +8549,8 @@
 		"sets_text": "Switch off the parts you do not want.",
 		"set": "Rule Set",
 		"needed": "Always needed",
-		"update_now": "Update"
+		"update_now": "Update",
+		"why": "Justification:"
 	},
 	"udir": {
 		"intro": "With user directories, an address such as http://example.com/~fred shows the main website of the user \"fred\". This helps to look at a site before its domain points to this server.",

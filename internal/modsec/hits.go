@@ -21,33 +21,44 @@ type Hit struct {
 	Msg      string `json:"msg"`
 	Severity string `json:"severity"`
 	Data     string `json:"data"`
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Action   string `json:"action"` // what was done, in the words of the log
+	Why      string `json:"why"`    // the test that matched
 	Blocked  bool   `json:"blocked"`
 }
 
 var (
-	reSection = regexp.MustCompile(`^--([0-9a-f]{8})-([A-Z])--$`)
-	reTag     = regexp.MustCompile(`\[(id|msg|severity|data) "((?:[^"\\]|\\.)*)"\]`)
+	reSection = regexp.MustCompile(`^--([0-9a-f]{8,32})-([A-Z])--$`) // Apache: 8 digits, LiteSpeed: 16
+	reTag     = regexp.MustCompile(`\[(file|line|id|msg|severity|data|logdata) "((?:[^"\\]|\\.)*)"\]`)
 )
 
 // ParseAudit reads the serial audit log, newest hit first, at most limit hits.
 func ParseAudit(text string, limit int) []Hit {
 	var out []Hit
+	msg := "" // LiteSpeed writes the line breaks of a rule as they are: a message can have several lines
 	var cur Hit
 	var id, sec string
 	var hits []Hit
 	line := 0
-	for _, l := range strings.Split(text, "\n") {
+	flush := func() {
+		if h := parseMessage(msg); h.Rule > 0 {
+			hits = append(hits, h)
+		}
+		msg = ""
+	}
+	for l := range strings.SplitSeq(text, "\n") {
 		l = strings.TrimRight(l, "\r")
-		if m := reSection.FindStringSubmatch(l); m != nil {
+		if m := reSection.FindStringSubmatch(l); m != nil && (m[2] == "A" || m[1] == id) {
+			flush()
 			line = 0
 			switch {
 			case m[2] == "A":
 				id, sec, cur, hits = m[1], "A", Hit{}, nil
-			case m[1] != id: // the start of this entry is not in the text
-				sec = ""
 			case m[2] == "Z":
 				for _, h := range hits {
-					h.Time, h.Host, h.IP, h.Request, h.Status, h.Blocked = cur.Time, cur.Host, cur.IP, cur.Request, cur.Status, cur.Blocked
+					h.Time, h.Host, h.IP, h.Request, h.Status = cur.Time, cur.Host, cur.IP, cur.Request, cur.Status
+					h.Blocked = h.Blocked || cur.Blocked
 					out = append(out, h)
 				}
 				id, sec = "", ""
@@ -82,28 +93,17 @@ func ParseAudit(text string, limit int) []Hit {
 				}
 			}
 		case "H":
-			if strings.HasPrefix(l, "Action: Intercepted") {
-				cur.Blocked = true
-			}
-			if !strings.HasPrefix(l, "Message: ") {
-				continue
-			}
-			h := Hit{}
-			for _, m := range reTag.FindAllStringSubmatch(l, -1) {
-				v := strings.ReplaceAll(m[2], `\"`, `"`)
-				switch m[1] {
-				case "id":
-					h.Rule, _ = strconv.Atoi(v)
-				case "msg":
-					h.Msg = clip(v, 300)
-				case "severity":
-					h.Severity = v
-				case "data":
-					h.Data = clip(v, 500)
+			switch {
+			case strings.HasPrefix(l, "Message: "):
+				flush()
+				msg = l
+			case msg != "" && !reField.MatchString(l):
+				if len(msg) < 64<<10 {
+					msg += "\n" + l
 				}
-			}
-			if h.Rule > 0 {
-				hits = append(hits, h)
+			default:
+				flush()
+				cur.Blocked = cur.Blocked || strings.HasPrefix(l, "Action: Intercepted")
 			}
 		}
 	}
@@ -112,4 +112,39 @@ func ParseAudit(text string, limit int) []Hit {
 		out = out[:limit]
 	}
 	return out
+}
+
+// reField starts the other lines of the last part of an entry.
+var reField = regexp.MustCompile(`^(?:Action|Apache-Error|Apache-Handler|Engine-Mode|Error|Producer|Rules-Performance-Info|Response-Body-Transformed|Sanitised-Args|Sanitised-Request-Headers|Sanitised-Response-Headers|Server|Stopwatch2?|WebApp-Info): |^$`)
+
+func parseMessage(l string) Hit {
+	h := Hit{}
+	l, ok := strings.CutPrefix(l, "Message: ")
+	if !ok {
+		return h
+	}
+	at := len(l)
+	for _, x := range reTag.FindAllStringSubmatchIndex(l, -1) {
+		at = min(at, x[0])
+		v := strings.ReplaceAll(l[x[4]:x[5]], `\"`, `"`)
+		switch l[x[2]:x[3]] {
+		case "file":
+			h.File = clip(v, 300)
+		case "line":
+			h.Line, _ = strconv.Atoi(v)
+		case "id":
+			h.Rule, _ = strconv.Atoi(v)
+		case "msg":
+			h.Msg = clip(v, 300)
+		case "severity":
+			h.Severity = v
+		case "data", "logdata":
+			h.Data = clip(v, 500)
+		}
+	}
+	// "Access denied with code 403 (phase 2). Operator GE matched ... [file"
+	h.Action, h.Why, _ = strings.Cut(strings.TrimSpace(l[:at]), ". ")
+	h.Action, h.Why = clip(strings.TrimSuffix(h.Action, "."), 200), clip(h.Why, 1000)
+	h.Blocked = strings.HasPrefix(h.Action, "Access denied")
+	return h
 }

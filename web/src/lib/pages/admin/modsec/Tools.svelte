@@ -2,7 +2,7 @@
 	// Hits List and Rules List.
 	import { ShieldAlert } from '@lucide/svelte';
 	import { api } from '$lib/api.js';
-	import { t, fmt } from '$lib/i18n/index.js';
+	import { t } from '$lib/i18n/index.js';
 	import { showErr, ok, ask } from '$lib/util.js';
 	import { TableState } from '$lib/table.svelte.js';
 	import { norm } from '$lib/search.js';
@@ -11,6 +11,7 @@
 	import SortTh from '$lib/components/SortTh.svelte';
 	import Missing from './Missing.svelte';
 	let view = $state('hits'), d = $state(null), hits = $state(null), vendor = $state(null), busy = $state(false), open = $state(null), edit = $state(null);
+	const stamp = (u) => { const d = new Date(u * 1000), p = (n) => String(n).padStart(2, '0'); return u ? `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` : '—'; };
 	const load = () => api.get('/admin/modsec').then((r) => (d = r)).catch(showErr);
 	const loadHits = () => { hits = null; api.get('/admin/modsec/hits').then((r) => (hits = r.hits.map((h, i) => ({ ...h, i })))).catch((e) => { hits = []; showErr(e); }); };
 	load(); loadHits();
@@ -19,7 +20,7 @@
 		...(vendor ?? []).map((r) => { const v = d?.state.vendors.find((x) => x.id === r.vendor); return { ...r, on: !!v?.on && !v.off.includes(r.file) && !d.state.disabled.includes(r.id), locked: !v?.on || v.off.includes(r.file) }; })]);
 	let hq = $state(''), rq = $state('');
 	const has = (q, vals) => { const n = norm(q.trim()); return !n || vals.some((v) => norm(String(v ?? '')).includes(n)); };
-	const HT = new TableState(() => (hits ?? []).filter((h) => has(hq, [h.host, h.ip, h.rule, h.msg, h.request])), { key: 'time', dir: -1 });
+	const HT = new TableState(() => (hits ?? []).filter((h) => has(hq, [h.host, h.ip, h.rule, h.msg, h.request])), { key: 'time', dir: -1, size: 20 });
 	const RT = new TableState(() => list.filter((r) => has(rq, [r.id, r.msg, r.vendor, r.file])), { key: 'vendor' });
 	async function run(fn, msg = 'msec.deployed') { busy = true; try { d = await fn(); ok(msg); return true; } catch (e) { showErr(e); } finally { busy = false; } }
 	async function save(e) {
@@ -45,10 +46,10 @@
 	<div class="bar">{#if view === 'hits'}<h2>{$t('msec.hits')}</h2><button class="btn" onclick={rules}>{$t('msec.rules')}</button>
 		{:else}<h2>{$t('msec.rules')}</h2><span><button class="btn primary" disabled={!d?.available} onclick={() => (edit = { text: '', on: true })}>{$t('msec.add_rule')}</button> <button class="btn" onclick={() => (view = 'hits')}>{$t('msec.hits')}</button></span>{/if}</div>
 	{#if view === 'hits'}
-		<div class="flt"><input type="search" bind:value={hq} placeholder={$t('common.search')} aria-label={$t('common.search')} /><button class="btn" onclick={loadHits}>{$t('hac.reload')}</button><Pager tbl={HT} sizes={[10, 25, 50, 100]} /></div>
+		<div class="flt"><input type="search" bind:value={hq} placeholder={$t('common.search')} aria-label={$t('common.search')} /><button class="btn" onclick={loadHits}>{$t('hac.reload')}</button><Pager tbl={HT} sizes={[10, 20, 50, 100]} /></div>
 		<table class="lt"><thead><tr>{#each ['time', 'host', 'ip', 'severity', 'status', 'rule'] as k}<SortTh tbl={HT} key={k} label={$t('msec.h_' + k)} />{/each}<th></th></tr></thead><tbody>
-			{#each HT.page as h (h.i)}<tr><td class="nw">{$fmt.date(h.time)}</td><td>{h.host || '—'}</td><td>{h.ip}</td><td>{h.severity || '—'}</td><td>{h.status || '—'}</td><td><b>{h.rule}</b>: {h.msg}</td><td><button class="linkbtn" aria-expanded={open === h.i} onclick={() => (open = open === h.i ? null : h.i)}>{$t(open === h.i ? 'msec.less' : 'msec.more')}</button></td></tr>
-				{#if open === h.i}<tr class="more"><td colspan="7"><p><b>{$t('msec.request')}</b> <code>{h.request}</code></p><p><b>{$t('msec.action')}</b> {$t(h.blocked ? 'msec.blocked' : 'msec.logged')}</p>{#if h.data}<p><b>{$t('msec.data')}</b> <code>{h.data}</code></p>{/if}</td></tr>{/if}
+			{#each HT.page as h (h.i)}<tr><td class="nw">{stamp(h.time)}</td><td>{h.host || '—'}</td><td>{h.ip}</td><td>{h.severity || '—'}</td><td>{h.status || '—'}</td><td><b>{h.rule}</b>: {h.msg}</td><td><button class="linkbtn" aria-expanded={open === h.i} onclick={() => (open = open === h.i ? null : h.i)}>{$t(open === h.i ? 'msec.less' : 'msec.more')}</button></td></tr>
+				{#if open === h.i}<tr class="more"><td colspan="7"><p><b>{$t('msec.request')}</b> <code>{h.request.replace(/ HTTP\/[\d.]+$/, '')}</code></p><p><b>{$t('msec.action')}</b> {h.action || $t(h.blocked ? 'msec.blocked' : 'msec.logged')}</p>{#if h.why}<p><b>{$t('msec.why')}</b> <code>{h.why}</code></p>{/if}{#if h.data}<p><b>{$t('msec.data')}</b> <code>{h.data}</code></p>{/if}</td></tr>{/if}
 			{:else}<tr><td class="empty" colspan="7">{$t(hits ? 'msec.no_hits' : 'common.loading')}</td></tr>{/each}</tbody></table>
 	{:else}
 		<div class="flt"><input type="search" bind:value={rq} placeholder={$t('common.search')} aria-label={$t('common.search')} /><Pager tbl={RT} sizes={[10, 25, 50, 100]} /></div>

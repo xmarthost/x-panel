@@ -357,8 +357,26 @@ func Configure() error {
 			return err
 		}
 	}
+	if _, err := write(root+"/etc/logrotate.d/xpanel-apache", logRotation); err != nil {
+		return err
+	}
 	return ModSecBase()
 }
+
+// logRotation keeps the server's own logs of EasyApache from filling the disk.
+// LiteSpeed writes the same files. Both append, so a file can be emptied in
+// place: the web server does not have to restart for it.
+const logRotation = `# Managed by xPanel
+/var/log/apache2/access_log /var/log/apache2/error_log /var/log/apache2/stderr.log /var/log/apache2/suexec_log /var/log/apache2/modsec_audit.log /var/log/apache2/modsec_debug.log {
+    size 100M
+    rotate 4
+    missingok
+    notifempty
+    compress
+    delaycompress
+    copytruncate
+}
+`
 
 func run(ctx context.Context, argv ...string) (string, error) {
 	out, err := exec.CommandContext(ctx, argv[0], argv[1:]...).CombinedOutput() // #nosec G204 -- fixed programs
