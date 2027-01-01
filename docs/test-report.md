@@ -9,7 +9,10 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Hits List of ModSecurity Tools with entries of LiteSpeed and of Apache, "More" | PASS | VM, with an entry in LiteSpeed's format; unit tests |
 | Hits after the log was rotated | PASS | VM and unit test; the first build did not find the rotated file |
 | Rotation of the web server's logs without a restart of Apache | PASS | VM, with a lower size limit |
-| `modsec_get_log` of `whmapi1` | PASS | VM |
+| `modsec_get_log` of `whmapi1` | PASS | VM and test VPS |
+| Hits List on a server with LiteSpeed and xPGuard: 2000 hits; a test attack gets 403 and is at the top of the list | PASS | Test VPS |
+| Rotation of a 106 MB `error_log` while LiteSpeed runs, which goes on writing into the new file | PASS | Test VPS |
+| `check_cpanel_pkgs` with LiteSpeed | PASS | Test VPS |
 
 ## 1.9.0
 
