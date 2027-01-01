@@ -24,6 +24,7 @@ import (
 	"github.com/miekg/dns"
 
 	"github.com/xmarthost/x-panel/internal/distro"
+	"github.com/xmarthost/x-panel/internal/ea4"
 )
 
 // ---- databases ---------------------------------------------------------------------
@@ -175,6 +176,9 @@ func checkPkgs(scriptArgs) error {
 		out, _ = exec.Command("rpm", append([]string{"-V", "--nomtime"}, pk...)...).Output() // its exit code only says that something differs
 		for _, l := range strings.Split(string(out), "\n") {
 			f := strings.Fields(l)
+			if p := f[max(0, len(f)-1):]; len(p) == 1 && (p[0] == ea4.ModSecChain || p[0] == "/usr/sbin/httpd" && ea4.Replaced()) {
+				continue // written by the panel; replaced by LiteSpeed
+			}
 			if len(f) >= 2 && !slices.Contains([]string{"c", "g", "d"}, f[1]) && (strings.HasPrefix(l, "missing") || len(l) > 2 && (l[0] == 'S' || l[2] == '5')) {
 				fmt.Println(l)
 				bad++

@@ -2,6 +2,28 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.9.0
+
+"VM" is an AlmaLinux 9 test machine, "Test VPS" has CloudLinux and LiteSpeed.
+
+| Check | Result | Notes |
+|---|---|---|
+| Upgrade from 1.8.9 with its self-test | PASS | Test VPS |
+| `restartsrv_` httpd, exim, dovecot, mysql, named, ftpd, crond, sshd, spamd: status, startup log, exit code | PASS | Test VPS |
+| `service cpanel status`, `systemctl restart cpanel` | PASS | Test VPS |
+| show_php_settings, ipusage, autossl_check, runweblogs, modsec_vendor list, php_fpm_config, cleandns, find_outdated_services, find_and_fix_rpm_issues --findonly, check_security_advice_changes, whmlogin, upcp-running, suspendacct, unsuspendacct, pkgacct | PASS | Test VPS |
+| wwwacct, chpass, removeacct, addpop, delpop, mailperm, setup*server --current, restorepkg, adddns, killdns, editquota and others | PASS | VM |
+| `check_cpanel_pkgs` | FAIL | Test VPS: reports LiteSpeed's `httpd` and the panel's own `modsec2.conf` as problems. Corrected in the source, not released yet |
+| `addpop` without a quota in an account with little disk space | PASS | Unit test; it failed in the VM before the correction |
+| `whmapi1` zone records, packages, restartservice, servicestatus, showbw, get_disk_usage, API tokens; `uapi` mail, FTP, subdomain, certificates | PASS | VM and unit tests |
+| `installssl`, `fetchsslinfo`, `reboot`, `setsiteip` of `whmapi1` | NOT RUN | |
+| `backup --force`, `upcp`, `update-packages`, `dbmaptool` with databases, switching with setup*server | NOT RUN | |
+| Restart Services page with status and log | PASS | Test VPS (HTTP), VM (SSH) |
+| Mailbox to mdbox and back while mail arrives: no message lost | PASS | Test VPS (8 messages), VM (307 messages) |
+| mdbox mailbox in a full backup, restored on the same server | PASS | VM |
+| mdbox mailbox of a real WHM backup | NOT RUN | No such backup at hand |
+| Mailbox Conversion started from the page | PASS | VM; on the test VPS the page opens, the conversion there was started with the command |
+
 ## 1.8.9
 
 | Check | Result | Notes |
