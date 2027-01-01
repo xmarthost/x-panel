@@ -7,7 +7,11 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Check | Result | Notes |
 |---|---|---|
 | A Node.js application of an account that is suspended and unsuspended | PASS | Test VPS, with the new service template: stopped, then running again |
-| An application after the upgrade and after a reboot of the server | NOT RUN | Filled in after the upgrade of the test VPS |
+| Upgrade from 1.8.8 with its self-test | PASS | Test VPS |
+| The upgrade enables an application that runs but is not enabled | PASS | Test VPS: `disabled` before, `enabled` after |
+| An application runs again after a reboot of the server | PASS | Test VPS |
+| Panel, LiteSpeed, MariaDB, mail, FTP, SSH, cron after the reboot; the changed hostname stays | PASS | Test VPS: panel answers after 83 s; LiteSpeed, SSH and cron wait for CageFS (16 s). The first request of a website took 18.5 s |
+| `irqbalance` after the reboot | FAIL | Status 217/USER. A service of the system that xPanel does not touch; cause not examined |
 
 ## 1.8.8
 
