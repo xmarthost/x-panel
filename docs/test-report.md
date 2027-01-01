@@ -2,11 +2,19 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.8.9
+
+| Check | Result | Notes |
+|---|---|---|
+| A Node.js application of an account that is suspended and unsuspended | PASS | Test VPS, with the new service template: stopped, then running again |
+| An application after the upgrade and after a reboot of the server | NOT RUN | Filled in after the upgrade of the test VPS |
+
 ## 1.8.8
 
 | Check | Result | Notes |
 |---|---|---|
-| A Node.js application of an account that is suspended and unsuspended | NOT RUN | Filled in after the upgrade of the test VPS |
+| Upgrade from 1.8.7 with its self-test | PASS | Test VPS (CloudLinux, LiteSpeed) |
+| A Node.js application of an account that is suspended and unsuspended | FAIL | Its service could not be enabled (no `[Install]`), so it was not started again. Fixed in 1.8.9 |
 
 ## 1.8.7
 

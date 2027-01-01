@@ -2,6 +2,12 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.8.9 — 2027-01-01 (unsigned test release)
+
+### Fixed
+- Applications (Node.js, Python, Ruby) start again after a reboot of the server. Their service could not be enabled, so they stayed down. The upgrade enables those that run at that moment.
+- The start of applications after an unsuspend, which 1.8.8 announced, works now: it had the same cause.
+
 ## 1.8.8 — 2027-01-01 (unsigned test release)
 
 ### Fixed

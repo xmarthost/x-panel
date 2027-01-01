@@ -88,6 +88,9 @@ func TestValidateAndUnit(t *testing.T) {
 	if !strings.Contains(UnitTemplate, "NoNewPrivileges=yes") || !strings.Contains(UnitTemplate, "ProtectSystem=strict") {
 		t.Fatal("hardening missing")
 	}
+	if !strings.Contains(UnitTemplate, "\n[Install]\nWantedBy=multi-user.target\n") {
+		t.Fatal("systemctl enable does nothing without [Install]: no start at boot")
+	}
 	if env := RenderEnvFile(a.Env); env != "DB_URL=\"x\\\"y\\$z\"\n" {
 		t.Fatalf("env %q", env)
 	}

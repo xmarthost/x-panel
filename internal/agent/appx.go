@@ -500,6 +500,7 @@ func (a *Agent) appxAppCtl(ctx context.Context, p rpc.AppxAppRef) (rpc.AppxCtlRe
 	case "stop":
 		argv = []string{"systemctl", "disable", "--now", unit}
 	case "restart":
+		_, _ = appxRunCmd(ctx, 30*time.Second, "systemctl", "enable", unit) // it may have been stopped
 		argv = []string{"systemctl", "restart", unit}
 	case "status":
 	default:

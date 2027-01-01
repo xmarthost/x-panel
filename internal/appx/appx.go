@@ -200,6 +200,9 @@ AmbientCapabilities=
 SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 TemporaryFileSystem=/home:ro
+
+[Install]
+WantedBy=multi-user.target
 `
 
 func unitQuote(s string) (string, error) {

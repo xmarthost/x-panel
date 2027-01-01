@@ -178,6 +178,20 @@ func (in *Installer) v04Optional(ctx context.Context) {
 	}
 }
 
+// enableApps enables the applications that run now: before 1.8.9 the template
+// had no [Install] section, so none of them started at boot.
+func (in *Installer) enableApps(ctx context.Context) {
+	out, err := osexec.CommandContext(ctx, "systemctl", "list-units", "--plain", "--no-legend", "--state=active", "xpanel-app@*.service").Output()
+	if err != nil {
+		return
+	}
+	for _, l := range strings.Split(string(out), "\n") {
+		if f := strings.Fields(l); len(f) > 0 && strings.HasPrefix(f[0], "xpanel-app@") {
+			_ = in.systemctl(ctx, "enable", f[0])
+		}
+	}
+}
+
 // cfgV04 is the configs sub-step for v0.4. Idempotent: postconf -e/-M
 // replace values, files are rewritten with identical content.
 func (in *Installer) cfgV04(ctx context.Context) error {
@@ -195,6 +209,7 @@ func (in *Installer) cfgV04(ctx context.Context) error {
 	}
 	if !in.O.NoSystemd {
 		_ = in.systemctl(ctx, "daemon-reload")
+		in.enableApps(ctx)
 	}
 	if in.full() && have("postconf") {
 		if err := in.cfgMlmmj(ctx); err != nil {
