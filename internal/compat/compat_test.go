@@ -391,3 +391,46 @@ func TestOnReplacesScanPrograms(t *testing.T) {
 		}
 	}
 }
+
+// A WHM server that scans this one brings its programs for another panel.
+func TestPackers(t *testing.T) {
+	at(t)
+	if err := On(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p(otherList)); !strings.Contains(string(b), "\ndirectadmin:") {
+		t.Fatalf("%q", b)
+	}
+	dir := Base + "/scripts/"
+	for _, n := range []string{"pkgacct.whm.example.com", "updateuserdomains-universal", "pkgacct-of-somebody"} {
+		_ = os.WriteFile(p(dir+n), []byte("#!/usr/bin/perl\n"), 0o755)
+	}
+	if err := TakePackers(); err != nil {
+		t.Fatal(err)
+	}
+	for n, want := range map[string]string{"pkgacct.whm.example.com": "compat-tool pkgacct ", "updateuserdomains-universal": "compat-tool updateuserdomains ", "pkgacct-of-somebody": "/usr/bin/perl"} {
+		if b, _ := os.ReadFile(p(dir + n)); !strings.Contains(string(b), want) {
+			t.Errorf("%s: %q", n, b)
+		}
+	}
+	if err := Off(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(p(otherPanel)); err == nil {
+		t.Error("the folder is still there")
+	}
+	if l, _ := os.ReadDir(p(dir)); len(l) != 1 {
+		t.Error("left in scripts:", l)
+	}
+
+	// that panel is really installed: nothing of it is touched
+	at(t)
+	_ = os.MkdirAll(p(otherPanel), 0o755)
+	_ = os.WriteFile(p(otherPanel+"/directadmin"), nil, 0o755)
+	if err := On(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(p(otherList)); err == nil {
+		t.Error("written into a real installation")
+	}
+}

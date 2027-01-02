@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/xmarthost/x-panel/internal/mailx"
+	"github.com/xmarthost/x-panel/internal/validate"
 )
 
 // Writing an account in the layout of a cPanel account archive
@@ -234,7 +235,7 @@ func CPanelFiles(m *Manifest, boxes []Mailbox, sec Secrets, env CPEnv) []CPFile 
 			b = "MAILTO=\"" + strings.NewReplacer(`"`, "", "\n", "").Replace(m.CronEmail) + "\"\n"
 		}
 		for _, c := range m.Cron {
-			b += strings.Join(c.Schedule[:], " ") + " " + strings.ReplaceAll(c.Command, "\n", " ") + "\n"
+			b += strings.Join(c.Schedule[:], " ") + " " + validate.EscapeCronPercent(strings.ReplaceAll(c.Command, "\n", " ")) + "\n"
 		}
 		add("cron/"+user, 0o600, b)
 	}

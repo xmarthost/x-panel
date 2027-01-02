@@ -27,7 +27,7 @@ func TestCPanelLayout(t *testing.T) {
 		PGUsers: []PGUser{{Name: "alice_pg", DBs: []string{"alice_pg"}}},
 		Lists:   []MailList{{Address: "news@alice.test", Owner: "a@e2e.test", Private: true, Members: []string{"m@e2e.test"}}},
 		FTP:     []FTPAccount{{Login: "up@alice.test", Dir: "public_html/up"}},
-		Cron:    []CronJob{{Schedule: [5]string{"*/5", "*", "*", "*", "*"}, Command: "/usr/bin/php ~/c.php > /dev/null"}}, CronEmail: "a@e2e.test",
+		Cron:    []CronJob{{Schedule: [5]string{"*/5", "*", "*", "*", "*"}, Command: "/usr/bin/php ~/c.php > /dev/null"}, {Schedule: [5]string{"0", "3", "*", "*", "*"}, Command: `date +\%F`}}, CronEmail: "a@e2e.test",
 		Forwarders:     []Forwarder{{"sales@alice.test", []string{"x@e2e.test"}}, {"sales@alice.test", []string{"y@e2e.test"}}, {"no@alice.test", []string{":fail: Gone, for good"}}, {"@shop.example", []string{"all@e2e.test"}}},
 		Autoresponders: []Autoresponder{{Address: "info@alice.test", Vacation: mailx.Vacation{Subject: "Away", Body: "Back <b>soon</b>", HTML: true, Hours: 24, From: "Alice", Start: "2026-01-02T03:04Z"}}},
 		Filters: []MailFilter{{Filter: mailx.Filter{Name: `it's "casino"`, Rules: []mailx.Cond{{Part: "subject", Op: "contains", Value: `a "b" \ $c`}, {Part: "header:X-Test", Op: "is", Value: "1", Or: true}}, Actions: []mailx.Act{{Do: "discard"}}}},

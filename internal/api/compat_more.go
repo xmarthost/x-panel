@@ -382,6 +382,13 @@ func whmLimit(c *compatCall, arg, key string) (any, error) {
 }
 
 func whmModify(c *compatCall) (any, error) {
+	a, err := c.acct()
+	if err != nil {
+		return nil, err
+	}
+	if d := strings.ToLower(c.arg("DNS", "domain")); d != "" && d != a.PrimaryDomain {
+		return nil, compatErr("The main domain is changed in Modify an Account.")
+	}
 	in, limits := map[string]any{}, map[string]int64{}
 	for arg, key := range map[string]string{"QUOTA": "disk_mb", "BWLIMIT": "bandwidth_mb", "MAXPARK": "max_aliases", "MAXPOP": "max_email", "MAXSQL": "max_db", "MAXFTP": "max_ftp", "MAXADDON": "+max_addon_domains", "MAXSUB": "+max_subdomains"} {
 		for _, a := range []string{arg, strings.ToLower(arg)} {
@@ -431,13 +438,6 @@ func whmModify(c *compatCall) (any, error) {
 		if err := c.onAcct("PUT", "/modify", in); err != nil {
 			return nil, err
 		}
-	}
-	a, err := c.acct()
-	if err != nil {
-		return nil, err
-	}
-	if d := strings.ToLower(c.arg("DNS")); d != "" && d != a.PrimaryDomain {
-		return nil, compatErr("The main domain is changed in Modify an Account.")
 	}
 	if n := c.arg("newuser"); n != "" && n != a.Username {
 		if err := c.onAcct("POST", "/rename", map[string]string{"username": n}); err != nil {

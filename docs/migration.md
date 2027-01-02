@@ -77,3 +77,17 @@ were checked with the old passwords. Archives of a real WHM server in both direc
 
 ## Follow-ups
 HestiaCP import; per-step resume of a failed import.
+
+## A WHM server takes accounts from here
+In its Transfer Tool: address of this server, root login, and under "Advanced" the remote server type **DirectAdmin**. The automatic
+detection finds the cPanel commands here first and then asks for a licence this server does not have.
+
+- The scan recognizes `/usr/local/directadmin/custombuild/versions.txt`, which `xpanel compat on` writes (not where DirectAdmin is
+  really installed). It brings its own `/scripts/pkgacct.HOSTNAME`; our `pkgacct` takes that name, as the other one needs files of
+  DirectAdmin and leaves DNS records out.
+- With "Live Transfer" it runs these here afterwards, and they can be run by hand too:
+  - `/scripts/xferpoint USER -1 NEW-ADDRESS DOMAIN [NAME-SERVER ...]`: all zones of the account get the new address (A, SPF), lose the
+    IPv6 address of this server and get the name servers. A zone signed with DNSSEC keeps its name servers. The zone history has the old records.
+  - `/scripts/xfertool --setupmaildest USER secondary`: mail that still arrives here goes on to the new server.
+  - `/scripts/xfertool --disallowlogins USER`: no login to the panel, mailboxes and FTP, and none with the shell password.
+    `--allowlogins` ends it, and so does unsuspending the account.

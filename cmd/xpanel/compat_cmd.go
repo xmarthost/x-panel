@@ -192,6 +192,8 @@ func compatTool(args []string) int {
 		return compatPkgacct(args)
 	case "restorepkg":
 		return compatRestorepkg(args)
+	case "xferpoint", "xfertool":
+		return compatMoved(name, args, compatWHM)
 	case "rebuild_phpconf":
 		return compatPHPConf(args)
 	case "rebuildhttpdconf":

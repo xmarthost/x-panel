@@ -929,6 +929,9 @@ func (s *Server) TerminateAccount(ctx context.Context, u *store.User) error {
 	if _, err := s.Store.DB.ExecContext(ctx, `UPDATE users SET status='terminating' WHERE id=?`, u.ID); err != nil {
 		return err
 	}
+	if err := s.forgetMoved(ctx, u.ID); err != nil {
+		return err
+	}
 	if _, err := s.Store.DB.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, u.ID); err != nil {
 		return err
 	}
@@ -1035,6 +1038,9 @@ func (s *Server) SetSuspended(ctx context.Context, u *store.User, suspend bool, 
 		}
 	} else {
 		reason, u.SuspendLocked = "", false
+		if err := s.forgetMoved(ctx, u.ID); err != nil { // all logins work again
+			return err
+		}
 	}
 	if _, err := s.Store.DB.ExecContext(ctx, `UPDATE users SET status=?, suspend_reason=?, suspended_at=?, suspend_locked=?, version=version+1 WHERE id=?`, status, reason, at, u.SuspendLocked, u.ID); err != nil {
 		// keep OS state and panel state in agreement (CODE-15)

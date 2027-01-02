@@ -3,6 +3,7 @@
 package main
 
 import (
+	"crypto/md5"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -126,23 +127,42 @@ func copyNew(in io.Reader, to string) error {
 	return err
 }
 
+// pkgacctArgs: the words are the account and the folder.
+func pkgacctArgs(args []string) (words []string, skip string, version bool) {
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--get_version" || a == "--get-version":
+			version = true
+		case a == "--skiphomedir":
+			skip = "1"
+		case a == "--mysql": // the version of the other database server: the dumps fit every version
+			i++
+		case !strings.HasPrefix(a, "-") && a != "":
+			words = append(words, a)
+		}
+	}
+	return words, skip, version
+}
+
+func archiveSum(file string) (string, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := md5.New() // finds a broken copy; the format is theirs
+	_, err = io.Copy(h, f)
+	return hex.EncodeToString(h.Sum(nil)), err
+}
+
 // compatPkgacct: pkgacct [options] USER [FOLDER]; writes FOLDER/cpmove-USER.tar.gz.
 // --skiphomedir leaves the files out. The other options that leave parts out
 // are accepted, but those parts are small and always in the archive.
 func compatPkgacct(args []string) int {
-	var words []string
-	skip := ""
-	for _, a := range args {
-		if a == "--get_version" || a == "--get-version" {
-			fmt.Println(pkgacctVersion)
-			return 0
-		}
-		if a == "--skiphomedir" {
-			skip = "1"
-		}
-		if !strings.HasPrefix(a, "-") && a != "" {
-			words = append(words, a)
-		}
+	words, skip, version := pkgacctArgs(args)
+	if version {
+		fmt.Println(pkgacctVersion)
+		return 0
 	}
 	if len(words) == 0 || len(words) > 3 {
 		fmt.Fprintln(os.Stderr, "Usage: pkgacct [--skiplogs --skipbwdata ...] USER [FOLDER]")
@@ -180,7 +200,13 @@ func compatPkgacct(args []string) int {
 		fmt.Fprintln(os.Stderr, "pkgacct:", err)
 		return 1
 	}
-	fmt.Printf("[%s] pkgacctfile is: %s\n", now(), to)
+	sum, err := archiveSum(to)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "pkgacct:", err)
+		return 1
+	}
+	// a WHM server finds the archive by these lines and checks what it has fetched
+	fmt.Printf("[%s] pkgacctfile is: %s\n[%[1]s] md5sum is: %[3]s\n", now(), to, sum)
 	fmt.Printf("[%s] pkgacct completed\n", now())
 	return 0
 }

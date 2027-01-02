@@ -8,6 +8,7 @@ package api
 var ErrorCodes = []string{
 	"account_busy",
 	"account_login_off",
+	"account_moved",
 	"account_not_found",
 	"account_suspended",
 	"acl_unsupported",

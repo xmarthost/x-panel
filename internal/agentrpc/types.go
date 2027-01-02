@@ -176,6 +176,8 @@ type AccountRef struct {
 type AccountSuspend struct {
 	User    string `json:"user"`
 	Suspend bool   `json:"suspend"`
+	// LoginsOnly leaves keys, cron jobs, processes and applications as they are.
+	LoginsOnly bool `json:"logins_only,omitempty"`
 }
 
 type AccountPassword struct {

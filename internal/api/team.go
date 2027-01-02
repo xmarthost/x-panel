@@ -212,6 +212,9 @@ func (s *Server) teamLogin(w http.ResponseWriter, r *http.Request, in LoginReq, 
 		s.audit(r, "auth.login", in.Username, "suspended or expired", false)
 		return nil, &apiError{Status: 403, Code: "account_suspended"}
 	}
+	if s.loginsOff(&u) {
+		return nil, movedError()
+	}
 	s.loginOK(ip, in.Username)
 	if _, err := s.Store.DB.ExecContext(r.Context(), `UPDATE team_users SET last_login=? WHERE id=?`, s.Now().Unix(), t.ID); err != nil {
 		return nil, err

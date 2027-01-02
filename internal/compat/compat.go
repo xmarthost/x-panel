@@ -61,6 +61,7 @@ var tools = map[string][]string{
 	"show_appconfig": {Base + "/bin/show_appconfig"}, "is_registered_with_appconfig": {Base + "/bin/is_registered_with_appconfig"},
 	"install_plugin": {Base + "/scripts/install_plugin"}, "uninstall_plugin": {Base + "/scripts/uninstall_plugin"},
 	"pkgacct": {Base + "/scripts/pkgacct", Base + "/bin/pkgacct"}, "restorepkg": {Base + "/scripts/restorepkg"},
+	"xferpoint": {Base + "/scripts/xferpoint"}, "xfertool": {Base + "/scripts/xfertool"},
 	"cpanel": {Base + "/cpanel"}, "manage_hooks": {Base + "/bin/manage_hooks"}, "rebuild_sprites": {Base + "/bin/rebuild_sprites", Base + "/bin/sprite_generator"}, "register_cpanelplugin": {Base + "/bin/register_cpanelplugin"},
 	"unregister_cpanelplugin": {Base + "/bin/unregister_cpanelplugin"},
 	"rebuild_phpconf":         {Base + "/bin/rebuild_phpconf"},
@@ -260,6 +261,14 @@ func On() error {
 	if err := errors.Join(loginLog(), CopyApps()); err != nil {
 		return err
 	}
+	if _, err := os.Lstat(p(otherList)); errors.Is(err, fs.ErrNotExist) && !otherReal() {
+		if err := write(otherList, []byte(otherText), 0o644); err != nil {
+			return err
+		}
+	}
+	if err := TakePackers(); err != nil {
+		return err
+	}
 	setAliases(true)
 	sort.Strings(list)
 	return write(Marker, []byte(strings.Join(list, "\n")+"\n"), 0o644)
@@ -271,6 +280,10 @@ func Off() error {
 	if list == nil {
 		return nil
 	}
+	if err := packers(true); err != nil {
+		return err
+	}
+	otherOff()
 	for _, f := range list {
 		if err := os.Remove(p(f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err

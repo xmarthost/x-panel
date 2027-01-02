@@ -147,6 +147,9 @@ func dumpDatabases(o scriptArgs) error {
 		fmt.Println("dump_databases_and_users VERSION", dumpDBVersion)
 		return nil
 	}
+	if err := compat.TakePackers(); err != nil { // the scan has just brought them
+		fmt.Fprintln(os.Stderr, err)
+	}
 	type set map[string]map[string]dbOwner
 	out := map[string]set{"dbs": {"MYSQL": {}, "PGSQL": {}}, "users": {"MYSQL": {}, "PGSQL": {}}}
 	d, err := compatWHM("list_databases", nil)

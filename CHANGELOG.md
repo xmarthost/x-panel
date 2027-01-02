@@ -2,6 +2,24 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.10.3 — 2027-01-02 (unsigned test release)
+
+### Added
+- The Transfer Tool of a WHM server takes accounts from an xPanel server. Choose "DirectAdmin" as the remote server type under "Advanced" there; no cPanel licence is involved. Accounts arrive complete: files, databases, mailboxes, forwarders, cron jobs, DNS records.
+- "Live Transfer" of that WHM server: `/scripts/xferpoint` points the DNS zones of the account to the new server, `/scripts/xfertool` passes mail on to it and turns the logins of the old account off. The website stays up for visitors whose DNS still has the old address. `xfertool --allowlogins USER` or unsuspending the account gives the logins back.
+- Accounts can be chosen all at once when they are sent to another server, up to 5000, and those that still wait can be stopped.
+
+### Changed
+- The server administration panel is called XHM.
+- `pkgacct` names the archive and its MD5 checksum.
+
+### Fixed
+- Cron jobs with a percent sign stopped working after a full backup was restored on a WHM server.
+- `whmapi1 modifyacct` with another main domain said it was done. It now says where the main domain is changed.
+
+### Known limits
+- The automatic detection of the remote server type looks for cPanel first, so the type must be chosen by hand.
+
 ## 1.10.2 — 2027-01-02 (unsigned test release)
 
 ### Fixed

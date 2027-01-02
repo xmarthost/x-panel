@@ -250,6 +250,9 @@ func (s *Server) finishLogin(w http.ResponseWriter, r *http.Request, u *store.Us
 	if u.Status != "active" {
 		return nil, &apiError{Status: 403, Code: "account_suspended"}
 	}
+	if s.loginsOff(u) {
+		return nil, movedError()
+	}
 	if u.TOTPEnabled {
 		if in.TOTP == "" && in.RecoveryCode == "" {
 			return map[string]any{"totp_required": true}, nil

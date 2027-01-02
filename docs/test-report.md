@@ -2,6 +2,19 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.10.3
+
+"WHM" is a WHM 138 server; the account was made for the test.
+
+| Check | Result | Notes |
+|---|---|---|
+| WHM's Transfer Tool, type "DirectAdmin": scan of this server | PASS | Test VPS, under 20 s; no question about a licence |
+| WHM copies and restores an account | PASS | Website, MySQL with Urdu text, mailbox with a message, forwarder, subdomain, cron job and DNS zone were there; the packing took a second. With this code installed by hand |
+| The first copies | FAIL | WHM's own packing program needs files of DirectAdmin; then the MD5 checksum was missing. Both fixed |
+| `xferpoint`, `xfertool` with the arguments WHM uses: addresses, SPF and name servers of the zone, mail routing, logins off and on; the website keeps running | PASS | VM and unit tests |
+| Live Transfer from WHM with these two | NOT RUN | |
+| Cron job with a percent sign in an archive for WHM | PASS | Unit test |
+
 ## 1.10.2
 
 | Check | Result | Notes |
@@ -32,7 +45,7 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Copy of a package with its limits | PASS | Unit test only |
 | Missing EasyApache packages of the other server | NOT RUN | |
 | Transfer from a real WHM server with the new pages | NOT RUN | Needs the root password of that server, which only the owner enters |
-| WHM's own Transfer Tool taking accounts from xPanel | FAIL | Its scan of the Test VPS found nothing with 1.9.1; under work |
+| WHM's own Transfer Tool taking accounts from xPanel | FAIL | Its scan of the Test VPS found nothing with 1.9.1; works since 1.10.3 |
 
 ## 1.9.1
 

@@ -30,6 +30,7 @@
             "enum": [
               "account_busy",
               "account_login_off",
+              "account_moved",
               "account_not_found",
               "account_suspended",
               "acl_unsupported",
@@ -825,7 +826,7 @@
       "name": "Apache-2.0"
     },
     "title": "xPanel API",
-    "version": "1.10.2"
+    "version": "1.10.3"
   },
   "openapi": "3.1.0",
   "paths": {

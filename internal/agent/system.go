@@ -454,7 +454,15 @@ func (a *Agent) accountSuspend(ctx context.Context, p rpc.AccountSuspend) (rpc.E
 	if err != nil {
 		return rpc.Empty{}, err
 	}
-	if p.Suspend {
+	if p.LoginsOnly {
+		flag := "-U"
+		if p.Suspend {
+			flag = "-L"
+		}
+		if _, err := run(ctx, nil, "usermod", flag, p.User); err != nil {
+			return rpc.Empty{}, err
+		}
+	} else if p.Suspend {
 		// Lock the password and expire the account so key logins and cron stop too.
 		if _, err := run(ctx, nil, "usermod", "-L", "-e", "1", p.User); err != nil {
 			return rpc.Empty{}, err

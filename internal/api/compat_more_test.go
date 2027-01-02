@@ -101,6 +101,10 @@ func TestCompatMore(t *testing.T) {
 	if m := ok("accountsummary", "user", "alice"); dig(m, "data", "acct", 0, "maxpop") != "3" || dig(m, "data", "acct", 0, "disklimit") != "700M" {
 		t.Errorf("modifyacct: %v", dig(m, "data", "acct", 0))
 	}
+	// a main domain that is not changed must not be reported as done
+	if m := compatAs(t, e, "root", "whm", "", "modifyacct", "user", "alice", "domain", "other.e2e.test"); dig(m, "metadata", "result") == 1.0 {
+		t.Errorf("modifyacct with another domain: %v", m)
+	}
 	ok("setupreseller", "user", "alice", "makeowner", "0")
 	if m := ok("listresellers"); dig(m, "data", "reseller", 0) != "alice" {
 		t.Errorf("setupreseller: %v", m)

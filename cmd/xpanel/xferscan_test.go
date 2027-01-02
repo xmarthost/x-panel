@@ -18,3 +18,13 @@ alice     --      10       0       0      0       5     0     0      0
 		t.Fatal(kb, files)
 	}
 }
+
+func TestPkgacctArgs(t *testing.T) {
+	w, skip, v := pkgacctArgs([]string{"alice", "", "--compressed", "--mysql", "10.11", "--allow-multiple", "--split"}) // as a WHM server calls it
+	if len(w) != 1 || w[0] != "alice" || skip != "" || v {
+		t.Fatal(w, skip, v)
+	}
+	if w, skip, _ = pkgacctArgs([]string{"--skiphomedir", "alice", "/home/x"}); len(w) != 2 || w[1] != "/home/x" || skip != "1" {
+		t.Fatal(w, skip)
+	}
+}
