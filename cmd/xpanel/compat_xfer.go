@@ -23,7 +23,7 @@ const xferFolder = "/var/lib/xpanel/xfer"
 
 var rePkgFile = regexp.MustCompile(`^(?:cpmove-|backup-[0-9.]{8,10}_[0-9-]{8}_)([a-z][a-z0-9_]{0,31})\.tar\.gz$`)
 
-func compatWait(fn string, args url.Values) (map[string]any, map[string]any, error) {
+func compatWait(fn string, args url.Values, each func(start map[string]any)) (map[string]any, map[string]any, error) {
 	data := func(m map[string]any, err error) (map[string]any, error) {
 		if err != nil {
 			return nil, err
@@ -42,6 +42,9 @@ func compatWait(fn string, args url.Values) (map[string]any, map[string]any, err
 		st, err := data(compatAsk("whm", "", "xpanel_job", "", url.Values{"job": {fmt.Sprint(start["job"])}}))
 		if err != nil {
 			return start, nil, err
+		}
+		if each != nil {
+			each(start)
 		}
 		switch st["status"] {
 		case "queued", "running":
@@ -124,10 +127,15 @@ func copyNew(in io.Reader, to string) error {
 }
 
 // compatPkgacct: pkgacct [options] USER [FOLDER]; writes FOLDER/cpmove-USER.tar.gz.
-// The options that leave parts out are accepted; the archive is always complete.
+// --skiphomedir leaves the files out. The other options that leave parts out
+// are accepted, but those parts are small and always in the archive.
 func compatPkgacct(args []string) int {
 	var words []string
+	skip := ""
 	for _, a := range args {
+		if a == "--skiphomedir" {
+			skip = "1"
+		}
 		if !strings.HasPrefix(a, "-") && a != "" {
 			words = append(words, a)
 		}
@@ -144,8 +152,21 @@ func compatPkgacct(args []string) int {
 		fmt.Fprintln(os.Stderr, dir, "is not a folder")
 		return 1
 	}
-	fmt.Println("Packing the account", user, "...")
-	start, _, err := compatWait("xpanel_pkgacct", url.Values{"user": {user}})
+	var off int64
+	logFile := ""
+	start, _, err := compatWait("xpanel_pkgacct", url.Values{"user": {user}, "skiphomedir": {skip}, "log": {"1"}}, func(start map[string]any) {
+		logFile = filepath.Join(xferFolder, ".log-"+filepath.Base(fmt.Sprint(start["archive"])))
+		if f, err := os.Open(logFile); err == nil {
+			if _, err := f.Seek(off, io.SeekStart); err == nil {
+				n, _ := io.Copy(os.Stdout, f)
+				off += n
+			}
+			f.Close()
+		}
+	})
+	if logFile != "" {
+		_ = os.Remove(logFile)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pkgacct:", err)
 		return 1
@@ -155,8 +176,8 @@ func compatPkgacct(args []string) int {
 		fmt.Fprintln(os.Stderr, "pkgacct:", err)
 		return 1
 	}
-	fmt.Println("pkgacctfile is:", to)
-	fmt.Println("pkgacct completed")
+	fmt.Printf("[%s] pkgacctfile is: %s\n", now(), to)
+	fmt.Printf("[%s] pkgacct completed\n", now())
 	return 0
 }
 
@@ -196,7 +217,7 @@ func compatRestorepkg(args []string) int {
 	}
 	defer os.Remove(filepath.Join(xferFolder, name))
 	fmt.Println("Restoring the account", m[1], "...")
-	_, rep, err := compatWait("xpanel_restorepkg", url.Values{"archive": {name}, "force": {force}})
+	_, rep, err := compatWait("xpanel_restorepkg", url.Values{"archive": {name}, "force": {force}}, nil)
 	if err != nil {
 		return fail(err)
 	}

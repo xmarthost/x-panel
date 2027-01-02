@@ -159,6 +159,9 @@ type XferExport struct {
 	// "cpmove-USER" or "backup-DATE_USER".
 	Root  string         `json:"root,omitempty"`
 	Boxes []xfer.Mailbox `json:"boxes,omitempty"` // with Root: the mailboxes, their hashes are added by the agent
+	// SkipHome leaves the files out; Log writes what is done into XferLogFile.
+	SkipHome bool `json:"skip_home,omitempty"`
+	Log      bool `json:"log,omitempty"`
 }
 
 // XferPath is a directory in the home and its place in the archive.

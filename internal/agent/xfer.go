@@ -916,13 +916,32 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 		return rpc.XferExportResult{}, xferErr(err)
 	}
 	defer f.Close()
+	say := func(string, ...any) {}
+	if p.Log {
+		lf, err := os.OpenFile(xferLogFile(p.Archive), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+		if err != nil {
+			return rpc.XferExportResult{}, xferErr(err)
+		}
+		defer lf.Close()
+		say = func(t string, v ...any) {
+			fmt.Fprintf(lf, "[%s] %s\n", time.Now().Format("2006-01-02 15:04:05 -0700"), fmt.Sprintf(t, v...))
+		}
+	}
+	say("pkgacct started.")
+	say("pkgacct - user : %s - domains: %d - mysql: %d - postgres: %d - mailboxes: %d - homedir: %t", p.User, len(man.Domains), len(p.Databases), len(p.PG), len(p.Boxes), !p.SkipHome)
 	gz := gzip.NewWriter(f)
 	w := xfer.NewWriter(gz)
 	files := 0
 	if p.Root != "" {
+		say("Copying the account's settings, domains, mail configuration, FTP accounts, cron jobs, certificates and DKIM keys...")
 		if err := a.xferCPanel(ctx, w, e, &p, &man, &files); err != nil {
+			say("Failed: %v", err)
 			return rpc.XferExportResult{}, err
 		}
+		for _, d := range man.Domains {
+			say("...%s...", d.Name)
+		}
+		say("Done")
 	}
 	paths := []rpc.XferPath{{From: ".", To: "."}}
 	if len(p.Paths) > 0 {
@@ -933,8 +952,20 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 			return rpc.XferExportResult{}, errf("bad_params", "path")
 		}
 	}
+	if p.SkipHome {
+		paths = nil
+		say("The home directory is left out.")
+	} else {
+		say("Copying the home directory %s ...", e.home)
+	}
+	was := files
 	if err := xferAddHome(ctx, w, e, paths, &files); err != nil {
+		say("Failed: %v", err)
 		return rpc.XferExportResult{}, xferErr(err)
+	}
+	if !p.SkipHome {
+		say("%d files", files-was)
+		say("Done")
 	}
 	w.Time = time.Now()
 	if len(p.Databases) > 0 {
@@ -942,15 +973,21 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 		if dump == "" {
 			return rpc.XferExportResult{}, errf("not_installed", "mariadb-dump is not installed")
 		}
+		say("Storing MySQL databases...")
 		for _, d := range p.Databases {
+			say("Storing database %s", d)
 			if err := xferAddDump(ctx, w, dump, d, tmp); err != nil {
+				say("Failed: %v", err)
 				return rpc.XferExportResult{}, err
 			}
 			files++
 		}
+		say("Done")
 	}
 	for _, d := range p.PG {
+		say("Storing PostgreSQL database %s", d)
 		if err := xferAddPG(ctx, w, d, tmp, p.Root != ""); err != nil {
+			say("Failed: %v", err)
 			return rpc.XferExportResult{}, err
 		}
 		files++
@@ -961,6 +998,7 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 				continue
 			}
 			b.Content = xfer.ZoneWithSOA(b.Content)
+			say("Copying the DNS zone %s", strings.TrimSuffix(strings.TrimPrefix(b.Name, "dnszones/"), ".db"))
 		}
 		if err := w.AddBytes(b.Name, []byte(b.Content)); err != nil {
 			return rpc.XferExportResult{}, xferErr(err)
@@ -1004,6 +1042,7 @@ func (a *Agent) xferExport(ctx context.Context, p rpc.XferExport) (rpc.XferExpor
 	if fi != nil {
 		sz = fi.Size()
 	}
+	say("size is: %d", sz)
 	return rpc.XferExportResult{Archive: p.Archive, Bytes: sz, Files: files}, nil
 }
 

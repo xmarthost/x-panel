@@ -160,7 +160,7 @@ func whmPkgacct(c *compatCall) (any, error) {
 	}
 	u := l[0]
 	archive := "pkg-" + xferToken(8) + "-" + u.Username + ".tar.gz"
-	id, err := c.s.Jobs().Enqueue(c.r.Context(), jobs.Spec{Kind: jobXferExport, ActorID: userOf(c.r).ID, Payload: xferExportPayload{UserID: u.ID, Archive: archive, Root: "cpmove-" + u.Username}})
+	id, err := c.s.Jobs().Enqueue(c.r.Context(), jobs.Spec{Kind: jobXferExport, ActorID: userOf(c.r).ID, Payload: xferExportPayload{UserID: u.ID, Archive: archive, Root: "cpmove-" + u.Username, SkipHome: c.arg("skiphomedir") == "1", Log: c.arg("log") == "1"}})
 	if err != nil {
 		return nil, err
 	}

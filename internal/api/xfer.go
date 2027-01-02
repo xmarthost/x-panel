@@ -659,6 +659,9 @@ type xferExportPayload struct {
 	Root    string `json:"root,omitempty"` // in the layout a WHM server restores: the folder in the archive
 	UserID  int64  `json:"user_id"`
 	Archive string `json:"archive"`
+
+	SkipHome bool `json:"skip_home,omitempty"`
+	Log      bool `json:"log,omitempty"`
 }
 
 func (s *Server) xferExport(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -717,7 +720,7 @@ func (s *Server) xferDoExport(ctx context.Context, pl xferExportPayload) (*rpc.X
 	if err != nil {
 		return nil, nil, err
 	}
-	req := rpc.XferExport{Archive: pl.Archive, PanelHash: u.PasswordHash}
+	req := rpc.XferExport{Archive: pl.Archive, PanelHash: u.PasswordHash, SkipHome: pl.SkipHome, Log: pl.Log}
 	if pl.Root != "" {
 		req.PanelHash, req.Root = "", pl.Root
 		for _, b := range p.boxes {

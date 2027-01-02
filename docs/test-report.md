@@ -16,6 +16,9 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | Live log and percentages, Pause Queue, Resume Queue, Abort; no files left behind | PASS | VM |
 | Address lists of the brute-force protection | PASS | VM |
 | Restart of the panel during a transfer: the session goes on by itself | PASS | VM and unit test; the first build stopped there |
+| Upgrade 1.9.1 → 1.10.0 | PASS | Test VPS |
+| Scan with an SSH key, then transfer of an account over itself: archive, copy, checksum, restore | PASS | Test VPS, its own "other server", 72 s; the account had no database and no mailbox |
+| `pkgacct` with a line for every step, `--skiphomedir` | PASS | VM, after 1.10.0 |
 | Restart of the panel during a restore: it begins again from the archive | PASS | VM and unit test; the first build lost the archive |
 | `view_transfer SESSION` | PASS | VM |
 | Copy of a package with its limits | PASS | Unit test only |

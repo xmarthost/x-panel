@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## Unreleased
+
+### Changed
+- `pkgacct` shows every step with its time while it works, and `--skiphomedir` leaves the files of the home directory out.
+
 ## 1.10.0 — 2027-01-02 (unsigned test release)
 
 ### Added
