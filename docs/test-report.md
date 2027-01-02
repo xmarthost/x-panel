@@ -2,6 +2,14 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.10.2
+
+| Check | Result | Notes |
+|---|---|---|
+| A WHM 138 server scans this one: accounts, sizes, numbers of files, databases and their owners | PASS | Test VPS, with the code of 1.10.1 |
+| The selection page of that WHM server | BLOCKED | By its check for a cPanel licence on the other server; it leaves the version empty. Not to be worked around |
+| Scan programs left by a WHM server are replaced | PASS | Unit test |
+
 ## 1.10.0
 
 "VM" is an AlmaLinux 9 test machine that was its own "other server"; "Test VPS" has CloudLinux and LiteSpeed.

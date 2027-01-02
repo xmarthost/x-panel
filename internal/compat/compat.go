@@ -659,16 +659,10 @@ func Tool(name string, args []string, out io.Writer) (code int, handled bool) {
 			fmt.Fprintln(out, id)
 			return 0, true
 		}
-		if len(args) == 1 && args[0] == "-F" { // the kind of machine
-			kind := "vps"
-			if envType() == "standard" {
-				kind = "dedicated"
-			}
-			fmt.Fprint(out, kind+","+kind+"\n")
-			return 0, true
-		}
+		// -F asks for the kind of cPanel licence. This server has none, so it
+		// is not answered.
 		if len(args) != 1 || args[0] != "-V" {
-			return fail(errors.New("Usage: cpanel -V|-F|-S"))
+			return fail(errors.New("Usage: cpanel -V|-S"))
 		}
 		v := strings.Split(Version, ".")
 		fmt.Fprintf(out, "%s.%s (build %s)\n", v[1], v[2], v[3])

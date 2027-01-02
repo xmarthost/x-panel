@@ -2,10 +2,16 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
-## Unreleased
+## 1.10.2 — 2027-01-02 (unsigned test release)
 
 ### Fixed
 - The commands of cPanel servers were not renewed when a WHM server had scanned this one before: two programs it leaves here stood in the way.
+
+### Removed
+- `cpanel -F`, added in 1.10.1. It asks for the kind of cPanel licence, and an xPanel server has none.
+
+### Known limits
+- The Transfer Tool of a WHM server cannot copy accounts from an xPanel server: it checks for a cPanel licence on the other server, and without one its selection page stays empty. Use "" on the xPanel server, or a full backup that the WHM server restores.
 
 ## 1.10.1 — 2027-01-02 (unsigned test release)
 
