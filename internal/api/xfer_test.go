@@ -328,6 +328,27 @@ func TestXferPushLinked(t *testing.T) {
 	if calls := e.ag.find(rpc.MXferPush); len(calls) != 1 || json.Unmarshal(calls[0].Params, &p) != nil || p.User != "dora" || p.Secret != "s3cret-pw" || p.Overwrite {
 		t.Fatalf("push call: user %q overwrite %v", p.User, p.Overwrite)
 	}
+	// what still waits can be stopped, and its copy of the password goes
+	e.tenant("emma", "emma.test")
+	secrets := e.srv.count(`SELECT COUNT(*) FROM secrets`)
+	both := body("dora")
+	both["accounts"] = []string{"dora", "emma"}
+	if c, b := as.call("POST", "/api/v1/admin/xfer/remote/push", both); c != 200 {
+		t.Fatalf("push: %d %v", c, b)
+	}
+	if c, b := as.call("POST", "/api/v1/admin/xfer/remote/push/stop", nil); c != 200 || b["stopped"] != 2.0 {
+		t.Fatalf("stop: %d %v", c, b)
+	}
+	e.runJobs()
+	if n := len(e.ag.find(rpc.MXferPush)); n != 1 {
+		t.Fatalf("%d accounts sent", n)
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM secrets`); n != secrets {
+		t.Fatalf("secrets: %d, before %d", n, secrets)
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM xfer_runs WHERE kind='push' AND status='failed' AND report LIKE '%xfer_push_stopped%'`); n != 2 {
+		t.Fatalf("%d stopped", n)
+	}
 	if c, _ := as.call("DELETE", fmt.Sprintf("/api/v1/admin/xfer/servers/%d", id), nil); c != 200 {
 		t.Fatal("unlink")
 	}

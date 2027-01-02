@@ -1,6 +1,6 @@
 <script>
 	import { bare, enter, loginNotice, setSessionBase, toLogin } from '$lib/nav.js';
-	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
+	import { brandOf } from '$lib/brand.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { ShieldCheck, Loader2, UserRound, Lock, CircleAlert, CircleCheck, Info } from '@lucide/svelte';
@@ -117,7 +117,7 @@
 		{:else if $loginNotice && view === 'login'}<div class="note" role="status"><Info size={27} strokeWidth={1.75} /><div>{$t('login.' + $loginNotice)}</div></div>{/if}
 	</div>
 	<main class:passed inert={passed}>
-		<div class="logo">{#if realm === 'webmail'}<b class="wmn">Webmail</b>{:else}<Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={44} light={realm === 'admin'} />{/if}</div>
+		<div class="logo">{#if realm === 'webmail'}<b class="wmn">Webmail</b>{:else}<Logo admin={realm === 'admin'} size={44} light={realm === 'admin'} />{/if}</div>
 		{#if view === 'reset'}
 			<form onsubmit={reset} aria-label={$t('login.reset')}>
 				{#if done}<div class="msg" role="status"><CircleAlert size={18} /><div>{$t('login.reset_sent')}</div></div>

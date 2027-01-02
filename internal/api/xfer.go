@@ -195,7 +195,7 @@ func (s *Server) xferFinish(ctx context.Context, jobID, status string, report an
 
 func (s *Server) xferHistory(w http.ResponseWriter, r *http.Request) (any, error) {
 	rows, err := s.Store.DB.QueryContext(r.Context(), `SELECT x.id, x.kind, x.archive, x.format, x.username, x.job_id, x.status, x.report, x.created_at, x.finished_at, COALESCE(u.username,'')
-		FROM xfer_runs x LEFT JOIN users u ON u.id=x.actor_id ORDER BY x.id DESC LIMIT 100`)
+		FROM xfer_runs x LEFT JOIN users u ON u.id=x.actor_id ORDER BY x.id DESC LIMIT 5000`)
 	if err != nil {
 		return nil, err
 	}
@@ -210,11 +210,27 @@ func (s *Server) xferHistory(w http.ResponseWriter, r *http.Request) (any, error
 		var rep any
 		if report != "" {
 			_ = json.Unmarshal([]byte(report), &rep)
+			if len(out) >= 100 { // a whole server was sent: what went well is told in short
+				xferBrief(rep)
+			}
 		}
 		out = append(out, map[string]any{"id": id, "kind": kind, "archive": archive, "format": format, "username": user, "job_id": job,
 			"status": status, "report": rep, "created_at": created, "finished_at": finished, "actor": actor})
 	}
 	return map[string]any{"runs": out}, rows.Err()
+}
+
+// xferBrief cuts the long texts of the steps that need no attention.
+func xferBrief(rep any) {
+	m, _ := rep.(map[string]any)
+	l, _ := m["steps"].([]any)
+	for _, x := range l {
+		if st, _ := x.(map[string]any); st["status"] == "ok" {
+			if d, _ := st["detail"].(string); len(d) > 200 {
+				st["detail"] = trunc(d, 200)
+			}
+		}
+	}
 }
 
 // ---- remote pull ------------------------------------------------------------------

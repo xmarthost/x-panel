@@ -6,7 +6,7 @@
 	import { u } from '$lib/nav.js';
 	import { t, fmt } from '$lib/i18n/index.js';
 	import { norm } from '$lib/search.js';
-	import { showErr, errText } from '$lib/util.js';
+	import { showErr, errText, ask, ok } from '$lib/util.js';
 	import { TableState } from '$lib/table.svelte.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import ListBar from '$lib/components/ListBar.svelte';
@@ -23,6 +23,12 @@
 	load();
 	api.get('/admin/xfer/sessions').then((r) => (sess = r.sessions)).catch(showErr);
 	const S = new TableState(() => sess, { key: 'created_at', dir: -1, size: 10 });
+	const sent = $derived((runs ?? []).filter((r) => r.kind === 'push'));
+	const waiting = $derived(sent.filter((r) => r.status === 'queued').length);
+	async function stop() {
+		if (!(await ask('xfer.push_stop_confirm', { n: waiting }))) return;
+		try { await api.post('/admin/xfer/remote/push/stop'); ok('xfer.push_stopped'); load(); } catch (e) { showErr(e); }
+	}
 	onDestroy(() => clearTimeout(timer));
 	const left = (r) => (r.report?.steps ?? []).filter((s) => s.status === 'action_required' || s.status === 'failed').length;
 </script>
@@ -38,6 +44,7 @@
 {/if}
 {#if runs && !runs.length}<div class="callout info">{$t('xfer.review_empty')} <a href={u('/transfer')}>{$t('tools.transfer_tool')}</a> · <a href={u('/transfer-restore')}>{$t('tools.transfer_restore')}</a></div>
 {:else}
+{#if waiting}<div class="callout info">{$t('xfer.push_waiting', { n: waiting, all: sent.filter((r) => r.status === 'running').length })} <button class="btn sm" onclick={stop}>{$t('xfer.push_stop')}</button></div>{/if}
 <ListBar {tbl} bind:search={q} onreload={load} />
 <table class="lt"><thead><tr><th class="c"></th><SortTh {tbl} key="id" label={$t('xfer.when')} /><SortTh {tbl} key="kind" label={$t('xfer.kind')} /><SortTh {tbl} key="username" label={$t('xfer.account')} /><SortTh {tbl} key="status" label={$t('xfer.status')} /></tr></thead><tbody>
 	{#each tbl.page as r (r.id)}

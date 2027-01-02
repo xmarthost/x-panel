@@ -2303,7 +2303,8 @@
 		"mail_convert": "Mailboxes converted",
 		"xfer_session_pause": "Transfer session paused",
 		"xfer_session_resume": "Transfer session resumed",
-		"xfer_session_abort": "Transfer session aborted"
+		"xfer_session_abort": "Transfer session aborted",
+		"xfer_push_stop": "Waiting accounts not sent"
 	},
 	"limits": {
 		"accounts": "accounts",
@@ -3146,7 +3147,8 @@
 		"xfer_push_failed": "The other server could not restore the account.",
 		"hostname_not_reached": "The hostname does not lead to this server yet. Add an A record for it and try again.",
 		"xfer_disk_full": "There is not enough free disk space on this server for the archive of the account.",
-		"xfer_session_over": "This transfer session has already been started or has ended."
+		"xfer_session_over": "This transfer session has already been started or has ended.",
+		"xfer_push_stopped": "It was stopped before it was sent."
 	},
 	"prov": {
 		"title": "Integrations",
@@ -4468,7 +4470,12 @@
 		"to_summary": "View Session Summary",
 		"sessions": "Transfer Sessions",
 		"session_items": "Contents",
-		"single": "Accounts"
+		"single": "Accounts",
+		"push_waiting": "{all} accounts are being sent, {n} are waiting.",
+		"push_stop": "Stop the waiting ones",
+		"push_stop_confirm": "Stop {n} accounts that have not been sent yet? Those on their way are finished.",
+		"push_stopped": "The waiting accounts are not sent.",
+		"select_missing": "Select the {n} accounts that are not there yet"
 	},
 	"obsx": {
 		"alerts_desc": "Incidents, alert rules and notification channels (email via local SMTP, Telegram, Slack, Discord).",

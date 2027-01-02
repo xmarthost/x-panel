@@ -29,8 +29,8 @@ and API behind them: an empty `/usr/local/cpanel` would make installers detect c
   web interface, as an administrator would, to learn what each function does. Change things only on test accounts made for it. Never
   put its customers' names, domains, addresses or screenshots into this repository.
 - Do not use the names or logos "cPanel", "WHM" or "WebHost Manager" in the UI, logo, page titles or marketing. Do not copy cPanel code, templates, images, CSS or text. Looking at the screens of the reference server is fine; reading or copying its program files is not. All code, text and icons here are our own.
-  One exception, asked for by the owner on 2026-12-23: the server administration panel is shown as "xPanel WHM". The name is set
-  only in `web/src/lib/brand.js` (and the `WHM` logo suffix from it). WHM is a cPanel trademark: change it there before the panel is sold or published.
+  The server administration panel is called "XHM" (owner decision, 2027-01-02; before that "xPanel WHM"), the hosting panel
+  "xPanel". The names are set in `web/src/lib/brand.js`, the logos are drawn in `web/src/lib/components/Logo.svelte`.
 - Do not bypass any licence check.
 - Keep `LICENSE`, `NOTICE` and the upstream attribution.
 - Keep the split between the unprivileged API and the root agent, which accepts only fixed, typed actions.

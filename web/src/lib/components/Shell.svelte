@@ -1,7 +1,7 @@
 <script>
 	import { untrack } from 'svelte';
 	import { bare, toLogin, u } from '$lib/nav.js';
-	import { brandOf, ADMIN_SUFFIX } from '$lib/brand.js';
+	import { brandOf } from '$lib/brand.js';
 	import { LayoutTemplate, Wrench, Globe, KeyRound, Lock, Contact, RefreshCw, SlidersHorizontal, Search, Bell, Moon, Sun, ChevronDown, ChevronRight, LogOut, UserCog, Menu, ArrowLeftCircle, User, X, CheckCircle2, XCircle, Languages, ArrowDown, ArrowUp, ArrowUpDown, UserRound, Users, UserPlus } from '@lucide/svelte';
 	import Logo from './Logo.svelte';
 	import ToolIcon from './ToolIcon.svelte';
@@ -216,7 +216,7 @@
 	{#if mobileNav}<div class="drawer-backdrop" role="presentation" onclick={() => (mobileNav = false)}></div>{/if}
 	<aside class:open={mobileNav} id="side-nav" aria-label={$t('shell.navigation')}>
 		<div class="brand-row">
-			<a class="brand" href={u('/')}><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={realm === 'admin' ? 30 : 37} /><span class="sr-only"> — {$t('nav.home')}</span></a>
+			<a class="brand" href={u('/')}><Logo admin={realm === 'admin'} size={realm === 'admin' ? 30 : 37} /><span class="sr-only"> — {$t('nav.home')}</span></a>
 			<button class="btn ghost sm close-nav" aria-label={$t('common.close')} onclick={() => (mobileNav = false)}><X size={18} /></button>
 		</div>
 		{#if realm === 'admin'}
@@ -289,7 +289,7 @@
 		{/if}
 		<header class="topbar">
 			<button class="btn ghost sm burger" aria-label={$t('shell.menu')} aria-controls="side-nav" aria-expanded={mobileNav} onclick={(e) => { e.stopPropagation(); mobileNav = !mobileNav; }}><Menu size={18} /></button>
-			<a class="mlogo" href={u('/')} aria-label={$t('nav.home')}><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} word={false} /></a>
+			<a class="mlogo" href={u('/')} aria-label={$t('nav.home')}><Logo admin={realm === 'admin'} size={26} word={false} /></a>
 			<div class="spacer"></div>
 			<div class="search">
 				<input bind:this={searchEl} type="search" bind:value={q}
@@ -370,7 +370,7 @@
 			<div class="printhead" aria-hidden="true">{brandOf(realm)} · {sys?.hostname || $meta?.hostname || ''} · {me?.username} · {$fmt.date(Math.floor(printedAt.getTime() / 1000))}</div>
 			{@render children()}
 		</main>
-		{#if realm}<footer class="foot"><Logo suffix={realm === 'admin' ? ADMIN_SUFFIX : ''} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a>{#if realm === 'admin'}<a href={u('/news')}>{$t('nav.news')}</a><a href={u('/dev/api-docs')}>{$t('nav.docs')}</a>{#if me?.role === 'admin'}<a href={u('/support/center')}>{$t('groups.support')}</a>{/if}{/if}{#if realm !== 'admin'}{#each ['docs_url', 'help_url', 'privacy_url'].filter((k) => $meta?.brand?.[k]) as k}<a href={$meta.brand[k]} target="_blank" rel="noopener noreferrer">{$t('brand.' + k)}</a>{/each}{/if}</nav></footer>{/if}
+		{#if realm}<footer class="foot"><Logo admin={realm === 'admin'} size={26} light={false} /> <span>{$meta?.version ?? ''}</span><nav aria-label={$t('shell.navigation')}><a href={u('/')}>{$t('nav.home')}</a><a href={u('/security')}>{$t('nav.security')}</a><a href={u('/preferences')}>{$t('nav.preferences')}</a>{#if realm === 'admin'}<a href={u('/news')}>{$t('nav.news')}</a><a href={u('/dev/api-docs')}>{$t('nav.docs')}</a>{#if me?.role === 'admin'}<a href={u('/support/center')}>{$t('groups.support')}</a>{/if}{/if}{#if realm !== 'admin'}{#each ['docs_url', 'help_url', 'privacy_url'].filter((k) => $meta?.brand?.[k]) as k}<a href={$meta.brand[k]} target="_blank" rel="noopener noreferrer">{$t('brand.' + k)}</a>{/each}{/if}</nav></footer>{/if}
 	</div>
 </div>
 

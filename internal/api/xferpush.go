@@ -23,7 +23,10 @@ import (
 	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
-const jobXferPush = "xfer.push"
+const (
+	jobXferPush = "xfer.push"
+	xferMaxPush = 5000 // a whole server at once; they wait their turn
+)
 
 type XferPushReq struct {
 	Server    XferRemoteReq `json:"server"`
@@ -44,10 +47,12 @@ type xferServer struct {
 
 func (s *Server) mountXferPush(r chi.Router) {
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/remote/push", "transfer", "Transfer Tool: send accounts to another server, which restores them (one job each)", XferPushReq{}, s.h(s.xferPush))
+	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/remote/push/stop", "transfer", "Transfer Tool: do not send the accounts that still wait; those on their way are finished", nil, s.h(s.xferPushStop))
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/servers", "transfer", "Transfer Tool: the linked servers", nil, s.h(s.xferServers))
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/servers", "transfer", "Transfer Tool: link a server after a test connection (the password or key is kept encrypted)", XferRemoteReq{}, s.h(s.xferServerAdd))
 	s.opPerm(r, rbac.XferWrite, "DELETE", "/admin/xfer/servers/{id}", "transfer", "Transfer Tool: forget a linked server and its password", nil, s.h(s.xferServerDelete))
 	s.Jobs().Register(jobXferPush, s.runXferPush)
+	s.Jobs().Long(jobXferPush)
 }
 
 // xferServerOf completes a request that names a linked server.
@@ -228,7 +233,7 @@ func (s *Server) xferPush(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	slices.Sort(in.Accounts)
 	in.Accounts = slices.Compact(in.Accounts)
-	if len(in.Accounts) == 0 || len(in.Accounts) > xferMaxAccounts {
+	if len(in.Accounts) == 0 || len(in.Accounts) > xferMaxPush {
 		return nil, badField("bad_params", "accounts")
 	}
 	users := make([]store.User, 0, len(in.Accounts))
@@ -261,8 +266,38 @@ func (s *Server) xferPush(_ http.ResponseWriter, r *http.Request) (any, error) {
 		s.xferRecord(r.Context(), "push", pl.Archive, xfer.FormatCPanel, u.Username, id, userOf(r).ID)
 		ids[u.Username] = id
 	}
-	s.audit(r, "xfer.push", rem.User+"@"+rem.Host, strings.Join(in.Accounts, ","), true)
+	s.audit(r, "xfer.push", rem.User+"@"+rem.Host, trunc(strings.Join(in.Accounts, ","), 4000), true)
 	return map[string]any{"jobs": ids}, nil
+}
+
+// xferPushStop takes the accounts that still wait out of the queue.
+func (s *Server) xferPushStop(_ http.ResponseWriter, r *http.Request) (any, error) {
+	l, err := store.Select[struct {
+		ID      string `db:"id"`
+		Payload string `db:"payload"`
+	}](r.Context(), s.Store.DB, `SELECT id, payload FROM jobs WHERE kind=? AND status=?`, jobXferPush, jobs.Queued)
+	if err != nil {
+		return nil, err
+	}
+	st, ok := s.secretsUsable()
+	ctx, n := context.WithoutCancel(r.Context()), 0
+	for _, j := range l {
+		res, err := s.Store.DB.ExecContext(ctx, `UPDATE jobs SET status=?, error='stopped' WHERE id=? AND status=?`, jobs.Failed, j.ID, jobs.Queued)
+		if err != nil {
+			return nil, err
+		}
+		if c, _ := res.RowsAffected(); c == 0 { // it has just begun
+			continue
+		}
+		n++
+		var pl xferPushPayload
+		if json.Unmarshal([]byte(j.Payload), &pl) == nil && ok {
+			_ = st.Delete(ctx, pl.SecretName)
+		}
+		s.xferFinish(ctx, j.ID, "failed", map[string]any{"error": "xfer_push_stopped"})
+	}
+	s.audit(r, "xfer.push_stop", fmt.Sprint(n), "", true)
+	return map[string]any{"stopped": n}, nil
 }
 
 func (s *Server) runXferPush(ctx context.Context, j *jobs.Job) (any, error) {
@@ -280,13 +315,26 @@ func (s *Server) runXferPush(ctx context.Context, j *jobs.Job) (any, error) {
 	if !ok {
 		return fail("push", conflict("secrets_unavailable"))
 	}
-	defer func() { _ = st.Delete(context.WithoutCancel(ctx), pl.SecretName) }()
+	again := false
+	defer func() {
+		if !again {
+			_ = st.Delete(context.WithoutCancel(ctx), pl.SecretName)
+		}
+	}()
 	sec, err := st.Get(ctx, pl.SecretName)
 	if err != nil {
+		if ctx.Err() != nil {
+			again = true
+			return nil, jobs.ErrStopped
+		}
 		return fail("push", err)
 	}
 	_, _ = s.Store.DB.ExecContext(ctx, `UPDATE xfer_runs SET status='running' WHERE job_id=?`, j.ID)
 	res, lists, err := s.xferDoExport(ctx, xferExportPayload{UserID: pl.UserID, Archive: pl.Archive, Root: strings.TrimSuffix(pl.Archive, ".tar.gz")})
+	if ctx.Err() != nil { // the panel stops; nothing was sent yet, so it begins again after the start
+		again = true
+		return nil, jobs.ErrStopped
+	}
 	if err != nil {
 		return fail("pack", err)
 	}

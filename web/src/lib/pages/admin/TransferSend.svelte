@@ -15,6 +15,7 @@
 	let list = $state(null), sel = $state([]), q = $state(''), busy = $state(false), adv = $state(false);
 	const tbl = new TableState(() => (list ?? []).filter((a) => !q || norm(a.username + ' ' + a.domain).includes(norm(q))), { key: 'domain', size: 50 });
 	let free = $derived((list ?? []));
+	let missing = $derived(free.filter((a) => !a.exists));
 	let all = $derived(free.length > 0 && sel.length === free.length);
 	let host = $derived(linked ? servers.find((x) => x.id === linked)?.host : s.host.trim());
 	const server = () => (linked ? { server_id: linked } : { ...s, host: s.host.trim(), port: Number(s.port) });
@@ -81,6 +82,7 @@
 {:else}
 	<p>{$t('xfer.found_out', { n: list.length, host })} <button class="linkbtn" onclick={() => (list = null)}>{$t('xfer.other_server')}</button></p>
 	<h2>{$t('xfer.accounts')}</h2>
+	{#if missing.length && missing.length < free.length}<p><button class="btn sm" onclick={() => (sel = missing.map((a) => a.username))}>{$t('xfer.select_missing', { n: missing.length })}</button></p>{/if}
 	<ListBar {tbl} bind:search={q} />
 	<table class="lt"><thead><tr><th class="c"><input type="checkbox" checked={all} onchange={() => (sel = all ? [] : free.map((a) => a.username))} aria-label={$t('common.all')} /></th><SortTh {tbl} key="domain" label={$t('acc.domain')} /><SortTh {tbl} key="username" label={$t('acc.username')} /><SortTh {tbl} key="owner" label={$t('xfer.owner')} /><SortTh {tbl} key="plan" label={$t('xfer.package')} /></tr></thead><tbody>
 		{#each tbl.page as a (a.username)}<tr class:warn={a.exists}><td class="c"><input type="checkbox" bind:group={sel} value={a.username} aria-label={a.username} /></td><td>{a.domain}{#if a.exists}<small>{$t('xfer.exists_there')}</small>{/if}</td><td>{a.username}</td><td>{a.owner}</td><td>{a.plan}</td></tr>

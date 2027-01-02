@@ -45,7 +45,7 @@
 	const list = $derived((rows ?? []).filter((r) => norm([r.user, r.ip, r.service, land(r.country)].join(' ')).includes(norm(rq))));
 	const rt = new TableState(() => list, { key: 'start', dir: -1, size: 20 });
 	const left = (r) => Math.max(0, Math.ceil((r.end - Date.now() / 1000) / 60));
-	const service = (v) => ({ panel: 'xPanel', whm: 'xPanel WHM', webmail: 'Webmail', sshd: 'SSH', dovecot: 'Dovecot', postfix: 'SMTP', 'pure-ftpd': 'FTP' })[v] ?? v;
+	const service = (v) => ({ panel: 'xPanel', whm: 'XHM', webmail: 'Webmail', sshd: 'SSH', dovecot: 'Dovecot', postfix: 'SMTP', 'pure-ftpd': 'FTP' })[v] ?? v;
 	function report() { rows = null; const r = rep; api.get('/admin/brute-force/reports/' + r).then((x) => { if (r === rep) { rows = x.rows; minutes = x.minutes; } }).catch(showErr); }
 	async function clear() {
 		if (!ask('brf.sure_clear')) return;

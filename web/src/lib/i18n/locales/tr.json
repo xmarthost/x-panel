@@ -2303,7 +2303,8 @@
 		"mail_convert": "Posta kutuları dönüştürüldü",
 		"xfer_session_pause": "Aktarım oturumu duraklatıldı",
 		"xfer_session_resume": "Aktarım oturumu sürdürüldü",
-		"xfer_session_abort": "Aktarım oturumu durduruldu"
+		"xfer_session_abort": "Aktarım oturumu durduruldu",
+		"xfer_push_stop": "Bekleyen hesaplar gönderilmedi"
 	},
 	"limits": {
 		"accounts": "hesap",
@@ -3146,7 +3147,8 @@
 		"xfer_push_failed": "Diğer sunucu hesabı geri yükleyemedi.",
 		"hostname_not_reached": "Sunucu adı henüz bu sunucuya yönlenmiyor. Bir A kaydı ekleyip yeniden deneyin.",
 		"xfer_disk_full": "Bu sunucuda hesap arşivi için yeterli boş disk alanı yok.",
-		"xfer_session_over": "Bu aktarım oturumu zaten başlatıldı veya sona erdi."
+		"xfer_session_over": "Bu aktarım oturumu zaten başlatıldı veya sona erdi.",
+		"xfer_push_stopped": "Gönderilmeden önce durduruldu."
 	},
 	"prov": {
 		"title": "Entegrasyonlar",
@@ -4468,7 +4470,12 @@
 		"to_summary": "Oturum Özetini Göster",
 		"sessions": "Aktarım Oturumları",
 		"session_items": "İçerik",
-		"single": "Hesaplar"
+		"single": "Hesaplar",
+		"push_waiting": "{all} hesap gönderiliyor, {n} hesap bekliyor.",
+		"push_stop": "Bekleyenleri durdur",
+		"push_stop_confirm": "Henüz gönderilmemiş {n} hesap durdurulsun mu? Yolda olanlar tamamlanır.",
+		"push_stopped": "Bekleyen hesaplar gönderilmeyecek.",
+		"select_missing": "Orada henüz olmayan {n} hesabı seç"
 	},
 	"obsx": {
 		"alerts_desc": "Olaylar, uyarı kuralları ve bildirim kanalları (yerel SMTP ile e-posta, Telegram, Slack, Discord).",
