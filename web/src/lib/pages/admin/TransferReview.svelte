@@ -10,8 +10,9 @@
 	import { TableState } from '$lib/table.svelte.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import ListBar from '$lib/components/ListBar.svelte';
+	import PageNums from '$lib/components/PageNums.svelte';
 	import SortTh from '$lib/components/SortTh.svelte';
-	let runs = $state(null), q = $state(''), open = $state(0), timer;
+	let runs = $state(null), sess = $state([]), q = $state(''), open = $state(0), timer;
 	const COLOR = { ok: 'green', done: 'green', failed: 'red', skipped: 'gray', queued: 'gray', running: 'amber', action_required: 'amber' };
 	const tbl = new TableState(() => (runs ?? []).filter((r) => !q || norm(r.username + ' ' + r.archive).includes(norm(q))), { key: 'id', dir: -1, size: 20 });
 	async function load() {
@@ -20,12 +21,21 @@
 		if (runs.some((r) => r.status === 'queued' || r.status === 'running')) timer = setTimeout(load, 2500);
 	}
 	load();
+	api.get('/admin/xfer/sessions').then((r) => (sess = r.sessions)).catch(showErr);
+	const S = new TableState(() => sess, { key: 'created_at', dir: -1, size: 10 });
 	onDestroy(() => clearTimeout(timer));
 	const left = (r) => (r.report?.steps ?? []).filter((s) => s.status === 'action_required' || s.status === 'failed').length;
 </script>
 
 <PageHead title={$t('tools.transfer_review')} icon={History} />
 <p>{$t('xfer.review_text')}</p>
+{#if sess.length}
+<h2>{$t('xfer.sessions')}</h2>
+{#if sess.length > 10}<PageNums tbl={S} />{/if}
+<table class="lt"><thead><tr><SortTh tbl={S} key="created_at" label={$t('xfer.when')} /><SortTh tbl={S} key="host" label={$t('xfer.source')} /><SortTh tbl={S} key="names" label={$t('xfer.session_items')} /><SortTh tbl={S} key="state" label={$t('xfer.status')} /></tr></thead><tbody>
+	{#each S.page as x (x.id)}<tr><td>{$fmt.date(x.started_at)}</td><td><a href={u('/transfer-session?session=' + x.id)}>{x.host}</a><small>{x.id}</small></td><td>{x.names.length > 120 ? x.names.slice(0, 120) + ' …' : x.names}</td><td><span class="badge {x.state === 'completed' ? (x.failed ? 'red' : x.warnings ? 'amber' : 'green') : x.state === 'aborted' ? 'gray' : 'blue'}">{$t('xfer.ss_' + x.state)}</span></td></tr>{/each}</tbody></table>
+<h2>{$t('xfer.single')}</h2>
+{/if}
 {#if runs && !runs.length}<div class="callout info">{$t('xfer.review_empty')} <a href={u('/transfer')}>{$t('tools.transfer_tool')}</a> · <a href={u('/transfer-restore')}>{$t('tools.transfer_restore')}</a></div>
 {:else}
 <ListBar {tbl} bind:search={q} onreload={load} />
@@ -42,6 +52,7 @@
 {/if}
 
 <style>
+	h2 { font-size: 17px; font-weight: 400; margin: 24px 0 12px; }
 	p { font-size: 13.5px; } .c { width: 34px; } small { display: block; color: var(--text-2); font-size: 12px; word-break: break-all; }
 	.iconbtn.on :global(svg) { transform: rotate(90deg); } .d table { width: 100%; } .d table td { padding: 5px 10px 5px 0; border: 0; vertical-align: top; font-size: 13px; } .d table td:first-child { width: 130px; } .d table td:nth-child(2) { width: 160px; }
 </style>

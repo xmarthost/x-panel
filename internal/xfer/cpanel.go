@@ -141,6 +141,7 @@ func analyseCPanel(s *scan) (*Model, error) {
 		if !strings.HasPrefix(h, "$") && len(f) > 1 { // a whole line of /etc/shadow
 			h = f[1]
 		}
+		h = strings.TrimLeft(h, "!*") // a suspended or moved account is locked
 		if strings.HasPrefix(h, "$") {
 			m.Secrets.Account, m.HasPassword = h, true
 		}
@@ -581,8 +582,11 @@ func parseMailboxes(domain string, passwd, shadow, quota []byte) []Mailbox {
 	hashes := map[string]string{}
 	for _, l := range strings.Split(string(shadow), "\n") {
 		f := strings.Split(l, ":")
-		if len(f) >= 2 && strings.HasPrefix(f[1], "$") {
-			hashes[f[0]] = f[1]
+		if len(f) < 2 {
+			continue
+		}
+		if h := strings.TrimLeft(f[1], "!*"); strings.HasPrefix(h, "$") {
+			hashes[f[0]] = h
 		}
 	}
 	quotas := map[string]int64{}

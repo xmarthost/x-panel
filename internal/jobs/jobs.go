@@ -163,6 +163,10 @@ func (r *Runner) Get(ctx context.Context, id string) (*Job, error) {
 	return &j, nil
 }
 
+// ErrStopped is returned by a handler that can go on later: when the panel
+// stops, the job runs again after the next start, otherwise when its turn comes.
+var ErrStopped = errors.New("stopped")
+
 // Recover moves jobs left `running` by a dead process back to `queued`.
 func (r *Runner) Recover(ctx context.Context) (int64, error) {
 	res, err := r.db.ExecContext(ctx, `UPDATE jobs SET status=?, updated_at=? WHERE status=?`, Queued, r.now().UnixNano(), Running)
@@ -274,6 +278,12 @@ func (r *Runner) RunOnce(ctx context.Context) bool {
 		err = fmt.Errorf("unknown_job_kind")
 	} else {
 		out, err = r.safeRun(ctx, h, j)
+	}
+	if errors.Is(err, ErrStopped) {
+		if ctx.Err() == nil {
+			_, _ = r.db.ExecContext(ctx, `UPDATE jobs SET status=?, updated_at=? WHERE id=?`, Queued, r.now().UnixNano(), j.ID)
+		}
+		return ctx.Err() == nil
 	}
 	status, res, msg := Succeeded, "", ""
 	if err != nil {

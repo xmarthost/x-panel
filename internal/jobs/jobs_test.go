@@ -142,3 +142,40 @@ func TestLongJobs(t *testing.T) {
 		t.Fatal("the second long job never runs")
 	}
 }
+
+// A handler that stops with the panel goes on after the next start; one that
+// gives its turn back is queued again.
+func TestStoppedJobGoesOn(t *testing.T) {
+	r, st := newRunner(t, 1)
+	id, _ := r.Enqueue(context.Background(), Spec{Kind: "k"})
+	c, cancel := context.WithCancel(context.Background())
+	n := 0
+	h := func(ctx context.Context, j *Job) (any, error) {
+		switch n++; n {
+		case 1:
+			return nil, ErrStopped
+		case 2:
+			cancel()
+			return nil, ErrStopped
+		}
+		return nil, nil
+	}
+	r.Register("k", h)
+	if r.RunOnce(c); n != 1 {
+		t.Fatal(n)
+	}
+	if j, _ := r.Get(context.Background(), id); j.Status != Queued {
+		t.Fatalf("given back: %s", j.Status)
+	}
+	r.RunOnce(c)
+	if j, _ := r.Get(context.Background(), id); j.Status != Running {
+		t.Fatalf("stopped: %s", j.Status)
+	}
+	r2 := New(st.DB, nil, 1)
+	r2.Register("k", h)
+	_, _ = r2.Recover(context.Background())
+	r2.RunOnce(context.Background())
+	if j, _ := r2.Get(context.Background(), id); j.Status != Succeeded || n != 3 {
+		t.Fatalf("after the start: %s %d", j.Status, n)
+	}
+}

@@ -474,6 +474,7 @@ export function allTools(realm, role = 'admin', features) {
 export const adminToolAt = (path, search) => toolAt(adminGroups, path, search);
 export const userToolAt = (path, search) => toolAt(userGroups, path, search);
 function toolAt(groups, path, search = '') {
+	if (/^\/transfer-(selection|session|log|send)$/.test(path)) path = '/transfer'; // steps of the Transfer Tool
 	let hit = null;
 	for (const g of groups) for (const x of g.tools) {
 		if (!x.to) continue;

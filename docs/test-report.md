@@ -2,6 +2,27 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.10.0
+
+"VM" is an AlmaLinux 9 test machine that was its own "other server"; "Test VPS" has CloudLinux and LiteSpeed.
+
+| Check | Result | Notes |
+|---|---|---|
+| Scan as root, as a user with `sudo`, as a user with `su`; a wrong root password is refused | PASS | VM, with an SSH key |
+| Selection page: accounts, packages, service configurations, options of an account | PASS | VM, in the browser |
+| Transfer of an account over an existing one of the same name: files, MySQL, PostgreSQL, FTP, mailboxes, filters, mailing list, cron, passwords | PASS | VM |
+| Transfer under another user name | PASS | VM; databases get the new prefix, the log says which name to change in the site |
+| An account whose domain is already here | PASS | VM: reported as failed, nothing was overwritten |
+| Live log and percentages, Pause Queue, Resume Queue, Abort; no files left behind | PASS | VM |
+| Address lists of the brute-force protection | PASS | VM |
+| Restart of the panel during a transfer: the session goes on by itself | PASS | VM and unit test; the first build stopped there |
+| Restart of the panel during a restore: it begins again from the archive | PASS | VM and unit test; the first build lost the archive |
+| `view_transfer SESSION` | PASS | VM |
+| Copy of a package with its limits | PASS | Unit test only |
+| Missing EasyApache packages of the other server | NOT RUN | |
+| Transfer from a real WHM server with the new pages | NOT RUN | Needs the root password of that server, which only the owner enters |
+| WHM's own Transfer Tool taking accounts from xPanel | FAIL | Its scan of the Test VPS found nothing with 1.9.1; under work |
+
 ## 1.9.1
 
 | Check | Result | Notes |

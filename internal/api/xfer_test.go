@@ -88,6 +88,12 @@ func fakeXfer(method string, b []byte) (any, bool, error) {
 		return rpc.XferFetchResult{Bytes: int64(len(src))}, true, os.WriteFile(filepath.Join(xferFakeDir, p.Archive), src, 0o600)
 	case rpc.MXferDelete:
 		return rpc.Empty{}, true, nil
+	case rpc.MXferRemote:
+		return xfer.ParseScan("XPHOST old.e2e.test\nXPVER 11.136.0.1\nXPUSERS\ncarol:DNS=carol.test\ndave:DNS=dave.test\ndave:OWNER=root\n" +
+			`XPPKG {"data":{"pkg":[{"name":"gold","QUOTA":"unlimited","MAXSQL":5,"FEATURELIST":"default"}]}}` + "\n" +
+			`XPHULKwhite {"data":{"ips_in_list":{"198.51.100.9":"office"}}}` + "\nXPEND\n"), true, nil
+	case rpc.MXferLog:
+		return rpc.XferLogResult{}, true, nil
 	}
 	return nil, false, nil
 }
@@ -430,5 +436,114 @@ func TestXferOverwrite(t *testing.T) {
 	// a domain of someone else keeps both accounts as they are
 	if st := run("carol", "dave.test"); st != "failed" || e.srv.count(`SELECT COUNT(*) FROM users WHERE username='carol'`) != 1 {
 		t.Fatalf("conflict ignored: %s", st)
+	}
+}
+
+func TestXferSession(t *testing.T) {
+	xferFakeDir = t.TempDir()
+	t.Cleanup(func() { xferFakeDir = "" })
+	xferPackSource = func(user string) []byte {
+		dir := t.TempDir()
+		b, _ := os.ReadFile(filepath.Join(dir, writeCpmove(t, dir, user, user+".test")))
+		return b
+	}
+	e := newEnv(t)
+	withSecrets(t, e)
+	as := mustLoginAdmin(t, e)
+	const base = "/api/v1/admin/xfer/sessions"
+	req := XferSessionReq{Server: XferRemoteReq{Host: "old.e2e.test", Port: 22, User: "root", Auth: "password", Secret: "s3cret-pw"}, Options: XferSessionOpts{Transfers: 2}}
+	bad := req
+	bad.Server.User = "admin"
+	if c, b := as.call("POST", base, bad); c != 400 || b["field"] != "escalate" {
+		t.Fatalf("login without sudo or su: %d %v", c, b)
+	}
+	c, b := as.call("POST", base, req)
+	if c != 200 {
+		t.Fatalf("open: %d %v", c, b)
+	}
+	id, _ := b["id"].(string)
+	if !strings.HasPrefix(id, "olde2etest20") {
+		t.Errorf("id %q", id)
+	}
+	_, m := as.call("GET", base+"/"+id, nil)
+	if l, _ := m["accounts"].([]any); m["state"] != "pending" || len(l) != 2 || len(m["packages"].([]any)) != 1 || dig(m, "source", "version") != "136.0.1" {
+		t.Fatalf("session: %v", m)
+	}
+	if raw, _ := json.Marshal(m); strings.Contains(string(raw), "s3cret") {
+		t.Error("the password is in the answer")
+	}
+	if c, _ := as.call("POST", base+"/"+id+"/start", XferStartReq{Accounts: []XferItemReq{{Username: "nobody1"}}}); c != 400 {
+		t.Errorf("unknown account: %d", c)
+	}
+	start := XferStartReq{Packages: []string{"gold"}, Configs: []string{"hulk"}, Accounts: []XferItemReq{{Username: "carol"}, {Username: "dave", NewName: "david", Options: XferImportReq{SkipHome: true}}}}
+	if c, b := as.call("POST", base+"/"+id+"/start", start); c != 200 {
+		t.Fatalf("start: %d %v", c, b)
+	}
+	if c, _ := as.call("POST", base+"/"+id+"/start", start); c != 409 {
+		t.Errorf("second start: %d", c)
+	}
+	e.runJobs()
+	_, m = as.call("GET", base+"/"+id, nil)
+	if m["state"] != "completed" {
+		t.Fatalf("after the run: %v", m)
+	}
+	for _, x := range m["items"].([]any) {
+		i := x.(map[string]any)
+		_, lg := as.call("GET", base+"/"+id+"/log?phase=restore&item="+fmt.Sprint(i["id"]), nil)
+		if st := i["restore"]; st != "ok" && st != "warnings" || i["restore_pct"] != 100.0 || len(lg["lines"].([]any)) < 2 {
+			t.Errorf("%v %v: %v", i, st, lg)
+		}
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM users WHERE username IN ('carol','david')`); n != 2 {
+		t.Errorf("%d accounts", n)
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM packages WHERE name='gold' AND max_db=5 AND disk_mb=-1`); n != 1 {
+		t.Error("the package was not made")
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM xfer_sessions WHERE secret_name<>''`); n != 0 {
+		t.Error("the password was kept")
+	}
+	for _, x := range e.ag.find(rpc.MXferFetch) {
+		var p rpc.XferFetch
+		_ = json.Unmarshal(x.Params, &p)
+		if p.Pack == "dave" && !p.SkipHome || p.Pack == "carol" && p.SkipHome || p.Secret != "s3cret-pw" {
+			t.Errorf("fetch: %+v", p)
+		}
+	}
+	// a restore that the end of the panel interrupted begins again, over what it made by half
+	_, b = as.call("POST", base, req)
+	id = b["id"].(string)
+	as.call("POST", base+"/"+id+"/start", XferStartReq{Accounts: []XferItemReq{{Username: "carol"}}})
+	db := e.srv.Store.DB
+	var item int64
+	if err := db.QueryRow(`SELECT id FROM xfer_items WHERE session_id=?`, id).Scan(&item); err != nil {
+		t.Fatal(err)
+	}
+	arch := "copy-" + id + "-again-carol.tar.gz"
+	_ = os.WriteFile(filepath.Join(xferFakeDir, arch), xferPackSource("carol"), 0o600)
+	_, _ = db.Exec(`UPDATE xfer_items SET transfer='ok', restore='running', archive=? WHERE id=?`, arch, item)
+	(&xferLogger{s: e.srv, item: item, phase: "restore"}).line("", 1, "Making the account “carol” ...")
+	e.runJobs()
+	_, m = as.call("GET", base+"/"+id, nil)
+	if r := dig(m, "items", 0, "restore"); m["state"] != "completed" || r != "ok" && r != "warnings" {
+		t.Errorf("begun again: %v", m)
+	}
+	// an aborted session leaves what was not begun
+	_, b = as.call("POST", base, req)
+	id = b["id"].(string)
+	as.call("POST", base+"/"+id+"/start", XferStartReq{Accounts: []XferItemReq{{Username: "carol"}}})
+	if c, b := as.call("POST", base+"/"+id+"/abort", nil); c != 200 {
+		t.Fatalf("abort: %d %v", c, b)
+	}
+	e.runJobs()
+	if _, m = as.call("GET", base+"/"+id, nil); m["state"] != "aborted" || dig(m, "items", 0, "transfer") != "aborted" {
+		t.Errorf("aborted: %v", m)
+	}
+	if _, m = as.call("GET", base, nil); len(m["sessions"].([]any)) != 3 {
+		t.Errorf("list: %v", m)
+	}
+	e.tenant("erin", "erin.test")
+	if c, _ := mustLogin(t, e, e.user, "erin", "").call("GET", base, nil); c == 200 {
+		t.Error("an account reached the sessions")
 	}
 }

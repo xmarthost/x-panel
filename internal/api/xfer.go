@@ -63,6 +63,7 @@ type XferImportReq struct {
 	ARecords    string `json:"a_records"`
 	Overwrite   bool   `json:"overwrite"`    // terminate the account of the same name first
 	DedicatedIP *bool  `json:"dedicated_ip"` // absent: what the package says
+	Rename      string `json:"rename,omitempty"`
 	KeepArchive bool   `json:"keep_archive"` // remote transfers delete the archive after a complete import
 }
 
@@ -368,10 +369,19 @@ type XferReport struct {
 	Unsupported []xfer.ReportItem `json:"unsupported"`
 	Warnings    []string          `json:"warnings"`
 	Conflicts   []XferConflict    `json:"conflicts,omitempty"`
+	log         *xferLogger
 }
 
 func (rep *XferReport) add(part, item, status, detail string) {
-	rep.Steps = append(rep.Steps, XferStep{Part: part, Item: item, Status: status, Detail: detail})
+	st := XferStep{Part: part, Item: item, Status: status, Detail: detail}
+	rep.Steps = append(rep.Steps, st)
+	rep.log.step(st)
+}
+
+// begin names a part that takes a while.
+func (rep *XferReport) begin(part, text string) {
+	rep.log.part(part)
+	rep.log.line("", 1, text)
 }
 
 // asUser builds an internal request carrying u, so the account's own
@@ -427,6 +437,9 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	if err != nil {
 		return nil, err
 	}
+	log := xferLoggerOf(ctx)
+	log.line("head", 0, "Archive")
+	log.line("", 1, "Reading the archive ...")
 	actx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	var an rpc.XferAnalyseResult
 	err = s.Agent.Call(actx, rpc.MXferAnalyse, rpc.XferArchiveRef{Archive: in.Archive}, &an)
@@ -442,7 +455,18 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 			m.Zones[i].Text = an.ZoneTexts[m.Zones[i].Domain]
 		}
 	}
-	rep := &XferReport{Format: m.Format, Username: m.Account.Username, Steps: []XferStep{}, Unsupported: m.Unsupported, Warnings: m.Warnings}
+	if to := in.Rename; to != "" && to != m.Account.Username {
+		old := m.Account.Username
+		if m.Account.Was == "" {
+			m.Account.Was = old
+		}
+		m.Account.Username = to
+		for i := range m.Cron {
+			m.Cron[i].Command = strings.ReplaceAll(m.Cron[i].Command, "/home/"+old+"/", "/home/"+to+"/")
+		}
+	}
+	log.line("ok", 1, fmt.Sprintf("%d domains, %d databases, %d email accounts, %d files", len(m.Domains), len(m.Databases)+len(m.PGDatabases), len(m.Mailboxes), m.Home.Files))
+	rep := &XferReport{log: log, Format: m.Format, Username: m.Account.Username, Steps: []XferStep{}, Unsupported: m.Unsupported, Warnings: m.Warnings}
 	_, _ = s.Store.DB.ExecContext(ctx, `UPDATE xfer_runs SET format=?, username=?, status='running' WHERE archive=? AND status='queued' AND kind='import'`, m.Format, m.Account.Username, in.Archive)
 	if in.Overwrite {
 		if err := s.xferOverwrite(ctx, &actor, m, rep); err != nil {
@@ -467,6 +491,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	if !strings.Contains(email, "@") || len(email) > 254 {
 		email = ""
 	}
+	rep.begin("account", "Making the account “"+m.Account.Username+"” with the domain “"+m.Account.MainDomain+"” ...")
 	u, warns, err := s.CreateAccount(ctx, &actor, CreateAccountReq{Username: m.Account.Username, Domain: m.Account.MainDomain,
 		Password: xferPassword(), Email: email, PackageID: pkgID, DedicatedIP: in.DedicatedIP})
 	if err != nil {
@@ -534,6 +559,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	}
 	// home directory
 	if !in.SkipHome && m.Home.Files > 0 {
+		rep.begin("home", "Restoring the files ...")
 		var hr rpc.XferRestoreResult
 		hctx, hc := context.WithTimeout(ctx, 6*time.Hour)
 		err := s.Agent.Call(hctx, rpc.MXferRestoreHome, rpc.XferRestoreHome{User: u.Username, Archive: in.Archive, Prefix: m.HomePrefix()}, &hr)
@@ -549,6 +575,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	if !in.SkipDBs {
 		for _, d := range m.Databases {
 			short := xferShort(m, d.Name)
+			rep.begin("database", "Restoring the database “"+d.Name+"” ...")
 			dbID, name, err := s.newDatabase(asUser(ctx, u, nil), short)
 			if err != nil {
 				rep.add("database", d.Name, "failed", errCode(err))

@@ -3,15 +3,18 @@
 package agent
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"net"
@@ -21,6 +24,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -148,6 +152,7 @@ func (a *Agent) xferDelete(ctx context.Context, p rpc.XferArchiveRef) (rpc.Empty
 	if err != nil {
 		return rpc.Empty{}, err
 	}
+	_ = os.Remove(xferLogFile(p.Archive))
 	return rpc.Empty{}, xferErr(os.Remove(ap))
 }
 
@@ -164,7 +169,9 @@ type sshSession struct {
 	ip     string
 	tmp    string
 	secret string
+	root   string // password for sudo or su
 	runner []string
+	log    io.Writer // gets the output as it comes
 }
 
 func openSSH(ctx context.Context, r xfer.Remote, secret string, allowPrivate bool) (*sshSession, error) {
@@ -179,7 +186,7 @@ func openSSH(ctx context.Context, r xfer.Remote, secret string, allowPrivate boo
 			return nil, errf("not_installed", "%s (openssh-client) is not installed", p)
 		}
 	}
-	s := &sshSession{r: r, secret: secret}
+	s := &sshSession{r: r, secret: secret, root: secret}
 	if r.Auth == "password" {
 		if _, err := exec.LookPath("sshpass"); err != nil {
 			return nil, errf("not_installed", "sshpass is not installed; use key authentication")
@@ -226,36 +233,95 @@ func (s *sshSession) feed(ctx context.Context, argv []string, stdin string) (str
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		msg := strings.ReplaceAll(strings.TrimSpace(lastLines(string(out), 3)), s.secret, "***")
-		return string(out), errf("xfer_remote_failed", "%s: %v: %s", argv[len(s.runner)], err, msg)
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	if s.log != nil {
+		cmd.Stdout = io.MultiWriter(&buf, s.log)
 	}
-	return string(out), nil
+	cmd.Stderr = cmd.Stdout
+	err := cmd.Run()
+	out := buf.String()
+	if err != nil {
+		msg := strings.ReplaceAll(strings.TrimSpace(lastLines(out, 3)), s.secret, "***")
+		if s.root != "" {
+			msg = strings.ReplaceAll(msg, s.root, "***")
+		}
+		return out, errf("xfer_remote_failed", "%s: %v: %s", argv[len(s.runner)], err, msg)
+	}
+	return out, nil
 }
 
+// run runs a command as root there.
 func (s *sshSession) run(ctx context.Context, command string) (string, error) {
-	return s.exec(ctx, xfer.SSHArgv(s.r, s.ip, s.key(), s.hosts(), command, 20))
+	in := ""
+	if s.r.Escalate != "" {
+		in = s.root + "\n"
+	}
+	return s.feed(ctx, xfer.SSHArgv(s.r, s.ip, s.key(), s.hosts(), xfer.AsRoot(s.r.Escalate, command), 20), in)
+}
+
+// receive writes what a command there prints into a file.
+func (s *sshSession) receive(ctx context.Context, command, dest string) error {
+	f, err := os.OpenFile(dest, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return xferErr(err)
+	}
+	defer f.Close()
+	argv := append(append([]string{}, s.runner...), xfer.SSHArgv(s.r, s.ip, s.key(), s.hosts(), xfer.AsRoot(s.r.Escalate, command), 20)...)
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "HOME=/root", "SSHPASS=" + s.secret}
+	var msg bytes.Buffer
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(s.root+"\n"), f, &msg
+	if err := cmd.Run(); err != nil {
+		return errf("xfer_remote_failed", "%v: %s", err, strings.TrimSpace(lastLines(msg.String(), 2)))
+	}
+	return nil
 }
 
 // anyArchive satisfies Remote.Validate when no path is given.
 const anyArchive = "/none.tar.gz"
 
-func (a *Agent) xferRemote(ctx context.Context, p rpc.XferRemote) (rpc.XferRemoteAccounts, error) {
+func (a *Agent) xferRemote(ctx context.Context, p rpc.XferRemote) (xfer.RemoteInfo, error) {
 	p.Remote.RemotePath = anyArchive
 	s, err := openSSH(ctx, p.Remote, p.Secret, p.AllowPrivate)
 	if err != nil {
-		return rpc.XferRemoteAccounts{}, err
+		return xfer.RemoteInfo{}, err
 	}
 	defer s.close()
-	cctx, cancel := context.WithTimeout(ctx, 90*time.Second)
-	defer cancel()
-	out, err := s.run(cctx, xfer.ListCommand)
-	list := xfer.ParseAccounts(out)
-	if err != nil && len(list) == 0 {
-		return rpc.XferRemoteAccounts{}, err
+	if p.RootSecret != "" {
+		s.root = p.RootSecret
 	}
-	return rpc.XferRemoteAccounts{Accounts: list}, nil
+	cctx, cancel := context.WithTimeout(ctx, 100*time.Second)
+	defer cancel()
+	out, err := s.run(cctx, xfer.ScanCommand)
+	info := xfer.ParseScan(out)
+	if err == nil && info.Version == "" {
+		err = errf("xfer_remote_failed", "the server has neither WHM nor this panel")
+	}
+	if err != nil && len(info.Accounts) == 0 {
+		return xfer.RemoteInfo{}, err
+	}
+	return info, nil
+}
+
+func xferLogFile(archive string) string { return filepath.Join(xferDir, ".log-"+archive) }
+
+// xferLog reads the log of a fetch that is running.
+func (a *Agent) xferLog(_ context.Context, p rpc.XferLog) (rpc.XferLogResult, error) {
+	if !xferNameRe.MatchString(p.Archive) || p.Offset < 0 {
+		return rpc.XferLogResult{}, errf("xfer_invalid_archive", "invalid archive name")
+	}
+	f, err := os.Open(xferLogFile(p.Archive))
+	if err != nil {
+		return rpc.XferLogResult{Next: p.Offset}, nil // not begun, or over
+	}
+	defer f.Close()
+	b := make([]byte, 256<<10)
+	n, _ := f.ReadAt(b, p.Offset)
+	if i := bytes.LastIndexByte(b[:n], '\n'); i >= 0 || n < len(b) {
+		n = i + 1 // whole lines
+	}
+	return rpc.XferLogResult{Text: strings.ToValidUTF8(string(b[:n]), "?"), Next: p.Offset + int64(n)}, nil
 }
 
 // xferFetch pulls an archive over SFTP. With Pack the other server writes it
@@ -267,7 +333,7 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 	pack := ""
 	if p.Pack != "" {
 		var err error
-		if pack, err = xfer.PackCommand(p.Pack); err != nil {
+		if pack, err = xfer.PackCommand(p.Pack, p.PackOptions); err != nil {
 			return rpc.XferFetchResult{}, xferErr(err)
 		}
 		p.Remote.RemotePath = anyArchive
@@ -276,14 +342,30 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 	if _, err := os.Lstat(dest); err == nil {
 		return rpc.XferFetchResult{}, errf("already_exists", "archive exists")
 	}
+	var say io.Writer = io.Discard
+	if f, err := os.OpenFile(xferLogFile(p.Archive), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600); err == nil {
+		defer func() {
+			f.Close()
+			if ctx.Err() != nil { // aborted: nobody reads it any more
+				_ = os.Remove(f.Name())
+			}
+		}()
+		say = f
+	}
 	s, err := openSSH(ctx, p.Remote, p.Secret, p.AllowPrivate)
 	if err != nil {
 		return rpc.XferFetchResult{}, err
 	}
 	defer s.close()
+	if p.RootSecret != "" {
+		s.root = p.RootSecret
+	}
+	size, sum := int64(0), ""
 	if pack != "" {
 		pctx, cancel := context.WithTimeout(ctx, 5*time.Hour)
+		s.log = say
 		out, err := s.run(pctx, pack)
+		s.log = nil
 		cancel()
 		dir := xfer.PackDir(out)
 		if dir != "" {
@@ -299,11 +381,30 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 			return rpc.XferFetchResult{}, errf("xfer_pack_failed", "%s: %v", p.Pack, err)
 		}
 		s.r.RemotePath = dir + "/cpmove-" + p.Pack + ".tar.gz"
+		size, sum = xfer.PackSum(out)
+		if free := freeBytes(xferDir); size > 0 && free >= 0 {
+			fmt.Fprintf(say, "“%s” on this server has %s free and the archive needs %s.\n", xferDir, humanSize(free), humanSize(size))
+			if free < size+(100<<20) {
+				return rpc.XferFetchResult{}, errf("xfer_disk_full", "%s has %s free, the archive needs %s", xferDir, humanSize(free), humanSize(size))
+			}
+		}
 	}
 	part := filepath.Join(s.tmp, "archive.part")
+	fmt.Fprintf(say, "Fetching “%s” from “%s” ...\n", s.r.RemotePath, s.r.Host)
+	stop := watchCopy(say, part, size)
 	cctx, cancel := context.WithTimeout(ctx, 5*time.Hour)
 	defer cancel()
-	if _, err := s.exec(cctx, xfer.ScpArgv(s.r, s.ip, s.key(), s.hosts(), part, 20)); err != nil {
+	if s.r.Escalate != "" {
+		err = s.receive(cctx, "cat -- "+s.r.RemotePath, part)
+	} else {
+		argv := xfer.ScpArgv(s.r, s.ip, s.key(), s.hosts(), part, 20)
+		if p.Compressed {
+			argv = append([]string{argv[0], "-C"}, argv[1:]...)
+		}
+		_, err = s.exec(cctx, argv)
+	}
+	stop()
+	if err != nil {
 		return rpc.XferFetchResult{}, err
 	}
 	fi, err := os.Lstat(part)
@@ -313,10 +414,81 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 	if p.MaxBytes > 0 && fi.Size() > p.MaxBytes {
 		return rpc.XferFetchResult{}, errf("xfer_archive_too_large", "archive exceeds %d bytes", p.MaxBytes)
 	}
+	if sum != "" {
+		fmt.Fprintln(say, "Checking the archive ...")
+		if got, err := fileSHA256(part); err != nil || got != sum {
+			return rpc.XferFetchResult{}, errf("xfer_checksum_mismatch", "the archive arrived damaged")
+		}
+		fmt.Fprintln(say, "The checksum matches:", sum)
+	}
 	if err := os.Rename(part, dest); err != nil {
 		return rpc.XferFetchResult{}, xferErr(err)
 	}
+	fmt.Fprintf(say, "Copied to “%s”.\n", dest)
 	return rpc.XferFetchResult{Bytes: fi.Size()}, nil
+}
+
+// watchCopy writes how far a download is until the returned function is called.
+func watchCopy(w io.Writer, file string, size int64) func() {
+	done, over := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(over)
+		t := time.NewTicker(2 * time.Second)
+		defer t.Stop()
+		begin, last := time.Now(), int64(-1)
+		line := func() {
+			fi, err := os.Stat(file)
+			if err != nil || fi.Size() == last {
+				return
+			}
+			last = fi.Size()
+			rate := humanSize(int64(float64(last)/max(time.Since(begin).Seconds(), 0.001))) + "/s"
+			if size > 0 {
+				fmt.Fprintf(w, "...%d %% @ %s ...\n", min(last*100/size, 100), rate)
+			} else {
+				fmt.Fprintf(w, "...%s @ %s ...\n", humanSize(last), rate)
+			}
+		}
+		for {
+			select {
+			case <-done:
+				line()
+				return
+			case <-t.C:
+				line()
+			}
+		}
+	}()
+	return func() { close(done); <-over }
+}
+
+func humanSize(n int64) string {
+	f, u := float64(n), 0
+	for f >= 1024 && u < 4 {
+		f, u = f/1024, u+1
+	}
+	return strings.TrimSuffix(strconv.FormatFloat(f, 'f', 2, 64), ".00") + " " + []string{"bytes", "KB", "MB", "GB", "TB"}[u]
+}
+
+func freeBytes(dir string) int64 {
+	var st syscall.Statfs_t
+	if syscall.Statfs(dir, &st) != nil {
+		return -1
+	}
+	return int64(st.Bavail) * int64(st.Bsize)
+}
+
+func fileSHA256(name string) (string, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // xferUpload adds one part to an archive the administrator uploads.

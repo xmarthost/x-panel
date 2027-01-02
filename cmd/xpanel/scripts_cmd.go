@@ -1006,7 +1006,61 @@ func runBackups(o scriptArgs) error {
 
 func now() string { return time.Now().Format("2006-01-02 15:04:05 -0700") }
 
+// followTransfer prints the logs of a Transfer Tool session until it has ended.
+func followTransfer(id string, brief bool) error {
+	type item struct {
+		ID                            int64
+		Kind, Name, Transfer, Restore string
+	}
+	after, said := map[string]int64{}, map[string]string{}
+	for {
+		var d struct {
+			Host, State string
+			Items       []item
+		}
+		if err := panel("GET", "/admin/xfer/sessions/"+id, nil, &d); err != nil {
+			return err
+		}
+		for _, i := range d.Items {
+			for _, p := range [][2]string{{"transfer", i.Transfer}, {"restore", i.Restore}} {
+				key := fmt.Sprintf("item=%d&phase=%s", i.ID, p[0])
+				if p[1] == "pending" || p[1] == "none" || said[key] == "over" {
+					continue
+				}
+				for more := !brief; more; {
+					var l struct {
+						Lines []struct {
+							ID, Indent int64
+							Text       string
+						}
+					}
+					if err := panel("GET", fmt.Sprintf("/admin/xfer/sessions/%s/log?%s&after=%d", id, key, after[key]), nil, &l); err != nil {
+						return err
+					}
+					for _, x := range l.Lines {
+						after[key] = x.ID
+						fmt.Printf("[%d][%s][%s]: %s%s\n", i.ID, strings.ToUpper(p[0]), i.Name, strings.Repeat("  ", int(x.Indent)), x.Text)
+					}
+					more = len(l.Lines) >= 5000
+				}
+				if p[1] != "running" {
+					said[key] = "over"
+					fmt.Printf("[%d][%s][%s]: %s\n", i.ID, strings.ToUpper(p[0]), i.Name, p[1])
+				}
+			}
+		}
+		if d.State != "running" && d.State != "paused" && d.State != "aborting" {
+			fmt.Printf("The transfer from “%s” is %s.\n", d.Host, d.State)
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+}
+
 func viewTransfer(o scriptArgs) error {
+	if len(o.words) == 1 && regexp.MustCompile(`^[a-z0-9]{1,15}20\d{12}[a-z0-9]{3}$`).MatchString(o.words[0]) {
+		return followTransfer(o.words[0], o.has("overview"))
+	}
 	var d struct {
 		Runs []struct {
 			ID                              int64
@@ -1020,6 +1074,18 @@ func viewTransfer(o scriptArgs) error {
 		return err
 	}
 	if len(o.words) == 0 {
+		var l struct {
+			Sessions []struct {
+				ID, Host, State, Names string
+				CreatedAt              int64 `json:"created_at"`
+			}
+		}
+		if err := panel("GET", "/admin/xfer/sessions", nil, &l); err != nil {
+			return err
+		}
+		for _, x := range l.Sessions {
+			fmt.Printf("%s  %s  %s  %s  %s\n", x.ID, time.Unix(x.CreatedAt, 0).Format("2006-01-02 15:04"), x.Host, x.State, x.Names)
+		}
 		for _, r := range d.Runs {
 			fmt.Printf("%d  %s  %-8s %-16s %s\n", r.ID, time.Unix(r.CreatedAt, 0).Format("2006-01-02 15:04"), r.Kind, r.Username, r.Status)
 		}

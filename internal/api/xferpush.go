@@ -96,7 +96,7 @@ func (s *Server) xferServerAdd(_ http.ResponseWriter, r *http.Request) (any, err
 	if !ok {
 		return nil, conflict("secrets_unavailable")
 	}
-	var res rpc.XferRemoteAccounts
+	var res xfer.RemoteInfo
 	if err := s.agentCall(r, rpc.MXferRemote, rpc.XferRemote{Remote: rem, Secret: in.Secret, AllowPrivate: in.AllowPrivate}, &res); err != nil {
 		s.audit(r, "xfer.server_link", rem.User+"@"+rem.Host, "", false)
 		return nil, err
@@ -237,7 +237,7 @@ func (s *Server) xferPush(_ http.ResponseWriter, r *http.Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if _, e := xfer.PackCommand(n); len(l) == 0 || e != nil {
+		if _, e := xfer.PackCommand(n, xfer.PackOptions{}); len(l) == 0 || e != nil {
 			return nil, badField("not_found", "accounts")
 		}
 		users = append(users, l[0])

@@ -2,6 +2,23 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.10.0 — 2027-01-02 (unsigned test release)
+
+### Added
+- Transfer Tool in steps, as administrators know it: scan the other server, choose accounts, packages and service configurations, then watch the queue. Two columns show what is transferred and what is restored, with a live log, percentages, Pause Queue and Abort. Every item keeps a transfer log and a restore log, with its warnings on top.
+- For every account: another user name, a dedicated IP address, what is taken over, overwriting an account of the same name.
+- Login at the other server as root, or as a user who becomes root with `sudo` or `su`. Number of simultaneous transfers and restores, low priority, compression.
+- Packages are copied with their limits; missing EasyApache packages and the address lists of the brute-force protection can be taken over.
+- `view_transfer SESSION` follows a session in a terminal.
+
+### Changed
+- An archive is checked against its SHA-256 checksum and the free disk space before it is fetched.
+- Sending accounts to another server has its own page, linked from the Transfer Tool.
+
+### Fixed
+- Passwords of accounts that are locked on the other server (suspended, or moved away by its own Transfer Tool) are kept.
+- An account that is suspended there is suspended here as well.
+
 ## 1.9.1 — 2027-01-01 (unsigned test release)
 
 ### Added

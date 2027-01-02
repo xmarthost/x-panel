@@ -20,6 +20,7 @@ const (
 	MXferPassword    = "xfer.password"     // set the imported password hash of an account, database user or FTP login
 	MXferUpload      = "xfer.upload"       // add a part to an archive that is being uploaded
 	MXferRemote      = "xfer.remote"       // list the accounts of another server over SSH
+	MXferLog         = "xfer.log"          // read on in the log of a running fetch
 	MXferExport      = "xfer.export"       // write an account archive
 	MXferPush        = "xfer.push"         // send an archive to another server and restore it there
 )
@@ -76,17 +77,28 @@ type XferFetch struct {
 	AllowPrivate bool        `json:"allow_private"`
 	MaxBytes     int64       `json:"max_bytes"`
 	Pack         string      `json:"pack,omitempty"` // let the other server pack this account first; remote_path is not used
+	RootSecret   string      `json:"root_secret,omitempty"`
+	Compressed   bool        `json:"compressed,omitempty"`
+	xfer.PackOptions
+}
+
+// XferLog reads the log of a running fetch from an offset on.
+type XferLog struct {
+	Archive string `json:"archive"`
+	Offset  int64  `json:"offset"`
+}
+
+type XferLogResult struct {
+	Text string `json:"text"`
+	Next int64  `json:"next"`
 }
 
 // XferRemote names a server; the credential is used for this call only.
 type XferRemote struct {
 	Remote       xfer.Remote `json:"remote"`
 	Secret       string      `json:"secret"`
+	RootSecret   string      `json:"root_secret,omitempty"` // for remote.escalate; "" = the same password
 	AllowPrivate bool        `json:"allow_private"`
-}
-
-type XferRemoteAccounts struct {
-	Accounts []xfer.RemoteAccount `json:"accounts"`
 }
 
 type XferPassword struct {

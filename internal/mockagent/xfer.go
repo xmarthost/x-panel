@@ -93,7 +93,9 @@ func (m *Mock) mockXfer(method string, params any) (any, error) {
 	case rpc.MXferPush:
 		return nil, &rpc.Error{Code: "unsupported", Message: "the mock agent does not connect to remote hosts"}
 	case rpc.MXferRemote:
-		return rpc.XferRemoteAccounts{Accounts: []xfer.RemoteAccount{{Username: "shop", Domain: "shop.example", Plan: "basic", Owner: "root"}, {Username: "blog", Domain: "blog.example", Plan: "basic", Owner: "root"}}}, nil
+		return xfer.RemoteInfo{Host: "old.example", Version: "136.0", Accounts: []xfer.RemoteAccount{{Username: "shop", Domain: "shop.example", Plan: "basic", Owner: "root"}, {Username: "blog", Domain: "blog.example", Plan: "basic", Owner: "root"}}}, nil
+	case rpc.MXferLog:
+		return rpc.XferLogResult{}, nil
 	case rpc.MXferFetch:
 		return nil, &rpc.Error{Code: "unsupported", Message: "the mock agent does not connect to remote hosts"}
 	case rpc.MXferRestoreHome, rpc.MXferRestoreDB:

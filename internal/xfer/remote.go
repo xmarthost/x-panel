@@ -4,7 +4,10 @@ package xfer
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
 	"net"
 	"regexp"
 	"strconv"
@@ -26,6 +29,8 @@ type Remote struct {
 	User       string `json:"user"`
 	RemotePath string `json:"remote_path"`
 	Auth       string `json:"auth"` // key | password
+	// Escalate is how a login that is not root becomes root: sudo, su or "".
+	Escalate string `json:"escalate,omitempty"`
 }
 
 var (
@@ -57,6 +62,9 @@ func (r *Remote) Validate() error {
 	}
 	if r.Auth != "key" && r.Auth != "password" {
 		return errf(ErrRemoteInvalid, "auth")
+	}
+	if r.Escalate != "" && r.Escalate != "sudo" && r.Escalate != "su" {
+		return errf(ErrRemoteInvalid, "escalate")
 	}
 	return nil
 }
@@ -136,28 +144,61 @@ func sshOptions(r Remote, keyFile, knownHosts string, timeoutSec int) []string {
 	return append(o, "-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password,keyboard-interactive", "-o", "NumberOfPasswordPrompts=1")
 }
 
+// AsRoot wraps a command for a login that is not root. The password of sudo
+// or su is read from standard input.
+func AsRoot(how, command string) string {
+	q := "'" + strings.ReplaceAll(command, "'", `'\''`) + "'"
+	switch how {
+	case "sudo":
+		return "sudo -S -p '' -- /bin/sh -c " + q
+	case "su":
+		return "su root -s /bin/sh -c " + q
+	}
+	return command
+}
+
 // Commands run on the other server. They are fixed; the only variable part is
 // an account name that Pack has checked.
 const (
-	// ListCommand prints "file:KEY=value" for the account files of a cPanel server.
-	ListCommand = `cd /var/cpanel/users 2>/dev/null && grep -H -E '^(DNS|PLAN|OWNER)=' -- *`
-	packPrefix  = "/home/xpanel-xfer."
+	// ScanCommand describes a server that has the commands of cPanel: one line
+	// for each fact, and "file:KEY=value" for the account files.
+	ScanCommand = `echo; echo "XPHOST $(hostname)"; echo "XPVER $(head -c 40 /usr/local/cpanel/version 2>/dev/null)"; w=/usr/local/cpanel/bin/whmapi1; ` +
+		`if [ -d /var/cpanel/users ]; then echo XPUSERS; cd /var/cpanel/users && grep -H -E '^(DNS[0-9]*|PLAN|OWNER|IP)=' -- * 2>/dev/null; cd /; fi; ` +
+		`if [ -x $w ]; then echo "XPACCT $($w --output=json listaccts want=user,diskused,suspended 2>/dev/null | tr -d '\n')"; ` +
+		`echo "XPPKG $($w --output=json listpkgs 2>/dev/null | tr -d '\n')"; ` +
+		`for l in white black; do echo "XPHULK$l $($w --output=json read_cphulk_records list_name=$l 2>/dev/null | tr -d '\n')"; done; fi; ` +
+		`echo "XPSQL $(mysql --version 2>/dev/null | head -n 1)"; rpm -qa --qf 'XPEA %{NAME} %{VERSION}\n' 'ea-*' 2>/dev/null; echo XPEND`
+	packPrefix = "/home/xpanel-xfer."
 )
 
 var (
 	packUserRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 	packOutRe  = regexp.MustCompile(`(?m)^XPDIR (/home/xpanel-xfer\.[A-Za-z0-9]{8})$`)
+	packSumRe  = regexp.MustCompile(`(?m)^XPSUM ([0-9]{1,18}) ([0-9a-f]{64})$`)
 )
+
+// PackOptions change how the other server packs an account.
+type PackOptions struct {
+	SkipHome    bool `json:"skip_home,omitempty"`
+	LowPriority bool `json:"low_priority,omitempty"`
+}
 
 // PackCommand lets the other server write an account archive into a new
 // private directory, whose name it prints.
-func PackCommand(user string) (string, error) {
+func PackCommand(user string, o PackOptions) (string, error) {
 	if !packUserRe.MatchString(user) {
 		return "", errf(ErrRemoteInvalid, "account")
 	}
-	return `umask 077; d=$(mktemp -d ` + packPrefix + `XXXXXXXX) || exit 3; echo "XPDIR $d"; ` +
-		`/scripts/pkgacct --skipbwdata --skiplogs ` + user + ` "$d" > "$d/log" 2>&1; ` +
-		`[ -s "$d/cpmove-` + user + `.tar.gz" ] || { tail -n 3 "$d/log"; exit 4; }`, nil
+	nice, flags := "", "--skipbwdata --skiplogs "
+	if o.LowPriority {
+		nice = "nice -n 19 "
+	}
+	if o.SkipHome {
+		flags += "--skiphomedir "
+	}
+	return `umask 077; echo; d=$(mktemp -d ` + packPrefix + `XXXXXXXX) || exit 3; echo "XPDIR $d"; ` +
+		nice + `/scripts/pkgacct ` + flags + user + ` "$d" 2>&1; f="$d/cpmove-` + user + `.tar.gz"; ` +
+		`[ -s "$f" ] || exit 4; echo "XPSUM $(stat -c %s "$f") $(sha256sum < "$f" | cut -c1-64)"`, nil
 }
 
 // PackDir finds the directory in the output of PackCommand.
@@ -166,6 +207,16 @@ func PackDir(out string) string {
 		return m[1]
 	}
 	return ""
+}
+
+// PackSum finds the size and the SHA-256 of the archive there.
+func PackSum(out string) (int64, string) {
+	m := packSumRe.FindStringSubmatch(out)
+	if m == nil {
+		return 0, ""
+	}
+	n, _ := strconv.ParseInt(m[1], 10, 64)
+	return n, m[2]
 }
 
 // CleanCommand removes the directory PackDir returned.
@@ -230,35 +281,150 @@ func SSHArgv(r Remote, ip, keyFile, knownHosts, command string, timeoutSec int) 
 
 // RemoteAccount is an account of the other server.
 type RemoteAccount struct {
-	Username string `json:"username"`
-	Domain   string `json:"domain"`
-	Plan     string `json:"plan"`
-	Owner    string `json:"owner"`
+	Username  string   `json:"username"`
+	Domain    string   `json:"domain"`
+	Domains   []string `json:"domains,omitempty"` // the other domains
+	Plan      string   `json:"plan"`
+	Owner     string   `json:"owner"`
+	IP        string   `json:"ip,omitempty"`
+	DiskMB    int64    `json:"disk_mb"` // -1 = not known
+	Suspended bool     `json:"suspended,omitempty"`
 }
 
-// ParseAccounts reads the output of ListCommand.
-func ParseAccounts(out string) []RemoteAccount {
-	at, list := map[string]int{}, []RemoteAccount{}
+// RemoteInfo is what ScanCommand says about a server.
+type RemoteInfo struct {
+	Host     string                       `json:"host"`
+	Version  string                       `json:"version"`
+	Accounts []RemoteAccount              `json:"accounts"`
+	Packages []map[string]string          `json:"packages"`
+	EA       map[string]string            `json:"ea"`   // packages of EasyApache with their versions
+	SQL      string                       `json:"sql"`  // what "mysql --version" says
+	Hulk     map[string]map[string]string `json:"hulk"` // white, black: address -> comment
+}
+
+// ParseScan reads the output of ScanCommand.
+func ParseScan(out string) RemoteInfo {
+	in := RemoteInfo{Accounts: []RemoteAccount{}, Packages: []map[string]string{}, EA: map[string]string{}, Hulk: map[string]map[string]string{}}
+	at := map[string]int{}
+	flag := func(v any) bool { s := fmt.Sprint(v); return s == "1" || s == "true" }
 	for _, l := range strings.Split(out, "\n") {
-		user, kv, ok := strings.Cut(strings.TrimSpace(l), ":")
-		k, v, ok2 := strings.Cut(kv, "=")
-		if !ok || !ok2 || !packUserRe.MatchString(user) || user == "root" || user == "system" || user == "nobody" || len(v) > 253 {
-			continue
-		}
-		i, seen := at[user]
-		if !seen {
-			i = len(list)
-			at[user] = i
-			list = append(list, RemoteAccount{Username: user})
-		}
+		l = strings.TrimSpace(l)
+		k, v, _ := strings.Cut(l, " ")
 		switch k {
-		case "DNS":
-			list[i].Domain = strings.ToLower(v)
-		case "PLAN":
-			list[i].Plan = v
-		case "OWNER":
-			list[i].Owner = v
+		case "XPHOST":
+			if hostRe.MatchString(v) {
+				in.Host = v
+			}
+		case "XPVER":
+			in.Version = strings.TrimPrefix(v, "11.")
+		case "XPSQL":
+			if len(v) < 200 {
+				in.SQL = v
+			}
+		case "XPEA":
+			if n, ver, ok := strings.Cut(v, " "); ok && strings.HasPrefix(n, "ea-") {
+				in.EA[n] = ver
+			}
+		case "XPACCT":
+			var r struct {
+				Data struct {
+					Acct []struct {
+						User      string `json:"user"`
+						Disk      any    `json:"diskused"`
+						Suspended any    `json:"suspended"`
+					} `json:"acct"`
+				} `json:"data"`
+			}
+			_ = json.Unmarshal([]byte(v), &r)
+			for _, a := range r.Data.Acct {
+				if i, ok := at[a.User]; ok {
+					in.Accounts[i].DiskMB, in.Accounts[i].Suspended = sizeMB(fmt.Sprint(a.Disk)), flag(a.Suspended)
+				}
+			}
+		case "XPPKG":
+			var r struct {
+				Data struct {
+					Pkg []map[string]any `json:"pkg"`
+				} `json:"data"`
+			}
+			_ = json.Unmarshal([]byte(v), &r)
+			for _, p := range r.Data.Pkg {
+				m := map[string]string{}
+				for k, v := range p {
+					if v != nil {
+						m[k] = fmt.Sprint(v)
+					}
+				}
+				if m["name"] != "" {
+					in.Packages = append(in.Packages, m)
+				}
+			}
+		case "XPHULKwhite", "XPHULKblack":
+			var r struct {
+				Data struct {
+					List map[string]any `json:"ips_in_list"`
+				} `json:"data"`
+			}
+			_ = json.Unmarshal([]byte(v), &r)
+			m := map[string]string{}
+			for ip, note := range r.Data.List {
+				m[ip] = ""
+				if note != nil {
+					m[ip] = fmt.Sprint(note)
+				}
+			}
+			in.Hulk[strings.TrimPrefix(k, "XPHULK")] = m
+		default:
+			accountLine(&in, at, l)
 		}
 	}
-	return list
+	return in
+}
+
+// sizeMB reads the sizes of listaccts: 794M, 2.1G, 512K, none.
+func sizeMB(s string) int64 {
+	s = strings.TrimSpace(s)
+	if s == "none" {
+		return 0
+	}
+	f, err := strconv.ParseFloat(strings.TrimRight(s, "KMGTkmgt"), 64)
+	if err != nil {
+		return -1
+	}
+	switch s[len(s)-1] {
+	case 'K', 'k':
+		f /= 1024
+	case 'G', 'g':
+		f *= 1024
+	case 'T', 't':
+		f *= 1 << 20
+	}
+	return int64(math.Ceil(f))
+}
+
+func accountLine(in *RemoteInfo, at map[string]int, l string) {
+	user, kv, ok := strings.Cut(l, ":")
+	k, v, ok2 := strings.Cut(kv, "=")
+	if !ok || !ok2 || !packUserRe.MatchString(user) || user == "root" || user == "system" || user == "nobody" || len(v) > 253 {
+		return
+	}
+	i, seen := at[user]
+	if !seen {
+		i = len(in.Accounts)
+		at[user] = i
+		in.Accounts = append(in.Accounts, RemoteAccount{Username: user, DiskMB: -1})
+	}
+	a := &in.Accounts[i]
+	switch {
+	case k == "DNS":
+		a.Domain = strings.ToLower(v)
+	case strings.HasPrefix(k, "DNS"):
+		a.Domains = append(a.Domains, strings.ToLower(v))
+	case k == "PLAN":
+		a.Plan = v
+	case k == "OWNER":
+		a.Owner = v
+	case k == "IP":
+		a.IP = v
+	}
 }

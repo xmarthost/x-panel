@@ -64,6 +64,7 @@ func (s *Server) mountXferMore(r chi.Router) {
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/addons", "transfer", "Convert Addon Domain to Account: the addon domains of the server", nil, s.h(s.xferAddons))
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/convert", "transfer", "Convert Addon Domain to Account: make an addon domain an account of its own (job)", XferConvertReq{}, s.h(s.xferConvert))
 	s.mountXferPush(r)
+	s.mountXferSessions(r)
 	s.Jobs().Register(jobXferCopy, s.runXferCopy)
 	s.Jobs().Register(jobXferConvert, s.runXferConvert)
 }
@@ -88,7 +89,7 @@ func (s *Server) xferRemoteAccounts(_ http.ResponseWriter, r *http.Request) (any
 	if err != nil {
 		return nil, err
 	}
-	var res rpc.XferRemoteAccounts
+	var res xfer.RemoteInfo
 	err = s.agentCall(r, rpc.MXferRemote, rpc.XferRemote{Remote: rem, Secret: in.Secret, AllowPrivate: in.AllowPrivate}, &res)
 	s.audit(r, "xfer.remote_list", rem.User+"@"+rem.Host, "", err == nil)
 	if err != nil {
@@ -130,7 +131,7 @@ func (s *Server) xferCopy(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, badField("bad_params", "accounts")
 	}
 	for _, a := range in.Accounts {
-		if _, err := xfer.PackCommand(a); err != nil {
+		if _, err := xfer.PackCommand(a, xfer.PackOptions{}); err != nil {
 			return nil, badField("invalid_username", "accounts")
 		}
 	}
