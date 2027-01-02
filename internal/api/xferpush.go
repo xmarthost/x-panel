@@ -156,7 +156,7 @@ func whmPkgacct(c *compatCall) (any, error) {
 	if err := compatRoot(c); err != nil {
 		return nil, err
 	}
-	l, err := store.Select[store.User](c.r.Context(), c.s.Store.DB, `SELECT * FROM users WHERE username=? AND role='user'`, c.arg("user"))
+	l, err := store.Select[store.User](c.r.Context(), c.s.Store.DB, `SELECT * FROM users WHERE username=? AND role IN ('user','reseller') AND system_user=1`, c.arg("user"))
 	if err != nil {
 		return nil, err
 	}
@@ -238,7 +238,7 @@ func (s *Server) xferPush(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	users := make([]store.User, 0, len(in.Accounts))
 	for _, n := range in.Accounts {
-		l, err := store.Select[store.User](r.Context(), s.Store.DB, `SELECT * FROM users WHERE username=? AND role='user'`, n)
+		l, err := store.Select[store.User](r.Context(), s.Store.DB, `SELECT * FROM users WHERE username=? AND role IN ('user','reseller') AND system_user=1`, n)
 		if err != nil {
 			return nil, err
 		}

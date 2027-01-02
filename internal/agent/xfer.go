@@ -304,6 +304,42 @@ func (a *Agent) xferRemote(ctx context.Context, p rpc.XferRemote) (xfer.RemoteIn
 	return info, nil
 }
 
+// xferLive lets the other server point an account at this one.
+func (a *Agent) xferLive(ctx context.Context, p rpc.XferLive) (rpc.XferLiveResult, error) {
+	res := rpc.XferLiveResult{Steps: []rpc.XferLiveStep{}}
+	cmd, err := xfer.LiveCommand(p.Live)
+	if err != nil {
+		return res, xferErr(err)
+	}
+	p.Remote.RemotePath = anyArchive
+	s, err := openSSH(ctx, p.Remote, p.Secret, p.AllowPrivate)
+	if err != nil {
+		return res, err
+	}
+	defer s.close()
+	if p.RootSecret != "" {
+		s.root = p.RootSecret
+	}
+	cctx, cancel := context.WithTimeout(ctx, 8*time.Minute)
+	defer cancel()
+	out, err := s.run(cctx, cmd)
+	out = strings.ToValidUTF8(strings.ReplaceAll(out, s.secret, "***"), "?")
+	log := []string{}
+	for _, l := range strings.Split(out, "\n") {
+		l = strings.TrimRight(l, "\r ")
+		if name, ok, is := xfer.LiveStep(l); is {
+			res.Steps = append(res.Steps, rpc.XferLiveStep{Name: name, OK: ok, Log: strings.Join(log[max(0, len(log)-40):], "\n")})
+			log = log[:0]
+		} else if l != "" && len(l) < 2000 {
+			log = append(log, l)
+		}
+	}
+	if err != nil && len(res.Steps) == 0 {
+		return res, err
+	}
+	return res, nil
+}
+
 func xferLogFile(archive string) string { return filepath.Join(xferDir, ".log-"+archive) }
 
 // xferLog reads the log of a fetch that is running.
@@ -360,7 +396,7 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 	if p.RootSecret != "" {
 		s.root = p.RootSecret
 	}
-	size, sum := int64(0), ""
+	size, sum, at := int64(0), "", int64(0)
 	if pack != "" {
 		pctx, cancel := context.WithTimeout(ctx, 5*time.Hour)
 		s.log = say
@@ -380,6 +416,10 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 		if err != nil || dir == "" {
 			return rpc.XferFetchResult{}, errf("xfer_pack_failed", "%s: %v", p.Pack, err)
 		}
+		if xfer.PackNone(out) {
+			return rpc.XferFetchResult{}, nil
+		}
+		at = xfer.PackTime(out)
 		s.r.RemotePath = dir + "/cpmove-" + p.Pack + ".tar.gz"
 		size, sum = xfer.PackSum(out)
 		if free := freeBytes(xferDir); size > 0 && free >= 0 {
@@ -425,7 +465,7 @@ func (a *Agent) xferFetch(ctx context.Context, p rpc.XferFetch) (rpc.XferFetchRe
 		return rpc.XferFetchResult{}, xferErr(err)
 	}
 	fmt.Fprintf(say, "Copied to “%s”.\n", dest)
-	return rpc.XferFetchResult{Bytes: fi.Size()}, nil
+	return rpc.XferFetchResult{Bytes: fi.Size(), At: at}, nil
 }
 
 // watchCopy writes how far a download is until the returned function is called.
@@ -612,8 +652,10 @@ var nativeHash = regexp.MustCompile(`^\*[0-9A-F]{40}$`)
 func (a *Agent) xferSecrets(ctx context.Context, user string, man *xfer.Manifest) xfer.Secrets {
 	s := xfer.Secrets{Mail: map[string]string{}, DB: map[string]string{}, FTP: map[string]string{}, Certs: map[string]string{}}
 	for _, l := range fileLines(shadowFile) {
-		if f := strings.SplitN(l, ":", 3); len(f) == 3 && f[0] == user && systemHash.MatchString(f[1]) {
-			s.Account = f[1]
+		if f := strings.SplitN(l, ":", 3); len(f) == 3 && f[0] == user {
+			if h := strings.TrimLeft(f[1], "!"); systemHash.MatchString(h) { // "!": the logins are off
+				s.Account = h
+			}
 		}
 	}
 	names := map[string]bool{}
@@ -1065,7 +1107,7 @@ func (a *Agent) xferCPanel(ctx context.Context, w *xfer.Writer, e passwdEntry, p
 		if d.Kind == "sub" || validate.Domain(d.Name) != nil || a.mustOwn(kindMail, d.Name, p.User) != nil {
 			continue
 		}
-		if b, err := os.ReadFile(filepath.Join(DKIMDir, d.Name+"."+DKIMSelector+".key")); err == nil {
+		if b, err := os.ReadFile(dkimFile(d.Name, dkimInUse(d.Name))); err == nil {
 			sec.DKIM[d.Name] = pkcs1(b)
 		}
 	}

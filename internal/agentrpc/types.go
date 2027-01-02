@@ -69,7 +69,8 @@ const (
 	MDNSRRSetDelete    = "dns.rrset.delete"
 	MMailDomainOn      = "mail.domain.enable"
 	MMailDomainOff     = "mail.domain.disable"
-	MMailDKIMKey       = "mail.dkim.key" // the DKIM key of an own mail domain (made when it is missing)
+	MMailDKIMImport    = "mail.dkim.import" // sign the mail of an own domain with the key it had on another server
+	MMailDKIMKey       = "mail.dkim.key"    // the DKIM key of an own mail domain (made when it is missing)
 	MMailboxCreate     = "mail.box.create"
 	MMailboxDelete     = "mail.box.delete"
 	MMailboxPassword   = "mail.box.password"
@@ -395,6 +396,14 @@ type DKIMKeyReq struct {
 	User    string `json:"user"`
 	Domain  string `json:"domain"`
 	Private bool   `json:"private,omitempty"`
+}
+
+// DKIMImport: Selector is "default" (a WHM server) or "xpanel".
+type DKIMImport struct {
+	User     string `json:"user"`
+	Domain   string `json:"domain"`
+	Selector string `json:"selector"`
+	Key      string `json:"key"` // PEM
 }
 
 type DKIMKey struct {

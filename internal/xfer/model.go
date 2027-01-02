@@ -81,7 +81,7 @@ type Secrets struct {
 	FTP     map[string]string `json:"ftp,omitempty"`     // FTP login → hash
 	Certs   map[string]string `json:"certs,omitempty"`   // domain → key, certificate and chain (PEM)
 	PG      map[string]string `json:"pg,omitempty"`      // PostgreSQL user → md5… or SCRAM-SHA-256$…
-	DKIM    map[string]string `json:"dkim,omitempty"`    // domain → signing key (PEM); only written into cpmove archives
+	DKIM    map[string]string `json:"dkim,omitempty"`    // domain → signing key (PEM); only in cpmove archives
 }
 
 // Limitset holds package limits of the source; -1 = unlimited.
@@ -290,7 +290,7 @@ func wantMeta(name string) bool {
 	}
 	if rel == ManifestName || rel == listsName || strings.HasPrefix(rel, "mail/") || strings.HasPrefix(rel, "dnszones/") ||
 		strings.HasPrefix(rel, "cp/") || strings.HasPrefix(rel, "userdata/") || strings.HasPrefix(rel, "va/") ||
-		strings.HasPrefix(rel, "cron/") || strings.HasPrefix(rel, "apache_tls/") || rel == secretsName ||
+		strings.HasPrefix(rel, "cron/") || strings.HasPrefix(rel, "apache_tls/") || strings.HasPrefix(rel, "domainkeys/private/") || rel == secretsName ||
 		rel == "shadow" || rel == "quota" || rel == "mysql.sql" || rel == "mysql.sql-auth.json" || rel == "proftpdpasswd" ||
 		strings.HasPrefix(rel, "sslcerts/") || strings.HasPrefix(rel, "sslkeys/") || strings.HasPrefix(rel, "ssl/") ||
 		rel == "version" || rel == "pam/passwd" || rel == "hestia/user.conf" {

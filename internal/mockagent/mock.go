@@ -297,6 +297,10 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 		b := make([]byte, 270)
 		rand.Read(b)
 		out = rpc.MailDomainResult{DKIMSelector: "xpanel", DKIMRecord: "v=DKIM1; k=rsa; p=" + base64.StdEncoding.EncodeToString(b)}
+	case rpc.MMailDKIMImport:
+		var p rpc.DKIMImport
+		conv(params, &p)
+		out = rpc.DKIMKey{Selector: p.Selector, Record: "v=DKIM1; k=rsa; p=aW1wb3J0ZWQ="}
 	case rpc.MMailDKIMKey:
 		var p rpc.DKIMKeyReq
 		conv(params, &p)
@@ -618,7 +622,7 @@ func (m *Mock) Call(ctx context.Context, method string, params any, result any) 
 			return err
 		}
 		out = r
-	case rpc.MXferList, rpc.MXferAnalyse, rpc.MXferDelete, rpc.MXferFetch, rpc.MXferRestoreHome, rpc.MXferRestoreDB, rpc.MXferExport, rpc.MXferPassword, rpc.MXferUpload, rpc.MXferRemote, rpc.MXferLog, rpc.MXferPush: // v0.4 xfer
+	case rpc.MXferList, rpc.MXferAnalyse, rpc.MXferDelete, rpc.MXferFetch, rpc.MXferRestoreHome, rpc.MXferRestoreDB, rpc.MXferExport, rpc.MXferPassword, rpc.MXferUpload, rpc.MXferRemote, rpc.MXferLog, rpc.MXferPush, rpc.MXferLive: // v0.4 xfer
 		r, err := m.mockXfer(method, params)
 		if err != nil {
 			return err

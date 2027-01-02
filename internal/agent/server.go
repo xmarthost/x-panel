@@ -279,6 +279,7 @@ func (a *Agent) register() map[string]handler {
 		rpc.MDNSRRSetDelete:    bind(a.dnsRRSetDelete),
 		rpc.MMailDomainOn:      bind(a.mailDomainEnable),
 		rpc.MMailDKIMKey:       bind(a.mailDKIMKey),
+		rpc.MMailDKIMImport:    bind(a.mailDKIMImport),
 		rpc.MMailDomainOff:     bind(a.mailDomainDisable),
 		rpc.MMailboxCreate:     bind(a.mailboxCreate),
 		rpc.MMailboxDelete:     bind(a.mailboxDelete),
@@ -315,8 +316,8 @@ func (a *Agent) register() map[string]handler {
 		rpc.MBackupCredsExport: bind(a.backupCredsExport), // v0.4 backup_creds.go
 		rpc.MBackupCredsLoad:   bind(a.backupCredsLoad),
 		rpc.MBackupForget:      bind(a.backupForget),
-		rpc.MProvidersDetect:   bind(a.providersDetect),                                                                                                                                                                                                                                                                                                                                                                                                                           // v0.4 inventory
-		rpc.MXferList:          bind(a.xferList), rpc.MXferAnalyse: bind(a.xferAnalyse), rpc.MXferFetch: bind(a.xferFetch), rpc.MXferDelete: bind(a.xferDelete), rpc.MXferRestoreHome: bind(a.xferRestoreHome), rpc.MXferRestoreDB: bind(a.xferRestoreDB), rpc.MXferExport: bind(a.xferExport), rpc.MXferPassword: bind(a.xferPassword), rpc.MXferUpload: bind(a.xferUpload), rpc.MXferRemote: bind(a.xferRemote), rpc.MXferLog: bind(a.xferLog), rpc.MXferPush: bind(a.xferPush), // v0.4 xfer.go
+		rpc.MProvidersDetect:   bind(a.providersDetect),                                                                                                                                                                                                                                                                                                                                                                                                                                                            // v0.4 inventory
+		rpc.MXferList:          bind(a.xferList), rpc.MXferAnalyse: bind(a.xferAnalyse), rpc.MXferFetch: bind(a.xferFetch), rpc.MXferDelete: bind(a.xferDelete), rpc.MXferRestoreHome: bind(a.xferRestoreHome), rpc.MXferRestoreDB: bind(a.xferRestoreDB), rpc.MXferExport: bind(a.xferExport), rpc.MXferPassword: bind(a.xferPassword), rpc.MXferUpload: bind(a.xferUpload), rpc.MXferRemote: bind(a.xferRemote), rpc.MXferLog: bind(a.xferLog), rpc.MXferPush: bind(a.xferPush), rpc.MXferLive: bind(a.xferLive), // v0.4 xfer.go
 	}
 }
 

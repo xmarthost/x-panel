@@ -2,6 +2,25 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.11.0 — 2027-01-02 (unsigned test release)
+
+### Added
+- Transfer Tool: "Live Transfer". Once an account works here, the other server points its DNS zones to this one, passes visitors and mail on, and turns the logins of the old account off. Mail that arrived there during the copy is fetched.
+- Three ways to treat an account that exists: do not overwrite, overwrite, overwrite with delete.
+- "Restricted Restore" for accounts of a server you do not trust.
+- Resellers keep their privileges.
+- All options of an account are in one panel, and can be applied to the other selected accounts. The summary lists every warning.
+- DKIM keys come along, under the name they are published with. Mail of domains with DNS elsewhere keeps its valid signature.
+
+### Fixed
+- Accounts of resellers could not be packed.
+- A transfer with "low priority" or without the home directory was refused.
+- An account whose logins are off lost its password in a transfer.
+- An account that is a reseller here could not be overwritten. With "Overwrite with Delete" it keeps its accounts and packages.
+
+### Known limits
+- Live Transfer from a WHM server has not been tested on a real one yet.
+
 ## 1.10.3 — 2027-01-02 (unsigned test release)
 
 ### Added

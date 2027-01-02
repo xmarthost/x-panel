@@ -4,7 +4,8 @@
 	import { t } from '$lib/i18n/index.js';
 	let { o = $bindable(), remote = false } = $props();
 	let packages = $state([]);
-	const PARTS = ['home', 'databases', 'mail', 'dns', 'ftp', 'cron', 'ssl'];
+	// with remote the DNS zones have a switch of their own
+	let PARTS = $derived(remote ? ['home', 'databases', 'mail', 'ftp', 'cron', 'ssl', 'reseller'] : ['home', 'databases', 'mail', 'dns', 'ftp', 'cron', 'ssl']);
 	api.get('/admin/packages').then((p) => (packages = Array.isArray(p) ? p : (p.packages ?? p.items ?? []))).catch(() => {});
 </script>
 

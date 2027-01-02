@@ -59,6 +59,10 @@ func (s *Server) xferMailMore(ctx context.Context, u *store.User, m *xfer.Model,
 				continue
 			}
 		}
+		if rep.merge && s.xferHasFilter(ctx, u.ID, id, f.Name) {
+			rep.add("filter", item, "skipped", "a filter with this name is here already")
+			continue
+		}
 		_, err := s.saveMailFilter(nil, asUser(ctx, u, FilterReq{MailboxID: id, Name: f.Name, Rules: f.Rules, Actions: f.Actions}))
 		if err == nil && f.Note != "" {
 			rep.add("filter", item, "action_required", f.Note)
@@ -71,6 +75,10 @@ func (s *Server) xferMailMore(ctx context.Context, u *store.User, m *xfer.Model,
 		owner := l.Owner
 		if owner == "" {
 			owner = u.Email
+		}
+		if id, _ := s.xferHas(ctx, rep, "mailing_lists", "address", l.Address, u.ID); id != 0 {
+			rep.add("mailing_list", l.Address, "skipped", "the list is here already")
+			continue
 		}
 		out, err := s.createMailingList(nil, asUser(ctx, u, MailingListReq{Name: name, Domain: dom, Owner: owner, Private: l.Private}))
 		if err != nil {

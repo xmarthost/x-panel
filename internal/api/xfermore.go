@@ -213,6 +213,9 @@ func (s *Server) runXferCopy(ctx context.Context, j *jobs.Job) (any, error) {
 }
 
 func (s *Server) xferOptions(ctx context.Context, in *XferImportReq) error {
+	if in.Merge && !in.Overwrite {
+		return badField("bad_params", "merge")
+	}
 	if in.ARecords != "" && in.ARecords != "all" && in.ARecords != "basic" {
 		return badField("bad_params", "a_records")
 	}
@@ -399,6 +402,10 @@ func (s *Server) xferAccountPassword(ctx context.Context, u *store.User, sec xfe
 			panel = sec.Account
 		}
 	}
+	if panel == "" && rep.merge {
+		rep.add("account", u.Username, "ok", "keeps the password it has here")
+		return
+	}
 	if panel == "" {
 		rep.add("account", u.Username, "action_required", "created with a random password; set a new password for the account")
 		return
@@ -433,7 +440,11 @@ func (s *Server) xferMainDomain(ctx context.Context, u *store.User, id int64, ro
 func (s *Server) xferDBUsers(ctx context.Context, u *store.User, m *xfer.Model, sec xfer.Secrets, dbs map[string]xferDB, rep *XferReport) {
 	for _, x := range m.DBUsers {
 		r := asUser(ctx, u, nil)
-		id, name, err := s.newDBUser(r, xferShort(m, x.Name), xferPassword())
+		id, name := s.xferHas(ctx, rep, "db_users", "name", s.prefixed(u, xferShort(m, x.Name)), u.ID)
+		err := error(nil)
+		if id == 0 {
+			id, name, err = s.newDBUser(r, xferShort(m, x.Name), xferPassword())
+		}
 		if err != nil {
 			rep.add("database_user", x.Name, "failed", errCode(err))
 			continue
@@ -476,12 +487,17 @@ func (s *Server) xferFTP(ctx context.Context, u *store.User, m *xfer.Model, sec 
 		if x.QuotaMB > 0 {
 			q = LimitOf(x.QuotaMB)
 		}
-		if _, err := s.createFTP(nil, asUser(ctx, u, FTPReq{Login: local, Domain: dom, Password: xferPassword(), Dir: x.Dir, QuotaMB: q})); err != nil {
+		had, _ := s.xferHas(ctx, rep, "ftp_accounts", "login", x.Login, u.ID)
+		if had != 0 {
+			// only its password is renewed
+		} else if _, err := s.createFTP(nil, asUser(ctx, u, FTPReq{Login: local, Domain: dom, Password: xferPassword(), Dir: x.Dir, QuotaMB: q})); err != nil {
 			rep.add("ftp", x.Login, "failed", errCode(err))
 			continue
 		}
 		if h := sec.FTP[x.Login]; h != "" && s.Agent.Call(ctx, rpc.MXferPassword, rpc.XferPassword{User: u.Username, Kind: "ftp", Name: x.Login, Hash: h}, nil) == nil {
 			rep.add("ftp", x.Login, "ok", "password kept")
+		} else if h == "" && had != 0 {
+			rep.add("ftp", x.Login, "ok", "keeps the password it has here")
 		} else {
 			rep.add("ftp", x.Login, "action_required", "created with a random password; set a new password")
 		}
@@ -490,6 +506,9 @@ func (s *Server) xferFTP(ctx context.Context, u *store.User, m *xfer.Model, sec 
 
 func (s *Server) xferCron(ctx context.Context, u *store.User, m *xfer.Model, rep *XferReport) {
 	for _, c := range m.Cron {
+		if rep.merge && s.count(`SELECT COUNT(*) FROM cron_jobs WHERE user_id=? AND command=? AND minute=? AND hour=? AND dom=? AND month=? AND dow=?`, u.ID, c.Command, c.Schedule[0], c.Schedule[1], c.Schedule[2], c.Schedule[3], c.Schedule[4]) > 0 {
+			continue
+		}
 		_, err := s.createCron(nil, asUser(ctx, u, CronReq{Minute: c.Schedule[0], Hour: c.Schedule[1], Dom: c.Schedule[2], Month: c.Schedule[3], Dow: c.Schedule[4], Command: c.Command}))
 		s.xferStep(rep, "cron", trunc(c.Command, 80), err)
 	}
@@ -592,7 +611,7 @@ func (s *Server) xferOverwrite(ctx context.Context, actor *store.User, m *xfer.M
 	} else if err != nil {
 		return err
 	}
-	if old.Role != "user" {
+	if old.Role != "user" && old.Role != "reseller" || !old.SystemUser {
 		return conflict("xfer_conflict")
 	}
 	for _, d := range m.Domains {
@@ -602,6 +621,11 @@ func (s *Server) xferOverwrite(ctx context.Context, actor *store.User, m *xfer.M
 	}
 	if len(rep.Conflicts) > 0 {
 		return conflict("xfer_conflict")
+	}
+	if old.Role == "reseller" {
+		if err := s.xferKeepOwned(ctx, actor, &old, rep); err != nil {
+			return err
+		}
 	}
 	err = s.TerminateAccount(ctx, &old)
 	s.auditSystem("account.terminate", old.Username, "replaced by "+m.Format+" archive", err == nil)

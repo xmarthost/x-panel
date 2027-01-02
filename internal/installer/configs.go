@@ -623,11 +623,12 @@ func (in *Installer) cfgRspamd(ctx context.Context) error {
 enabled = true;
 path = "%s/$domain.$selector.key";
 selector = "%s";
+selector_map = "%s/selectors.map";
 allow_username_mismatch = true;
 use_domain = "header";
 sign_authenticated = true;
 sign_local = true;
-`, agent.DKIMDir, agent.DKIMSelector),
+`, agent.DKIMDir, agent.DKIMSelector, agent.DKIMDir),
 		"/etc/rspamd/local.d/redis.conf":            "servers = \"127.0.0.1\";\n",
 		"/etc/rspamd/local.d/milter_headers.conf":   "use = [\"x-spamd-bar\", \"x-spam-level\", \"authentication-results\"];\n",
 		"/etc/rspamd/local.d/actions.conf":          "reject = 15;\nadd_header = 6;\ngreylist = 4;\n",

@@ -89,9 +89,11 @@ func fakeXfer(method string, b []byte) (any, bool, error) {
 	case rpc.MXferDelete:
 		return rpc.Empty{}, true, nil
 	case rpc.MXferRemote:
-		return xfer.ParseScan("XPHOST old.e2e.test\nXPVER 11.136.0.1\nXPUSERS\ncarol:DNS=carol.test\ndave:DNS=dave.test\ndave:OWNER=root\n" +
+		return xfer.ParseScan("XPHOST old.e2e.test\nXPVER 11.136.0.1\nXPUSERS\ncarol:DNS=carol.test\ndave:DNS=dave.test\ndave:OWNER=root\nXPRES dave:create-acct,kill-acct,bogus\n" +
 			`XPPKG {"data":{"pkg":[{"name":"gold","QUOTA":"unlimited","MAXSQL":5,"FEATURELIST":"default"}]}}` + "\n" +
 			`XPHULKwhite {"data":{"ips_in_list":{"198.51.100.9":"office"}}}` + "\nXPEND\n"), true, nil
+	case rpc.MXferLive:
+		return rpc.XferLiveResult{Steps: []rpc.XferLiveStep{{Name: "dns", OK: true, Log: "swapped"}, {Name: "mail", OK: true}, {Name: "proxy"}, {Name: "logins", OK: true}}}, true, nil
 	case rpc.MXferLog:
 		return rpc.XferLogResult{}, true, nil
 	}
@@ -114,6 +116,7 @@ func writeCpmove(t *testing.T, dir, user, domain string) string {
 		{r + "etc/" + domain + "/passwd", "info:x:1000:1000::/home/" + user + "/mail/" + domain + "/info:/home/" + user + "\n"},
 		{r + "cron/" + user, "* * * * * true\n"},
 		{r + "quota", "500\n"},
+		{r + "domainkeys/private/" + domain, "-----BEGIN RSA PRIVATE KEY-----\nx\n-----END RSA PRIVATE KEY-----\n"},
 		{r + "shadow", testCrypt},
 		{r + "proftpdpasswd", "dev@" + domain + ":" + testCrypt + ":1:1:" + user + ":/home/" + user + "/public_html/dev:/bin/ftpsh\n"},
 		{r + "mysql.sql", "GRANT USAGE ON *.* TO '" + user + "_u'@'localhost' IDENTIFIED BY PASSWORD '*" + strings.Repeat("C", 40) + "';\nGRANT ALL PRIVILEGES ON `" + user + "\\_wp`.* TO '" + user + "_u'@'localhost';\n"},
@@ -457,6 +460,98 @@ func TestXferOverwrite(t *testing.T) {
 	// a domain of someone else keeps both accounts as they are
 	if st := run("carol", "dave.test"); st != "failed" || e.srv.count(`SELECT COUNT(*) FROM users WHERE username='carol'`) != 1 {
 		t.Fatalf("conflict ignored: %s", st)
+	}
+}
+
+// Overwrite without delete keeps the account, and Live Transfer ends the work
+// of the other server.
+func TestXferMergeAndLive(t *testing.T) {
+	xferFakeDir = t.TempDir()
+	t.Cleanup(func() { xferFakeDir = "" })
+	xferPackSource = func(user string) []byte {
+		dir := t.TempDir()
+		b, _ := os.ReadFile(filepath.Join(dir, writeCpmove(t, dir, user, user+".test")))
+		return b
+	}
+	e := newEnv(t)
+	withSecrets(t, e)
+	as := mustLoginAdmin(t, e)
+	const base = "/api/v1/admin/xfer/sessions"
+	run := func(restricted bool, l ...XferItemReq) map[string]any {
+		t.Helper()
+		_, b := as.call("POST", base, XferSessionReq{Server: XferRemoteReq{Host: "old.e2e.test", Port: 22, User: "root", Auth: "password", Secret: "s3cret-pw"}, Options: XferSessionOpts{Restricted: restricted}})
+		id, _ := b["id"].(string)
+		if c, b := as.call("POST", base+"/"+id+"/start", XferStartReq{Accounts: l}); c != 200 {
+			t.Fatalf("start: %d %v", c, b)
+		}
+		e.runJobs()
+		_, m := as.call("GET", base+"/"+id, nil)
+		return m
+	}
+	text := func(m map[string]any, n int) string {
+		_, lg := as.call("GET", base+"/"+fmt.Sprint(m["id"])+"/log?phase=restore&item="+fmt.Sprint(dig(m, "items", n, "id")), nil)
+		raw, _ := json.Marshal(lg["lines"])
+		return string(raw)
+	}
+	m := run(true, XferItemReq{Username: "dave", Options: XferImportReq{Live: true}})
+	if lg := text(m, 0); !strings.Contains(lg, "parked-dave.test” was not taken over") || !strings.Contains(lg, "send") {
+		t.Errorf("restricted: %s", lg)
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM cron_jobs`) + e.srv.count(`SELECT COUNT(*) FROM users WHERE role='reseller'`) + e.srv.count(`SELECT COUNT(*) FROM domains WHERE name='parked-dave.test'`); n != 0 {
+		t.Errorf("restricted: %d things too many", n)
+	}
+	var dk rpc.DKIMImport
+	if l := e.ag.find(rpc.MMailDKIMImport); len(l) != 1 || json.Unmarshal(l[0].Params, &dk) != nil || dk.Domain != "dave.test" || dk.Selector != "default" || !strings.Contains(dk.Key, "PRIVATE KEY") {
+		t.Errorf("DKIM key: %+v", dk)
+	}
+	calls := e.ag.find(rpc.MXferLive)
+	var p rpc.XferLive
+	if len(calls) != 1 || json.Unmarshal(calls[0].Params, &p) != nil || p.Live.User != "dave" || p.Live.Domain != "dave.test" || !p.Live.DNS || p.Live.To == "" || len(p.Live.NS) < 2 || p.Secret != "s3cret-pw" {
+		t.Fatalf("live: %+v", p)
+	}
+	if got := dig(m, "items", 0, "restore"); got != "warnings" { // the visitors were not sent on
+		t.Errorf("restore %v", got)
+	}
+	warn, _ := dig(m, "items", 0, "notes").([]any)
+	if len(warn) == 0 || !strings.Contains(fmt.Sprint(warn), "Visitors who still come there get the old site") {
+		t.Errorf("notes: %v", warn)
+	}
+	var before int64
+	_ = e.srv.Store.DB.QueryRow(`SELECT id FROM users WHERE username='dave'`).Scan(&before)
+	_ = e.srv.Store.Set(movedKey(before), "1")
+	for range 2 { // the second time everything is here already
+		m = run(false, XferItemReq{Username: "dave", Options: XferImportReq{Overwrite: true, Merge: true, SkipDNS: true}})
+		if st := dig(m, "items", 0, "restore"); st == "failed" || strings.Contains(text(m, 0), "Failed:") {
+			t.Fatalf("merge: %v %s", st, text(m, 0))
+		}
+	}
+	if e.srv.count(`SELECT COUNT(*) FROM users WHERE username='dave' AND id=? AND role='reseller'`, before) != 1 {
+		t.Error("the account was not kept or is no reseller")
+	}
+	if e.srv.Store.Get(movedKey(before), "") != "" {
+		t.Error("the logins are still off")
+	}
+	if n := e.srv.count(`SELECT COUNT(*) FROM cron_jobs WHERE user_id=?`, before); n != 1 {
+		t.Errorf("%d cron jobs", n)
+	}
+	var privs string
+	_ = e.srv.Store.DB.QueryRow(`SELECT privs FROM reseller_limits WHERE user_id=?`, before).Scan(&privs)
+	if privs != `["create-acct","kill-acct"]` {
+		t.Errorf("privileges %s", privs)
+	}
+	if len(e.ag.find(rpc.MXferLive)) != 1 {
+		t.Error("the other server was changed without Live Transfer")
+	}
+	// a reseller deleted and made again keeps its accounts and packages
+	sub := e.tenant("subacct", "sub.test").ID
+	e.srv.Store.DB.Exec(`UPDATE users SET owner_id=? WHERE id=?`, before, sub)
+	e.srv.Store.DB.Exec(`INSERT INTO packages(name,owner_id,created_at) VALUES('dave_p',?,1)`, before)
+	m = run(false, XferItemReq{Username: "dave", Options: XferImportReq{Overwrite: true, SkipDNS: true}})
+	if e.srv.count(`SELECT COUNT(*) FROM users s JOIN users d ON d.id=s.owner_id WHERE s.username='subacct' AND d.username='dave' AND d.role='reseller' AND d.id<>?`, before) != 1 ||
+		e.srv.count(`SELECT COUNT(*) FROM packages p JOIN users d ON d.id=p.owner_id WHERE p.name='dave_p' AND d.username='dave'`) != 1 {
+		var q [4]any
+		_ = e.srv.Store.DB.QueryRow(`SELECT (SELECT owner_id FROM users WHERE username='subacct'),(SELECT id FROM users WHERE username='dave'),(SELECT role FROM users WHERE username='dave'),(SELECT owner_id FROM packages WHERE name='dave_p')`).Scan(&q[0], &q[1], &q[2], &q[3])
+		t.Errorf("owned by the reseller: %v (before %d) %v", q, before, dig(m, "items", 0, "notes"))
 	}
 }
 

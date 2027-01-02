@@ -39,7 +39,7 @@ var accountField = map[string]struct {
 	rpc.MDBRevoke: {"owner", false}, rpc.MDBSizes: {"prefix", false},
 	rpc.MDNSZoneCreate: {"owner", false}, rpc.MDNSZoneDelete: {"owner", false}, rpc.MDNSZoneGet: {"owner", false},
 	rpc.MDNSRRSetReplace: {"owner", false}, rpc.MDNSRRSetDelete: {"owner", false},
-	rpc.MMailDomainOn: {"user", false}, rpc.MMailDomainOff: {"user", false}, rpc.MMailDKIMKey: {"user", false},
+	rpc.MMailDomainOn: {"user", false}, rpc.MMailDomainOff: {"user", false}, rpc.MMailDKIMKey: {"user", false}, rpc.MMailDKIMImport: {"user", false},
 	rpc.MMailboxCreate: {"user", false}, rpc.MMailboxDelete: {"user", false}, rpc.MMailboxPassword: {"user", false},
 	rpc.MMailboxQuota: {"user", false}, rpc.MMailboxRestrict: {"user", false}, rpc.MMailUnhold: {"user", false}, rpc.MMailForwardSet: {"owner", false}, rpc.MMailForwardDel: {"owner", false},
 	rpc.MMailUsage: {"user", false},
@@ -67,7 +67,7 @@ var gateExempt = map[string]string{
 	rpc.MAccountTerminate:  "own not_managed check (homeAny + isManaged)",
 	rpc.MAccountQuotaBatch: "checks every item with managedHome",
 	rpc.MProvidersDetect:   "server (read-only component inventory, no parameters)",
-	rpc.MXferList:          "server (admin xfer directory)", rpc.MXferAnalyse: "server (read-only parse of an archive in the xfer directory)", rpc.MXferFetch: "server (download into the xfer directory, SSRF-guarded)", rpc.MXferDelete: "server (xfer directory)", rpc.MXferUpload: "server (xfer directory)", rpc.MXferPush: "server (sends an archive of the xfer directory to a server the administrator names, SSRF-guarded)", rpc.MXferRemote: "server (describes another server and its accounts, SSRF-guarded)", rpc.MXferLog: "server (log of a fetch in the xfer directory)", // v0.4 xfer.go
+	rpc.MXferList:          "server (admin xfer directory)", rpc.MXferAnalyse: "server (read-only parse of an archive in the xfer directory)", rpc.MXferFetch: "server (download into the xfer directory, SSRF-guarded)", rpc.MXferDelete: "server (xfer directory)", rpc.MXferUpload: "server (xfer directory)", rpc.MXferPush: "server (sends an archive of the xfer directory to a server the administrator names, SSRF-guarded)", rpc.MXferRemote: "server (describes another server and its accounts, SSRF-guarded)", rpc.MXferLive: "server (runs fixed commands on a server the administrator names, SSRF-guarded)", rpc.MXferLog: "server (log of a fetch in the xfer directory)", // v0.4 xfer.go
 	rpc.MDNSZoneList: "server (read-only list of zones)", rpc.MDNSZonePurge: "refuses a zone that has an owner", // v1.2 v12_dns.go
 	rpc.MPGServer: "server (PostgreSQL install, access rules, superuser password)",
 	rpc.MPGStatus: "server (PostgreSQL presence/version, no parameters)", // v0.4 pg.go
@@ -117,6 +117,24 @@ var serverZoneMethods = map[string]bool{rpc.MDNSZoneCreate: true, rpc.MDNSZoneDe
 
 // ---- R2-WB-7: strict parameter decoding ----------------------------------------
 
+// jsonKeys collects the keys of a struct and of the ones embedded in it.
+func jsonKeys(t reflect.Type, known map[string]bool) {
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		tag := strings.Split(f.Tag.Get("json"), ",")[0]
+		if tag == "" && f.Anonymous && f.Type.Kind() == reflect.Struct {
+			jsonKeys(f.Type, known)
+			continue
+		}
+		if tag == "" {
+			tag = f.Name
+		}
+		if tag != "-" {
+			known[tag] = true
+		}
+	}
+}
+
 // strictKeys refuses keys that only match a struct field case-insensitively
 // ("USER" next to "user": the last one silently won) and duplicate keys.
 func strictKeys(raw json.RawMessage, t reflect.Type) error {
@@ -127,15 +145,7 @@ func strictKeys(raw json.RawMessage, t reflect.Type) error {
 		return nil
 	}
 	known := map[string]bool{}
-	for i := 0; i < t.NumField(); i++ {
-		tag := strings.Split(t.Field(i).Tag.Get("json"), ",")[0]
-		if tag == "" {
-			tag = t.Field(i).Name
-		}
-		if tag != "-" {
-			known[tag] = true
-		}
-	}
+	jsonKeys(t, known)
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	tok, err := dec.Token()
 	if err != nil {

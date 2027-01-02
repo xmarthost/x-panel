@@ -9,7 +9,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	let s = $state({ host: '', port: 22, user: '', auth: 'password', secret: '', allow_private: false });
 	let login = $state('root'), esc = $state('su'), root = $state(''), keep = $state(false), adv = $state(false), busy = $state(false);
-	let o = $state({ compressed: true, low_priority: false, transfers: 1, restores: 1 });
+	let o = $state({ compressed: true, low_priority: false, transfers: 4, restores: 2, restricted: false });
 	let servers = $state([]), linked = $state(0);
 	const load = () => api.get('/admin/xfer/servers').then((r) => { servers = r.servers; if (!servers.some((x) => x.id === linked)) linked = 0; }).catch(showErr);
 	load();
@@ -56,12 +56,15 @@
 		{#if esc === 'su' || s.auth === 'key'}<label class="f">{$t(esc === 'su' ? 'xfer.root_password' : 'xfer.sudo_password')}<input type="password" required={esc === 'su'} bind:value={root} autocomplete="new-password" /></label>{/if}
 	{:else}<label class="k"><input type="checkbox" bind:checked={keep} /> <span>{$t('xfer.link')}<small>{$t('xfer.link_h')}</small></span></label>{/if}
 	{/if}
+	<h2>{$t('xfer.security')}</h2>
+	<label class="k"><input type="checkbox" bind:checked={o.restricted} /> {$t('xfer.restricted')}</label>
+	<div class="callout note"><p><b>{$t('xfer.note')}:</b> {$t('xfer.restricted_h')}</p></div>
 	<h2>{$t('xfer.advanced')} <button type="button" class="btn sm" aria-expanded={adv} onclick={() => (adv = !adv)}>{$t(adv ? 'xfer.hide' : 'xfer.show')}</button></h2>
 	{#if adv}
-		<label class="f">{$t('xfer.transfers')}<select class="s" bind:value={o.transfers}>{#each [1, 2, 3, 4, 5, 6, 7, 8] as n}<option value={n}>{n}</option>{/each}</select></label>
-		<label class="f">{$t('xfer.restores')}<select class="s" bind:value={o.restores}>{#each [1, 2, 3, 4] as n}<option value={n}>{n}</option>{/each}</select></label>
-		<label class="k"><input type="checkbox" bind:checked={o.compressed} /> <span>{$t('xfer.compressed')}<small>{$t('xfer.compressed_h')}</small></span></label>
+				<label class="k"><input type="checkbox" bind:checked={o.compressed} /> <span>{$t('xfer.compressed')}<small>{$t('xfer.compressed_h')}</small></span></label>
 		<label class="k"><input type="checkbox" bind:checked={o.low_priority} /> <span>{$t('xfer.low')}<small>{$t('xfer.low_h')}</small></span></label>
+		<label class="f">{$t('xfer.transfers')}<input class="s" type="number" min="1" max="16" required bind:value={o.transfers} /></label>
+		<label class="f">{$t('xfer.restores')}<input class="s" type="number" min="1" max="8" required bind:value={o.restores} /></label>
 		{#if !linked}<label class="k"><input type="checkbox" bind:checked={s.allow_private} /> {$t('xfer.allow_private')}</label>{/if}
 	{/if}
 	<p><button class="btn primary" disabled={busy} aria-busy={busy}>{$t('xfer.scan')}</button></p>
@@ -72,6 +75,7 @@
 	h2 { font-size: 17px; font-weight: 400; margin: 26px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 	.f { display: grid; gap: 6px; max-width: 557px; margin-bottom: 16px; font-weight: 600; font-size: 13px; } .s { width: 166px; } p, b { font-size: 13.5px; }
 	.k { display: flex; gap: 8px; align-items: center; margin: 7px 0 10px; font-size: 13.5px; } .k small { display: block; color: var(--text-2); font-size: 12.5px; } .srv { display: flex; align-items: center; gap: 10px; }
+	.note p { margin: 0; } .note { border: 1px solid #f0c040; padding: 11px 14px; max-width: 900px; font-size: 13.5px; }
 	.stripe { height: 20px; border-radius: 4px; background: linear-gradient(45deg, rgba(255, 255, 255, 0.18) 25%, transparent 25% 50%, rgba(255, 255, 255, 0.18) 50% 75%, transparent 75%) 0 0 / 40px 40px var(--primary); animation: run 1.6s linear infinite; }
 	@keyframes run { from { background-position: 40px 0; } } @media (prefers-reduced-motion: reduce) { .stripe { animation: none; } }
 </style>

@@ -165,15 +165,27 @@ func whmMailDest(c *compatCall) (any, error) {
 		return nil, badField("invalid_mode", "mode")
 	}
 	names := c.s.mailDomainNames(c.r.Context(), u.ID)
-	for _, d := range names {
-		r := asUser(c.r.Context(), &u, EmailRoutingReq{Mode: mode})
-		rc := chi.NewRouteContext()
-		rc.URLParams.Add("domain", d)
-		if _, err := c.s.emailRoutingSet(nil, r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rc))); err != nil {
-			return nil, err
-		}
+	if err := c.s.mailRouting(c.r.Context(), &u, names, mode); err != nil {
+		return nil, err
 	}
 	return map[string]any{"domains": names, "mode": mode}, nil
+}
+
+func (s *Server) mailRouting(ctx context.Context, u *store.User, names []string, mode string) error {
+	for _, d := range names {
+		r := asUser(ctx, u, EmailRoutingReq{Mode: mode})
+		rc := chi.NewRouteContext()
+		rc.URLParams.Add("domain", d)
+		if _, err := s.emailRoutingSet(nil, r.WithContext(context.WithValue(r.Context(), chi.RouteCtxKey, rc))); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// xferMailHome keeps mail here again for an account that had moved away.
+func (s *Server) xferMailHome(ctx context.Context, u *store.User) error {
+	return s.mailRouting(ctx, u, s.mailDomainNames(ctx, u.ID), "auto")
 }
 
 // whmLogins turns the logins of an account off (off=1) or on again: panel,

@@ -3,10 +3,12 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
+	"github.com/xmarthost/x-panel/internal/xfer"
 )
 
 // The agent exposes a fixed set of typed actions; none may run an arbitrary shell command.
@@ -31,5 +33,15 @@ func TestUnknownFieldsRejected(t *testing.T) {
 	_, err := h(context.Background(), json.RawMessage(`{"user":"demo","cmd":"rm -rf /"}`))
 	if err == nil || !strings.Contains(err.Error(), "unknown field") {
 		t.Fatalf("expected unknown-field rejection, got %v", err)
+	}
+}
+
+// What a struct takes over from an embedded one is known too.
+func TestEmbeddedParameters(t *testing.T) {
+	for _, v := range []any{rpc.XferFetch{PackOptions: xfer.PackOptions{SkipHome: true, LowPriority: true, MailSince: 5}}, rpc.XferLive{XferRemote: rpc.XferRemote{Secret: "x"}}} {
+		raw, _ := json.Marshal(v)
+		if err := strictKeys(raw, reflect.TypeOf(v)); err != nil {
+			t.Errorf("%T: %v", v, err)
+		}
 	}
 }

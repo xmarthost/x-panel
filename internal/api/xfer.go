@@ -60,11 +60,18 @@ type XferImportReq struct {
 	MakePackage bool `json:"make_package"`
 	// ARecords says which address records of the old server get the address of this one:
 	// all (default) or basic (only the names every new zone has).
-	ARecords    string `json:"a_records"`
-	Overwrite   bool   `json:"overwrite"`    // terminate the account of the same name first
-	DedicatedIP *bool  `json:"dedicated_ip"` // absent: what the package says
-	Rename      string `json:"rename,omitempty"`
-	KeepArchive bool   `json:"keep_archive"` // remote transfers delete the archive after a complete import
+	ARecords  string `json:"a_records"`
+	Overwrite bool   `json:"overwrite"` // terminate the account of the same name first
+	// Merge with Overwrite keeps the account of the same name and writes over what it has.
+	Merge bool `json:"merge"`
+	// Live: afterwards the other server sends DNS, mail and visitors here (sessions only).
+	Live bool `json:"live"`
+	// Restricted takes over nothing that runs commands or adds domains or rights.
+	Restricted   bool   `json:"restricted"`
+	SkipReseller bool   `json:"skip_reseller"`
+	DedicatedIP  *bool  `json:"dedicated_ip"` // absent: what the package says
+	Rename       string `json:"rename,omitempty"`
+	KeepArchive  bool   `json:"keep_archive"` // remote transfers delete the archive after a complete import
 }
 
 type XferFetchReq struct {
@@ -129,9 +136,14 @@ type XferConflict struct {
 }
 
 func (s *Server) xferConflicts(ctx context.Context, m *xfer.Model) []XferConflict {
+	return s.xferConflictsBut(ctx, m, 0)
+}
+
+// xferConflictsBut leaves out what belongs to the account that is written over.
+func (s *Server) xferConflictsBut(ctx context.Context, m *xfer.Model, uid int64) []XferConflict {
 	out := []XferConflict{}
 	var n int
-	if _ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE username=?`, m.Account.Username).Scan(&n); n > 0 {
+	if _ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE username=? AND id<>?`, m.Account.Username, uid).Scan(&n); n > 0 {
 		out = append(out, XferConflict{Kind: "username", Value: m.Account.Username})
 	}
 	for _, rn := range s.reservedNames() {
@@ -141,14 +153,14 @@ func (s *Server) xferConflicts(ctx context.Context, m *xfer.Model) []XferConflic
 	}
 	for _, d := range m.Domains {
 		n = 0
-		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM domains WHERE name=?`, d.Name).Scan(&n)
+		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM domains WHERE name=? AND user_id<>?`, d.Name, uid).Scan(&n)
 		if n > 0 {
 			out = append(out, XferConflict{Kind: "domain", Value: d.Name})
 		}
 	}
 	for _, db := range m.Databases {
 		n = 0
-		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM databases WHERE name=?`, m.Account.Username+"_"+xferShort(m, db.Name)).Scan(&n)
+		_ = s.Store.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM databases WHERE name=? AND user_id<>?`, m.Account.Username+"_"+xferShort(m, db.Name), uid).Scan(&n)
 		if n > 0 {
 			out = append(out, XferConflict{Kind: "database", Value: db.Name})
 		}
@@ -386,6 +398,8 @@ type XferReport struct {
 	Warnings    []string          `json:"warnings"`
 	Conflicts   []XferConflict    `json:"conflicts,omitempty"`
 	log         *xferLogger
+	merge       bool // what the account has already is no error
+	owned       xferOwned
 }
 
 func (rep *XferReport) add(part, item, status, detail string) {
@@ -484,17 +498,30 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	log.line("ok", 1, fmt.Sprintf("%d domains, %d databases, %d email accounts, %d files", len(m.Domains), len(m.Databases)+len(m.PGDatabases), len(m.Mailboxes), m.Home.Files))
 	rep := &XferReport{log: log, Format: m.Format, Username: m.Account.Username, Steps: []XferStep{}, Unsupported: m.Unsupported, Warnings: m.Warnings}
 	_, _ = s.Store.DB.ExecContext(ctx, `UPDATE xfer_runs SET format=?, username=?, status='running' WHERE archive=? AND status='queued' AND kind='import'`, m.Format, m.Account.Username, in.Archive)
-	if in.Overwrite {
+	if in.Restricted {
+		in.SkipCron, in.SkipReseller = true, true
+		xferRestrict(m, rep)
+	}
+	old, err := s.xferOld(ctx, &in, m)
+	if err != nil {
+		return rep, err
+	}
+	rep.merge = old != nil
+	if in.Overwrite && old == nil {
 		if err := s.xferOverwrite(ctx, &actor, m, rep); err != nil {
 			return rep, err
 		}
 	}
-	if c := s.xferConflicts(ctx, m); len(c) > 0 {
+	oldID := int64(0)
+	if old != nil {
+		oldID = old.ID
+	}
+	if c := s.xferConflictsBut(ctx, m, oldID); len(c) > 0 {
 		rep.Conflicts = c
 		return rep, conflict("xfer_conflict")
 	}
 	pkgID := in.PackageID
-	if pkgID == 0 && in.MakePackage {
+	if old == nil && pkgID == 0 && in.MakePackage {
 		s.xferPackage(ctx, &actor, m, rep)
 	}
 	if pkgID == 0 {
@@ -507,12 +534,21 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	if !strings.Contains(email, "@") || len(email) > 254 {
 		email = ""
 	}
-	rep.begin("account", "Making the account “"+m.Account.Username+"” with the domain “"+m.Account.MainDomain+"” ...")
-	u, warns, err := s.CreateAccount(ctx, &actor, CreateAccountReq{Username: m.Account.Username, Domain: m.Account.MainDomain,
-		Password: xferPassword(), Email: email, PackageID: pkgID, DedicatedIP: in.DedicatedIP})
-	if err != nil {
-		rep.add("account", m.Account.Username, "failed", errCode(err))
-		return rep, err
+	u, warns := old, []Warning(nil)
+	if old != nil {
+		rep.begin("account", "Writing over the account “"+old.Username+"”; it keeps its package ...")
+		if err := s.xferRevive(ctx, old); err != nil {
+			rep.add("account", old.Username, "failed", errCode(err))
+			return rep, err
+		}
+	} else {
+		rep.begin("account", "Making the account “"+m.Account.Username+"” with the domain “"+m.Account.MainDomain+"” ...")
+		u, warns, err = s.CreateAccount(ctx, &actor, CreateAccountReq{Username: m.Account.Username, Domain: m.Account.MainDomain,
+			Password: xferPassword(), Email: email, PackageID: pkgID, DedicatedIP: in.DedicatedIP})
+		if err != nil {
+			rep.add("account", m.Account.Username, "failed", errCode(err))
+			return rep, err
+		}
 	}
 	rep.AccountID = u.ID
 	s.xferAccountPassword(ctx, u, an.Secrets, rep)
@@ -539,6 +575,10 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 			if d.DocRoot != "" && d.DocRoot != "public_html" || php != "" {
 				s.xferStep(rep, "domain", d.Name, s.xferMainDomain(ctx, u, mainID, d.DocRoot, php))
 			}
+			continue
+		}
+		if rep.merge && s.count(`SELECT COUNT(*) FROM domains WHERE name=? AND user_id=?`, d.Name, u.ID) > 0 {
+			rep.add("domain", d.Name, "ok", "is here already")
 			continue
 		}
 		req := DomainReq{Name: d.Name, Kind: d.Kind, DocRoot: d.DocRoot, PHPVersion: php}
@@ -573,6 +613,7 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 			s.xferStep(rep, "dns", z.Domain, s.xferZoneImport(ctx, u, z, oldIP, in.ARecords == "basic"))
 		}
 	}
+	s.xferDKIM(ctx, u, m, an.Secrets, rep)
 	// home directory
 	if !in.SkipHome && m.Home.Files > 0 {
 		rep.begin("home", "Restoring the files ...")
@@ -592,7 +633,11 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 		for _, d := range m.Databases {
 			short := xferShort(m, d.Name)
 			rep.begin("database", "Restoring the database “"+d.Name+"” ...")
-			dbID, name, err := s.newDatabase(asUser(ctx, u, nil), short)
+			dbID, name := s.xferHas(ctx, rep, "databases", "name", s.prefixed(u, short), u.ID)
+			err := error(nil)
+			if dbID == 0 {
+				dbID, name, err = s.newDatabase(asUser(ctx, u, nil), short)
+			}
 			if err != nil {
 				rep.add("database", d.Name, "failed", errCode(err))
 				continue
@@ -626,7 +671,11 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 			local, dom, _ := strings.Cut(mb.Address, "@")
 			req := MailboxReq{Local: local, Domain: dom, Password: xferPassword()}
 			req.QuotaMB = LimitOf(xferQuota(s.packageOf(ctx, u), mb.QuotaMB))
-			_, err := s.createMailbox(nil, asUser(ctx, u, req))
+			err := error(nil)
+			had, _ := s.xferHas(ctx, rep, "mailboxes", "email", mb.Address, u.ID)
+			if had == 0 {
+				_, err = s.createMailbox(nil, asUser(ctx, u, req))
+			}
 			switch {
 			case err != nil:
 				rep.add("mailbox", mb.Address, "failed", errCode(err))
@@ -638,6 +687,8 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 				} else {
 					rep.add("mailbox", mb.Address, "action_required", "created with a random password ("+errCode(herr)+"); set a new password")
 				}
+			case had != 0:
+				rep.add("mailbox", mb.Address, "ok", "keeps the password it has here")
 			default:
 				rep.add("mailbox", mb.Address, "action_required", "created with a random password (no password hash in the archive); set a new password")
 			}
@@ -645,6 +696,9 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 		for _, f := range m.Forwarders {
 			local, dom, _ := strings.Cut(f.From, "@")
 			for _, to := range f.To {
+				if rep.merge && s.count(`SELECT COUNT(*) FROM forwarders WHERE source=? AND destination=? AND user_id=?`, f.From, to, u.ID) > 0 {
+					continue
+				}
 				_, err := s.createForwarder(nil, asUser(ctx, u, ForwarderReq{Source: local, Domain: dom, Destination: to}))
 				s.xferStep(rep, "forwarder", f.From+" → "+to, err)
 			}
@@ -682,7 +736,7 @@ type xferExportPayload struct {
 
 func (s *Server) xferExport(w http.ResponseWriter, r *http.Request) (any, error) {
 	u, err := s.userByID(r.Context(), idParam(r, "id"))
-	if err != nil || u.Role != "user" {
+	if err != nil || u.Role != "user" && u.Role != "reseller" || !u.SystemUser {
 		return nil, notFound()
 	}
 	archive, format, whm := "xpanel-"+u.Username+"-"+time.Now().UTC().Format("20060102-150405")+".tar.gz", xfer.FormatXPanel, r.URL.Query().Get("format") == "whm"

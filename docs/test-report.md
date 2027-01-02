@@ -2,6 +2,21 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.11.0
+
+Two xPanel servers: a container as the other server, a VM that takes the accounts.
+
+| Check | Result | Notes |
+|---|---|---|
+| Transfer Tool of XHM next to the one of WHM: form, selection, options of an account, progress, summary | PASS | Compared by looking at both |
+| Live Transfer of three accounts at work: DNS, mail routing, logins off on the other server | PASS | |
+| Mail that arrives there while the account is copied | PASS | One message a second; fetched afterwards, 161 of 161 and none twice |
+| Overwrite (the account stays) twice in a row | PASS | |
+| A reseller | PASS | With 30 privileges. Failed before: accounts of resellers could not be packed |
+| Restricted Restore, Overwrite with Delete | PASS | An addon domain was left out; the account was made again |
+| DKIM key under `default` and under `xpanel`; the signature Rspamd makes | PASS | |
+| Live Transfer from a WHM server | NOT RUN | Needs the root password of that server |
+
 ## 1.10.3
 
 "WHM" is a WHM 138 server; the account was made for the test.
@@ -12,7 +27,7 @@ Results are PASS, FAIL, BLOCKED or NOT RUN.
 | WHM copies and restores an account | PASS | Website, MySQL with Urdu text, mailbox with a message, forwarder, subdomain, cron job and DNS zone were there; the packing took a second. With this code installed by hand |
 | The first copies | FAIL | WHM's own packing program needs files of DirectAdmin; then the MD5 checksum was missing. Both fixed |
 | `xferpoint`, `xfertool` with the arguments WHM uses: addresses, SPF and name servers of the zone, mail routing, logins off and on; the website keeps running | PASS | VM and unit tests |
-| Live Transfer from WHM with these two | NOT RUN | |
+| Live Transfer from WHM with these two | PASS | Test VPS: zone, mail routing and logins changed there |
 | Cron job with a percent sign in an archive for WHM | PASS | Unit test |
 
 ## 1.10.2

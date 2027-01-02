@@ -167,20 +167,23 @@ const (
 		`if [ -x $w ]; then echo "XPACCT $($w --output=json listaccts want=user,diskused,suspended 2>/dev/null | tr -d '\n')"; ` +
 		`echo "XPPKG $($w --output=json listpkgs 2>/dev/null | tr -d '\n')"; ` +
 		`for l in white black; do echo "XPHULK$l $($w --output=json read_cphulk_records list_name=$l 2>/dev/null | tr -d '\n')"; done; fi; ` +
-		`echo "XPSQL $(mysql --version 2>/dev/null | head -n 1)"; rpm -qa --qf 'XPEA %{NAME} %{VERSION}\n' 'ea-*' 2>/dev/null; echo XPEND`
+		`sed -n '/^[a-z]/s/^/XPRES /p' /var/cpanel/resellers 2>/dev/null; echo "XPSQL $(mysql --version 2>/dev/null | head -n 1)"; rpm -qa --qf 'XPEA %{NAME} %{VERSION}\n' 'ea-*' 2>/dev/null; echo XPEND`
 	packPrefix = "/home/xpanel-xfer."
 )
 
 var (
 	packUserRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
 	packOutRe  = regexp.MustCompile(`(?m)^XPDIR (/home/xpanel-xfer\.[A-Za-z0-9]{8})$`)
+	packAtRe   = regexp.MustCompile(`(?m)^XPAT ([0-9]{9,11})$`)
 	packSumRe  = regexp.MustCompile(`(?m)^XPSUM ([0-9]{1,18}) ([0-9a-f]{64})$`)
 )
 
 // PackOptions change how the other server packs an account.
 type PackOptions struct {
-	SkipHome    bool `json:"skip_home,omitempty"`
-	LowPriority bool `json:"low_priority,omitempty"`
+	// MailSince packs only the messages that arrived since then (seconds since 1970).
+	MailSince   int64 `json:"mail_since,omitempty"`
+	SkipHome    bool  `json:"skip_home,omitempty"`
+	LowPriority bool  `json:"low_priority,omitempty"`
 }
 
 // PackCommand lets the other server write an account archive into a new
@@ -189,6 +192,9 @@ func PackCommand(user string, o PackOptions) (string, error) {
 	if !packUserRe.MatchString(user) {
 		return "", errf(ErrRemoteInvalid, "account")
 	}
+	if o.MailSince > 0 {
+		return mailCommand(user, o.MailSince), nil
+	}
 	nice, flags := "", "--skipbwdata --skiplogs "
 	if o.LowPriority {
 		nice = "nice -n 19 "
@@ -196,7 +202,7 @@ func PackCommand(user string, o PackOptions) (string, error) {
 	if o.SkipHome {
 		flags += "--skiphomedir "
 	}
-	return `umask 077; echo; d=$(mktemp -d ` + packPrefix + `XXXXXXXX) || exit 3; echo "XPDIR $d"; ` +
+	return `umask 077; echo; d=$(mktemp -d ` + packPrefix + `XXXXXXXX) || exit 3; echo "XPDIR $d"; echo "XPAT $(date +%s)"; ` +
 		nice + `/scripts/pkgacct ` + flags + user + ` "$d" 2>&1; f="$d/cpmove-` + user + `.tar.gz"; ` +
 		`[ -s "$f" ] || exit 4; echo "XPSUM $(stat -c %s "$f") $(sha256sum < "$f" | cut -c1-64)"`, nil
 }
@@ -207,6 +213,90 @@ func PackDir(out string) string {
 		return m[1]
 	}
 	return ""
+}
+
+// PackTime finds when the other server began, by its own clock.
+func PackTime(out string) int64 {
+	if m := packAtRe.FindStringSubmatch(out); m != nil {
+		n, _ := strconv.ParseInt(m[1], 10, 64)
+		return n
+	}
+	return 0
+}
+
+// PackNone is what the other server says when there is no newer mail.
+func PackNone(out string) bool { return packNoneRe.MatchString(out) }
+
+var packNoneRe = regexp.MustCompile(`(?m)^XPNONE$`)
+
+// mailCommand packs the messages that arrived since then, in the layout of an
+// archive. Only mailboxes with a file for each message can be completed so.
+func mailCommand(user string, since int64) string {
+	return `umask 077; echo; d=$(mktemp -d ` + packPrefix + `XXXXXXXX) || exit 3; echo "XPDIR $d"; f="$d/cpmove-` + user + `.tar.gz"; ` +
+		`h=$(getent passwd ` + user + ` | cut -d: -f6); [ -d "$h/mail" ] && cd "$h" || { echo XPNONE; exit 0; }; ` +
+		`find mail -type f \( -path '*/cur/*' -o -path '*/new/*' \) -newermt @` + strconv.FormatInt(since, 10) + ` -print0 > "$d/list"; ` +
+		`[ -s "$d/list" ] || { echo XPNONE; exit 0; }; echo "Messages since then: $(tr -cd '\0' < "$d/list" | wc -c)"; ` +
+		`tar --null --no-recursion --ignore-failed-read --transform 's,^,cpmove-` + user + `/homedir/,' -czf "$f" -T "$d/list"; ` +
+		`[ -s "$f" ] || exit 4; echo "XPSUM $(stat -c %s "$f") $(sha256sum < "$f" | cut -c1-64)"`
+}
+
+// Live is what the other server does when its account works here: DNS, mail
+// and visitors go on to this server and nobody signs in there any more.
+type Live struct {
+	User      string   `json:"user"`
+	Domain    string   `json:"domain"`
+	From      string   `json:"from"` // the address the account has there
+	To        string   `json:"to"`
+	NS        []string `json:"ns"`
+	DNS       bool     `json:"dns"`
+	Suspended bool     `json:"suspended"` // its logins are off already
+}
+
+var liveStepRe = regexp.MustCompile(`^XPSTEP ([a-z]+) ([0-9]+)$`)
+
+// LiveStep reads the line that ends a step: its name and its exit status.
+func LiveStep(line string) (name string, ok, is bool) {
+	m := liveStepRe.FindStringSubmatch(line)
+	if m == nil {
+		return "", false, false
+	}
+	return m[1], m[2] == "0", true
+}
+
+// LiveCommand is that as one command. This panel has the plain form of
+// xferpoint, a WHM server does the same with two calls of xfertool. Only a WHM
+// server can pass on its visitors.
+func LiveCommand(o Live) (string, error) {
+	ip := func(v string) bool {
+		a := net.ParseIP(v)
+		return a != nil && a.To4() != nil && !strings.Contains(v, ":")
+	}
+	if !packUserRe.MatchString(o.User) || !hostRe.MatchString(o.Domain) || !ip(o.To) || o.From != "" && !ip(o.From) {
+		return "", errf(ErrRemoteInvalid, "account")
+	}
+	for _, n := range o.NS {
+		if !hostRe.MatchString(n) {
+			return "", errf(ErrRemoteInvalid, "name server")
+		}
+	}
+	ns := strings.Join(o.NS, " ")
+	c := `echo; u=` + o.User + `; to=` + o.To + `; t=/scripts/xfertool; w=/usr/local/cpanel/bin/whmapi1; x=0; [ -d /usr/local/xpanel ] && x=1; `
+	if o.DNS {
+		c += `if [ $x = 1 ]; then /scripts/xferpoint $u -1 $to ` + o.Domain + ` ` + ns + ` 2>&1; r=$?; else from=` + o.From + `; ` +
+			`p=$(awk -v i="$from" '$1==i{print $2; exit}' /var/cpanel/cpnat 2>/dev/null); ` +
+			`if [ -z "$from" ]; then echo "The address of the account there is not known."; r=1; else $t --swapip $u "${p:-$from}" $to 2>&1; r=$?; fi; `
+		if ns != "" {
+			c += `[ $r = 0 ] && { $t --changenameservers $u ` + ns + ` 2>&1; r=$?; }; `
+		}
+		c += `fi; echo; echo "XPSTEP dns $r"; `
+	}
+	c += `if grep -qxF ` + o.Domain + ` /etc/remotedomains 2>/dev/null; then echo "The mail of the domain is on another server; its routing was not changed."; r=0; ` +
+		`else $t --setupmaildest $u secondary 2>&1; r=$?; fi; echo; echo "XPSTEP mail $r"; ` +
+		`if [ $x = 0 ]; then a=$($w set_service_proxy_backends username=$u general=$to 2>&1); case "$a" in *"result: 1"*) r=0;; *) r=1; echo "$a" | tail -n 5;; esac; echo "XPSTEP proxy $r"; fi`
+	if !o.Suspended {
+		c += `; $t --disallowlogins $u 2>&1; r=$?; echo; echo "XPSTEP logins $r"`
+	}
+	return c, nil
 }
 
 // PackSum finds the size and the SHA-256 of the archive there.
@@ -289,6 +379,8 @@ type RemoteAccount struct {
 	IP        string   `json:"ip,omitempty"`
 	DiskMB    int64    `json:"disk_mb"` // -1 = not known
 	Suspended bool     `json:"suspended,omitempty"`
+	Reseller  bool     `json:"reseller,omitempty"`
+	ACLs      []string `json:"acls,omitempty"` // what the reseller may do there; none = not known
 }
 
 // RemoteInfo is what ScanCommand says about a server.
@@ -320,6 +412,16 @@ func ParseScan(out string) RemoteInfo {
 		case "XPSQL":
 			if len(v) < 200 {
 				in.SQL = v
+			}
+		case "XPRES":
+			u, acls, _ := strings.Cut(v, ":")
+			if i, ok := at[strings.TrimSpace(u)]; ok {
+				in.Accounts[i].Reseller = true
+				for _, a := range strings.Split(acls, ",") {
+					if a = strings.TrimSpace(a); a != "" && len(a) < 64 {
+						in.Accounts[i].ACLs = append(in.Accounts[i].ACLs, a)
+					}
+				}
 			}
 		case "XPEA":
 			if n, ver, ok := strings.Cut(v, " "); ok && strings.HasPrefix(n, "ea-") {

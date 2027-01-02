@@ -290,9 +290,16 @@ func analyseCPanel(s *scan) (*Model, error) {
 			if db := strings.TrimSuffix(rest, ".tar"); db != rest && db != "" && !strings.Contains(db, "/") {
 				m.PGDatabases = append(m.PGDatabases, Database{Name: db, Dump: "psql/" + rest, Bytes: s.sizes[n]})
 			}
+		case "domainkeys":
+			if d, ok := strings.CutPrefix(rest, "private/"); ok && okDomain(d) && strings.Contains(string(s.meta[n]), "PRIVATE KEY") {
+				if m.Secrets.DKIM == nil {
+					m.Secrets.DKIM = map[string]string{}
+				}
+				m.Secrets.DKIM[d] = string(s.meta[n])
+			}
 		case "sslcerts", "sslkeys", "ssl":
 			parts["ssl"] = true
-		case "vf", "vfilters", "fp", "logs", "bandwidth", "mma", "suspended", "suspendinfo", "homedir.tar", "pgsql", "authnames", "ips", "resellerconfig", "resellerfeatures", "resellerpackages", "nobodyfiles", "locale", "sds", "sds2", "shells", "counters", "domainkeys", "httpfiles", "interchange", "my.cnf", "ssldomain", "team":
+		case "vf", "vfilters", "fp", "logs", "bandwidth", "mma", "suspended", "suspendinfo", "homedir.tar", "pgsql", "authnames", "ips", "resellerconfig", "resellerfeatures", "resellerpackages", "nobodyfiles", "locale", "sds", "sds2", "shells", "counters", "httpfiles", "interchange", "my.cnf", "ssldomain", "team":
 			parts[top] = true
 		}
 	}
@@ -304,7 +311,6 @@ func analyseCPanel(s *scan) (*Model, error) {
 		"pgsql":       "PostgreSQL dumps are not imported automatically",
 		"mma":         "Mailman list archives are not imported",
 		"homedir.tar": "nested homedir.tar (legacy layout) is not extracted; re-export with a current cPanel",
-		"domainkeys":  "DKIM keys are not imported; xPanel generates new keys (publish the new DNS record)",
 		"team":        "cPanel team users are not imported",
 	}
 	for i, c := range m.Certs { // the certificate of an addon domain is filed under its internal subdomain

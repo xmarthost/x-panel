@@ -33,8 +33,8 @@ const (
 	jobXferSession   = "xfer.session"
 	xferSessionKeep  = 24 * time.Hour // a session that is not started loses its password
 	xferSessionTurn  = 6 * time.Hour  // then the job is queued again: jobs have a limit, a big migration has none
-	xferMaxTransfers = 8
-	xferMaxRestores  = 4
+	xferMaxTransfers = 16
+	xferMaxRestores  = 8
 )
 
 // XferSessionReq starts a session.
@@ -51,6 +51,7 @@ type XferSessionOpts struct {
 	LowPriority bool `json:"low_priority"`
 	Transfers   int  `json:"transfers"`
 	Restores    int  `json:"restores"`
+	Restricted  bool `json:"restricted"`
 }
 
 // XferItemReq is an account of a session and how it is restored.
@@ -58,6 +59,8 @@ type XferItemReq struct {
 	Username string        `json:"username"`
 	NewName  string        `json:"new_name,omitempty"`
 	Options  XferImportReq `json:"options"`
+	// PackedAt is when the other server began to pack the account (kept by the queue).
+	PackedAt int64 `json:"packed_at,omitempty"`
 }
 
 type XferStartReq struct {
@@ -92,6 +95,15 @@ type xferItem struct {
 	TransferPct int    `db:"transfer_pct" json:"transfer_pct"`
 	Restore     string `db:"restore" json:"restore"`
 	RestorePct  int    `db:"restore_pct" json:"restore_pct"`
+	// Notes are the warnings and errors, for the summary.
+	Notes []xferNote `db:"-" json:"notes,omitempty"`
+}
+
+type xferNote struct {
+	ItemID int64  `db:"item_id" json:"-"`
+	Phase  string `db:"phase" json:"phase"`
+	Level  string `db:"level" json:"level"`
+	Text   string `db:"text" json:"text"`
 }
 
 type xferLine struct {
@@ -325,6 +337,16 @@ func (s *Server) xferSessionGet(_ http.ResponseWriter, r *http.Request) (any, er
 	if err != nil {
 		return nil, err
 	}
+	if x.FinishedAt > 0 {
+		notes, err := store.Select[xferNote](ctx, s.Store.DB, `SELECT l.item_id, l.phase, l.level, l.text FROM xfer_lines l JOIN xfer_items i ON i.id=l.item_id WHERE i.session_id=? AND l.level IN ('warn','error') ORDER BY l.id LIMIT 2000`, x.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range notes {
+			k := slices.IndexFunc(items, func(i xferItem) bool { return i.ID == n.ItemID })
+			items[k].Notes = append(items[k].Notes, n)
+		}
+	}
 	out["items"] = append([]xferItem{}, items...)
 	if x.State != "pending" {
 		return out, nil
@@ -398,6 +420,8 @@ func (s *Server) xferSessionStart(_ http.ResponseWriter, r *http.Request) (any, 
 		}
 		items = append(items, item{"config", n, "{}", "none"})
 	}
+	var opt XferSessionOpts
+	_ = json.Unmarshal([]byte(x.Options), &opt)
 	names := map[string]bool{}
 	for _, a := range in.Accounts {
 		if !slices.ContainsFunc(info.Accounts, func(x xfer.RemoteAccount) bool { return x.Username == a.Username }) {
@@ -411,7 +435,10 @@ func (s *Server) xferSessionStart(_ http.ResponseWriter, r *http.Request) (any, 
 			return nil, badField("invalid_username", "accounts")
 		}
 		names[to] = true
-		a.Options.Archive = ""
+		a.Options.Archive, a.PackedAt = "", 0
+		if opt.Restricted {
+			a.Options.Restricted = true
+		}
 		if err := s.xferOptions(ctx, &a.Options); err != nil {
 			return nil, err
 		}
@@ -546,10 +573,10 @@ var xferSections = map[string]struct {
 	name string
 	pct  int
 }{
-	"package": {"Package", 5}, "account": {"Account", 10}, "php": {"Domains", 20}, "domain": {"Domains", 20}, "dns": {"DNS zones", 30}, "home": {"Home directory", 35},
+	"package": {"Package", 5}, "account": {"Account", 10}, "php": {"Domains", 20}, "domain": {"Domains", 20}, "dns": {"DNS zones", 30}, "dkim": {"DKIM keys", 33}, "home": {"Home directory", 35},
 	"database": {"Databases", 60}, "database_user": {"Database users", 72}, "postgresql": {"PostgreSQL", 75}, "postgresql_user": {"PostgreSQL", 75}, "ftp": {"FTP accounts", 78},
 	"mailbox": {"Email accounts", 80}, "forwarder": {"Forwarders", 86}, "autoresponder": {"Autoresponders", 88}, "filter": {"Email filters", 89}, "mailing_list": {"Mailing lists", 90},
-	"ssl": {"SSL certificates", 92}, "cron": {"Cron jobs", 96}, "suspend": {"Suspension", 98},
+	"ssl": {"SSL certificates", 92}, "cron": {"Cron jobs", 96}, "reseller": {"Reseller privileges", 97}, "suspend": {"Suspension", 97}, "live": {"Live Transfer", 98},
 }
 
 // part begins a section of a restore.
@@ -703,7 +730,7 @@ func (s *Server) runXferSession(ctx context.Context, j *jobs.Job) (any, error) {
 				}
 				// packages and settings first, the accounts need them
 				if i := take(`restore='pending' AND transfer IN ('ok','none') AND NOT (kind='account' AND EXISTS (SELECT 1 FROM xfer_items o WHERE o.session_id=xfer_items.session_id AND o.kind<>'account' AND o.restore IN ('pending','running')))`, `restore='running'`); i != nil {
-					s.xferRestoreItem(ctx, x, i, j.OwnerID, &info, at)
+					s.xferRestoreItem(ctx, x, i, j.OwnerID, &info, at, lg)
 					over = false
 					continue
 				}
@@ -818,7 +845,7 @@ func (s *Server) xferFetchItem(ctx context.Context, x *xferSession, i *xferItem,
 			off = out.Next
 			pct := 0
 			for _, l := range strings.Split(strings.TrimRight(out.Text, "\n"), "\n") {
-				if l = strings.TrimRight(l, "\r "); l == "" || strings.HasPrefix(l, "XPDIR ") || strings.HasPrefix(l, "XPSUM ") {
+				if l = strings.TrimRight(l, "\r "); l == "" || strings.HasPrefix(l, "XPDIR ") || l == "XPNONE" || strings.HasPrefix(l, "XPAT ") || strings.HasPrefix(l, "XPSUM ") {
 					continue
 				}
 				if m := reXferPct.FindStringSubmatch(l); m != nil {
@@ -867,12 +894,17 @@ func (s *Server) xferFetchItem(ctx context.Context, x *xferSession, i *xferItem,
 		log.line("error", 0, "The transfer failed: "+trunc(err.Error(), 600))
 		done("failed", 0)
 	default:
+		if res.At > 0 {
+			in.PackedAt = res.At
+			b, _ := json.Marshal(in)
+			_, _ = s.Store.DB.Exec(`UPDATE xfer_items SET payload=? WHERE id=?`, string(b), i.ID)
+		}
 		log.line("ok", 0, "Success.")
 		done("ok", res.Bytes)
 	}
 }
 
-func (s *Server) xferRestoreItem(ctx context.Context, x *xferSession, i *xferItem, actor int64, info *xfer.RemoteInfo, at xferReach) {
+func (s *Server) xferRestoreItem(ctx context.Context, x *xferSession, i *xferItem, actor int64, info *xfer.RemoteInfo, at xferReach, lg xferLogin) {
 	log := &xferLogger{s: s, item: i.ID, phase: "restore"}
 	ctx = context.WithValue(ctx, xferSay{}, log)
 	var err error
@@ -883,7 +915,7 @@ func (s *Server) xferRestoreItem(ctx context.Context, x *xferSession, i *xferIte
 	case "config":
 		err = s.xferTakeConfig(ctx, actor, i.Name, info, log)
 	default:
-		err = s.xferTakeAccount(ctx, actor, x, i, info, log)
+		err = s.xferTakeAccount(ctx, actor, x, i, info, at, lg, log)
 	}
 	if ctx.Err() != nil { // the panel stops: see xferRestoreAgain
 		return
@@ -901,7 +933,7 @@ func (s *Server) xferRestoreItem(ctx context.Context, x *xferSession, i *xferIte
 	_, _ = s.Store.DB.Exec(`UPDATE xfer_items SET restore=?, restore_pct=100 WHERE id=?`, state, i.ID)
 }
 
-func (s *Server) xferTakeAccount(ctx context.Context, actor int64, x *xferSession, i *xferItem, info *xfer.RemoteInfo, log *xferLogger) error {
+func (s *Server) xferTakeAccount(ctx context.Context, actor int64, x *xferSession, i *xferItem, info *xfer.RemoteInfo, at xferReach, lg xferLogin, log *xferLogger) error {
 	var in XferItemReq
 	if err := json.Unmarshal([]byte(i.Payload), &in); err != nil {
 		return err
@@ -917,7 +949,14 @@ func (s *Server) xferTakeAccount(ctx context.Context, actor int64, x *xferSessio
 	if in.NewName != "" {
 		log.line("", 0, "New user name: "+in.NewName)
 	}
-	log.line("", 0, "Overwrite an account of the same name: "+yes(in.Options.Overwrite))
+	over := yes(in.Options.Overwrite)
+	if in.Options.Overwrite && !in.Options.Merge {
+		over = "yes, with delete"
+	}
+	log.line("", 0, "Overwrite an account of the same name: "+over)
+	log.line("", 0, "Live Transfer: "+yes(in.Options.Live))
+	log.line("", 0, "Update the DNS zones: "+yes(!in.Options.SkipDNS))
+	log.line("", 0, "Restricted Restore: "+yes(in.Options.Restricted))
 	log.line("", 0, "Dedicated IP address: "+yes(in.Options.DedicatedIP != nil && *in.Options.DedicatedIP))
 	job := x.ID + ":" + strconv.FormatInt(i.ID, 10)
 	_, _ = s.Store.DB.Exec(`DELETE FROM xfer_runs WHERE job_id=?`, job) // of a restore that begins again
@@ -944,6 +983,14 @@ func (s *Server) xferTakeAccount(ctx context.Context, actor int64, x *xferSessio
 		return err
 	}
 	k := slices.IndexFunc(info.Accounts, func(a xfer.RemoteAccount) bool { return a.Username == i.Name })
+	if k >= 0 && !in.Options.SkipReseller && !in.Options.Restricted {
+		if u, err := s.userByID(ctx, rep.AccountID); err == nil {
+			s.xferReseller(ctx, actor, &u, &info.Accounts[k], rep)
+		}
+	}
+	if n := len(rep.owned.accounts) + len(rep.owned.packages); n > 0 {
+		rep.add("reseller", i.Name, "action_required", strconv.Itoa(len(rep.owned.accounts))+" accounts and "+strconv.Itoa(len(rep.owned.packages))+" packages this reseller had here belong to root now, because it is no reseller any more")
+	}
 	if k >= 0 && info.Accounts[k].Suspended {
 		u, err := s.userByID(ctx, rep.AccountID)
 		if err == nil {
@@ -953,6 +1000,12 @@ func (s *Server) xferTakeAccount(ctx context.Context, actor int64, x *xferSessio
 			rep.add("suspend", u.Username, "failed", errCode(err))
 		} else {
 			rep.add("suspend", u.Username, "ok", "suspended, as on the other server")
+		}
+	}
+	if k >= 0 && in.Options.Live {
+		s.xferLive(ctx, x, i, &in, &info.Accounts[k], at, lg, rep)
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 	}
 	for _, w := range rep.Warnings {

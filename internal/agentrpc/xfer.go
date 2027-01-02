@@ -22,6 +22,7 @@ const (
 	MXferRemote      = "xfer.remote"       // list the accounts of another server over SSH
 	MXferLog         = "xfer.log"          // read on in the log of a running fetch
 	MXferExport      = "xfer.export"       // write an account archive
+	MXferLive        = "xfer.live"         // the other server points DNS, mail and visitors of a transferred account here
 	MXferPush        = "xfer.push"         // send an archive to another server and restore it there
 )
 
@@ -101,6 +102,23 @@ type XferRemote struct {
 	AllowPrivate bool        `json:"allow_private"`
 }
 
+// XferLive ends the work of the other server for an account that is here now.
+type XferLive struct {
+	XferRemote
+	Live xfer.Live `json:"live"`
+}
+
+// XferLiveStep is a step of it: dns, mail, proxy or logins.
+type XferLiveStep struct {
+	Name string `json:"name"`
+	OK   bool   `json:"ok"`
+	Log  string `json:"log"`
+}
+
+type XferLiveResult struct {
+	Steps []XferLiveStep `json:"steps"`
+}
+
 type XferPassword struct {
 	User string `json:"user"`
 	Kind string `json:"kind"`           // account | db | ftp
@@ -116,7 +134,8 @@ type XferUpload struct {
 }
 
 type XferFetchResult struct {
-	Bytes int64 `json:"bytes"`
+	Bytes int64 `json:"bytes"`        // 0 = there was nothing to fetch
+	At    int64 `json:"at,omitempty"` // when the other server began to pack, by its clock
 }
 
 type XferRestoreHome struct {

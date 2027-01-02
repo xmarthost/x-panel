@@ -204,8 +204,18 @@ func (a *Agent) mailDKIMKey(_ context.Context, p rpc.DKIMKeyReq) (rpc.DKIMKey, e
 		return res, err
 	}
 	res.Selector, res.Record = DKIMSelector, "v=DKIM1; k=rsa; p="+pub
+	if sel := dkimInUse(d); sel != DKIMSelector {
+		if b, err := os.ReadFile(dkimFile(d, sel)); err == nil {
+			if k := parseRSA(b); k != nil {
+				if res.Record, err = dkimRecord(k); err != nil {
+					return res, err
+				}
+				res.Selector = sel
+			}
+		}
+	}
 	if p.Private {
-		b, err := os.ReadFile(filepath.Join(DKIMDir, d+"."+DKIMSelector+".key"))
+		b, err := os.ReadFile(dkimFile(d, res.Selector))
 		if err != nil {
 			return res, err
 		}
@@ -303,6 +313,9 @@ func (a *Agent) mailDomainDisable(ctx context.Context, p rpc.MailDomain) (rpc.Em
 		return rpc.Empty{}, err
 	}
 	if err := os.Remove(filepath.Join(DKIMDir, p.Domain+"."+DKIMSelector+".key")); err != nil && !os.IsNotExist(err) {
+		a.Log.Warn("dkim key removal", "domain", p.Domain, "err", err)
+	}
+	if err := a.dropOldDKIM(p.Domain); err != nil {
 		a.Log.Warn("dkim key removal", "domain", p.Domain, "err", err)
 	}
 	if e, err := a.home(p.User); err == nil {

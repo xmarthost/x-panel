@@ -6,7 +6,7 @@ Admin group **Transfers** (perms `xfer.read` / `xfer.write`, ServerAdmin role by
 | Page | What it does |
 |---|---|
 | Transfer Tool (`/transfer`) | Lists the accounts of another server (cPanel & WHM or xPanel) over SSH (root), packs the chosen ones there with that server's own `pkgacct`, fetches and imports them. Or packs accounts here, copies them there and runs that server's `/scripts/restorepkg`. One job per account; temporary files there are removed. Linked servers keep their credential in the SecretStore. |
-| Transfer sessions (`/transfer-selection`, `/transfer-session`, `/transfer-log`) | `POST /admin/xfer/sessions` scans the other server (accounts, packages, EasyApache packages, brute-force lists) and keeps its login in the SecretStore until the session ends, or for 24 hours when it is never started. `…/start` queues items; the job `xfer.session` fetches and restores them with separate workers. `…/pause`, `…/resume`, `…/abort`; `…/log?item=&phase=&after=` is the log of an item. After a restart of the panel a transfer or restore that was running begins again; the archive stays until its restore is complete. The other server is not changed: DNS and logins there stay as they are. |
+| Transfer sessions (`/transfer-selection`, `/transfer-session`, `/transfer-log`) | `POST /admin/xfer/sessions` scans the other server (accounts, packages, EasyApache packages, brute-force lists) and keeps its login in the SecretStore until the session ends, or for 24 hours when it is never started. `…/start` queues items; the job `xfer.session` fetches and restores them with separate workers. `…/pause`, `…/resume`, `…/abort`; `…/log?item=&phase=&after=` is the log of an item. After a restart of the panel a transfer or restore that was running begins again; the archive stays until its restore is complete. Without Live Transfer the other server is not changed: DNS and logins there stay as they are. |
 | Transfer or Restore an Account (`/transfer-restore`) | Imports one archive: on this server, uploaded in parts of 8 MiB, or fetched over SFTP. Can replace an existing account. Exports accounts. |
 | Review Transfers and Restores (`/transfer-review`) | Every run with the result of each part. |
 | Convert Addon Domain to Account (`/convert-addon`) | An addon domain with its files, mailboxes, forwarders, FTP accounts, zone, certificate and chosen databases becomes an account. |
@@ -45,7 +45,7 @@ Admin group **Transfers** (perms `xfer.read` / `xfer.write`, ServerAdmin role by
   package limits, `shadow`, `quota`, `mysql.sql` users with grants and hashes, `proftpdpasswd`, `cron/USER`, `apache_tls/`.
   Mail logins also in `homedir/etc/`, `homedir/.autorespond/`, `filter.yaml`, `mm/*/config.pck` (Mailman), `psql/*.tar`,
   `psql_users.sql`, `psql_grants.sql`. A PostgreSQL dump that `pg_restore` here is too old for is loaded from its `restore.sql`.
-  Listed as *not imported* with a reason: `vf/` (generated from the filters), DKIM keys (new ones are made), nested `homedir.tar`, team users, other internals.
+  Listed as *not imported* with a reason: `vf/` (generated from the filters), nested `homedir.tar`, team users, other internals.
 - **HestiaCP**: recognised (`hestia/`, `pam/passwd`) → `xfer_format_unsupported`. Import is a follow-up (nested tar.zst payloads).
 
 ## Safety of archive handling (internal/xfer)
@@ -54,6 +54,16 @@ FIFOs are refused; symlinks are accepted only when their target stays inside the
 size and total size (`xfer_archive_too_large`). Extraction goes through `os.Root` (no escape even via links created earlier),
 never writes through an existing symlink, refuses symlinked parent dirs, strips setuid/setgid, chowns to the account.
 
+## Live Transfer and overwriting (`accounts[].options` of `…/sessions/{id}/start`)
+- `live`: once the account works here, agent action `xfer.live` runs these on the other server: A records and name servers of its
+  zones to this server (`xferpoint` of xPanel, `xfertool --swapip` and `--changenameservers` of WHM), mail routing to "secondary",
+  the service proxy of WHM for web and mail, logins off. Then mail that arrived there since the packing is fetched, once each.
+  Not done when the restore failed. The log names the commands that undo it.
+- `overwrite` with `merge`: the account here stays, files and settings of the archive are written over it; without `merge` it is
+  deleted and made again.
+- `restricted` (Restricted Restore): alias and addon domains with their mail, FTP accounts and certificates, cron jobs and reseller privileges are left out.
+- Resellers keep their privileges, except "all features" (root): that one becomes the standard set, with a note.
+
 ## Import job (`POST /admin/xfer/import`, job `xfer.import`)
 1. Agent `xfer.analyse` again; conflicts (username exists/reserved, domain exists, target DB exists) → `xfer_conflict`, nothing created.
    With `overwrite` the account of the same name is terminated first, unless a domain belongs to somebody else.
@@ -61,7 +71,8 @@ never writes through an existing symlink, refuses symlinked parent dirs, strips 
 3. `CreateAccount`; the account keeps its password when the archive has a SHA-crypt or panel hash (`xfer.password`).
 4. Domains with document root and PHP version (missing versions → *action required*).
 5. DNS: records of the archive are merged; the old address becomes the one of the account here, in A records and SPF
-   (`a_records`: `all`, or `basic` = only names the new zone has). Nameservers and the DKIM key of this server stay.
+   (`a_records`: `all`, or `basic` = only names the new zone has). Nameservers of this server stay. The DKIM key of a domain comes along under the name it is published with:
+   `default._domainkey` from WHM, `xpanel._domainkey` from xPanel. `/var/lib/rspamd/dkim/selectors.map` lists domains that sign with `default`.
    An old CNAME replaces other records of its name and the other way round.
 6. Home (`.ssh/` never imported), databases (mysql client runs **as the account's Unix user** with a temporary login granted only
    on that database), database users with grants and hashes, FTP accounts, mailboxes with hashes, forwarders, certificates, cron jobs.

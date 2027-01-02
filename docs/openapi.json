@@ -297,6 +297,7 @@
               "invalid_ipv6",
               "invalid_jail",
               "invalid_keep_days",
+              "invalid_key",
               "invalid_kind",
               "invalid_label",
               "invalid_language",
@@ -576,6 +577,7 @@
               "selinux_failed",
               "sender_link_invalid",
               "server_busy",
+              "service_restart_failed",
               "shell_disabled",
               "shell_jail_missing",
               "shield_blocked",
@@ -826,7 +828,7 @@
       "name": "Apache-2.0"
     },
     "title": "xPanel API",
-    "version": "1.10.3"
+    "version": "1.11.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -77596,7 +77598,13 @@
                   "keep_archive": {
                     "type": "boolean"
                   },
+                  "live": {
+                    "type": "boolean"
+                  },
                   "make_package": {
+                    "type": "boolean"
+                  },
+                  "merge": {
                     "type": "boolean"
                   },
                   "overwrite": {
@@ -77607,6 +77615,9 @@
                   },
                   "rename": {
                     "type": "string"
+                  },
+                  "restricted": {
+                    "type": "boolean"
                   },
                   "skip_cron": {
                     "type": "boolean"
@@ -77624,6 +77635,9 @@
                     "type": "boolean"
                   },
                   "skip_mail": {
+                    "type": "boolean"
+                  },
+                  "skip_reseller": {
                     "type": "boolean"
                   },
                   "skip_ssl": {
@@ -78165,7 +78179,13 @@
                       "keep_archive": {
                         "type": "boolean"
                       },
+                      "live": {
+                        "type": "boolean"
+                      },
                       "make_package": {
+                        "type": "boolean"
+                      },
+                      "merge": {
                         "type": "boolean"
                       },
                       "overwrite": {
@@ -78176,6 +78196,9 @@
                       },
                       "rename": {
                         "type": "string"
+                      },
+                      "restricted": {
+                        "type": "boolean"
                       },
                       "skip_cron": {
                         "type": "boolean"
@@ -78193,6 +78216,9 @@
                         "type": "boolean"
                       },
                       "skip_mail": {
+                        "type": "boolean"
+                      },
+                      "skip_reseller": {
                         "type": "boolean"
                       },
                       "skip_ssl": {
@@ -79433,6 +79459,9 @@
                       "restores": {
                         "type": "integer"
                       },
+                      "restricted": {
+                        "type": "boolean"
+                      },
                       "transfers": {
                         "type": "integer"
                       }
@@ -80148,7 +80177,13 @@
                             "keep_archive": {
                               "type": "boolean"
                             },
+                            "live": {
+                              "type": "boolean"
+                            },
                             "make_package": {
+                              "type": "boolean"
+                            },
+                            "merge": {
                               "type": "boolean"
                             },
                             "overwrite": {
@@ -80159,6 +80194,9 @@
                             },
                             "rename": {
                               "type": "string"
+                            },
+                            "restricted": {
+                              "type": "boolean"
                             },
                             "skip_cron": {
                               "type": "boolean"
@@ -80178,11 +80216,17 @@
                             "skip_mail": {
                               "type": "boolean"
                             },
+                            "skip_reseller": {
+                              "type": "boolean"
+                            },
                             "skip_ssl": {
                               "type": "boolean"
                             }
                           },
                           "type": "object"
+                        },
+                        "packed_at": {
+                          "type": "integer"
                         },
                         "username": {
                           "type": "string"
