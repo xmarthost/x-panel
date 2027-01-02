@@ -225,12 +225,14 @@ func On() error {
 	for name, b := range content() {
 		if fi, err := os.Lstat(p(name)); err == nil && !slices.Contains(old, name) {
 			if cur, _ := os.ReadFile(p(name)); !fi.Mode().IsRegular() || string(cur) != string(b) {
-				if extra[name] == "analyze_config" || extra[name] == "dump_databases_and_users" {
-					// put here by the Transfer Tool of a WHM server; these cannot work without its panel
-				} else if extra[name] != "" { // other software has brought its own one
+				switch extra[name] {
+				case "analyze_config", "dump_databases_and_users":
+					// put here by the Transfer Tool of a WHM server; they cannot work without its panel
+				case "":
+					return fmt.Errorf("%s exists and is not from xPanel; move it away first", name)
+				default: // other software has brought its own one
 					continue
 				}
-				return fmt.Errorf("%s exists and is not from xPanel; move it away first", name)
 			}
 		}
 		mode := os.FileMode(0o755)

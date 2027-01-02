@@ -2,6 +2,11 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## Unreleased
+
+### Fixed
+- The commands of cPanel servers were not renewed when a WHM server had scanned this one before: two programs it leaves here stood in the way.
+
 ## 1.10.1 — 2027-01-02 (unsigned test release)
 
 ### Fixed

@@ -373,3 +373,21 @@ func TestWriteIPs(t *testing.T) {
 		t.Fatalf("%q", b)
 	}
 }
+
+// A WHM server that scans this one leaves two programs here that cannot work.
+func TestOnReplacesScanPrograms(t *testing.T) {
+	at(t)
+	dir := Base + "/scripts/"
+	_ = os.MkdirAll(p(dir), 0o755)
+	for _, n := range []string{"analyze_config", "dump_databases_and_users", "upcp"} {
+		_ = os.WriteFile(p(dir+n), []byte("#!/usr/bin/perl\n"), 0o755)
+	}
+	if err := On(); err != nil {
+		t.Fatal(err)
+	}
+	for n, ours := range map[string]bool{"analyze_config": true, "dump_databases_and_users": true, "upcp": false, "dumpquotas": true} {
+		if b, _ := os.ReadFile(p(dir + n)); strings.Contains(string(b), "compat-tool") != ours {
+			t.Errorf("%s: %q", n, b)
+		}
+	}
+}

@@ -825,7 +825,7 @@
       "name": "Apache-2.0"
     },
     "title": "xPanel API",
-    "version": "1.10.0"
+    "version": "1.10.1"
   },
   "openapi": "3.1.0",
   "paths": {
