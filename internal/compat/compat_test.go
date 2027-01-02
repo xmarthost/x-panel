@@ -360,3 +360,16 @@ func TestPackageFiles(t *testing.T) {
 		t.Error("wrong files removed or written")
 	}
 }
+
+func TestWriteIPs(t *testing.T) {
+	Root = t.TempDir()
+	defer func() { Root = "" }()
+	_ = os.MkdirAll(p("/etc"), 0o755)
+	l := []Account{{User: "a", Domain: "a.test", IP: "192.0.2.1"}, {User: "b", Domain: "b.test", IP: "192.0.2.2"}, {User: "c", Domain: "c.test", IP: "192.0.2.3"}, {User: "d", Domain: "d.test", IP: "192.0.2.3"}}
+	if err := WriteIPs(l, "192.0.2.1"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(p(domainIPs)); string(b) != "#domainips v1\n192.0.2.2: b.test\n" {
+		t.Fatalf("%q", b)
+	}
+}

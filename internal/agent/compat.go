@@ -139,6 +139,9 @@ func (a *Agent) compatSync(ctx context.Context, in rpc.CompatSync) (any, error) 
 	if err := compat.Write(in.Accounts); err != nil {
 		return nil, errf("action_failed", "%v", err)
 	}
+	if err := compat.WriteIPs(in.Accounts, in.Server.IP); err != nil {
+		return nil, errf("action_failed", "%v", err)
+	}
 	in.Server.DB = dbVersion(ctx)
 	if err := compat.WriteServer(in.Server); err != nil {
 		return nil, errf("action_failed", "%v", err)

@@ -60,7 +60,7 @@ var tools = map[string][]string{
 	"register_appconfig": {Base + "/bin/register_appconfig"}, "unregister_appconfig": {Base + "/bin/unregister_appconfig"},
 	"show_appconfig": {Base + "/bin/show_appconfig"}, "is_registered_with_appconfig": {Base + "/bin/is_registered_with_appconfig"},
 	"install_plugin": {Base + "/scripts/install_plugin"}, "uninstall_plugin": {Base + "/scripts/uninstall_plugin"},
-	"pkgacct": {Base + "/scripts/pkgacct"}, "restorepkg": {Base + "/scripts/restorepkg"},
+	"pkgacct": {Base + "/scripts/pkgacct", Base + "/bin/pkgacct"}, "restorepkg": {Base + "/scripts/restorepkg"},
 	"cpanel": {Base + "/cpanel"}, "manage_hooks": {Base + "/bin/manage_hooks"}, "rebuild_sprites": {Base + "/bin/rebuild_sprites", Base + "/bin/sprite_generator"}, "register_cpanelplugin": {Base + "/bin/register_cpanelplugin"},
 	"unregister_cpanelplugin": {Base + "/bin/unregister_cpanelplugin"},
 	"rebuild_phpconf":         {Base + "/bin/rebuild_phpconf"},
@@ -225,7 +225,9 @@ func On() error {
 	for name, b := range content() {
 		if fi, err := os.Lstat(p(name)); err == nil && !slices.Contains(old, name) {
 			if cur, _ := os.ReadFile(p(name)); !fi.Mode().IsRegular() || string(cur) != string(b) {
-				if extra[name] != "" { // other software has brought its own one
+				if extra[name] == "analyze_config" || extra[name] == "dump_databases_and_users" {
+					// put here by the Transfer Tool of a WHM server; these cannot work without its panel
+				} else if extra[name] != "" { // other software has brought its own one
 					continue
 				}
 				return fmt.Errorf("%s exists and is not from xPanel; move it away first", name)
@@ -272,8 +274,8 @@ func Off() error {
 			return err
 		}
 	}
-	for _, f := range []string{"/etc/userdomains", "/etc/trueuserdomains", "/etc/trueuserowners", userPlans, userData, resellers, outSuspended, outHold} {
-		if b, err := os.ReadFile(p(f)); err == nil && (strings.HasPrefix(string(b), Header) || strings.HasPrefix(string(b), oursLine)) {
+	for _, f := range []string{"/etc/userdomains", "/etc/trueuserdomains", "/etc/trueuserowners", userPlans, userData, resellers, outSuspended, outHold, domainIPs} {
+		if b, err := os.ReadFile(p(f)); err == nil && (strings.HasPrefix(string(b), Header) || strings.HasPrefix(string(b), oursLine) || strings.HasPrefix(string(b), ipsHeader)) {
 			_ = os.Remove(p(f))
 		}
 	}
@@ -655,8 +657,16 @@ func Tool(name string, args []string, out io.Writer) (code int, handled bool) {
 			fmt.Fprintln(out, id)
 			return 0, true
 		}
+		if len(args) == 1 && args[0] == "-F" { // the kind of machine
+			kind := "vps"
+			if envType() == "standard" {
+				kind = "dedicated"
+			}
+			fmt.Fprint(out, kind+","+kind+"\n")
+			return 0, true
+		}
 		if len(args) != 1 || args[0] != "-V" {
-			return fail(errors.New("Usage: cpanel -V|-S"))
+			return fail(errors.New("Usage: cpanel -V|-F|-S"))
 		}
 		v := strings.Split(Version, ".")
 		fmt.Fprintf(out, "%s.%s (build %s)\n", v[1], v[2], v[3])

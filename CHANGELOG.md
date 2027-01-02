@@ -2,7 +2,14 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
-## Unreleased
+## 1.10.1 — 2027-01-02 (unsigned test release)
+
+### Fixed
+- The Transfer Tool of a WHM server showed an empty page after scanning an xPanel server. The commands it runs here now exist and answer as it expects: `bin/pkgacct --get_version`, `analyze_config`, `dump_databases_and_users`, `dumpquotas`, `dumpinodes`, `cpconftool --query-module-info`, `cpanel -F`, and the API functions `list_user_child_nodes` and `list_linked_server_nodes`.
+- `list_databases` names PostgreSQL databases too.
+
+### Added
+- `/etc/domainips` lists the addresses that belong to one account only.
 
 ### Changed
 - `pkgacct` shows every step with its time while it works, and `--skiphomedir` leaves the files of the home directory out.

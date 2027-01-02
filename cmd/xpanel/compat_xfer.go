@@ -133,6 +133,10 @@ func compatPkgacct(args []string) int {
 	var words []string
 	skip := ""
 	for _, a := range args {
+		if a == "--get_version" || a == "--get-version" {
+			fmt.Println(pkgacctVersion)
+			return 0
+		}
 		if a == "--skiphomedir" {
 			skip = "1"
 		}

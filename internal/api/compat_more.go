@@ -94,6 +94,9 @@ var compatMore = map[string]func(*compatCall) (any, error){
 	"myprivs":           func(*compatCall) (any, error) { return map[string]any{"privileges": []map[string]any{{"all": 1}}}, nil },
 	"get_maximum_users": func(*compatCall) (any, error) { return map[string]any{"maximum_users": 0}, nil },
 	"list_databases":    whmListDatabases,
+	// accounts are never spread over several servers here
+	"list_user_child_nodes":    func(*compatCall) (any, error) { return map[string]any{"payload": []any{}}, nil },
+	"list_linked_server_nodes": func(*compatCall) (any, error) { return map[string]any{"payload": []any{}}, nil },
 	"reboot": func(c *compatCall) (any, error) {
 		return map[string]any{"reboot": "reboot"}, c.call("POST", "/admin/reboot", map[string]bool{"force": c.on("force")}, nil)
 	},
@@ -812,7 +815,9 @@ func whmListDatabases(c *compatCall) (any, error) {
 	rows, err := store.Select[struct {
 		Name string `db:"name"`
 		User string `db:"username"`
-	}](c.r.Context(), c.s.Store.R, `SELECT d.name, u.username FROM databases d JOIN users u ON u.id=d.user_id ORDER BY d.name`)
+		Kind string `db:"kind"`
+	}](c.r.Context(), c.s.Store.R, `SELECT d.name, u.username, 'mysql' AS kind FROM databases d JOIN users u ON u.id=d.user_id
+		UNION ALL SELECT d.name, u.username, 'postgresql' FROM pg_databases d JOIN users u ON u.id=d.user_id ORDER BY 1`)
 	if err != nil {
 		return nil, err
 	}
@@ -827,7 +832,7 @@ func whmListDatabases(c *compatCall) (any, error) {
 	out := []map[string]any{}
 	for _, r := range rows {
 		if all[r.User] {
-			out = append(out, map[string]any{"cpuser": r.User, "engine": "mysql", "name": r.Name})
+			out = append(out, map[string]any{"cpuser": r.User, "engine": r.Kind, "name": r.Name})
 		}
 	}
 	return map[string]any{"payload": out}, nil

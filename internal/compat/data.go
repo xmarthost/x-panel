@@ -341,6 +341,30 @@ const (
 	oursHead = "# Written by xPanel. Changes here have no effect.\n"
 )
 
+const (
+	domainIPs = "/etc/domainips"
+	ipsHeader = "#domainips v1\n"
+)
+
+// WriteIPs lists the addresses that belong to one account only.
+func WriteIPs(l []Account, main string) error {
+	var out []string
+	for _, a := range l {
+		if a.IP != "" && a.IP != main && a.Domain != "" {
+			out = append(out, clean1(a.IP)+": "+a.Domain+"\n")
+		}
+	}
+	slices.SortFunc(out, strings.Compare)
+	for i := 0; i+1 < len(out); i++ { // an address several accounts share is none
+		ip, _, _ := strings.Cut(out[i], ":")
+		if strings.HasPrefix(out[i+1], ip+": ") {
+			out = slices.DeleteFunc(out, func(s string) bool { return strings.HasPrefix(s, ip+": ") })
+			i--
+		}
+	}
+	return writeFor(domainIPs, []byte(ipsHeader+strings.Join(out, "")), "mail")
+}
+
 // WriteServer renews /etc/wwwacct.conf unless somebody else wrote it.
 func WriteServer(v Server) error {
 	if err := writePackages(v.Packages); err != nil {

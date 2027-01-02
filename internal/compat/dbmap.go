@@ -84,7 +84,7 @@ func writeConfig(db string) error {
 	if err == nil && !strings.HasPrefix(string(b), oursLine) || !reDBVersion.MatchString(db) {
 		return nil
 	}
-	return writeFor(cpConfig, []byte(oursLine+"ftpserver=pure-ftpd\nlocal_nameserver_type=powerdns\nmailserver=dovecot\nmysql-version="+db+"\n"), "root")
+	return writeFor(cpConfig, []byte(oursLine+"ftpserver=pure-ftpd\nlocal_nameserver_type=powerdns\nmailserver=dovecot\nmysql-version="+db+"\nroundcube_db=sqlite\n"), "root")
 }
 
 func registerHooks(args []string, _ io.Writer) error {

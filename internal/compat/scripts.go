@@ -24,10 +24,11 @@ var Scripts = []string{
 	"remove_dovecot_index_files", "removeacct", "killacct", "wwwacct", "rpmup", "runstatsonce", "runweblogs", "securemysql", "setupftpserver", "setupmailserver", "setupnameserver",
 	"show_php_settings", "technical_report", "try-later", "upcp", "upcp-running", "update-packages", "update_existing_mail_quotas_for_account", "updateuserdomains", "whmlogin", "whoowns", "editquota", "adddns", "killdns",
 	"chpass", "ipusage", "rebuilddnsconfig", "buildeximconf", "builddovecotconf",
+	"analyze_config", "dump_databases_and_users", "dumpinodes", "dumpquotas",
 }
 
 // BinScripts are commands of the folder "bin".
-var BinScripts = []string{"autossl_check", "backup", "dbmaptool", "dbstoregrants", "empty_user_trash", "is_script_stuck", "spf_installer", "view_transfer", "whmlogin"}
+var BinScripts = []string{"autossl_check", "backup", "cpconftool", "dbmaptool", "dbstoregrants", "empty_user_trash", "is_script_stuck", "spf_installer", "view_transfer", "whmlogin"}
 
 func scriptFiles() map[string]string {
 	m := map[string]string{}
