@@ -49,8 +49,9 @@ Admin group **Transfers** (perms `xfer.read` / `xfer.write`, ServerAdmin role by
 - **HestiaCP**: recognised (`hestia/`, `pam/passwd`) → `xfer_format_unsupported`. Import is a follow-up (nested tar.zst payloads).
 
 ## Safety of archive handling (internal/xfer)
-Parse only, never execute. Each entry name is canonicalised (no absolute paths, `..`, NUL, drive letters); hard links, devices,
-FIFOs are refused; symlinks are accepted only when their target stays inside the archive root; limits on entry count, entry
+Parse only, never execute. Each entry name is canonicalised (no absolute paths, `..`, NUL, drive letters); devices, FIFOs and
+symlinks whose target leaves the home are never created, and named in the log (absolute links into the own home become relative); a hard
+link to another file of the home becomes a copy; `.ssh`, `.cagefs` and `access-logs` are left out; limits on entry count, entry
 size and total size (`xfer_archive_too_large`). Extraction goes through `os.Root` (no escape even via links created earlier),
 never writes through an existing symlink, refuses symlinked parent dirs, strips setuid/setgid, chowns to the account.
 

@@ -172,10 +172,6 @@ func TestRejectsUnsafeArchives(t *testing.T) {
 	cases := map[string][]member{
 		"traversal": {{name: "cpmove-x/homedir/../../etc/passwd", body: "x"}},
 		"absolute":  {{name: "/etc/passwd", body: "x"}},
-		"symlink":   {{name: "cpmove-x/homedir/l", typ: tar.TypeSymlink, link: "../../../../etc"}},
-		"abs-link":  {{name: "cpmove-x/homedir/l", typ: tar.TypeSymlink, link: "/etc/shadow"}},
-		"hardlink":  {{name: "cpmove-x/homedir/h", typ: tar.TypeLink, link: "cpmove-x/cp/x"}},
-		"device":    {{name: "cpmove-x/homedir/d", typ: tar.TypeChar}},
 	}
 	for name, ms := range cases {
 		p := writeTGZ(t, ms)
@@ -185,6 +181,47 @@ func TestRejectsUnsafeArchives(t *testing.T) {
 		if _, _, err := Extract(p, t.TempDir(), DefaultLimits, ExtractOptions{}); !errors.Is(err, ErrUnsafe) {
 			t.Errorf("%s extract: want ErrUnsafe, got %v", name, err)
 		}
+	}
+}
+
+// Homes of real accounts have links and sockets that lead out of them.
+func TestLeavesOutside(t *testing.T) {
+	h := "cpmove-x/homedir/"
+	p := writeTGZ(t, []member{
+		{name: "cpmove-x/cp/x", body: "USER=x\nDNS=x.test\n"},
+		{name: h + "access-logs", typ: tar.TypeSymlink, link: "/etc/apache2/logs/domlogs/x"},
+		{name: h + "up", typ: tar.TypeSymlink, link: "../../../etc"},
+		{name: h + "up/passwd", body: "own folder"},
+		{name: h + "null", typ: tar.TypeChar},
+		{name: h + "other", typ: tar.TypeSymlink, link: "/home/y/secret"},
+		{name: h + "sneaky", typ: tar.TypeSymlink, link: "/home/x/../y"},
+		{name: h + "app/real.txt", body: "r"},
+		{name: h + "app/public/storage", typ: tar.TypeSymlink, link: "/home/x/app"},
+		{name: h + "hard.txt", typ: tar.TypeLink, link: h + "app/real.txt"},
+		{name: h + "stolen", typ: tar.TypeLink, link: "cpmove-x/cp/x"},
+		{name: h + "gone", typ: tar.TypeLink, link: "/etc/shadow"},
+	})
+	if _, err := Analyse(p, DefaultLimits); err != nil {
+		t.Fatal(err)
+	}
+	dest, out := t.TempDir(), []string{}
+	n, _, err := Extract(p, dest, DefaultLimits, ExtractOptions{Prefix: "cpmove-x/homedir", Homes: []string{"x"}, Skipped: func(r string) { out = append(out, r) }})
+	if err != nil || n != 3 || strings.Join(out, " ") != "access-logs up null other sneaky stolen gone" {
+		t.Fatalf("%d %v %v", n, err, out)
+	}
+	for _, f := range []string{"app/public/storage/real.txt", "hard.txt"} {
+		if b, _ := os.ReadFile(filepath.Join(dest, f)); string(b) != "r" {
+			t.Errorf("%s: %q", f, b)
+		}
+	}
+	if l, _ := os.Readlink(filepath.Join(dest, "app/public/storage")); l != "../../app" {
+		t.Errorf("link %q", l)
+	}
+	// over an account that has a folder where the archive has a link
+	_ = os.RemoveAll(filepath.Join(dest, "app/public/storage"))
+	_ = os.MkdirAll(filepath.Join(dest, "app/public/storage/x"), 0o755)
+	if _, _, err := Extract(p, dest, DefaultLimits, ExtractOptions{Prefix: "cpmove-x/homedir", Homes: []string{"x"}}); err != nil {
+		t.Error(err)
 	}
 }
 

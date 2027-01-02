@@ -711,6 +711,9 @@
               "xfer_remote_blocked",
               "xfer_remote_failed",
               "xfer_remote_invalid",
+              "xfer_remote_login",
+              "xfer_remote_unreachable",
+              "xfer_remote_unsupported",
               "xfer_session_over",
               "xfer_unknown_format",
               "zip_too_large",
@@ -828,7 +831,7 @@
       "name": "Apache-2.0"
     },
     "title": "xPanel API",
-    "version": "1.11.0"
+    "version": "1.11.1"
   },
   "openapi": "3.1.0",
   "paths": {

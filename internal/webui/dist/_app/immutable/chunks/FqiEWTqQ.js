@@ -1,1 +1,0 @@
-import"./CMWAhKs_.js";import{b as t,r as n}from"./2p6i12qj.js";import{I as p}from"./DZxc-6Ob.js";var a=new Set(["$$slots","$$events","$$legacy"]);function $(s,e){let o=n(e,a);const r={name:"minus",size:24,node:[["path",{d:"M5 12h14"}]]};p(s,t(()=>o,{get icon(){return r}}))}export{$ as M};

@@ -623,6 +623,9 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 		hc()
 		if err == nil {
 			rep.add("home", "", "ok", fmt.Sprintf("%d files, %d bytes", hr.Files, hr.Bytes))
+			if hr.SkippedN > 0 {
+				rep.Warnings = append(rep.Warnings, fmt.Sprintf("%d links or special files of the home directory lead out of it or are in the way of something here, and were left out: %s", hr.SkippedN, strings.Join(hr.Skipped, ", ")))
+			}
 		} else {
 			rep.add("home", "", "failed", errCode(err))
 		}

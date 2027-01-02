@@ -2,6 +2,13 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.11.1 — 2027-01-02 (unsigned test release)
+
+### Fixed
+- Accounts of WHM servers with CloudLinux, and others whose home directory has links that lead out of it, were refused as "unsafe" after they had been copied. Such links are left out and named in the log; the rest of the account arrives.
+- Links to `/home/USER/...` inside an account stay links to the same file, and hard links become files.
+- The Transfer Tool says in the form that the other server refused the login, or does not answer at this address and port. It used to say that an archive could not be downloaded.
+
 ## 1.11.0 — 2027-01-02 (unsigned test release)
 
 ### Added

@@ -60,10 +60,13 @@ func FuzzWalk(f *testing.F) {
 			if c, err := CleanName(e.Name); err != nil || c != e.Name {
 				t.Fatalf("non-canonical entry %q", e.Name)
 			}
+			if e.Outside {
+				return nil
+			}
 			if e.Type == tar.TypeSymlink && !LinkInside(e.Name, e.Linkname) {
 				t.Fatalf("escaping symlink %q -> %q", e.Name, e.Linkname)
 			}
-			if e.Type != tar.TypeReg && e.Type != tar.TypeDir && e.Type != tar.TypeSymlink {
+			if e.Type != tar.TypeReg && e.Type != tar.TypeDir && e.Type != tar.TypeSymlink && e.Type != tar.TypeLink {
 				t.Fatalf("type %d passed", e.Type)
 			}
 			if body != nil {

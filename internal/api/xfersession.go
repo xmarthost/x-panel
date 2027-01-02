@@ -10,6 +10,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -974,6 +975,9 @@ func (s *Server) xferTakeAccount(ctx context.Context, actor int64, x *xferSessio
 	}
 	if err != nil {
 		rep.Steps = append(rep.Steps, XferStep{Part: "import", Item: i.Name, Status: "failed", Detail: errCode(err)})
+		if re := (*rpc.Error)(nil); errors.As(err, &re) && re.Message != "" {
+			log.line("error", 1, trunc(re.Message, 300))
+		}
 		s.xferFinish(ctx, job, "failed", rep)
 		if s.xferMade(i.ID) {
 			log.line("", 0, "The archive “"+i.Archive+"” stays on this server. Remove the unfinished account and restore it from there.")

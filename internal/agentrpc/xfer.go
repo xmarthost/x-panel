@@ -155,6 +155,9 @@ type XferRestoreResult struct {
 	Files int    `json:"files"`
 	Bytes int64  `json:"bytes"`
 	Note  string `json:"note,omitempty"`
+	// Links and special files of a home that lead out of it; Skipped names the first.
+	SkippedN int      `json:"skipped_n,omitempty"`
+	Skipped  []string `json:"skipped,omitempty"`
 }
 
 // XferBlob is a small generated member (zone text, mail config) added to an export.

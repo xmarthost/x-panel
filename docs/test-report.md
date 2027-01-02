@@ -2,6 +2,14 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.11.1
+
+| Check | Result | Notes |
+|---|---|---|
+| Archive with links that leave the home, `.cagefs`, a hard link, a link to `/home/USER/...` | PASS | VM and unit tests; the account arrives, the first are left out |
+| Wrong password and wrong port in the Transfer Tool | PASS | Each has its own message |
+| Live Transfer from a WHM server with this version | NOT RUN | |
+
 ## 1.11.0
 
 Two xPanel servers: a container as the other server, a VM that takes the accounts.
@@ -15,7 +23,7 @@ Two xPanel servers: a container as the other server, a VM that takes the account
 | A reseller | PASS | With 30 privileges. Failed before: accounts of resellers could not be packed |
 | Restricted Restore, Overwrite with Delete | PASS | An addon domain was left out; the account was made again |
 | DKIM key under `default` and under `xpanel`; the signature Rspamd makes | PASS | |
-| Live Transfer from a WHM server | NOT RUN | Needs the root password of that server |
+| Transfer from a WHM 138 server with CloudLinux | FAIL | Scan and copy passed; the restore refused the archive because of links in `.cagefs`. The other server was not changed. Fixed in 1.11.1 |
 
 ## 1.10.3
 

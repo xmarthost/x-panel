@@ -5,19 +5,23 @@
 // foreign backups (cPanel cpmove/backup archives, HestiaCP detection) into
 // one import Model. Nothing inside an archive is ever executed: archives are
 // only read as data, every entry name is canonicalised, links that escape
-// are refused, device nodes are refused and sizes are capped.
+// and device nodes are never created and sizes are capped.
 package xfer
 
 import (
 	"archive/tar"
 	"bufio"
+	"cmp"
 	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path"
+	"regexp"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -107,11 +111,15 @@ type Entry struct {
 	Size     int64
 	Linkname string
 	ModTime  time.Time
+	// Outside marks what is never created: a symlink that leaves the archive, a
+	// hard link that does, a device or a FIFO. Homes of real accounts have them
+	// (access-logs, .cagefs), so they do not spoil the archive.
+	Outside bool
 }
 
 // Walk reads a tar or tar.gz stream, validates every header and calls fn for
 // regular files (with their content reader), directories and symlinks.
-// Hard links, devices, FIFOs and links leaving the root are refused.
+// Devices, FIFOs and links leaving the root are marked as Outside.
 func Walk(r io.Reader, lim Limits, fn func(e Entry, body io.Reader) error) error {
 	br := bufio.NewReader(r)
 	var src io.Reader = br
@@ -149,14 +157,16 @@ func Walk(r io.Reader, lim Limits, fn func(e Entry, body io.Reader) error) error
 		case tar.TypeDir:
 			e.Type = tar.TypeDir
 		case tar.TypeSymlink:
-			if !LinkInside(name, h.Linkname) {
-				return errf(ErrUnsafe, "symlink %q points outside the archive", trunc(name))
+			e.Type, e.Linkname, e.Outside = tar.TypeSymlink, h.Linkname, !LinkInside(name, h.Linkname)
+		case tar.TypeLink: // its target is a member of the archive
+			e.Type, e.Size = tar.TypeLink, 0
+			if e.Linkname, err = CleanName(h.Linkname); err != nil {
+				e.Linkname, e.Outside = "", true
 			}
-			e.Type, e.Linkname = tar.TypeSymlink, h.Linkname
 		case tar.TypeXGlobalHeader, tar.TypeXHeader:
 			continue
 		default:
-			return errf(ErrUnsafe, "entry %q has a forbidden type (%q)", trunc(name), string(h.Typeflag))
+			e.Type, e.Outside = h.Typeflag, true
 		}
 		if h.Size < 0 || (lim.MaxEntryBytes > 0 && h.Size > lim.MaxEntryBytes) {
 			return errf(ErrTooLarge, "entry %q is too large", trunc(name))
@@ -196,7 +206,25 @@ type ExtractOptions struct {
 	// Chown is applied to every created path (nil = leave as created).
 	UID, GID int
 	Chown    bool
+	// Homes are the names the account has or had: a link to /home/NAME/x stays
+	// a link to x. Skipped hears of every link and special file left out.
+	Homes   []string
+	Skipped func(rel string)
 }
+
+var ownHome = regexp.MustCompile(`^/home[0-9]{0,3}/([a-z0-9_]+)(?:/(.*))?$`)
+
+// homeLink turns an absolute link into the account's own home into a relative one.
+func homeLink(rel, target string, homes []string) string {
+	m := ownHome.FindStringSubmatch(path.Clean(target))
+	if m == nil || !slices.Contains(homes, m[1]) {
+		return target
+	}
+	return strings.Repeat("../", strings.Count(rel, "/")) + cmp.Or(m[2], ".")
+}
+
+// errOccupied: something else is where a member belongs.
+var errOccupied = errors.New("occupied")
 
 // Extract writes the selected members below dest through an os.Root, so no
 // path (and no symlink created earlier) can lead outside dest. Existing
@@ -222,14 +250,24 @@ func Extract(archive, dest string, lim Limits, o ExtractOptions) (files int, byt
 		if rel == "." || rel == "" || (o.Skip != nil && o.Skip(rel)) {
 			return nil
 		}
+		skipped := func() error {
+			if o.Skipped != nil {
+				o.Skipped(rel)
+			}
+			return nil
+		}
 		if d := path.Dir(rel); d != "." {
-			if err := mkdirAll(root, d, o); err != nil {
+			if err := mkdirAll(root, d, o); errors.Is(err, errOccupied) {
+				return skipped()
+			} else if err != nil {
 				return err
 			}
 		}
 		switch e.Type {
 		case tar.TypeDir:
-			if err := mkdirAll(root, rel, o); err != nil {
+			if err := mkdirAll(root, rel, o); errors.Is(err, errOccupied) {
+				return skipped()
+			} else if err != nil {
 				return err
 			}
 			// the first level (public_html, mail …) keeps the rights this server needs
@@ -238,17 +276,44 @@ func Extract(archive, dest string, lim Limits, o ExtractOptions) (files int, byt
 			}
 			return nil
 		case tar.TypeSymlink:
-			if !LinkInside(rel, e.Linkname) {
-				return errf(ErrUnsafe, "symlink %q points outside", trunc(rel))
+			to := homeLink(rel, e.Linkname, o.Homes)
+			if !LinkInside(rel, to) {
+				return skipped()
 			}
 			_ = root.Remove(rel)
-			if err := root.Symlink(e.Linkname, rel); err != nil {
+			if err := root.Symlink(to, rel); errors.Is(err, os.ErrExist) { // a folder with files
+				return skipped()
+			} else if err != nil {
 				return err
 			}
 			if o.Chown {
 				_ = root.Lchown(rel, o.UID, o.GID)
 			}
 			return nil
+		case tar.TypeLink: // becomes a file of its own
+			from := e.Linkname
+			if pre != "" {
+				ok := false
+				if from, ok = strings.CutPrefix(from, pre+"/"); !ok {
+					return skipped()
+				}
+			}
+			if e.Outside || from == rel || o.Skip != nil && o.Skip(from) {
+				return skipped()
+			}
+			fi, err := root.Lstat(from)
+			if err != nil || !fi.Mode().IsRegular() {
+				return skipped()
+			}
+			src, err := root.Open(from)
+			if err != nil {
+				return skipped()
+			}
+			defer src.Close()
+			body, e.Mode, e.ModTime = src, int64(fi.Mode().Perm()), fi.ModTime()
+		case tar.TypeReg:
+		default:
+			return skipped()
 		}
 		if fi, err := root.Lstat(rel); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 			if err := root.Remove(rel); err != nil { // never write through an existing link
@@ -260,6 +325,9 @@ func Extract(archive, dest string, lim Limits, o ExtractOptions) (files int, byt
 			mode = 0o644
 		}
 		f, err := root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+		if errors.Is(err, syscall.EISDIR) {
+			return skipped()
+		}
 		if err != nil {
 			return err
 		}
@@ -295,7 +363,7 @@ func mkdirAll(root *os.Root, rel string, o ExtractOptions) error {
 		fi, err := root.Lstat(cur)
 		if err == nil {
 			if !fi.IsDir() {
-				return errf(ErrUnsafe, "%q is not a directory", trunc(cur))
+				return errOccupied
 			}
 			continue
 		}

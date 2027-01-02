@@ -4,24 +4,24 @@
 	import { api } from '$lib/api.js';
 	import { goto, u } from '$lib/nav.js';
 	import { t, fmt } from '$lib/i18n/index.js';
-	import { showErr, ask } from '$lib/util.js';
+	import { showErr, errText, ask } from '$lib/util.js';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	let s = $state({ host: '', port: 22, user: '', auth: 'password', secret: '', allow_private: false });
-	let login = $state('root'), esc = $state('su'), root = $state(''), keep = $state(false), adv = $state(false), busy = $state(false);
+	let login = $state('root'), esc = $state('su'), root = $state(''), keep = $state(false), adv = $state(false), busy = $state(false), fail = $state('');
 	let o = $state({ compressed: true, low_priority: false, transfers: 4, restores: 2, restricted: false });
 	let servers = $state([]), linked = $state(0);
 	const load = () => api.get('/admin/xfer/servers').then((r) => { servers = r.servers; if (!servers.some((x) => x.id === linked)) linked = 0; }).catch(showErr);
 	load();
 	async function scan(e) {
-		e.preventDefault(); busy = true;
+		e.preventDefault(); busy = true; fail = '';
 		const own = !linked && login === 'user';
 		const server = linked ? { server_id: linked } : { ...s, host: s.host.trim(), port: Number(s.port), user: own ? s.user.trim() : 'root' };
 		try {
 			const r = await api.post('/admin/xfer/sessions', { server, escalate: own ? esc : '', root_password: own ? root : '', link: !linked && !own && keep, options: o });
 			s.secret = root = '';
 			goto('/transfer-selection?session=' + r.id);
-		} catch (err) { showErr(err); }
+		} catch (err) { fail = errText(err); }
 		busy = false;
 	}
 	async function unlink(x) {
@@ -67,6 +67,7 @@
 		<label class="f">{$t('xfer.restores')}<input class="s" type="number" min="1" max="8" required bind:value={o.restores} /></label>
 		{#if !linked}<label class="k"><input type="checkbox" bind:checked={s.allow_private} /> {$t('xfer.allow_private')}</label>{/if}
 	{/if}
+	{#if fail}<div class="alert error" role="alert">{fail}</div>{/if}
 	<p><button class="btn primary" disabled={busy} aria-busy={busy}>{$t('xfer.scan')}</button></p>
 </form>
 <Modal open={busy} title={$t('xfer.creating')} canClose={() => false} width={600}><div class="stripe" role="progressbar" aria-label={$t('xfer.creating')}></div><p>{$t('xfer.creating_h')}</p></Modal>

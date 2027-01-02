@@ -23,6 +23,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -246,9 +247,23 @@ func (s *sshSession) feed(ctx context.Context, argv []string, stdin string) (str
 		if s.root != "" {
 			msg = strings.ReplaceAll(msg, s.root, "***")
 		}
-		return out, errf("xfer_remote_failed", "%s: %v: %s", argv[len(s.runner)], err, msg)
+		return out, sshError(fmt.Sprintf("%s: %v: %s", argv[len(s.runner)], err, msg))
 	}
 	return out, nil
+}
+
+// sshError tells a wrong password and an address without SSH from the rest.
+func sshError(msg string) error {
+	has := func(l ...string) bool {
+		return slices.ContainsFunc(l, func(x string) bool { return strings.Contains(msg, x) })
+	}
+	switch {
+	case has("Permission denied (", "Too many authentication failures"):
+		return errf("xfer_remote_login", "%s", msg)
+	case has("Connection refused", "Connection timed out", "No route to host", "Network is unreachable", "port 22: Operation timed out"):
+		return errf("xfer_remote_unreachable", "%s", msg)
+	}
+	return errf("xfer_remote_failed", "%s", msg)
 }
 
 // run runs a command as root there.
@@ -273,7 +288,8 @@ func (s *sshSession) receive(ctx context.Context, command, dest string) error {
 	var msg bytes.Buffer
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = strings.NewReader(s.root+"\n"), f, &msg
 	if err := cmd.Run(); err != nil {
-		return errf("xfer_remote_failed", "%v: %s", err, strings.TrimSpace(lastLines(msg.String(), 2)))
+		m := strings.TrimSpace(lastLines(msg.String(), 2))
+		return sshError(fmt.Sprintf("%v: %s", err, m))
 	}
 	return nil
 }
@@ -296,7 +312,7 @@ func (a *Agent) xferRemote(ctx context.Context, p rpc.XferRemote) (xfer.RemoteIn
 	out, err := s.run(cctx, xfer.ScanCommand)
 	info := xfer.ParseScan(out)
 	if err == nil && info.Version == "" {
-		err = errf("xfer_remote_failed", "the server has neither WHM nor this panel")
+		err = errf("xfer_remote_unsupported", "the server has neither WHM nor this panel")
 	}
 	if err != nil && len(info.Accounts) == 0 {
 		return xfer.RemoteInfo{}, err
@@ -727,16 +743,30 @@ func (a *Agent) xferRestoreHome(ctx context.Context, p rpc.XferRestoreHome) (rpc
 		return rpc.XferRestoreResult{}, errf("xfer_archive_unsafe", "invalid home prefix")
 	}
 	skip := func(rel string) bool { // never import SSH trust from another server
-		return rel == ".ssh" || strings.HasPrefix(rel, ".ssh/")
+		// CageFS and the panel make the other two anew on every server
+		return rel == ".ssh" || strings.HasPrefix(rel, ".ssh/") || rel == ".cagefs" || strings.HasPrefix(rel, ".cagefs/") || rel == "access-logs"
 	}
-	n, b, err := xfer.Extract(ap, e.home, xfer.DefaultLimits, xfer.ExtractOptions{Prefix: pre, Skip: skip, UID: e.uid, GID: e.gid, Chown: os.Geteuid() == 0})
+	res := rpc.XferRestoreResult{}
+	left := func(rel string) {
+		if res.SkippedN++; len(res.Skipped) < 20 {
+			res.Skipped = append(res.Skipped, strings.ToValidUTF8(rel, "?"))
+		}
+	}
+	homes := []string{p.User}
+	if top, _, _ := strings.Cut(pre, "/"); top != pre { // cpmove-USER, backup-DATE_USER
+		if _, was, ok := strings.Cut(strings.TrimPrefix(top, "backup-"), map[bool]string{true: "-", false: "_"}[strings.HasPrefix(top, "cpmove-")]); ok {
+			homes = append(homes, was)
+		}
+	}
+	n, b, err := xfer.Extract(ap, e.home, xfer.DefaultLimits, xfer.ExtractOptions{Prefix: pre, Skip: skip, UID: e.uid, GID: e.gid, Chown: os.Geteuid() == 0, Homes: homes, Skipped: left})
+	res.Files, res.Bytes = n, b
 	if err != nil {
-		return rpc.XferRestoreResult{Files: n, Bytes: b}, xferErr(err)
+		return res, xferErr(err)
 	}
 	if err := a.adoptSystemMdbox(ctx, e); err != nil {
 		a.Log.Warn("system mailbox of a restored account stays in mail/"+mdboxOld, "user", e.name, "err", err)
 	}
-	return rpc.XferRestoreResult{Files: n, Bytes: b}, nil
+	return res, nil
 }
 
 func mysqlClient(names ...string) string {
