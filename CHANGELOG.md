@@ -2,6 +2,16 @@
 
 xPanel is based on BPanel 1.2.1. The releases before xPanel are kept below as their authors wrote them.
 
+## 1.11.2 — 2027-01-02 (unsigned test release)
+
+### Changed
+- The Transfer Tool no longer asks for the password of this server; being logged in to XHM is enough. Other sensitive pages still ask.
+- The File Manager opens the home directory. Another folder to start with can be chosen in its settings.
+- Restoring an account is faster: the web server and the mail server load the new sites and certificates once, not once for each of them.
+
+### Tested
+- Live Transfer from a real WHM 138 server with CloudLinux: account, website, database, mailbox and certificate arrived; DNS zones, visitors and mail routing of the other server point here, and the logins there are off.
+
 ## 1.11.1 — 2027-01-02 (unsigned test release)
 
 ### Fixed

@@ -23,8 +23,8 @@
 
 	const TRASH = '.trash';
 	const standalone = bare(location.pathname) === '/files'; // its own window; on behalf of an account it stays inside the panel
-	const prefs = $state({ hidden: false, start: 'public_html', ...JSON.parse(localStorage.getItem('xp_fm') || '{}') });
-	let cwd = $state(new URLSearchParams(location.search).get('path') ?? prefs.start);
+	const prefs = $state({ hidden: false, first: '', ...JSON.parse(localStorage.getItem('xp_fm') || '{}') });
+	let cwd = $state(new URLSearchParams(location.search).get('path') ?? prefs.first);
 	let hist = $state([]);
 	let hpos = $state(-1);
 	let kids = $state({}); // folder tree: path -> names of its folders
@@ -539,8 +539,8 @@
 
 <Modal bind:open={setOpen} title={$t('fm.settings')}>
 	<fieldset class="field"><legend>{$t('fm.start_folder')}</legend>
-		<label class="check"><input type="radio" bind:group={prefs.start} value="" /> {$t('fm.home_dir')}</label>
-		<label class="check"><input type="radio" bind:group={prefs.start} value="public_html" /> {$t('fm.start_web')}</label>
+		<label class="check"><input type="radio" bind:group={prefs.first} value="" /> {$t('fm.home_dir')}</label>
+		<label class="check"><input type="radio" bind:group={prefs.first} value="public_html" /> {$t('fm.start_web')}</label>
 	</fieldset>
 	<label class="check"><input type="checkbox" bind:checked={prefs.hidden} /> {$t('fm.show_hidden')}</label>
 	{#snippet footer()}<button class="btn" onclick={() => (setOpen = false)}>{$t('common.cancel')}</button><button class="btn primary" onclick={savePrefs}>{$t('common.save')}</button>{/snippet}

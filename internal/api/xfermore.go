@@ -58,8 +58,8 @@ type XferCopyReq struct {
 }
 
 func (s *Server) mountXferMore(r chi.Router) {
-	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/remote/accounts", "transfer", "Transfer Tool: list the accounts of another cPanel server", XferRemoteReq{}, s.h(s.xferRemoteAccounts))
-	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/remote/copy", "transfer", "Transfer Tool: copy accounts from another cPanel server (one job each)", XferCopyReq{}, s.h(s.xferCopy))
+	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/remote/accounts", "transfer", "Transfer Tool: list the accounts of another cPanel server", XferRemoteReq{}, s.h(s.xferRemoteAccounts))
+	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/remote/copy", "transfer", "Transfer Tool: copy accounts from another cPanel server (one job each)", XferCopyReq{}, s.h(s.xferCopy))
 	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/archives", "transfer", "Transfer Tool: upload a part of an archive (?name=&offset=&done=1, body = bytes, at most 8 MiB)", nil, s.h(s.xferUpload))
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/addons", "transfer", "Convert Addon Domain to Account: the addon domains of the server", nil, s.h(s.xferAddons))
 	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/convert", "transfer", "Convert Addon Domain to Account: make an addon domain an account of its own (job)", XferConvertReq{}, s.h(s.xferConvert))
@@ -520,6 +520,7 @@ func (s *Server) xferCron(ctx context.Context, u *store.User, m *xfer.Model, rep
 
 // xferCerts installs the certificates of the sites. Free ones are renewed here.
 func (s *Server) xferCerts(ctx context.Context, u *store.User, m *xfer.Model, sec xfer.Secrets, rep *XferReport) {
+	later, n := context.WithValue(ctx, kLater, true), 0
 	for _, c := range m.Certs {
 		var key, chain []byte
 		for rest := []byte(sec.Certs[c.Domain]); ; {
@@ -539,7 +540,7 @@ func (s *Server) xferCerts(ctx context.Context, u *store.User, m *xfer.Model, se
 			rep.add("ssl", c.Domain, "skipped", "no key or no website; AutoSSL issues a certificate")
 			continue
 		}
-		out, err := s.sslInstallOwn(nil, asUser(ctx, u, SSLInstallReq{DomainID: id, Cert: string(chain), Key: string(key)}))
+		out, err := s.sslInstallOwn(nil, asUser(later, u, SSLInstallReq{DomainID: id, Cert: string(chain), Key: string(key)}))
 		if err != nil {
 			rep.add("ssl", c.Domain, "skipped", errCode(err)+"; AutoSSL issues a new certificate")
 			continue
@@ -548,6 +549,12 @@ func (s *Server) xferCerts(ctx context.Context, u *store.User, m *xfer.Model, se
 			_, _ = s.Store.DB.ExecContext(ctx, `UPDATE domains SET ssl_own=0 WHERE id=?`, id)
 		}
 		rep.add("ssl", c.Domain, "ok", "")
+		n++
+	}
+	if n > 0 {
+		if err := s.applyWebOnce(ctx, u); err != nil {
+			rep.add("ssl", m.Account.MainDomain, "failed", "web server: "+errCode(err))
+		}
 	}
 }
 

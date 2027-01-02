@@ -46,10 +46,10 @@ type xferServer struct {
 }
 
 func (s *Server) mountXferPush(r chi.Router) {
-	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/remote/push", "transfer", "Transfer Tool: send accounts to another server, which restores them (one job each)", XferPushReq{}, s.h(s.xferPush))
+	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/remote/push", "transfer", "Transfer Tool: send accounts to another server, which restores them (one job each)", XferPushReq{}, s.h(s.xferPush))
 	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/remote/push/stop", "transfer", "Transfer Tool: do not send the accounts that still wait; those on their way are finished", nil, s.h(s.xferPushStop))
 	s.opPerm(r, rbac.XferRead, "GET", "/admin/xfer/servers", "transfer", "Transfer Tool: the linked servers", nil, s.h(s.xferServers))
-	s.opPermReauth(r, rbac.XferWrite, "POST", "/admin/xfer/servers", "transfer", "Transfer Tool: link a server after a test connection (the password or key is kept encrypted)", XferRemoteReq{}, s.h(s.xferServerAdd))
+	s.opPerm(r, rbac.XferWrite, "POST", "/admin/xfer/servers", "transfer", "Transfer Tool: link a server after a test connection (the password or key is kept encrypted)", XferRemoteReq{}, s.h(s.xferServerAdd))
 	s.opPerm(r, rbac.XferWrite, "DELETE", "/admin/xfer/servers/{id}", "transfer", "Transfer Tool: forget a linked server and its password", nil, s.h(s.xferServerDelete))
 	s.Jobs().Register(jobXferPush, s.runXferPush)
 	s.Jobs().Long(jobXferPush)

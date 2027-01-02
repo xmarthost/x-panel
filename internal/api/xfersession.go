@@ -128,10 +128,10 @@ type xferReach struct {
 func (s *Server) mountXferSessions(r chi.Router) {
 	const base, tag = "/admin/xfer/sessions", "transfer"
 	s.opPerm(r, rbac.XferRead, "GET", base, tag, "Transfer Tool: the sessions", nil, s.h(s.xferSessions))
-	s.opPermReauth(r, rbac.XferWrite, "POST", base, tag, "Transfer Tool: connect to another server, scan it and open a session", XferSessionReq{}, s.h(s.xferSessionNew))
+	s.opPerm(r, rbac.XferWrite, "POST", base, tag, "Transfer Tool: connect to another server, scan it and open a session", XferSessionReq{}, s.h(s.xferSessionNew))
 	s.opPerm(r, rbac.XferRead, "GET", base+"/{sid}", tag, "Transfer Tool: what the other server has, the queue and its progress", nil, s.h(s.xferSessionGet))
 	s.opPerm(r, rbac.XferWrite, "POST", base+"/{sid}/scan", tag, "Transfer Tool: scan the other server again", nil, s.h(s.xferSessionScan))
-	s.opPermReauth(r, rbac.XferWrite, "POST", base+"/{sid}/start", tag, "Transfer Tool: copy the chosen accounts, packages and service settings", XferStartReq{}, s.h(s.xferSessionStart))
+	s.opPerm(r, rbac.XferWrite, "POST", base+"/{sid}/start", tag, "Transfer Tool: copy the chosen accounts, packages and service settings", XferStartReq{}, s.h(s.xferSessionStart))
 	s.opPerm(r, rbac.XferWrite, "POST", base+"/{sid}/{what:pause|resume|abort}", tag, "Transfer Tool: pause, continue or end a session", nil, s.h(s.xferSessionSteer))
 	s.opPerm(r, rbac.XferRead, "GET", base+"/{sid}/log", tag, "Transfer Tool: log of an item (?item=&phase=transfer|restore&after=)", nil, s.h(s.xferSessionLog))
 	s.Jobs().Register(jobXferSession, s.runXferSession)

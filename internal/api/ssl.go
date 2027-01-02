@@ -562,7 +562,7 @@ func (s *Server) sslInstallOwn(w http.ResponseWriter, r *http.Request) (any, err
 		return nil, sslErr(err, f)
 	}
 	var out rpc.SSLInstalled
-	if err := s.agentCall(r, rpc.MSSLInstall, rpc.SSLInstall{User: u.Username, Domain: d.Name, Cert: in.Cert, Key: in.Key, Bundle: in.Bundle}, &out); err != nil {
+	if err := s.agentCall(r, rpc.MSSLInstall, rpc.SSLInstall{User: u.Username, Domain: d.Name, Cert: in.Cert, Key: in.Key, Bundle: in.Bundle, Later: r.Context().Value(kLater) != nil}, &out); err != nil {
 		s.audit(r, "ssl.install", d.Name, agentCode(err), false)
 		return nil, err
 	}
@@ -577,6 +577,9 @@ func (s *Server) sslInstallOwn(w http.ResponseWriter, r *http.Request) (any, err
 		s.Log.Info("ssl store", "user", u.Username, "err", err)
 	}
 	s.audit(r, "ssl.install", d.Name, out.Info.Issuer, true)
+	if r.Context().Value(kLater) != nil {
+		return out, nil // the caller writes the sites once, after the last certificate
+	}
 	return out, s.applyWeb(r.Context(), u)
 }
 

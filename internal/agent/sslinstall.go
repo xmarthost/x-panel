@@ -72,7 +72,9 @@ func (a *Agent) sslInstall(ctx context.Context, p rpc.SSLInstall) (rpc.SSLInstal
 	if err := a.installCert(d, certs.CertPEM(chain...), kp); err != nil {
 		return out, errf("io_error", "%v", err)
 	}
-	if err := a.reloadForCert(ctx, d); err != nil {
+	if p.Later && d != a.Cfg.Hostname {
+		a.certsWait.Store(true) // web.reload tells the mail server too
+	} else if err := a.reloadForCert(ctx, d); err != nil {
 		if errC == nil && errK == nil {
 			_ = a.installCert(d, oldC, oldK)
 		}

@@ -2,13 +2,22 @@
 
 Results are PASS, FAIL, BLOCKED or NOT RUN.
 
+## 1.11.2
+
+| Check | Result | Notes |
+|---|---|---|
+| Live Transfer from a WHM 138 server with CloudLinux (one test account, with 1.11.1) | PASS | No warning. Files, database, mailbox and both websites work here. There: DNS zones, visitors and mail routing point to this server, logins off |
+| Mail sent on by that server arrives here | BLOCKED | It sends through an outside relay, and the name of the test account is not in public DNS |
+| Transfer Tool an hour after the login, without the password of this server | PASS | Unit test |
+| An account with four sites and their certificates, made here by a transfer | PASS | VM; each site shows its own certificate. The web server was loaded once after the sites and once after the certificates; before, for every one of them |
+
 ## 1.11.1
 
 | Check | Result | Notes |
 |---|---|---|
 | Archive with links that leave the home, `.cagefs`, a hard link, a link to `/home/USER/...` | PASS | VM and unit tests; the account arrives, the first are left out |
 | Wrong password and wrong port in the Transfer Tool | PASS | Each has its own message |
-| Live Transfer from a WHM server with this version | NOT RUN | |
+| Live Transfer from a WHM server with this version | PASS | See 1.11.2 |
 
 ## 1.11.0
 

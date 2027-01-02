@@ -80,6 +80,7 @@ func LoadConfig(path string) (Config, error) {
 }
 
 type Agent struct {
+	certsWait atomic.Bool // certificates were installed, the mail server does not know yet
 	// configTestFn replaces the real config test (tests only).
 	configTestFn func(ctx context.Context, unit string) error
 	// runtime directories (variables for tests)

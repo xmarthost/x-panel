@@ -13,6 +13,7 @@ type SSLInstall struct {
 	Cert   string `json:"cert"`
 	Key    string `json:"key"` // empty: the key that is installed now
 	Bundle string `json:"bundle"`
+	Later  bool   `json:"later,omitempty"` // installed only; web.reload follows
 }
 
 type SSLInstalled struct {

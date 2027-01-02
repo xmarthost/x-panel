@@ -29,6 +29,9 @@ func (a *Agent) frontRoutes() map[string]handler {
 
 // webReload tests and loads the site files written with "later".
 func (a *Agent) webReload(ctx context.Context, _ rpc.Empty) (rpc.Empty, error) {
+	if a.certsWait.Swap(false) {
+		a.mailCertsSoon(ctx)
+	}
 	defer a.lock("web")()
 	return rpc.Empty{}, a.testAndReloadWeb(ctx)
 }

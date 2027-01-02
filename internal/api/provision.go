@@ -179,6 +179,21 @@ type laterKey struct{}
 
 var kLater laterKey
 
+// applyWebOnce writes the web server files of an account and loads them once,
+// not once for each site. When the web server refuses them, every site is done
+// on its own, which takes back the one that does not work and returns its error.
+func (s *Server) applyWebOnce(ctx context.Context, u *store.User) error {
+	err := s.applyWeb(context.WithValue(ctx, kLater, true), u)
+	if err == nil {
+		err = s.Agent.Call(ctx, rpc.MWebReload, rpc.Empty{}, nil)
+	}
+	if err == nil {
+		return nil
+	}
+	s.Log.Warn("web server files", "user", u.Username, "err", err)
+	return s.applyWeb(ctx, u)
+}
+
 // applyWebAll writes the web server files of many accounts and loads them once
 // at the end. When the web server refuses them, or one account fails, that
 // account is done again on its own, which takes back what does not work.

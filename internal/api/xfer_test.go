@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	rpc "github.com/xmarthost/x-panel/internal/agentrpc"
 	"github.com/xmarthost/x-panel/internal/dnsx"
@@ -572,6 +573,10 @@ func TestXferSession(t *testing.T) {
 	bad.Server.User = "admin"
 	if c, b := as.call("POST", base, bad); c != 400 || b["field"] != "escalate" {
 		t.Fatalf("login without sudo or su: %d %v", c, b)
+	}
+	// the password of this server is not asked for again
+	if _, err := e.srv.Store.DB.Exec(`UPDATE sessions SET created_at=?, reauth_at=0`, time.Now().Add(-time.Hour).Unix()); err != nil {
+		t.Fatal(err)
 	}
 	c, b := as.call("POST", base, req)
 	if c != 200 {

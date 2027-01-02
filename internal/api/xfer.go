@@ -559,7 +559,9 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 	mainID := int64(0)
 	_ = s.Store.DB.QueryRowContext(ctx, `SELECT id FROM domains WHERE name=? AND user_id=?`, m.Account.MainDomain, u.ID).Scan(&mainID)
 
-	// domains
+	// domains; the web server loads them once, after the last one
+	later := context.WithValue(ctx, kLater, true)
+	web := false
 	for _, d := range m.Domains {
 		php := d.PHP
 		if n := strings.TrimPrefix(php, "alt-"); php != "" && !have[php] && have[n] {
@@ -573,7 +575,8 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 		}
 		if d.Kind == "main" {
 			if d.DocRoot != "" && d.DocRoot != "public_html" || php != "" {
-				s.xferStep(rep, "domain", d.Name, s.xferMainDomain(ctx, u, mainID, d.DocRoot, php))
+				web = true
+				s.xferStep(rep, "domain", d.Name, s.xferMainDomain(later, u, mainID, d.DocRoot, php))
 			}
 			continue
 		}
@@ -592,13 +595,19 @@ func (s *Server) xferDoImport(ctx context.Context, actorID int64, in XferImportR
 				req.Name, req.ParentID = strings.TrimSuffix(d.Name, "."+m.Account.MainDomain), mainID
 			}
 		}
-		_, err := s.createDomain(nil, asUser(ctx, u, req))
+		web = true
+		_, err := s.createDomain(nil, asUser(later, u, req))
 		if c := errCode(err); req.DocRoot != "" && (c == "invalid_docroot" || c == "docroot_not_public" || c == "private_dir") {
 			rep.add("domain", d.Name, "action_required", "folder "+d.DocRoot+" is not allowed here; the standard folder is used")
 			req.DocRoot = ""
-			_, err = s.createDomain(nil, asUser(ctx, u, req))
+			_, err = s.createDomain(nil, asUser(later, u, req))
 		}
 		s.xferStep(rep, "domain", d.Name, err)
+	}
+	if web {
+		if err := s.applyWebOnce(ctx, u); err != nil {
+			rep.add("domain", m.Account.MainDomain, "failed", "web server: "+errCode(err))
+		}
 	}
 	// DNS zones (merged into the zones provisioning created)
 	if !in.SkipDNS {
